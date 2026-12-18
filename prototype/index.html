@@ -347,6 +347,13 @@
             <tbody id="financeBody"></tbody>
           </table>
         </div>
+        <div class="card" style="margin-top:16px">
+          <div style="padding:12px 16px 0" class="panel-sub">退费单 · 退课结算生成：未上节数 × 原收费单单价快照</div>
+          <table class="table">
+            <thead><tr><th>退费日期</th><th>学生</th><th>原收费单</th><th>退课节数</th><th>单价</th><th>金额</th><th>备注</th></tr></thead>
+            <tbody id="refundBody"></tbody>
+          </table>
+        </div>
       </section>
 
       <!-- ============ 统计看板 ============ -->
@@ -431,6 +438,11 @@ let bills = [
   {month:'2027-01',student:'赵敏',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:''},
   {month:'2027-01',student:'王芳',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:'含顺延 1 节（已计费，不重复收）'},
   {month:'2027-01',student:'李娜',count:3,price:180,amount:540,status:'已收',paidAt:'2026-12-29',remark:''}
+];
+
+let refunds = [
+  {date:'2026-12-20',student:'赵敏',bill:'2027-01',count:2,price:150,amount:300,remark:'学生退课'},
+  {date:'2026-12-22',student:'李娜',bill:'2027-01',count:1,price:180,amount:180,remark:'学生退课'}
 ];
 
 let lessons = {
@@ -649,6 +661,14 @@ function renderFinance(){
     </tr>`).join('');
 }
 
+function renderRefunds(){
+  document.getElementById('refundBody').innerHTML=refunds.map(r=>`
+    <tr>
+      <td>${r.date}</td><td>${r.student}</td><td>${r.bill} 收费单</td><td>${r.count} 节</td><td>¥${r.price}</td>
+      <td style="color:var(--red)">-¥${r.amount}</td><td><span class="muted">${r.remark}</span></td>
+    </tr>`).join('');
+}
+
 /* ---------------- 初始化 ---------------- */
 renderStudents();
 renderCourses();
@@ -657,6 +677,7 @@ renderPool();
 renderCalendar();
 renderLessons();
 renderFinance();
+renderRefunds();
 </script>
 </body>
 </html>
