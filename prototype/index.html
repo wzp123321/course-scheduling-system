@@ -240,11 +240,9 @@
           </div>
           <div class="card card-pad">
             <div class="panel-title">欠费提醒</div>
-            <div class="panel-sub">未收应收累计</div>
-            <div class="due-item"><span>张伟 · 12/16 学费</span><span style="color:var(--red);font-weight:600">¥200</span></div>
-            <div class="due-item"><span>陈晨 · 12/18 学费</span><span style="color:var(--red);font-weight:600">¥160</span></div>
-            <div class="due-item"><span>赵敏 · 12/19 学费</span><span style="color:var(--red);font-weight:600">¥150</span></div>
-            <div class="due-item"><span>王芳 · 12/15 学费</span><span style="color:var(--red);font-weight:600">¥150</span></div>
+            <div class="panel-sub">未收收费单累计</div>
+            <div class="due-item"><span>张伟 · 2027-01 收费单</span><span style="color:var(--red);font-weight:600">¥800</span></div>
+            <div class="due-item"><span>陈晨 · 2027-01 收费单</span><span style="color:var(--red);font-weight:600">¥640</span></div>
           </div>
         </div>
       </section>
@@ -329,7 +327,7 @@
         </div>
         <div class="card">
           <table class="table">
-            <thead><tr><th>日期</th><th>时间</th><th>学生</th><th>状态</th><th>单价快照</th><th>课后记录</th><th>操作</th></tr></thead>
+            <thead><tr><th>日期</th><th>时间</th><th>学生</th><th>状态</th><th>计费归属</th><th>课后记录</th><th>操作</th></tr></thead>
             <tbody id="lessonBody"></tbody>
           </table>
         </div>
@@ -338,13 +336,14 @@
       <!-- ============ 账务管理 ============ -->
       <section class="view" id="view-finance">
         <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
-          <div class="stat-card"><div class="s-label">本月应收</div><div class="s-value">¥2,340</div></div>
-          <div class="stat-card"><div class="s-label">已收</div><div class="s-value" style="color:var(--green)">¥1,720</div></div>
-          <div class="stat-card"><div class="s-label">未收（欠费）</div><div class="s-value" style="color:var(--red)">¥620</div></div>
+          <div class="stat-card"><div class="s-label">2027-01 收费单</div><div class="s-value">¥3,180</div></div>
+          <div class="stat-card"><div class="s-label">已收</div><div class="s-value" style="color:var(--green)">¥1,740</div></div>
+          <div class="stat-card"><div class="s-label">未收（欠费）</div><div class="s-value" style="color:var(--red)">¥1,440</div></div>
         </div>
         <div class="card">
+          <div style="padding:12px 16px 0" class="panel-sub">每名学生每月一张收费单 · 月末保存排课后自动生成，金额 = 计费课次数 × 单价快照（顺延课次已计费，不计入）</div>
           <table class="table">
-            <thead><tr><th>学生</th><th>课次日期</th><th>金额</th><th>状态</th><th>操作</th></tr></thead>
+            <thead><tr><th>月份</th><th>学生</th><th>计费课次数</th><th>单价</th><th>金额</th><th>状态</th><th>收款日期</th><th>操作</th></tr></thead>
             <tbody id="financeBody"></tbody>
           </table>
         </div>
@@ -426,13 +425,12 @@ let lessonRecords = [
   {date:'2026-12-21',time:'19:00-20:30',student:'王芳',status:'待上课',price:150,note:''}
 ];
 
-let receipts = [
-  {student:'张伟',date:'12-16',amount:200,status:'未收'},
-  {student:'陈晨',date:'12-18',amount:160,status:'未收'},
-  {student:'赵敏',date:'12-15',amount:150,status:'未收'},
-  {student:'王芳',date:'12-15',amount:150,status:'已收'},
-  {student:'张伟',date:'12-10',amount:200,status:'已收'},
-  {student:'李娜',date:'12-08',amount:180,status:'已收'}
+let bills = [
+  {month:'2027-01',student:'张伟',count:4,price:200,amount:800,status:'未收',paidAt:'',remark:''},
+  {month:'2027-01',student:'陈晨',count:4,price:160,amount:640,status:'未收',paidAt:'',remark:''},
+  {month:'2027-01',student:'赵敏',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:''},
+  {month:'2027-01',student:'王芳',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:'含顺延 1 节（已计费，不重复收）'},
+  {month:'2027-01',student:'李娜',count:3,price:180,amount:540,status:'已收',paidAt:'2026-12-29',remark:''}
 ];
 
 let lessons = {
@@ -634,7 +632,7 @@ function renderLessons(){
     <tr>
       <td>${l.date}</td><td>${l.time}</td><td>${l.student}</td>
       <td><span class="badge ${statusMap[l.status]||'gray'}">${l.status}</span></td>
-      <td>¥${l.price}</td>
+      <td>${l.status==='请假'? '<span class="badge gray">作废 · 顺延下月</span>':'<span class="muted">2027-01 收费单</span>'}</td>
       <td>${l.note? `<span class="muted" style="font-size:12px">${l.note}</span>`:'—'}</td>
       <td><span class="link" onclick="toast('原型演示：修正 ${l.student} 的状态')">修正</span> <span class="muted">·</span> <span class="link" onclick="toast('原型演示：补充课后记录')">补录记录</span></td>
     </tr>`).join('');
@@ -642,11 +640,12 @@ function renderLessons(){
 
 /* ---------------- 账务 ---------------- */
 function renderFinance(){
-  document.getElementById('financeBody').innerHTML=receipts.map(r=>`
+  document.getElementById('financeBody').innerHTML=bills.map(b=>`
     <tr>
-      <td>${r.student}</td><td>${r.date}</td><td>¥${r.amount}</td>
-      <td><span class="badge ${r.status==='已收'?'green':'red'}">${r.status}</span></td>
-      <td>${r.status==='未收'? `<span class="link" onclick="toast('原型演示：标记已收')">标记已收</span>`:'<span class="muted">—</span>'}</td>
+      <td>${b.month}</td><td>${b.student}</td><td>${b.count} 节</td><td>¥${b.price}</td><td>¥${b.amount}</td>
+      <td><span class="badge ${b.status==='已收'?'green':'red'}">${b.status}</span></td>
+      <td>${b.paidAt||'—'}</td>
+      <td>${b.status==='未收'? `<span class="link" onclick="toast('原型演示：标记已收')">标记已收</span>`:'<span class="muted">—</span>'}</td>
     </tr>`).join('');
 }
 
