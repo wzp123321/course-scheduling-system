@@ -164,13 +164,13 @@
 |---|---|---|
 | 管理后台 | 建档、排课、状态、账务（PC 重交互） | Vue 3 + TypeScript + Vite + Element Plus + vue-draggable-next |
 | Web 前台 | 教师工作台：今日课表 / 待办 / 欠费提醒 | 与管理后台同一工程，按路由分"工作台 / 管理"两区 |
-| 小程序 | 课前提醒、一键完成 / 请假、今日课表 | uni-app（Vue 3 + TypeScript）+ 微信订阅消息 |
+| 小程序 | 课前提醒、一键完成 / 请假、今日课表 | 微信原生小程序（WXML / WXSS + TypeScript）+ 订阅消息 |
 | 后端 | 业务 API + 鉴权 + 定时任务 | Spring Boot 3.4 + Java 21 + MyBatis-Plus + MySQL 8 + Spring Security / JWT |
 | 提醒 | 课前提醒扫描 | Spring `@Scheduled` + 微信订阅消息 / 站内通知 |
 | 部署 | 单机单体 | Nginx 静态托管 + jar，可 Docker Compose |
 
 ### 设计取舍
 
-- 管理后台与 Web 前台合并为一个 Web 工程，内部按路由分"工作台"与"管理配置"两区，避免两套鉴权与部署。若需物理分离再拆。
-- 三端共用后端同一套 REST API，鉴权统一走 JWT。
+- Web 前后台为一个 Vue 工程、两个路由区（`/workbench` 工作台 + `/admin` 管理），共用一套鉴权与部署；不是两个独立工程。
+- 小程序用微信原生（WXML / WXSS + TypeScript），独立技术栈；登录、请求封装、状态管理与 Web 端各自实现，不跨端复用组件。三端共用后端同一套 REST API，鉴权统一走 JWT。
 - 微信小程序推送依赖订阅消息授权（一次性 / 长期），不能随意群发；建课次时需引导教师授权。
