@@ -2,6 +2,12 @@
 
 面向多教师的**一对一课程经营工具**：从学生建档、排课、上课确认，到按月收费单、少上折价、退课退费，形成一条可追溯的经营闭环。多教师之间数据隔离，所有写操作留痕（备注、图片）。
 
+## 项目当前状态
+
+- OpenSpec change `course-core-design` 已完成 W0–W5，任务清单 `39/39` 全部勾选。
+- 后端 / 前端自动化测试与构建通过；当前自测：后端 **263 tests**、前端 **38 files / 326 tests**（以实际执行输出为准）。
+- 浏览器运行时验证与问题修复记录见 `.sdd/runtime-verification*.md`；自动化测试与构建明细见 `.sdd/self-test-report.md`。
+
 ## 第一版范围
 
 - **两个 Web 端（同一 Vue 工程的两个路由区）**
@@ -36,6 +42,8 @@ course-scheduling-system/
 ├─ prototype/                       UI 原型
 └─ README.md
 ```
+
+> 工程命名：后端工程目录 `course-scheduling-server`（Maven artifactId 同名，打包产物 `course-scheduling-server-1.0.0.jar`）；前端工程目录 `course-scheduling-web`（`package.json` 的 `name` 为 `course-scheduling-web`）。原 `backend/`、`frontend/` 目录已重命名。
 
 ## 环境要求
 
@@ -112,6 +120,35 @@ pnpm build                       # 类型检查 + 构建，产物在 course-sche
 - 开发端口固定 `5173`（`strictPort`）；开发期 `/api`、`/uploads` 由 Vite 代理到 `http://127.0.0.1:8080`，因此需先启动后端。
 - 浏览器打开 `http://127.0.0.1:5173/`（跳转 `/admin`），未登录会进入 `/login`；登录页可切换「立即注册」创建教师账号。工作台地址为 `http://127.0.0.1:5173/workbench`。
 - 前端只请求同源相对路径 `/api/**`、`/uploads/**`，不配置后端绝对地址；生产由 Nginx 同源反代。
+
+## 测试与自测
+
+自动化命令：
+
+```bash
+# 后端（仓库根目录）
+cd course-scheduling-server
+mvn -B test            # 单元 / 集成测试；测试库 course_scheduling_test 会被清理并重建
+mvn -B package         # 打包；产物 target/course-scheduling-server-1.0.0.jar
+
+# 前端
+cd ../course-scheduling-web
+pnpm test              # Vitest 单元测试
+pnpm build             # vue-tsc --noEmit && vite build
+```
+
+覆盖范围概览：
+
+- 后端：认证 / 教师画像、学生与状态机、排课保存与冲突、课次与部分上课折价、收费单 / 退费 / 未挂账退款、工作台与看板、操作日志、文件上传、跨教师数据隔离，以及 8.1/8.2 完整业务闭环与边界集成。
+- 前端：API 请求层与 401 处理、auth/enums/subjects stores、路由守卫、排课棋盘 / 拖拽 / 草稿与选择持久化、工作台与课次操作、账务页、公共组件、金额 / 时长 / 日期 / 表单等工具函数与文案边界。
+
+结果记录：
+
+- [.sdd/self-test-report.md](.sdd/self-test-report.md) — 自动化测试、构建结果、已修复问题与已知限制。
+- [.sdd/runtime-verification.md](.sdd/runtime-verification.md) — 首轮浏览器运行时验证（6.10 / 7.1 / 7.4 / 8.3）。
+- [.sdd/runtime-verification-after-rename.md](.sdd/runtime-verification-after-rename.md) — 目录重命名后的聚焦回归。
+- [.sdd/runtime-verification-fixes.md](.sdd/runtime-verification-fixes.md) — 本轮 3 项修复后的聚焦浏览器复测。
+- `.sdd/e2e/`、`.sdd/e2e-after-rename/` 等 `.sdd/e2e*/` 目录是本地截图 / Playwright 脚本证据，仅本地留存、不提交；根 `.gitignore` 已忽略本地 e2e 证据目录（新增证据目录时请同步忽略项）。
 
 ## 生产部署
 
@@ -226,6 +263,18 @@ curl -I http://127.0.0.1:8081/workbench
 # 查看数据库表与 Flyway 迁移记录
 mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES; SELECT version, success FROM flyway_schema_history;"
 ```
+
+## 常见问题 / 排错
+
+- **MySQL 版本与排序规则**：MySQL 5.7 / 8.0 均可，建库与迁移统一使用 `utf8mb4_unicode_ci`；不要改回 MySQL 8 专属的 `utf8mb4_0900_ai_ci`，否则 5.7 上 Flyway 迁移会失败。
+- **`/api/meta/enums` 返回 401**：该接口需要 JWT；匿名只允许 `POST /api/auth/register`、`POST /api/auth/login`（写请求仍带 `X-Source-Client`）。先登录取得 `data.token`，再带 `Authorization: Bearer <token>`。
+- **`mvn -B test` 失败先查测试库**：测试依赖 `course_scheduling_test`，且每次会清理重建；库不存在、连接信息不符或误指向开发 / 生产库都会出问题。
+- **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_DIST__;` 替换为真实前端 `dist` 的绝对路径，并执行 `nginx -t` 后 reload。
+- **上传失败 / 重启后图片丢失**：`app.upload.dir` 默认 `./data/uploads` 相对启动目录；生产用 `APP_UPLOAD_DIR` 指向持久化绝对路径，并确保对后端运行用户可写、已备份。
+- **JWT 失效或安全告警**：必须替换默认 `APP_JWT_SECRET` 占位值；更换后旧令牌会全部失效。
+- **目录重命名后前端异常**：`backend/` → `course-scheduling-server/`、`frontend/` → `course-scheduling-web/` 后，需在 `course-scheduling-web/` 重新执行 `pnpm install --frozen-lockfile`，重建 `node_modules` 链接（不要只改目录名）。
+- **端口对应关系**：后端 `8080`、Vite 开发 `5173`、Nginx 生产示例 `8081`；改端口时同步调整 Nginx `proxy_pass` 与访问地址。
+- **测试数据与开发库隔离**：`course_scheduling` 是开发库、`course_scheduling_test` 是测试库；自动化测试会清理测试库，请勿让测试指向开发 / 生产库，也不要在开发库保存不可恢复的数据。
 
 ## 文档
 

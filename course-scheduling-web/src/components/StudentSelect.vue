@@ -40,6 +40,12 @@ const selected = ref<StudentOption | null>(null)
 const loading = ref(false)
 
 let seq = 0
+/** 首次列表加载未完成前，选中项解析先等待列表结果，命中选项时避免多余的详情请求 */
+let initialListDone = false
+let resolveInitialList!: () => void
+const initialListReady = new Promise<void>((resolve) => {
+  resolveInitialList = resolve
+})
 
 function toOption(student: { id: number; name: string; grade: string }): StudentOption {
   return { value: student.id, label: student.name, sub: student.grade || '' }
@@ -73,6 +79,9 @@ function onFocus(): void {
 }
 
 async function resolveSelected(id: number): Promise<void> {
+  // 首次列表可能已包含该学生：等首次加载完成再判断，命中则无需请求详情
+  if (!initialListDone) await initialListReady
+  if (props.modelValue !== id) return
   const hit = options.value.find((item) => item.value === id)
   if (hit) {
     selected.value = hit
@@ -121,7 +130,10 @@ function onUpdate(value: unknown): void {
 }
 
 onMounted(() => {
-  void fetchList('')
+  void fetchList('').finally(() => {
+    initialListDone = true
+    resolveInitialList()
+  })
 })
 
 onBeforeUnmount(() => {

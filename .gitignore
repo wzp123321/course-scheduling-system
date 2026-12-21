@@ -1,3 +1,4 @@
 # 本地自测证据（截图 / Playwright 脚本），不纳入版本库
 .sdd/e2e/
 .sdd/e2e-after-rename/
+.sdd/e2e-fixes/

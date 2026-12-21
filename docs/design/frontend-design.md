@@ -1129,15 +1129,17 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 | `views/admin/schedule/DeferredConfirmDialog.vue` | 保存前顺延清单确认弹窗（只列清单与数量，无表单） |
 | `views/admin/schedule/ScheduleResultDialog.vue` | 保存结果弹窗（成功/冲突/收费单结果/顺延汇总） |
 | `composables/useScheduleDraft.ts` | 草稿队列、localStorage 持久化、恢复/校验/合并（§4.6.8）；纯函数可单测 |
+| `views/admin/schedule/scheduleSelection.ts` | 按教师维度持久化排课页上次选择的月份 / 学科（localStorage key `schedule.selection:{teacherId}`）；读取时校验月份格式与学科 id，损坏或非法字段忽略 |
 
 #### 4.6.2 页面状态与加载流程（`ScheduleView.vue`）
 
-- 状态：`subjectId = ref<number | null>(null)`、`month = ref<string>(nextMonth(currentMonth()))`（**默认打开下月**，对齐「月末排下月」，设计拟稿）、`grid = ref<ScheduleGridVO | null>(null)`、`loading = ref(false)`、`saving = ref(false)`、`staleWarning = ref<string | null>(null)`、`deferredDialogVisible`、`resultVisible`、`saveResult = ref<ScheduleSaveResultVO | null>(null)`、`loadSeq`（请求序号丢弃过期响应）。
+- 状态：`subjectId = ref<number | null>(null)`、`selectionTeacherId = auth.teacher?.id ?? 0`、`storedSelection = selectionTeacherId > 0 ? loadScheduleSelection(selectionTeacherId) : null`（`scheduleSelection.ts`，key `schedule.selection:{teacherId}`）、`month = ref<string>(storedSelection?.month ?? nextMonth(currentMonth()))`（优先恢复上次选择；无记录时**默认打开下月**，对齐「月末排下月」）、`grid = ref<ScheduleGridVO | null>(null)`、`loading = ref(false)`、`saving = ref(false)`、`staleWarning = ref<string | null>(null)`、`deferredDialogVisible`、`resultVisible`、`saveResult = ref<ScheduleSaveResultVO | null>(null)`、`loadSeq`（请求序号丢弃过期响应）。
 - `const draft = useScheduleDraft()`；`const board = useScheduleBoard({ draft, grid, subjectId, loading })`（`useScheduleBoard` 入参见 §4.6.7）。
 - 初始化 `onMounted`：
-  1. `const subjects = await subjectsStore.loadEnabled(true)`；
-  2. 无启用学科 → `subjectId = null`，页面显示空态「暂无启用学科，无法排课」；
-  3. 否则 `subjectId = subjects[0].id` → `watch([subjectId, month], loadGrid, { immediate: true })`（首次进入触发一次）。
+  1. `void enums.ensureLoaded()`、`const subjects = await subjectsStore.loadEnabled(true)`；
+  2. 无启用学科 → `subjectId = null`、`grid = null`，页面显示空态「暂无启用学科，无法排课」；
+  3. 否则优先使用 `storedSelection.subjectId`（该学科仍存在于启用列表时），否则取 `subjects[0].id`；`month` 已在初始化时由上次选择 / 下月确定；
+  4. `watch([subjectId, month], onSubjectOrMonthChange)`：清空拖拽与 `staleWarning` → `persistSelection()` → `loadGrid()`（首次挂载设好 `subjectId` 后触发）。
 - `loadGrid()`：
   ```ts
   loading.value = true; staleWarning.value = null; const my = ++loadSeq
@@ -1151,6 +1153,7 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   } catch { /* 请求层已提示；保留空态/上次数据 */ }
   finally { if (my === loadSeq) loading.value = false }
   ```
+- 选择持久化：`persistSelection()` 在学科 / 月份变化时写入 `schedule.selection:{teacherId}`（`{ month, subjectId }`）；无记录时默认下月 + 首个启用学科。刷新后按恢复的月份 / 学科加载网格，`loadGrid` 内 `draft.init` 以同一 `(teacherId, month, subjectId)` 恢复对应草稿并 `ElMessage.info` 提示。
 - 切换学科 / 月份：草稿按 `draft:{teacherId}:{month}:{subjectId}` 隔离持久化（§4.6.8），切换**不丢**当前草稿；切回时 `init` 自动恢复并 `ElMessage.info` 提示。每次切换清空 `board.dragPayload` 与 `staleWarning`。
 - `discardDraft()`（工具栏「放弃草稿」，设计拟稿）：`ElMessageBox.confirm('确定放弃当前未保存的排课改动吗？','放弃草稿',{ type:'warning', confirmButtonText:'放弃', cancelButtonText:'取消' })` → `draft.clear()` → `board.clearDrag()`。
 
@@ -1299,7 +1302,7 @@ export interface DropResult { ok: boolean; status?: 'applied' | 'reset' | 'noop'
 
 #### 4.6.8 草稿 `composables/useScheduleDraft.ts`（D11）
 
-**localStorage key**：`draft:{teacherId}:{month}:{subjectId}`（D11；如 `draft:1:2027-02:1`）。
+**localStorage key**：`draft:{teacherId}:{month}:{subjectId}`（D11；如 `draft:1:2027-02:1`）。排课页上次选择另存于 `schedule.selection:{teacherId}`（§4.6.2）；刷新时先按该选择确定月份 / 学科，再按本 key 恢复对应草稿。
 
 **存储结构**：
 
@@ -1705,7 +1708,7 @@ export function useScheduleDraft() {
   - `actualMinutes = hoursToMinutes(actualHours)`；`valid = actualMinutes >= 1 && actualMinutes < plannedMinutes`；
   - `shortMinutes = plannedMinutes - actualMinutes`；
   - `estimateDeduction = unitPriceCents != null && valid ? Math.round((shortMinutes * unitPriceCents) / plannedMinutes) : null`（与契约 §7.3.2 折价公式同构的四舍五入到分估算）；
-  - `.hint-box`（valid 时）：`少上 {formatMinutes(shortMinutes)}（{minutesToHours(shortMinutes)} 小时）· 折价 ≈ {estimateDeduction != null ? formatYuan(estimateDeduction) : '以提交后收费单为准'}（{estimateDeduction != null ? \`${shortMinutes} ÷ ${plannedMinutes} × ¥${formatYuan(unitPriceCents!)}\` : '按收费单单价快照'}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。` + `.muted`「（折价为按当前单价估算，实际以收费单单价快照为准）」；invalid 时橙色提示：`实上时长需大于 0 且小于计划时长 {x} 小时`。
+  - `.hint-box`（valid 时）：`少上 {formatMinutes(shortMinutes)} · 折价 ≈ {estimateDeduction != null ? formatYuan(estimateDeduction) : '以提交后收费单为准'}（{estimateDeduction != null ? \`${shortMinutes} ÷ ${plannedMinutes} × ${formatYuan(unitPriceCents!)}\` : '按收费单单价快照'}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。` + `.muted`「（折价为按当前单价估算，实际以收费单单价快照为准）」；invalid 时橙色提示：`实上时长需大于 0 且小于计划时长 {x} 小时`。
   - **备注（选填）**：textarea rows 2，maxlength 500；
   - **图片（选填）**：`<ImageUpload v-model="attachments" :limit="3" />`。
 - 提交（okText「确认部分上课」）：`!valid` → `ElMessage.warning(...)`；否则 `partialLesson(lesson.lessonId, { actualMinutes, remark: remark.trim(), attachmentIds })`（#27；不传 `note`，课后记录可后续在课次管理补录）→ 成功 `ElMessage.success(\`已记部分上课：实上 ${minutesToHours(actualMinutes)} 小时，少上 ${minutesToHours(shortMinutes)} 小时（折价将在次月收费单扣减）\`)` → emit `success(res)` → 关闭。错误：`40001` 回填 `actualMinutes/remark`；`42201/42202/42210` 请求层提示。

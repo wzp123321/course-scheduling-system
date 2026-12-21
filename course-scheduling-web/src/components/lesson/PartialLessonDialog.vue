@@ -58,7 +58,7 @@ const previewText = computed(() => {
     estimate !== null
       ? `${shortMinutes.value} ÷ ${plannedMinutes.value} × ${formatYuan(unitPriceCents.value)}`
       : '按收费单单价快照'
-  return `少上 ${formatMinutes(shortMinutes.value)}（${minutesToHours(shortMinutes.value)} 小时）· 折价 ≈ ${amountText}（${basisText}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。`
+  return `少上 ${formatMinutes(shortMinutes.value)} · 折价 ≈ ${amountText}（${basisText}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。`
 })
 
 function resetForm(): void {

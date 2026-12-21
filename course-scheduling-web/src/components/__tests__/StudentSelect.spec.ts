@@ -183,11 +183,51 @@ describe('components/StudentSelect 取值与回显', () => {
     studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', grade: '高三' })
     const wrapper = mountSelect({ modelValue: 9 })
     await flushPromises()
+    expect(studentApi.getStudent).toHaveBeenCalledTimes(1)
     expect(studentApi.getStudent).toHaveBeenCalledWith(9, { meta: { silentError: true } })
     const options = wrapper.findAll('.el-option-stub')
     expect(options[0].text()).toContain('王芳')
     expect(options[0].text()).toContain('高三')
     expect(selectStub(wrapper).props('modelValue')).toBe(9)
+  })
+
+  it('首次列表已包含初始选中学生：直接回显，不请求详情', async () => {
+    studentApi.listStudents.mockReset().mockResolvedValue(page([zhang, li]))
+    const wrapper = mountSelect({ modelValue: 3 })
+    await flushPromises()
+    expect(studentApi.getStudent).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.el-option-stub')).toHaveLength(2)
+    expect(selectStub(wrapper).props('modelValue')).toBe(3)
+  })
+
+  it('初始列表未返回前外部设置 modelValue：列表命中时不再请求详情', async () => {
+    const pending = deferredPage()
+    studentApi.listStudents.mockReset().mockReturnValue(pending.promise)
+    const wrapper = mountSelect()
+    await flushPromises()
+    await wrapper.setProps({ modelValue: 3 })
+    await flushPromises()
+    expect(studentApi.getStudent).not.toHaveBeenCalled()
+
+    pending.resolve(page([zhang]))
+    await flushPromises()
+    expect(studentApi.getStudent).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.el-option-stub')).toHaveLength(1)
+    expect(wrapper.find('.el-option-stub').text()).toContain('张伟')
+  })
+
+  it('初始列表未命中：等列表完成后再请求一次详情', async () => {
+    const pending = deferredPage()
+    studentApi.listStudents.mockReset().mockReturnValue(pending.promise)
+    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', grade: '高三' })
+    const wrapper = mountSelect({ modelValue: 9 })
+    await flushPromises()
+    expect(studentApi.getStudent).not.toHaveBeenCalled()
+
+    pending.resolve(page([]))
+    await flushPromises()
+    expect(studentApi.getStudent).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('.el-option-stub')[0].text()).toContain('王芳')
   })
 
   it('搜索结果已加载后切换选中 id：命中选项时不再请求详情', async () => {

@@ -16,6 +16,7 @@ import ScheduleGrid from './schedule/ScheduleGrid.vue'
 import ScheduleResultDialog from './schedule/ScheduleResultDialog.vue'
 import StudentPool from './schedule/StudentPool.vue'
 import { toApiChange, useScheduleBoard } from './schedule/useScheduleBoard'
+import { loadScheduleSelection, saveScheduleSelection } from './schedule/scheduleSelection'
 
 /** 排课页壳（frontend-design §4.6.2）：工具栏、banner、三栏布局、加载 / 保存编排 */
 const router = useRouter()
@@ -23,8 +24,10 @@ const auth = useAuthStore()
 const subjectsStore = useSubjectsStore()
 const enums = useEnumsStore()
 
+const selectionTeacherId = auth.teacher?.id ?? 0
+const storedSelection = selectionTeacherId > 0 ? loadScheduleSelection(selectionTeacherId) : null
 const subjectId = ref<number | null>(null)
-const month = ref<string>(nextMonth(currentMonth()))
+const month = ref<string>(storedSelection?.month ?? nextMonth(currentMonth()))
 const grid = ref<ScheduleGridVO | null>(null)
 const loading = ref(false)
 const saving = ref(false)
@@ -149,9 +152,15 @@ function cancelPlacement(originLessonId: number): void {
   ElMessage.success('已取消排入，顺延课仍挂在待补区')
 }
 
+function persistSelection(): void {
+  if (selectionTeacherId <= 0) return
+  saveScheduleSelection(selectionTeacherId, { month: month.value, subjectId: subjectId.value })
+}
+
 function onSubjectOrMonthChange(): void {
   board.clearDrag()
   staleWarning.value = null
+  persistSelection()
   void loadGrid()
 }
 
@@ -166,7 +175,9 @@ onMounted(async () => {
     loading.value = false
     return
   }
-  subjectId.value = subjects[0].id
+  const restoredSubject = storedSelection?.subjectId
+  const matched = restoredSubject !== undefined ? subjects.find((s) => s.id === restoredSubject) : undefined
+  subjectId.value = matched?.id ?? subjects[0].id
 })
 </script>
 
