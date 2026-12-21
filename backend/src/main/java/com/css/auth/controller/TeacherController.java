@@ -1,0 +1,52 @@
+package com.css.auth.controller;
+
+import com.css.auth.dto.ChangePasswordRequest;
+import com.css.auth.dto.UpdateProfileRequest;
+import com.css.auth.service.TeacherService;
+import com.css.auth.vo.TeacherVO;
+import com.css.common.security.CurrentTeacher;
+import com.css.common.security.LoginTeacher;
+import com.css.common.web.ApiResponse;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 当前教师接口（api-contract.md §2.3–§2.5）：
+ * GET /api/teachers/me、PUT /api/teachers/me、PUT /api/teachers/me/password。
+ * 教师身份只取自令牌（@CurrentTeacher），请求体中的任何 teacherId 一律忽略。
+ */
+@RestController
+@RequestMapping("/api/teachers")
+public class TeacherController {
+
+    private final TeacherService teacherService;
+
+    public TeacherController(TeacherService teacherService) {
+        this.teacherService = teacherService;
+    }
+
+    /** GET /api/teachers/me 当前教师信息。 */
+    @GetMapping("/me")
+    public ApiResponse<TeacherVO> me(@CurrentTeacher LoginTeacher teacher) {
+        return ApiResponse.ok(teacherService.getMe(teacher.id()));
+    }
+
+    /** PUT /api/teachers/me 保存画像（保存后 profileCompleted = true）。 */
+    @PutMapping("/me")
+    public ApiResponse<TeacherVO> updateProfile(@CurrentTeacher LoginTeacher teacher,
+                                                @Valid @RequestBody UpdateProfileRequest request) {
+        return ApiResponse.ok(teacherService.updateProfile(teacher.id(), request));
+    }
+
+    /** PUT /api/teachers/me/password 修改密码（响应 data = null）。 */
+    @PutMapping("/me/password")
+    public ApiResponse<Void> changePassword(@CurrentTeacher LoginTeacher teacher,
+                                            @Valid @RequestBody ChangePasswordRequest request) {
+        teacherService.changePassword(teacher.id(), request);
+        return ApiResponse.ok();
+    }
+}

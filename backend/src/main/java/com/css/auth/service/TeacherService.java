@@ -1,0 +1,94 @@
+package com.css.auth.service;
+
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.css.auth.dto.ChangePasswordRequest;
+import com.css.auth.dto.UpdateProfileRequest;
+import com.css.auth.entity.Teacher;
+import com.css.auth.mapper.TeacherMapper;
+import com.css.auth.vo.TeacherVO;
+import com.css.common.util.DateTimeUtil;
+import com.css.common.web.BizException;
+import com.css.common.web.ErrorCode;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+/**
+ * 当前教师画像与密码维护（backend-design.md §3.1、api-contract.md §2.3–§2.5）。
+ * 教师身份只来自 JWT（teacherId 由 Controller 从 @CurrentTeacher 传入）。
+ */
+@Service
+public class TeacherService {
+
+    private final TeacherMapper teacherMapper;
+    private final PasswordEncoder passwordEncoder;
+
+    public TeacherService(TeacherMapper teacherMapper, PasswordEncoder passwordEncoder) {
+        this.teacherMapper = teacherMapper;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    /** 当前教师信息；账号不存在 → 40401。 */
+    @Transactional(readOnly = true)
+    public TeacherVO getMe(Long teacherId) {
+        return TeacherVO.from(requireTeacher(teacherId));
+    }
+
+    /** 保存画像（首次登录画像引导复用）：保存后 profileCompleted = true；不存在 → 40401。 */
+    @Transactional(rollbackFor = Exception.class)
+    public TeacherVO updateProfile(Long teacherId, UpdateProfileRequest req) {
+        Teacher teacher = requireTeacher(teacherId);
+        String name = AuthService.normalize(req.name());
+        String city = AuthService.normalize(req.city());
+        if (name.isEmpty()) {
+            throw BizException.param("name", "姓名不能为空");
+        }
+        if (city.isEmpty()) {
+            throw BizException.param("city", "城市不能为空");
+        }
+
+        LocalDateTime now = DateTimeUtil.now();
+        teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
+                .eq(Teacher::getId, teacherId)
+                .set(Teacher::getName, name)
+                .set(Teacher::getCity, city)
+                .set(Teacher::getProfileCompleted, true)
+                .set(Teacher::getUpdatedAt, now));
+        teacher.setName(name);
+        teacher.setCity(city);
+        teacher.setProfileCompleted(true);
+        teacher.setUpdatedAt(now);
+        return TeacherVO.from(teacher);
+    }
+
+    /**
+     * 修改密码：新密码不得与原密码相同（40001）→ 校验旧密码（40103）→ 更新 BCrypt 哈希。
+     * 已签发 JWT 不主动失效（无状态，见 api-contract.md §2.5）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(Long teacherId, ChangePasswordRequest req) {
+        Teacher teacher = requireTeacher(teacherId);
+        if (req.newPassword().equals(req.oldPassword())) {
+            throw BizException.param("newPassword", "新密码不能与原密码相同");
+        }
+        if (!passwordEncoder.matches(req.oldPassword(), teacher.getPasswordHash())) {
+            throw BizException.of(ErrorCode.OLD_PASSWORD_WRONG);
+        }
+
+        LocalDateTime now = DateTimeUtil.now();
+        teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
+                .eq(Teacher::getId, teacherId)
+                .set(Teacher::getPasswordHash, passwordEncoder.encode(req.newPassword()))
+                .set(Teacher::getUpdatedAt, now));
+    }
+
+    private Teacher requireTeacher(Long teacherId) {
+        Teacher teacher = teacherId == null ? null : teacherMapper.selectById(teacherId);
+        if (teacher == null) {
+            throw BizException.notFound();
+        }
+        return teacher;
+    }
+}

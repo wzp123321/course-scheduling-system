@@ -1,0 +1,47 @@
+/* Element Plus 组件覆写（对齐 prototype/index.html，保持克制、无阴影） */
+
+.el-table {
+  --el-table-border-color: #f0f1f3;
+  --el-table-header-bg-color: #f7f8fa;
+  --el-table-header-text-color: #4e5969;
+  --el-table-row-hover-bg-color: #f7f9fc;
+  font-size: 13px;
+}
+.el-table th.el-table__cell {
+  font-weight: 500;
+  background: #f7f8fa;
+}
+.el-table .cell {
+  padding: 0 12px;
+}
+.el-table td.el-table__cell {
+  padding: 9px 0;
+}
+.el-tag {
+  font-weight: 400;
+}
+.el-card {
+  border-color: #e5e6eb;
+}
+.el-dialog {
+  border-radius: 8px;
+}
+.el-dialog__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f1f3;
+}
+.el-drawer__body {
+  padding: 16px 20px;
+}
+.el-descriptions__label {
+  color: #86909c !important;
+  font-weight: 400 !important;
+}
+.el-message-box {
+  border-radius: 8px;
+}

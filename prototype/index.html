@@ -3,681 +3,1909 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>课时管理 · 独立教师课程经营工具</title>
+<title>课时管理</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.css">
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/index.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/element-plus@2.9.1/dist/locale/zh-cn.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@element-plus/icons-vue@2.3.1/dist/index.iife.min.js"></script>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box}
   :root{
-    --bg:#f4f6fb;
-    --card:#ffffff;
-    --border:#e7eaf1;
-    --border-soft:#eef0f5;
-    --text:#1a2031;
-    --muted:#6f7889;
-    --primary:#3f5efb;
-    --primary-hover:#3550e0;
-    --primary-soft:#eef1ff;
-    --green:#10885f;
-    --green-soft:#e6f6ee;
-    --amber:#b87403;
-    --amber-soft:#fdf1de;
-    --red:#d64545;
-    --red-soft:#fdecec;
-    --gray-soft:#eef0f4;
-    --radius:14px;
-    --shadow:0 1px 2px rgba(20,28,48,.04),0 8px 28px rgba(20,28,48,.06);
+    --el-color-primary:#2b62e6;
+    --el-color-primary-light-3:color-mix(in srgb,#2b62e6 70%,#fff);
+    --el-color-primary-light-5:color-mix(in srgb,#2b62e6 50%,#fff);
+    --el-color-primary-light-7:color-mix(in srgb,#2b62e6 30%,#fff);
+    --el-color-primary-light-8:color-mix(in srgb,#2b62e6 20%,#fff);
+    --el-color-primary-light-9:color-mix(in srgb,#2b62e6 10%,#fff);
+    --el-color-primary-dark-2:color-mix(in srgb,#2b62e6 80%,#000);
+    --el-text-color-primary:#1d2129;
+    --el-text-color-regular:#4e5969;
+    --el-text-color-secondary:#86909c;
+    --el-border-color:#dcdfe6;
+    --el-border-color-light:#e5e6eb;
+    --el-border-color-lighter:#f0f1f3;
+    --el-fill-color-light:#f7f8fa;
+    --el-bg-color-page:#f4f5f7;
+    --el-border-radius-base:4px;
+    --el-font-size-base:13px;
   }
+  [v-cloak]{display:none}
+  *{box-sizing:border-box}
   html,body{height:100%}
-  body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:13px;color:#1d2129;background:#f4f5f7;-webkit-font-smoothing:antialiased}
+  .muted{color:#86909c}
+  .num{font-variant-numeric:tabular-nums}
+  .push{margin-left:auto}
+  .danger-text{color:#d03050}
 
-  /* ---------- 登录页 ---------- */
-  .login-page{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1000px 500px at 80% -10%,#e6eaff 0%,transparent 60%),var(--bg);z-index:500}
-  .login-card{width:400px;max-width:92vw;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:34px 34px 28px;box-shadow:var(--shadow)}
+  /* ---------- 登录 ---------- */
+  .login-page{height:100vh;display:flex;align-items:center;justify-content:center;background:#f2f3f5;padding:20px}
+  .login-box{width:388px;max-width:100%;background:#fff;border:1px solid #e5e6eb;border-radius:8px;padding:34px 34px 26px}
   .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-  .logo-mark{width:42px;height:42px;border-radius:12px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;letter-spacing:1px}
-  .login-name{font-size:17px;font-weight:600}
-  .login-sub{font-size:12px;color:var(--muted);margin-top:1px}
-  .login-title{font-size:15px;font-weight:600;margin-bottom:16px}
-  .field{margin-bottom:15px}
-  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
-  .field input,.field select,.field textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;font-family:inherit;color:var(--text);background:#fcfcfd;outline:none;transition:border-color .15s,box-shadow .15s}
-  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
-  .field textarea{resize:vertical;min-height:64px}
-  .login-foot{text-align:center;font-size:12.5px;color:var(--muted);margin-top:16px}
-  .login-foot .link{color:var(--primary);cursor:pointer}
+  .logo-sq{width:36px;height:36px;border-radius:6px;background:#2b62e6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;flex-shrink:0}
+  .login-name{font-size:17px;font-weight:600;color:#1d2129;line-height:1.2}
+  .login-sub{font-size:12px;color:#86909c;margin-top:3px}
+  .login-box .el-form-item{margin-bottom:18px}
+  .login-foot{text-align:center;font-size:12.5px;color:#86909c;margin-top:6px}
+  .login-foot .el-link{font-size:12.5px;vertical-align:baseline}
 
-  /* ---------- 布局 ---------- */
-  .app{display:flex;height:100vh;overflow:hidden}
-  .sidebar{width:218px;flex-shrink:0;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 12px 14px}
-  .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
-  .brand-name{font-size:15px;font-weight:600}
-  .brand-sub{font-size:11.5px;color:var(--muted);margin-top:1px}
-  .nav{flex:1;display:flex;flex-direction:column;gap:2px;overflow:auto}
-  .nav-item{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;font-size:13.5px;color:#48506180;color:#4a5265;cursor:pointer;transition:all .12s;user-select:none}
-  .nav-item:hover{background:var(--border-soft);color:var(--text)}
-  .nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
-  .nav-item .nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35}
-  .nav-item.active .nav-dot{opacity:1;background:var(--primary)}
-  .nav-item .nav-count{font-size:11px;background:#eef0f4;color:var(--muted);padding:1px 7px;border-radius:20px}
-  .nav-item.active .nav-count{background:#fff;color:var(--primary)}
-  .sidebar-foot{padding:12px 10px 4px;border-top:1px solid var(--border-soft);margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.5}
+  /* ---------- 外壳 ---------- */
+  .shell{height:100vh;overflow:hidden}
+  .aside{background:#1d2129;display:flex;flex-direction:column;color:#c9cdd4;overflow:hidden}
+  .brand{display:flex;align-items:center;gap:10px;padding:16px 16px 12px;flex-shrink:0}
+  .brand .logo-sq{width:28px;height:28px;font-size:13px;border-radius:5px}
+  .brand-name{font-size:14px;font-weight:600;color:#fff;line-height:1.2}
+  .brand-sub{font-size:11px;color:#6b7280;margin-top:2px}
+  .side-menu{border-right:none;flex:1;overflow-y:auto;overflow-x:hidden;padding:0 8px 10px;--el-menu-bg-color:transparent;--el-menu-text-color:#a9aeb8;--el-menu-active-color:#fff;--el-menu-hover-bg-color:#2a2f3a;--el-menu-item-height:36px;--el-menu-item-font-size:13px}
+  .menu-group{list-style:none;font-size:11px;color:#606673;padding:12px 10px 4px;letter-spacing:.02em}
+  .side-menu .el-menu-item{border-radius:4px;height:36px;line-height:36px;margin:1px 0;padding-left:10px !important}
+  .side-menu .el-menu-item.is-active{background:#2b62e6;color:#fff;font-weight:500}
+  .side-menu .el-menu-item .el-icon{font-size:15px;margin-right:8px;width:15px}
+  .aside-foot{flex-shrink:0;padding:10px 16px 12px;border-top:1px solid #2a2e37;font-size:11px;color:#6b7280;line-height:1.6}
 
-  .main{flex:1;display:flex;flex-direction:column;min-width:0}
-  .topbar{height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 26px;background:var(--card);border-bottom:1px solid var(--border)}
-  .page-title{font-size:17px;font-weight:600}
-  .top-right{display:flex;align-items:center;gap:14px}
-  .date-chip{font-size:12.5px;color:var(--muted);background:var(--border-soft);padding:5px 11px;border-radius:20px}
-  .avatar{width:32px;height:32px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
-  .teacher-name{font-size:13px;font-weight:500}
-  .content{flex:1;overflow:auto;padding:22px 26px 40px}
+  .header{height:52px;background:#fff;border-bottom:1px solid #e5e6eb;display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0}
+  .hd-left{display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .hd-title{font-size:15px;font-weight:600;color:#1d2129;line-height:1.25}
+  .hd-desc{font-size:12px;color:#86909c;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hd-right{display:flex;align-items:center;gap:14px;flex-shrink:0}
+  .hd-date{font-size:12.5px;color:#86909c}
+  .hd-user{display:flex;align-items:center;gap:8px;cursor:pointer;outline:none}
+  .u-avatar{width:24px;height:24px;border-radius:50%;background:#e8eefc;color:#2b62e6;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+  .u-name{font-size:13px;color:#1d2129}
+  .hd-user .el-icon{font-size:11px;color:#86909c}
 
-  /* ---------- 通用 ---------- */
-  .view{display:none}
-  .view.active{display:block;animation:fade .18s ease}
-  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-  .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-  .toolbar .grow{flex:1}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-  .card-pad{padding:18px 20px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:#fff;font-size:13px;font-family:inherit;color:var(--text);cursor:pointer;transition:all .12s;white-space:nowrap}
-  .btn:hover{background:var(--border-soft)}
-  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
-  .btn.primary:hover{background:var(--primary-hover)}
-  .btn.ghost{padding:6px 10px}
-  .btn.block{width:100%;justify-content:center}
-  .btn.sm{padding:4px 9px;font-size:12px;border-radius:8px}
-  .search{padding:9px 12px;border:1px solid var(--border);border-radius:10px;font-size:13.5px;font-family:inherit;background:#fff;outline:none;min-width:210px}
-  .search:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
-  select.filter{padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13.5px;font-family:inherit;background:#fff;color:var(--text);cursor:pointer}
+  .main{background:#f4f5f7;padding:16px 20px;overflow:auto;height:calc(100vh - 52px)}
+  .page{max-width:1500px;margin:0 auto}
 
-  .table{width:100%;border-collapse:collapse}
-  .table th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:11px 16px;border-bottom:1px solid var(--border);white-space:nowrap;background:#fbfcfe}
-  .table td{padding:12px 16px;border-bottom:1px solid var(--border-soft);font-size:13.5px;vertical-align:middle}
-  .table tr:last-child td{border-bottom:none}
-  .table tbody tr:hover{background:#fafbff}
-  .muted{color:var(--muted)}
-  .link{color:var(--primary);cursor:pointer}
-  .link:hover{text-decoration:underline}
+  /* ---------- 通用面板 / 统计 ---------- */
+  .panel{background:#fff;border:1px solid #e5e6eb;border-radius:6px;overflow:hidden}
+  .panel + .panel{margin-top:12px}
+  .panel-head{padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:48px}
+  .panel-head.br{border-bottom:1px solid #f0f1f3}
+  .panel-title{font-size:14px;font-weight:600;color:#1d2129;line-height:1.3}
+  .panel-sub{font-size:12px;color:#86909c;margin-top:2px;line-height:1.5}
+  .panel-title-wrap{display:flex;flex-direction:column}
+  .panel-foot{padding:12px 16px;border-top:1px solid #f0f1f3;display:flex;align-items:center;justify-content:flex-end}
+  .panel-foot.between{justify-content:space-between}
+  .filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+  .stats.c3{grid-template-columns:repeat(3,1fr)}
+  .stat{background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:14px 16px}
+  .stat-label{font-size:12px;color:#86909c}
+  .stat-value{font-size:24px;font-weight:600;color:#1d2129;line-height:1.3;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat-value small{font-size:12px;font-weight:400;color:#86909c;margin-left:3px}
+  .stat-foot{font-size:12px;color:#86909c;margin-top:4px}
+  .hint-box{background:#f7f8fa;border:1px solid #eceef2;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#4e5969;line-height:1.7}
+  .hint-box b{color:#1d2129;font-weight:600}
+  .task-tip{font-size:12px;color:#4e5969;line-height:1.7;background:#f7f8fa;border-radius:4px;padding:8px 10px}
 
-  .badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:500;white-space:nowrap}
-  .badge.green{background:var(--green-soft);color:var(--green)}
-  .badge.amber{background:var(--amber-soft);color:var(--amber)}
-  .badge.red{background:var(--red-soft);color:var(--red)}
-  .badge.blue{background:var(--primary-soft);color:var(--primary)}
-  .badge.gray{background:var(--gray-soft);color:#63697a}
+  /* ---------- 表格统一 ---------- */
+  .el-table{--el-table-border-color:#f0f1f3;--el-table-header-bg-color:#f7f8fa;--el-table-header-text-color:#4e5969;--el-table-row-hover-bg-color:#f7f9fc;font-size:13px}
+  .el-table th.el-table__cell{font-weight:500;background:#f7f8fa}
+  .el-table .cell{padding:0 12px}
+  .el-table td.el-table__cell{padding:9px 0}
+  .el-tag{font-weight:400}
+  .el-card{border-color:#e5e6eb}
+  .el-dialog{border-radius:8px}
+  .el-dialog__title{font-size:15px;font-weight:600}
+  .el-drawer__header{margin-bottom:0;padding:16px 20px;border-bottom:1px solid #f0f1f3}
+  .el-drawer__body{padding:16px 20px}
+  .el-descriptions__label{color:#86909c !important;font-weight:400 !important}
+  .cell-strong{color:#1d2129;font-weight:500}
+  .cell-sub{font-size:12px;color:#86909c;margin-top:1px}
+  .op-links{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+  .op-links .el-button + .el-button{margin-left:2px}
+  .op-divider{color:#dcdfe6;font-size:12px;margin:0 2px}
+  .link-btn{padding:0;height:auto;font-size:13px}
 
   /* ---------- 工作台 ---------- */
-  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
-  .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
-  .stat-card .s-label{font-size:12.5px;color:var(--muted);margin-bottom:6px}
-  .stat-card .s-value{font-size:26px;font-weight:600;letter-spacing:-.02em}
-  .stat-card .s-value small{font-size:13px;font-weight:400;color:var(--muted);margin-left:3px}
-  .stat-card .s-foot{font-size:11.5px;color:var(--muted);margin-top:4px}
-  .two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
-  .panel-title{font-size:14px;font-weight:600;margin-bottom:2px}
-  .panel-sub{font-size:12px;color:var(--muted);margin-bottom:14px}
-  .today-list{list-style:none;display:flex;flex-direction:column;gap:8px}
-  .today-item{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--border-soft);border-radius:11px;background:#fcfcfe}
-  .today-time{font-size:12.5px;color:var(--muted);width:96px;flex-shrink:0}
-  .today-name{font-size:13.5px;font-weight:500}
-  .today-sub{font-size:12px;color:var(--muted)}
-  .due-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--border-soft);font-size:13px}
-  .due-item:last-child{border-bottom:none}
+  .wb-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:12px;margin-top:12px;align-items:start}
+  .today-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid #f0f1f3}
+  .today-item:last-child{border-bottom:none}
+  .today-time{width:98px;flex-shrink:0;font-size:13px;color:#4e5969;font-variant-numeric:tabular-nums}
+  .today-main{flex:1;min-width:0}
+  .today-name{font-size:13px;color:#1d2129;font-weight:500}
+  .today-sub{font-size:12px;color:#86909c;margin-top:1px}
+  .todo-sec{padding:12px 16px;border-bottom:1px solid #f0f1f3}
+  .todo-sec:last-child{border-bottom:none}
+  .todo-title{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:#1d2129;margin-bottom:4px}
+  .todo-count{font-weight:400;color:#86909c;font-size:12px}
+  .todo-item{padding:8px 0;border-bottom:1px dashed #f0f1f3}
+  .todo-item:last-child{border-bottom:none;padding-bottom:0}
+  .todo-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#1d2129}
+  .todo-meta{font-size:12px;color:#86909c;margin-top:2px}
+  .todo-ops{display:flex;align-items:center;gap:0;margin-top:4px}
+  .empty-line{padding:14px 0;text-align:center;color:#a8abb2;font-size:12.5px}
 
   /* ---------- 排课 ---------- */
-  .schedule-wrap{display:flex;gap:14px;align-items:flex-start}
-  .student-pool{width:184px;flex-shrink:0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow);position:sticky;top:0}
-  .pool-title{font-size:12.5px;color:var(--muted);margin-bottom:10px;font-weight:500}
-  .pool-chip{display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border:1px solid var(--border);border-radius:10px;margin-bottom:7px;font-size:13px;cursor:grab;background:#fbfcfe;transition:all .12s}
-  .pool-chip:hover{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
-  .pool-chip .p-sub{font-size:11px;color:var(--muted)}
-  .calendar-scroll{flex:1;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 210px)}
-  .calendar{border-collapse:separate;border-spacing:0;width:100%;min-width:640px}
-  .calendar th{position:sticky;top:0;z-index:2;background:#fbfcfe;font-size:12.5px;font-weight:500;color:var(--muted);padding:10px 8px;border-bottom:1px solid var(--border);text-align:center;min-width:130px}
-  .calendar th .slot-time{font-size:11px;color:#9aa1b0;margin-top:1px;font-weight:400}
-  .calendar th.col-date{min-width:74px;text-align:left;padding-left:14px}
-  .calendar td.col-date{padding:8px 8px 8px 14px;border-bottom:1px solid var(--border-soft);background:#fbfcfe;position:sticky;left:0}
-  .calendar .d-num{font-size:14px;font-weight:600;line-height:1.2}
-  .calendar .d-wd{font-size:11px;color:var(--muted)}
-  .calendar .d-wd.weekend{color:var(--red)}
-  .calendar td.cell{border-bottom:1px solid var(--border-soft);border-left:1px solid var(--border-soft);height:46px;padding:4px 5px;vertical-align:middle;transition:background .1s}
-  .calendar td.cell:hover{background:#f6f8ff}
-  .calendar td.cell.drag-over{background:var(--primary-soft)}
-  .lesson-chip{display:flex;align-items:center;justify-content:space-between;gap:4px;background:var(--primary-soft);color:var(--primary);border:1px solid #cfd8ff;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:500;cursor:grab}
-  .lesson-chip .chip-x{font-size:14px;line-height:1;opacity:.55;cursor:pointer;padding:0 2px}
-  .lesson-chip .chip-x:hover{opacity:1;color:var(--red)}
+  .sched-bar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e5e6eb;border-radius:6px;padding:10px 12px;margin-bottom:12px}
+  .sched-month{font-size:14px;font-weight:600;color:#1d2129;min-width:86px;text-align:center}
+  .sched-wrap{display:flex;gap:12px;align-items:flex-start}
+  .sched-side{width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:12px}
+  .side-panel{background:#fff;border:1px solid #e5e6eb;border-radius:6px;overflow:hidden}
+  .side-head{padding:10px 12px;font-size:12.5px;font-weight:600;color:#1d2129;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #f0f1f3;gap:6px}
+  .side-head .cnt{font-weight:400;font-size:12px;color:#86909c}
+  .side-search{padding:8px 8px 4px}
+  .side-body{padding:6px 8px 8px;max-height:236px;overflow:auto}
+  .side-body.tall{max-height:236px}
+  .side-tip{font-size:11.5px;color:#86909c;padding:0 10px 8px;line-height:1.5}
+  .pool-chip{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border:1px solid #e5e6eb;border-radius:4px;font-size:12.5px;margin-bottom:6px;cursor:grab;background:#fafbfc;color:#1d2129;user-select:none}
+  .pool-chip:last-child{margin-bottom:0}
+  .pool-chip:hover{border-color:#b9cdfb;background:#f4f8ff}
+  .pool-chip .sub{font-size:11px;color:#86909c;white-space:nowrap}
+  .pool-chip.mk{border-color:#ffe0b3;background:#fffaf2;color:#8a4b00;cursor:grab}
+  .pool-chip.mk:hover{background:#fff4e2;border-color:#ffcf8a}
+  .pool-chip.placed{opacity:.6;cursor:default;background:#f7f8fa;border-color:#e5e6eb;color:#4e5969}
+  .pool-chip.placed:hover{background:#f7f8fa;border-color:#e5e6eb}
+  .grid-wrap{flex:1;min-width:0;background:#fff;border:1px solid #e5e6eb;border-radius:6px;overflow:auto;max-height:calc(100vh - 168px)}
+  table.tgrid{border-collapse:separate;border-spacing:0;width:100%;min-width:680px;table-layout:fixed}
+  .tgrid th{position:sticky;top:0;z-index:3;background:#f7f8fa;border-bottom:1px solid #e5e6eb;padding:7px 6px;font-size:12px;font-weight:500;color:#4e5969;text-align:center}
+  .tgrid th .th-time{display:block;font-size:11px;color:#86909c;font-weight:400;margin-top:1px;font-variant-numeric:tabular-nums}
+  .tgrid th.col-date{width:62px;text-align:left;padding-left:12px;left:0;z-index:4}
+  .tgrid td{border-bottom:1px solid #f0f1f3;height:46px;padding:3px 4px;vertical-align:middle}
+  .tgrid tr:last-child td{border-bottom:none}
+  .tgrid td.col-date{position:sticky;left:0;z-index:2;background:#fafbfc;border-right:1px solid #f0f1f3;padding:4px 10px 4px 12px;width:62px}
+  .tgrid td.cell{border-left:1px solid #f0f1f3;transition:background .1s}
+  .tgrid td.cell.ro{background:#fafbfc;color:#a8abb2}
+  .tgrid td.cell.over{background:#eef4ff}
+  .tgrid .dnum{font-size:13px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;color:#1d2129}
+  .tgrid .col-date.ro .dnum{color:#a8abb2}
+  .tgrid .dwd{font-size:11px;color:#86909c;margin-top:1px}
+  .tgrid .dwd.we{color:#d64545}
+  .chip{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:3px 4px 3px 8px;border-radius:4px;font-size:12.5px;line-height:20px;border:1px solid #c9d8ff;background:#eef4ff;color:#2251c7;white-space:nowrap;user-select:none}
+  .chip.draggable{cursor:grab}
+  .chip.done{background:#f2f3f5;border-color:#e5e6eb;color:#4e5969}
+  .chip.part{background:#fff7e8;border-color:#ffdfa8;color:#a55a00}
+  .chip.mk{background:#fff7e8;border-color:#ffd591;color:#b25e09}
+  .chip .cname{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+  .chip .mktag{font-size:10px;line-height:14px;padding:0 3px;border:1px solid currentColor;border-radius:2px;opacity:.8;flex-shrink:0}
+  .chip .cx{display:none;border:none;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1;padding:0 3px;opacity:.65;flex-shrink:0}
+  .chip:hover .cx{display:inline-block}
+  .chip .cx:hover{opacity:1}
 
-  /* ---------- 弹窗 ---------- */
-  .modal-mask{position:fixed;inset:0;background:rgba(16,22,38,.42);display:none;align-items:center;justify-content:center;z-index:300;padding:20px}
-  .modal-mask.show{display:flex}
-  .modal{background:#fff;border-radius:18px;width:560px;max-width:100%;max-height:90vh;overflow:auto;padding:24px 26px;box-shadow:0 24px 60px rgba(16,22,38,.22)}
-  .modal-title{font-size:16px;font-weight:600;margin-bottom:18px}
-  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .form-grid .span2{grid-column:1 / -1}
-  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+  /* ---------- 展开行 / 详情 ---------- */
+  .expand{padding:6px 16px 12px 48px;background:#fafbfc}
+  .exp-row{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:12.5px;color:#4e5969;padding:4px 0;line-height:1.6}
+  .exp-row.total{border-top:1px solid #e5e6eb;margin-top:4px;padding-top:6px;color:#1d2129;font-weight:600}
+  .expand .el-table{--el-table-row-hover-bg-color:transparent}
+  .drawer-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#1d2129}
+  .drawer-sec{margin-top:16px}
+  .drawer-sec-title{font-size:13px;font-weight:600;color:#1d2129;margin-bottom:8px}
+  .log-title{font-size:13px;font-weight:500;color:#1d2129}
+  .log-desc{font-size:12.5px;color:#4e5969;margin-top:2px;line-height:1.6}
+  .log-meta{font-size:12px;color:#86909c;margin-top:2px}
+  .detail-times{font-size:12.5px;color:#4e5969;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 
-  /* ---------- 看板 ---------- */
-  .bars{display:flex;align-items:flex-end;gap:16px;height:150px;padding:8px 4px 0}
-  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px}
-  .bar{width:70%;max-width:44px;background:linear-gradient(180deg,#a9b8ff,#3f5efb);border-radius:8px 8px 3px 3px;transition:height .3s}
-  .bar-label{font-size:11.5px;color:var(--muted)}
+  /* ---------- 统计 ---------- */
+  .ana-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .bar-row:last-child{margin-bottom:0}
+  .bar-label{width:64px;font-size:12.5px;color:#4e5969;flex-shrink:0}
+  .bar-track{flex:1;height:8px;border-radius:2px;background:#f2f3f5;overflow:hidden}
+  .bar-fill{height:100%;border-radius:2px;background:#2b62e6}
+  .bar-num{width:26px;text-align:right;font-size:12.5px;color:#1d2129;font-variant-numeric:tabular-nums}
+  .prog-cell{display:flex;align-items:center;gap:10px}
+  .prog-cell .el-progress{flex:1}
+  .prog-text{width:40px;text-align:right;font-size:12.5px;color:#4e5969;font-variant-numeric:tabular-nums}
+  .th-sort{font-weight:400;color:#86868b}
 
-  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(14px);background:#1a2031;color:#fff;padding:9px 20px;border-radius:10px;font-size:13px;opacity:0;transition:all .2s;z-index:999;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.2)}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:1100px){
+    .wb-grid{grid-template-columns:1fr}
+    .ana-grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
 </style>
 </head>
 <body>
-
-<!-- ================= 登录页 ================= -->
-<div class="login-page" id="loginPage">
-  <div class="login-card">
-    <div class="login-brand">
-      <div class="logo-mark">课</div>
-      <div>
-        <div class="login-name">课时管理</div>
-        <div class="login-sub">独立教师课程经营工具</div>
+<div id="app" v-cloak></div>
+<script type="text/x-template" id="main-tpl">
+<div class="root">
+  <!-- 登录 / 注册 -->
+  <div class="login-page" v-if="!loggedIn">
+    <div class="login-box">
+      <div class="login-brand">
+        <div class="logo-sq">课</div>
+        <div>
+          <div class="login-name">课时管理</div>
+          <div class="login-sub">独立教师课程经营工具</div>
+        </div>
       </div>
-    </div>
-    <div class="login-title">登录账号</div>
-    <div class="field"><label>手机号</label><input value="13800138000" placeholder="请输入手机号"></div>
-    <div class="field"><label>密码</label><input type="password" value="123456" placeholder="请输入密码"></div>
-    <button class="btn primary block" onclick="doLogin()">登 录</button>
-    <div class="login-foot">还没有账号？<span class="link">立即注册</span></div>
-  </div>
-</div>
-
-<!-- ================= 应用 ================= -->
-<div class="app" id="app" style="display:none">
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="logo-mark" style="width:36px;height:36px;font-size:15px;border-radius:10px">课</div>
-      <div>
-        <div class="brand-name">课时管理</div>
-        <div class="brand-sub">独立教师工作台</div>
-      </div>
-    </div>
-    <nav class="nav" id="nav">
-      <div class="nav-item active" data-view="dashboard"><span>工作台</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="students"><span>学生管理</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="courses"><span>课程管理</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="slots"><span>时段模板</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="schedule"><span>排课管理</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="lessons"><span>课次管理</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="finance"><span>账务管理</span><span class="nav-dot"></span></div>
-      <div class="nav-item" data-view="analytics"><span>统计看板</span><span class="nav-dot"></span></div>
-    </nav>
-    <div class="sidebar-foot">教师端 · 移动端请看小程序</div>
-  </aside>
-
-  <div class="main">
-    <header class="topbar">
-      <div class="page-title" id="pageTitle">工作台</div>
-      <div class="top-right">
-        <span class="date-chip">2026年12月18日 周五</span>
-        <div class="avatar">李</div>
-        <div class="teacher-name">李老师</div>
-      </div>
-    </header>
-
-    <div class="content">
-
-      <!-- ============ 工作台 ============ -->
-      <section class="view active" id="view-dashboard">
-        <div class="stat-grid">
-          <div class="stat-card"><div class="s-label">今日课程</div><div class="s-value">3<small>节</small></div><div class="s-foot">待确认 1 节</div></div>
-          <div class="stat-card"><div class="s-label">在读学生</div><div class="s-value">5<small>人</small></div><div class="s-foot">本月新增 1 人</div></div>
-          <div class="stat-card"><div class="s-label">本月课时</div><div class="s-value">18<small>节</small></div><div class="s-foot">已完成 15 节</div></div>
-          <div class="stat-card"><div class="s-label">未收金额</div><div class="s-value" style="color:var(--red)">¥620</div><div class="s-foot">3 笔待收</div></div>
-        </div>
-        <div class="two-col">
-          <div class="card card-pad">
-            <div class="panel-title">今日课表</div>
-            <div class="panel-sub">2026年12月18日 · 周五</div>
-            <ul class="today-list">
-              <li class="today-item"><span class="today-time">14:00-15:30</span><div style="flex:1"><div class="today-name">张伟 · 语文</div><div class="today-sub">高一 · 单价 ¥200</div></div><span class="badge green">已完成</span></li>
-              <li class="today-item"><span class="today-time">16:00-17:30</span><div style="flex:1"><div class="today-name">陈晨 · 语文</div><div class="today-sub">初二 · 单价 ¥160</div></div><span class="badge amber">待确认</span></li>
-              <li class="today-item"><span class="today-time">19:00-20:30</span><div style="flex:1"><div class="today-name">李娜 · 语文</div><div class="today-sub">高二 · 单价 ¥180</div></div><span class="badge gray">待上课</span></li>
-            </ul>
-          </div>
-          <div class="card card-pad">
-            <div class="panel-title">欠费提醒</div>
-            <div class="panel-sub">未收收费单累计</div>
-            <div class="due-item"><span>张伟 · 2027-01 收费单</span><span style="color:var(--red);font-weight:600">¥800</span></div>
-            <div class="due-item"><span>陈晨 · 2027-01 收费单</span><span style="color:var(--red);font-weight:600">¥640</span></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ 学生管理 ============ -->
-      <section class="view" id="view-students">
-        <div class="toolbar">
-          <input class="search" id="studentSearch" placeholder="搜索学生姓名" oninput="renderStudents()">
-          <select class="filter" id="studentStatusFilter" onchange="renderStudents()">
-            <option value="">全部状态</option><option value="在读">在读</option><option value="结课">结课</option>
-          </select>
-          <span class="grow"></span>
-          <button class="btn primary" onclick="openStudentModal()">+ 新增学生</button>
-        </div>
-        <div class="card">
-          <table class="table" id="studentTable">
-            <thead><tr><th>姓名</th><th>性别</th><th>年级</th><th>单价</th><th>家长联系人</th><th>状态</th><th>操作</th></tr></thead>
-            <tbody id="studentBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ============ 课程管理 ============ -->
-      <section class="view" id="view-courses">
-        <div class="toolbar">
-          <span class="muted" style="font-size:13px">一门课程绑定一名学生 · 点「查看课次」看该课程全部课次并可调课</span>
-        </div>
-        <div class="card">
-          <table class="table">
-            <thead><tr><th>学生</th><th>科目</th><th>状态</th><th>累计节数</th><th>操作</th></tr></thead>
-            <tbody id="courseBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ============ 时段模板 ============ -->
-      <section class="view" id="view-slots">
-        <div class="toolbar">
-          <span class="muted" style="font-size:13px">排课时表头使用的时段列 · 可增删改</span>
-          <span class="grow"></span>
-          <button class="btn primary" onclick="toast('原型演示：新增时段')">+ 新增时段</button>
-        </div>
-        <div class="card">
-          <table class="table">
-            <thead><tr><th>名称</th><th>开始时间</th><th>结束时间</th><th>启用</th><th>排序</th><th>操作</th></tr></thead>
-            <tbody id="slotBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ============ 排课管理 ============ -->
-      <section class="view" id="view-schedule">
-        <div class="toolbar">
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn ghost" onclick="toast('原型演示：切换月份')">‹</button>
-            <strong style="font-size:15px">2027年1月</strong>
-            <button class="btn ghost" onclick="toast('原型演示：切换月份')">›</button>
-          </div>
-          <span class="muted" style="font-size:12.5px">拖学生到格子排课 · 格内拖动调课 · 拖回左侧取消</span>
-          <span class="grow"></span>
-          <button class="btn primary" onclick="saveSchedule()">保存排课</button>
-        </div>
-        <div class="schedule-wrap">
-          <div class="student-pool" id="studentPool" ondragover="event.preventDefault()" ondrop="dropToPool()">
-            <div class="pool-title">学生列表（拖拽）</div>
-            <div id="poolList"></div>
-          </div>
-          <div class="calendar-scroll">
-            <table class="calendar" id="calendar"></table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ 课次管理 ============ -->
-      <section class="view" id="view-lessons">
-        <div class="toolbar">
-          <select class="filter" id="lessonStatusFilter" onchange="renderLessons()">
-            <option value="">全部状态</option><option>待上课</option><option>待确认</option><option>已完成</option><option>请假</option><option>旷课</option>
-          </select>
-          <span class="grow"></span>
-          <span class="muted" style="font-size:12.5px">按时间维度查看全部课次 · 可纠错、补录课后记录</span>
-        </div>
-        <div class="card">
-          <table class="table">
-            <thead><tr><th>日期</th><th>时间</th><th>学生</th><th>状态</th><th>计费归属</th><th>课后记录</th><th>操作</th></tr></thead>
-            <tbody id="lessonBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ============ 账务管理 ============ -->
-      <section class="view" id="view-finance">
-        <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
-          <div class="stat-card"><div class="s-label">2027-01 收费单</div><div class="s-value">¥3,180</div></div>
-          <div class="stat-card"><div class="s-label">已收</div><div class="s-value" style="color:var(--green)">¥1,740</div></div>
-          <div class="stat-card"><div class="s-label">未收（欠费）</div><div class="s-value" style="color:var(--red)">¥1,440</div></div>
-        </div>
-        <div class="card">
-          <div style="padding:12px 16px 0" class="panel-sub">每名学生每月一张收费单 · 月末保存排课后自动生成，金额 = 计费课次数 × 单价快照（顺延课次已计费，不计入）</div>
-          <table class="table">
-            <thead><tr><th>月份</th><th>学生</th><th>计费课次数</th><th>单价</th><th>金额</th><th>状态</th><th>收款日期</th><th>操作</th></tr></thead>
-            <tbody id="financeBody"></tbody>
-          </table>
-        </div>
-        <div class="card" style="margin-top:16px">
-          <div style="padding:12px 16px 0" class="panel-sub">退费单 · 退课结算生成：未上节数 × 原收费单单价快照</div>
-          <table class="table">
-            <thead><tr><th>退费日期</th><th>学生</th><th>原收费单</th><th>退课节数</th><th>单价</th><th>金额</th><th>备注</th></tr></thead>
-            <tbody id="refundBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ============ 统计看板 ============ -->
-      <section class="view" id="view-analytics">
-        <div class="stat-grid">
-          <div class="stat-card"><div class="s-label">本月课时</div><div class="s-value">18<small>节</small></div></div>
-          <div class="stat-card"><div class="s-label">本月收入</div><div class="s-value">¥1,720</div></div>
-          <div class="stat-card"><div class="s-label">在读学生</div><div class="s-value">5<small>人</small></div></div>
-          <div class="stat-card"><div class="s-label">欠费金额</div><div class="s-value" style="color:var(--red)">¥620</div></div>
-        </div>
-        <div class="card card-pad">
-          <div class="panel-title">近 6 周课时分布</div>
-          <div class="panel-sub">已上课次数（周）</div>
-          <div class="bars">
-            <div class="bar-col"><div class="bar" style="height:56px"></div><span class="bar-label">W1</span></div>
-            <div class="bar-col"><div class="bar" style="height:78px"></div><span class="bar-label">W2</span></div>
-            <div class="bar-col"><div class="bar" style="height:64px"></div><span class="bar-label">W3</span></div>
-            <div class="bar-col"><div class="bar" style="height:96px"></div><span class="bar-label">W4</span></div>
-            <div class="bar-col"><div class="bar" style="height:72px"></div><span class="bar-label">W5</span></div>
-            <div class="bar-col"><div class="bar" style="height:110px"></div><span class="bar-label">W6</span></div>
-          </div>
-        </div>
-      </section>
-
+      <el-form v-if="loginMode==='login'" ref="loginForm" :model="loginForm" :rules="loginRules" label-position="top">
+        <el-form-item prop="phone"><el-input v-model="loginForm.phone" maxlength="11" placeholder="手机号" size="large" @keyup.enter="doLogin"/></el-form-item>
+        <el-form-item prop="password"><el-input v-model="loginForm.password" type="password" show-password maxlength="20" placeholder="密码" size="large" @keyup.enter="doLogin"/></el-form-item>
+        <el-button type="primary" size="large" style="width:100%;margin-top:2px" @click="doLogin">登录</el-button>
+        <div class="login-foot">还没有账号？<el-link type="primary" :underline="false" @click="switchLoginMode('register')">立即注册</el-link></div>
+      </el-form>
+      <el-form v-else ref="regForm" :model="regForm" :rules="regRules" label-position="top">
+        <el-form-item prop="phone"><el-input v-model="regForm.phone" maxlength="11" placeholder="手机号（主账号）" size="large"/></el-form-item>
+        <el-form-item prop="password"><el-input v-model="regForm.password" type="password" show-password maxlength="20" placeholder="密码（至少 6 位）" size="large"/></el-form-item>
+        <el-form-item prop="name"><el-input v-model="regForm.name" maxlength="20" placeholder="姓名 / 称呼，如 李老师" size="large"/></el-form-item>
+        <el-form-item prop="city"><el-input v-model="regForm.city" maxlength="20" placeholder="所在城市，如 北京" size="large"/></el-form-item>
+        <el-button type="primary" size="large" style="width:100%;margin-top:2px" @click="doRegister">注册并进入</el-button>
+        <div class="login-foot">已有账号？<el-link type="primary" :underline="false" @click="switchLoginMode('login')">返回登录</el-link></div>
+      </el-form>
     </div>
   </div>
-</div>
 
-<!-- ============ 新增学生弹窗 ============ -->
-<div class="modal-mask" id="studentModal">
-  <div class="modal">
-    <div class="modal-title">新增学生</div>
-    <div class="form-grid">
-      <div class="field"><label>姓名</label><input id="fName" placeholder="学生姓名"></div>
-      <div class="field"><label>性别</label><select id="fGender"><option>男</option><option>女</option></select></div>
-      <div class="field"><label>年级</label><input id="fGrade" placeholder="如 高一"></div>
-      <div class="field"><label>单价</label><input id="fPrice" type="number" placeholder="如 200"></div>
-      <div class="field span2"><label>家庭住址</label><input id="fAddr" placeholder="选填"></div>
-      <div class="field"><label>家长联系人</label><input id="fParent" placeholder="选填"></div>
-      <div class="field"><label>家长电话</label><input id="fPhone" placeholder="选填"></div>
-      <div class="field"><label>就读学校</label><input id="fSchool" placeholder="选填"></div>
-      <div class="field"><label>科目</label><input id="fSubject" value="语文"></div>
-      <div class="field span2"><label>备注</label><textarea id="fRemark" placeholder="选填"></textarea></div>
-    </div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeStudentModal()">取消</button>
-      <button class="btn primary" onclick="addStudent()">保存</button>
-    </div>
-  </div>
-</div>
+  <template v-else>
+    <el-container class="shell">
+      <el-aside class="aside" width="208px">
+        <div class="brand">
+          <div class="logo-sq">课</div>
+          <div>
+            <div class="brand-name">课时管理</div>
+            <div class="brand-sub">独立教师工作台</div>
+          </div>
+        </div>
+        <el-menu class="side-menu" :default-active="active" @select="onMenuSelect">
+          <template v-for="g in menu" :key="g.group">
+            <li class="menu-group">{{ g.group }}</li>
+            <el-menu-item v-for="it in g.items" :key="it.key" :index="it.key">
+              <el-icon><component :is="it.icon"/></el-icon><span>{{ it.label }}</span>
+            </el-menu-item>
+          </template>
+        </el-menu>
+        <div class="aside-foot">当前城市：{{ user.city || '未填写' }}</div>
+      </el-aside>
 
+      <el-container direction="vertical" style="min-width:0">
+        <el-header class="header" height="52px">
+          <div class="hd-left">
+            <div class="hd-title">{{ pageMeta.t }}</div>
+            <div class="hd-desc">{{ pageMeta.d }}</div>
+          </div>
+          <div class="hd-right">
+            <span class="hd-date">2027年1月5日 周二</span>
+            <el-dropdown trigger="click" @command="onUserCmd">
+              <div class="hd-user">
+                <div class="u-avatar">{{ userChar }}</div>
+                <span class="u-name">{{ user.name }}</span>
+                <el-icon><ArrowDown/></el-icon>
+              </div>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="pwd">修改密码</el-dropdown-item>
+                  <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </el-header>
+
+        <el-main class="main">
+          <div class="page">
+
+            <!-- ================= 工作台 ================= -->
+            <div v-if="active==='dashboard'">
+              <div class="stats">
+                <div class="stat"><div class="stat-label">今日课程</div><div class="stat-value">{{ wbTodayList.length }}<small>节</small></div><div class="stat-foot">1月5日 要上的课</div></div>
+                <div class="stat"><div class="stat-label">本月待点完成</div><div class="stat-value">{{ wbPendingCount }}<small>节</small></div><div class="stat-foot">已过日期、仍为待上课</div></div>
+                <div class="stat"><div class="stat-label">上月漏点</div><div class="stat-value">{{ wbMissedList.length }}<small>节</small></div><div class="stat-foot">2026年12月未点状态</div></div>
+                <div class="stat"><div class="stat-label">未挂账退款</div><div class="stat-value">{{ wbPendingTodo.length }}<small>笔</small></div><div class="stat-foot">线下转账后点「已转账」</div></div>
+              </div>
+
+              <div class="wb-grid">
+                <div class="panel">
+                  <div class="panel-head br">
+                    <div class="panel-title-wrap"><span class="panel-title">今日课表</span><span class="panel-sub">1月5日 周二 · 课后手动点完成 / 部分上课 / 请假</span></div>
+                  </div>
+                  <template v-if="wbTodayList.length">
+                    <div class="today-item" v-for="l in wbTodayList" :key="l.id">
+                      <span class="today-time">{{ l.time }}</span>
+                      <div class="today-main">
+                        <div class="today-name">{{ student(l.sid).name }} · {{ l.subject }}</div>
+                        <div class="today-sub">{{ student(l.sid).grade }} · 计划 {{ planHours(l) }} 小时</div>
+                      </div>
+                      <el-tag :type="tagType(l.status)" size="small" effect="light">{{ l.status }}</el-tag>
+                      <div class="op-links" v-if="l.status==='待上课'">
+                        <el-button link type="primary" class="link-btn" @click="openComplete(l)">完成</el-button>
+                        <span class="op-divider">|</span>
+                        <el-button link type="primary" class="link-btn" @click="openPartial(l)">部分上课</el-button>
+                        <span class="op-divider">|</span>
+                        <el-button link type="primary" class="link-btn" @click="askLeave(l)">请假</el-button>
+                      </div>
+                    </div>
+                  </template>
+                  <div v-else class="empty-line">今天没有课</div>
+                </div>
+
+                <div class="panel">
+                  <div class="panel-head br"><span class="panel-title">待办</span></div>
+                  <div class="todo-sec">
+                    <div class="todo-title"><span>上月漏点</span><span class="todo-count">{{ wbMissedList.length }} 节</span></div>
+                    <template v-if="wbMissedList.length">
+                      <div class="todo-item" v-for="l in wbMissedList" :key="l.id">
+                        <div class="todo-line"><span>{{ student(l.sid).name }} · {{ l.subject }}</span><span class="muted num">{{ md(l.date) }} {{ l.time }}</span></div>
+                        <div class="todo-meta">2026年12月待上课，未点状态</div>
+                        <div class="todo-ops">
+                          <el-button link type="primary" size="small" @click="openComplete(l)">完成</el-button>
+                          <el-button link type="primary" size="small" @click="openPartial(l)">部分上课</el-button>
+                          <el-button link type="primary" size="small" @click="askLeave(l)">请假</el-button>
+                        </div>
+                      </div>
+                    </template>
+                    <div v-else class="muted" style="font-size:12.5px;padding:4px 0">上月没有漏点的课次</div>
+                  </div>
+                  <div class="todo-sec">
+                    <div class="todo-title"><span>未挂账退款</span><span class="todo-count">{{ wbPendingTodo.length }} 笔待处理</span></div>
+                    <template v-if="wbPendingTodo.length">
+                      <div class="todo-item" v-for="r in wbPendingTodo" :key="r.id">
+                        <div class="todo-line"><span>{{ student(r.sid).name }}</span><span class="num">¥{{ r.amount }}</span></div>
+                        <div class="todo-meta">{{ r.source }}</div>
+                        <div class="todo-ops"><el-button link type="primary" size="small" @click="markTransferred(r)">已转账</el-button></div>
+                      </div>
+                    </template>
+                    <div v-else class="muted" style="font-size:12.5px;padding:4px 0">本月没有未处理的未挂账退款</div>
+                    <div v-if="wbDoneTodo" class="muted" style="font-size:12px;margin-top:8px">本月已处理 {{ wbDoneTodo }} 笔</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel" style="margin-top:12px">
+                <div class="panel-head br">
+                  <div class="panel-title-wrap"><span class="panel-title">本月排课</span><span class="panel-sub">2027年1月 · 共 {{ wbMonthList.length }} 节 · 已上 {{ wbMonthDone }} 节</span></div>
+                  <div class="push"></div>
+                  <el-radio-group v-model="wbScope" size="small">
+                    <el-radio-button value="all">全部学科</el-radio-button>
+                    <el-radio-button value="语文">语文</el-radio-button>
+                  </el-radio-group>
+                </div>
+                <el-table :data="wbMonthList">
+                  <el-table-column label="日期" width="112"><template #default="s"><span class="num">{{ s.row.date }}</span></template></el-table-column>
+                  <el-table-column prop="time" label="时段" width="116"/>
+                  <el-table-column label="学生" width="92"><template #default="s"><span class="cell-strong">{{ student(s.row.sid).name }}</span></template></el-table-column>
+                  <el-table-column prop="subject" label="学科" width="72"/>
+                  <el-table-column label="状态" width="96"><template #default="s"><el-tag :type="tagType(s.row.status)" size="small" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+                  <el-table-column label="操作" min-width="190">
+                    <template #default="s">
+                      <div class="op-links" v-if="wbCanOperate(s.row)">
+                        <el-button link type="primary" class="link-btn" @click="openComplete(s.row)">完成</el-button>
+                        <span class="op-divider">|</span>
+                        <el-button link type="primary" class="link-btn" @click="openPartial(s.row)">部分上课</el-button>
+                        <span class="op-divider">|</span>
+                        <el-button link type="primary" class="link-btn" @click="askLeave(s.row)">请假</el-button>
+                      </div>
+                      <span class="muted" v-else>{{ s.row.status==='待上课' ? '未到上课日' : '—' }}</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </div>
+
+            <!-- ================= 学生管理 ================= -->
+            <div v-else-if="active==='students'">
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="filters">
+                    <el-input v-model="stuKw" placeholder="搜索学生姓名" clearable style="width:200px">
+                      <template #prefix><el-icon><Search/></el-icon></template>
+                    </el-input>
+                    <el-select v-model="stuStatus" placeholder="全部状态" clearable style="width:130px">
+                      <el-option v-for="st in ['在读','暂停','结课','退课']" :key="st" :label="st" :value="st"/>
+                    </el-select>
+                    <el-button @click="resetStuFilter">重置</el-button>
+                  </div>
+                  <div class="push"></div>
+                  <el-button type="primary" @click="openStuAdd"><el-icon style="margin-right:4px"><Plus/></el-icon>新增学生</el-button>
+                </div>
+                <el-table :data="pagedStudents">
+                  <el-table-column label="姓名" min-width="100">
+                    <template #default="s"><el-button link type="primary" class="link-btn" @click="openStuDetail(s.row)">{{ s.row.name }}</el-button></template>
+                  </el-table-column>
+                  <el-table-column prop="grade" label="年级" width="84"/>
+                  <el-table-column label="收费标准" min-width="140">
+                    <template #default="s"><span>语文 <span class="num">¥{{ s.row.price }}</span>/节</span></template>
+                  </el-table-column>
+                  <el-table-column label="家长联系人" min-width="160">
+                    <template #default="s">
+                      <div>{{ s.row.parent || '—' }}</div>
+                      <div class="cell-sub num">{{ s.row.phone || '—' }}</div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="就读学校" min-width="120"><template #default="s">{{ s.row.school || '—' }}</template></el-table-column>
+                  <el-table-column label="状态" width="84">
+                    <template #default="s"><el-tag :type="tagType(s.row.status)" size="small" effect="light">{{ s.row.status }}</el-tag></template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="200" fixed="right">
+                    <template #default="s">
+                      <div class="op-links">
+                        <el-button link type="primary" class="link-btn" @click="openStuDetail(s.row)">详情</el-button>
+                        <span class="op-divider">|</span>
+                        <el-button link type="primary" class="link-btn" @click="openStuEdit(s.row)">编辑</el-button>
+                        <template v-if="stuActions(s.row).length">
+                          <span class="op-divider">|</span>
+                          <el-dropdown trigger="click" @command="c => openStudentAction(s.row, c)">
+                            <el-button link type="primary" class="link-btn">更多<el-icon style="margin-left:2px;font-size:11px"><ArrowDown/></el-icon></el-button>
+                            <template #dropdown>
+                              <el-dropdown-menu>
+                                <el-dropdown-item v-for="a in stuActions(s.row)" :key="a" :command="a">{{ a }}</el-dropdown-item>
+                              </el-dropdown-menu>
+                            </template>
+                          </el-dropdown>
+                        </template>
+                      </div>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="panel-foot">
+                  <el-pagination background small layout="total, sizes, prev, pager, next" :total="filteredStudents.length" v-model:current-page="stuPage" v-model:page-size="stuSize" :page-sizes="[10,20,50]"/>
+                </div>
+              </div>
+            </div>
+
+            <!-- ================= 学科管理 ================= -->
+            <div v-else-if="active==='subjects'">
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="panel-title-wrap"><span class="panel-title">学科列表</span><span class="panel-sub">当前仅开设语文；学科由系统统一开通，暂不支持在此增删改</span></div>
+                </div>
+                <el-table :data="subjectRows">
+                  <el-table-column label="学科" width="150"><template #default="s"><span class="cell-strong">{{ s.row.name }}</span></template></el-table-column>
+                  <el-table-column label="启用状态" width="110"><template #default="s"><el-tag :type="s.row.enabled?'success':'info'" size="small" effect="light">{{ s.row.enabled?'启用':'停用' }}</el-tag></template></el-table-column>
+                  <el-table-column prop="order" label="排序" width="90"/>
+                  <el-table-column label="开课学生" width="110"><template #default="s">{{ s.row.studentCount }} 人</template></el-table-column>
+                  <el-table-column label="收费区间（元/节）" min-width="180"><template #default="s"><span class="num">{{ s.row.priceRange }}</span></template></el-table-column>
+                </el-table>
+              </div>
+            </div>
+
+            <!-- ================= 时段模板 ================= -->
+            <div v-else-if="active==='slots'">
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="panel-title-wrap"><span class="panel-title">时段模板</span><span class="panel-sub">月历列头使用的时段；修改只影响以后排课，已排课次保留当时的时间快照</span></div>
+                  <div class="push"></div>
+                  <el-button type="primary" @click="openSlotAdd"><el-icon style="margin-right:4px"><Plus/></el-icon>新增时段</el-button>
+                </div>
+                <el-table :data="slots">
+                  <el-table-column label="时段名称" min-width="140"><template #default="s"><span class="cell-strong">{{ s.row.name }}</span></template></el-table-column>
+                  <el-table-column label="开始时间" width="120"><template #default="s"><span class="num">{{ s.row.start }}</span></template></el-table-column>
+                  <el-table-column label="结束时间" width="120"><template #default="s"><span class="num">{{ s.row.end }}</span></template></el-table-column>
+                  <el-table-column label="计划时长" width="120"><template #default="s"><span class="num">{{ hoursOf(s.row.start + '-' + s.row.end) }} 小时</span></template></el-table-column>
+                  <el-table-column prop="order" label="排序" width="90"/>
+                  <el-table-column label="操作" width="110">
+                    <template #default="s"><el-button link type="primary" class="link-btn" @click="openSlotEdit(s.row)">编辑</el-button></template>
+                  </el-table-column>
+                </el-table>
+                <div class="panel-foot">
+                  <span class="muted" style="font-size:12px;margin-right:auto">共 {{ slots.length }} 个时段</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ================= 排课管理 ================= -->
+            <div v-else-if="active==='schedule'">
+              <div class="sched-bar">
+                <el-select v-model="schedSubject" style="width:96px"><el-option label="语文" value="语文"/></el-select>
+                <el-button-group>
+                  <el-button :disabled="!canPrevMonth" @click="prevMonth"><el-icon><ArrowLeft/></el-icon></el-button>
+                  <el-button :disabled="!canNextMonth" @click="nextMonth"><el-icon><ArrowRight/></el-icon></el-button>
+                </el-button-group>
+                <span class="sched-month">{{ monthLabel(schedMonth) }}</span>
+                <el-tag v-if="dirty" type="warning" size="small" effect="light">有未保存的改动</el-tag>
+                <span class="muted" style="font-size:12px">按「{{ schedSubject }}」排整月 · 一格一人 · 保存时统一校验冲突</span>
+                <div class="push"></div>
+                <el-button type="primary" @click="saveSchedule">保存排课</el-button>
+              </div>
+              <div class="sched-wrap">
+                <div class="sched-side">
+                  <div class="side-panel" @dragover.prevent @drop="onDropCancel">
+                    <div class="side-head"><span>学生</span><span class="cnt">{{ poolStudents.length }} 人</span></div>
+                    <div class="side-search">
+                      <el-input v-model="poolKw" size="small" placeholder="搜索学生" clearable>
+                        <template #prefix><el-icon><Search/></el-icon></template>
+                      </el-input>
+                    </div>
+                    <div class="side-body">
+                      <div v-for="s in poolStudents" :key="s.id" class="pool-chip" draggable="true" @dragstart="onDragStudent($event, s)" @dragend="onDragEnd">
+                        <span>{{ s.name }}</span><span class="sub">{{ s.grade }}</span>
+                      </div>
+                      <div v-if="!poolStudents.length" class="muted" style="font-size:12px;padding:4px 2px">没有符合条件的在读学生</div>
+                    </div>
+                    <div class="side-tip">拖入右侧格子排课；把课次拖回左侧取消</div>
+                  </div>
+                  <div class="side-panel" @dragover.prevent @drop="onDropCancel">
+                    <div class="side-head"><span>顺延待补</span><span class="cnt">{{ deferredUnplacedCount }} 节待补</span></div>
+                    <div class="side-body tall">
+                      <template v-if="deferredCards.length">
+                        <div v-for="d in deferredCards" :key="d.id" class="pool-chip mk" :class="{placed:d.lesson}" :draggable="d.lesson ? 'false' : 'true'" @dragstart="onDragDeferred($event, d)" @dragend="onDragEnd">
+                          <span>{{ student(d.sid).name }}<span class="sub" style="margin-left:4px">原 {{ md(d.from) }}</span></span>
+                          <span class="sub">{{ d.lesson ? ('已排入 ' + md(d.lesson.date)) : '待补' }}</span>
+                        </div>
+                      </template>
+                      <div v-else class="muted" style="font-size:12px;padding:4px 2px">暂无顺延待补</div>
+                    </div>
+                    <div class="side-tip">拖入格子即补课，保存时确认；继承原收费单，不重复收费</div>
+                  </div>
+                </div>
+
+                <div class="grid-wrap">
+                  <table class="tgrid">
+                    <thead>
+                      <tr>
+                        <th class="col-date">日期</th>
+                        <th v-for="sl in slots" :key="sl.id">{{ sl.name }}<span class="th-time">{{ sl.start }}-{{ sl.end }}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="day in grid" :key="day.date">
+                        <td class="col-date" :class="{ro:day.readonly}">
+                          <div class="dnum">{{ day.day }}</div>
+                          <div class="dwd" :class="{we:day.weekend}">{{ day.wd }}</div>
+                        </td>
+                        <td v-for="c in day.cells" :key="c.slotId" class="cell" :class="{ro:day.readonly, over:(drag && dragOverKey===c.key)}" @dragover.prevent="dragOverKey=c.key" @drop.prevent="onDropCell(day.date, c.slotId)">
+                          <div v-if="c.lesson" class="chip" :class="[chipClass(c.lesson), {draggable:canDragLesson(c.lesson)}]" :draggable="canDragLesson(c.lesson) ? 'true' : 'false'" @dragstart="onDragLesson($event, c.lesson)" @dragend="onDragEnd">
+                            <span class="cname">{{ student(c.lesson.sid).name }}</span>
+                            <span v-if="c.lesson.makeupOf" class="mktag">顺延</span>
+                            <button v-if="canDragLesson(c.lesson)" class="cx" type="button" title="取消排入" @click.stop="removeCellLesson(c.lesson)">×</button>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- ================= 课次管理 ================= -->
+            <div v-else-if="active==='lessons'">
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="filters">
+                    <el-input v-model="lesKw" placeholder="搜索学生姓名" clearable style="width:180px">
+                      <template #prefix><el-icon><Search/></el-icon></template>
+                    </el-input>
+                    <el-select v-model="lesSubject" placeholder="全部学科" clearable style="width:120px"><el-option label="语文" value="语文"/></el-select>
+                    <el-select v-model="lesStatus" placeholder="全部状态" clearable style="width:140px">
+                      <el-option v-for="st in ['待上课','已完成','部分上课','调课','请假','顺延待排','顺延已补','暂停待排']" :key="st" :label="st" :value="st"/>
+                    </el-select>
+                    <el-button @click="resetLesFilter">重置</el-button>
+                  </div>
+                </div>
+                <el-table :data="pagedLessonRows">
+                  <el-table-column label="日期" width="112">
+                    <template #default="s">
+                      <div class="num">{{ s.row.date }}</div>
+                      <div v-if="s.row.makeupOf" style="margin-top:2px"><el-tag size="small" type="warning" effect="plain" style="height:18px;padding:0 4px">顺延</el-tag></div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="time" label="时间" width="112"/>
+                  <el-table-column label="学生" width="82"><template #default="s"><span class="cell-strong">{{ student(s.row.sid).name }}</span></template></el-table-column>
+                  <el-table-column prop="subject" label="学科" width="62"/>
+                  <el-table-column label="状态" width="94"><template #default="s"><el-tag :type="tagType(s.row.status)" size="small" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+                  <el-table-column label="时长" width="136"><template #default="s"><span class="num" :style="s.row.status==='部分上课' ? 'color:#a55a00' : ''">{{ durationText(s.row) }}</span></template></el-table-column>
+                  <el-table-column label="计费归属" min-width="170"><template #default="s"><span style="font-size:12.5px">{{ billingText(s.row) }}</span></template></el-table-column>
+                  <el-table-column label="课后记录" min-width="160"><template #default="s"><span class="muted" style="font-size:12.5px">{{ recordText(s.row) }}</span></template></el-table-column>
+                  <el-table-column label="操作" width="164" fixed="right">
+                    <template #default="s">
+                      <div class="op-links" v-if="!s.row.isDeferred">
+                        <el-button link type="primary" class="link-btn" @click="openLessonDetail(s.row)">详情</el-button>
+                        <template v-if="corrections(s.row).length">
+                          <span class="op-divider">|</span>
+                          <el-dropdown trigger="click" @command="c => handleCorrect(s.row, c)">
+                            <el-button link type="primary" class="link-btn">修正<el-icon style="margin-left:2px;font-size:11px"><ArrowDown/></el-icon></el-button>
+                            <template #dropdown><el-dropdown-menu><el-dropdown-item v-for="x in corrections(s.row)" :key="x.act" :command="x.act">{{ x.label }}</el-dropdown-item></el-dropdown-menu></template>
+                          </el-dropdown>
+                        </template>
+                        <template v-if="s.row.status==='已完成' || s.row.status==='部分上课'">
+                          <span class="op-divider">|</span>
+                          <el-button link type="primary" class="link-btn" @click="openRecord(s.row)">补录</el-button>
+                        </template>
+                      </div>
+                      <span v-else class="muted">—</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="panel-foot">
+                  <el-pagination background small layout="total, sizes, prev, pager, next" :total="filteredLessonRows.length" v-model:current-page="lesPage" v-model:page-size="lesSize" :page-sizes="[10,20,50]"/>
+                </div>
+              </div>
+            </div>
+
+            <!-- ================= 收费单 ================= -->
+            <div v-else-if="active==='bills'">
+              <div class="stats c3">
+                <div class="stat"><div class="stat-label">{{ monthLabel(billMonth) }} 应收</div><div class="stat-value">¥{{ billSummary.total.toLocaleString() }}</div><div class="stat-foot">共 {{ billSummary.count }} 张收费单</div></div>
+                <div class="stat"><div class="stat-label">已收</div><div class="stat-value" style="color:#1a8f5a">¥{{ billSummary.paid.toLocaleString() }}</div><div class="stat-foot">已收 {{ billSummary.paidCount }} 张</div></div>
+                <div class="stat"><div class="stat-label">未收</div><div class="stat-value">¥{{ billSummary.unpaid.toLocaleString() }}</div><div class="stat-foot">未收 {{ billSummary.unpaidCount }} 张 · 收款进度，不是欠费</div></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="filters">
+                    <span class="muted" style="font-size:12.5px">月份</span>
+                    <el-select v-model="billMonth" style="width:120px"><el-option v-for="m in monthOptions" :key="m" :label="monthLabel(m)" :value="m"/></el-select>
+                    <el-radio-group v-model="billStatus" size="small">
+                      <el-radio-button value="">全部</el-radio-button>
+                      <el-radio-button value="未收">未收</el-radio-button>
+                      <el-radio-button value="已收">已收</el-radio-button>
+                    </el-radio-group>
+                  </div>
+                  <span class="muted push" style="font-size:12px">每生每月一张，内部分学科明细；金额 = 学科节数 × 单价快照 − 上月少上折价</span>
+                </div>
+                <el-table :data="billRows" row-key="id">
+                  <el-table-column type="expand">
+                    <template #default="s">
+                      <div class="expand">
+                        <div class="exp-row" v-for="(d,i) in s.row.detail" :key="i"><span>{{ d.s }} · {{ d.n }} 节 × ¥{{ d.p }}（单价快照）</span><span class="num">¥{{ d.n * d.p }}</span></div>
+                        <div class="exp-row" v-if="s.row.deduct" style="color:#a55a00"><span>少上折价扣减{{ s.row.deductNote ? '（' + s.row.deductNote + '）' : '' }}</span><span class="num">−¥{{ s.row.deduct }}</span></div>
+                        <div class="exp-row total"><span>合计</span><span class="num">¥{{ billTotal(s.row) }}</span></div>
+                      </div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="month" label="月份" width="100"/>
+                  <el-table-column label="学生" width="92"><template #default="s"><span class="cell-strong">{{ student(s.row.sid).name }}</span></template></el-table-column>
+                  <el-table-column label="学科明细" min-width="230"><template #default="s"><span>{{ billDetailText(s.row) }}</span></template></el-table-column>
+                  <el-table-column label="金额" width="108" align="right"><template #default="s"><span class="cell-strong num">¥{{ billTotal(s.row) }}</span></template></el-table-column>
+                  <el-table-column label="状态" width="84"><template #default="s"><el-tag :type="tagType(s.row.status)" size="small" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+                  <el-table-column label="收款日期" width="108"><template #default="s"><span class="num muted">{{ s.row.paidAt || '—' }}</span></template></el-table-column>
+                  <el-table-column label="操作" width="116">
+                    <template #default="s">
+                      <el-button v-if="s.row.status==='未收'" link type="primary" class="link-btn" @click="markPaid(s.row)">标记已收</el-button>
+                      <el-button v-else-if="s.row.status==='已收'" link type="primary" class="link-btn" @click="unmarkPaid(s.row)">撤销收款</el-button>
+                      <span v-else class="muted">—</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </div>
+
+            <!-- ================= 退费单 ================= -->
+            <div v-else-if="active==='refunds'">
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="panel-title-wrap"><span class="panel-title">未挂账退款</span><span class="panel-sub">少上课次因次月停课 / 退课无收费单可挂的折价；线下转账给家长后点「已转账」</span></div>
+                </div>
+                <el-table :data="refundPending">
+                  <el-table-column label="学生" width="92"><template #default="s"><span class="cell-strong">{{ student(s.row.sid).name }}</span></template></el-table-column>
+                  <el-table-column prop="source" label="来源" min-width="220"/>
+                  <el-table-column label="归属月份" width="110"><template #default="s">{{ monthLabel(s.row.month) }}</template></el-table-column>
+                  <el-table-column label="金额" width="96" align="right"><template #default="s"><span class="num">¥{{ s.row.amount }}</span></template></el-table-column>
+                  <el-table-column label="状态" width="94"><template #default="s"><el-tag :type="s.row.done ? 'success' : 'warning'" size="small" effect="light">{{ s.row.done ? '已处理' : '待处理' }}</el-tag></template></el-table-column>
+                  <el-table-column label="处理日期" width="108"><template #default="s"><span class="num muted">{{ s.row.doneAt || '—' }}</span></template></el-table-column>
+                  <el-table-column label="操作" width="104">
+                    <template #default="s"><el-button v-if="!s.row.done" link type="primary" class="link-btn" @click="markTransferred(s.row)">已转账</el-button><span v-else class="muted">—</span></template>
+                  </el-table-column>
+                </el-table>
+                <div class="panel-foot"><span class="muted" style="font-size:12px;margin-right:auto">共 {{ refundPending.length }} 笔，待处理 {{ wbPendingTodo.length }} 笔</span></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head br">
+                  <div class="panel-title-wrap"><span class="panel-title">退费单</span><span class="panel-sub">退课整退结算生成：各科未上节数 × 原收费单单价快照；线下转账后标记已退</span></div>
+                </div>
+                <el-table :data="refunds">
+                  <el-table-column prop="date" label="退费日期" width="108"/>
+                  <el-table-column label="学生" width="84"><template #default="s"><span class="cell-strong">{{ student(s.row.sid).name }}</span></template></el-table-column>
+                  <el-table-column label="原收费单" width="108"><template #default="s">{{ monthLabel(s.row.bill) }}</template></el-table-column>
+                  <el-table-column prop="detail" label="退费明细" min-width="170"/>
+                  <el-table-column label="金额" width="96" align="right"><template #default="s"><span class="num" style="color:#d03050">¥{{ s.row.amount }}</span></template></el-table-column>
+                  <el-table-column label="状态" width="84"><template #default="s"><el-tag :type="s.row.status==='已退' ? 'success' : 'warning'" size="small" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+                  <el-table-column label="备注" min-width="140"><template #default="s"><span class="muted" style="font-size:12.5px">{{ s.row.remark || '—' }}</span></template></el-table-column>
+                  <el-table-column label="操作" width="100">
+                    <template #default="s"><el-button v-if="s.row.status==='待退'" link type="primary" class="link-btn" @click="markRefunded(s.row)">标记已退</el-button><span v-else class="muted">—</span></template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </div>
+
+            <!-- ================= 统计看板 ================= -->
+            <div v-else-if="active==='analytics'">
+              <div class="stats">
+                <div class="stat"><div class="stat-label">{{ monthLabel(anaMonth) }} 排课</div><div class="stat-value">{{ anaStats.total }}<small>节</small></div><div class="stat-foot">已完成 {{ anaStats.done }} 节 · 部分上课 {{ anaStats.partial }} 节</div></div>
+                <div class="stat"><div class="stat-label">本月实收</div><div class="stat-value" style="color:#1a8f5a">¥{{ anaStats.paidAmount.toLocaleString() }}</div><div class="stat-foot">已收收费单合计</div></div>
+                <div class="stat"><div class="stat-label">在读学生</div><div class="stat-value">{{ anaStats.activeStudents }}<small>人</small></div><div class="stat-foot">暂停 {{ anaStats.pausedStudents }} 人</div></div>
+                <div class="stat"><div class="stat-label">课消完成率</div><div class="stat-value">{{ anaStats.rate }}<small>%</small></div><div class="stat-foot">已完成 ÷ 本月排课</div></div>
+              </div>
+              <div class="ana-grid">
+                <div class="panel">
+                  <div class="panel-head br">
+                    <div class="panel-title-wrap"><span class="panel-title">学生课次进度</span><span class="panel-sub">{{ monthLabel(anaMonth) }} · 已上节数 ÷ 收费单计费节数</span></div>
+                  </div>
+                  <el-table :data="anaRows" size="small">
+                    <el-table-column label="学生" width="84"><template #default="s"><span class="cell-strong">{{ s.row.name }}</span></template></el-table-column>
+                    <el-table-column prop="grade" label="年级" width="68"/>
+                    <el-table-column label="应上" width="62"><template #default="s"><span class="num">{{ s.row.plan }} 节</span></template></el-table-column>
+                    <el-table-column label="已上" width="62"><template #default="s"><span class="num">{{ s.row.done }} 节</span></template></el-table-column>
+                    <el-table-column label="进度" min-width="150">
+                      <template #default="s">
+                        <div class="prog-cell"><el-progress :percentage="s.row.pct" :stroke-width="6" :show-text="false"/><span class="prog-text">{{ s.row.pct }}%</span></div>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                </div>
+                <div class="panel">
+                  <div class="panel-head br">
+                    <div class="panel-title-wrap"><span class="panel-title">课次状态分布</span><span class="panel-sub">{{ monthLabel(anaMonth) }} · 共 {{ anaStats.total }} 节</span></div>
+                  </div>
+                  <div style="padding:16px 16px 6px">
+                    <div class="bar-row" v-for="d in anaDist" :key="d.name">
+                      <span class="bar-label">{{ d.name }}</span>
+                      <div class="bar-track"><div class="bar-fill" :style="{width: d.pct + '%', background: d.color}"></div></div>
+                      <span class="bar-num">{{ d.count }}</span>
+                    </div>
+                  </div>
+                  <div style="padding:0 16px 16px">
+                    <div class="task-tip">统计口径：「已上」按课次状态已完成 / 部分上课计算，调课与请假留痕不计入；实收按已收收费单合计，未收与已退不计。</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </el-main>
+      </el-container>
+    </el-container>
+
+    <!-- ================= 操作确认弹窗（统一带备注 + 图片） ================= -->
+    <el-dialog v-model="opDialog.visible" :title="opDialog.title" width="460px" :close-on-click-modal="false" append-to-body>
+      <div class="task-tip" style="margin-bottom:14px">{{ opDialog.hint }}</div>
+      <el-form label-position="top">
+        <el-form-item label="备注（选填）">
+          <el-input v-model="opDialog.remark" type="textarea" :rows="2" maxlength="200" show-word-limit placeholder="留一句说明，方便以后查"/>
+        </el-form-item>
+        <el-form-item label="图片（选填）">
+          <el-upload action="#" list-type="picture-card" :auto-upload="false" v-model:file-list="opDialog.files" :limit="3" :on-exceed="onUploadExceed">
+            <el-icon><Plus/></el-icon>
+          </el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="opDialog.visible=false">取消</el-button>
+        <el-button :type="opDialog.danger ? 'danger' : 'primary'" @click="confirmOp">{{ opDialog.okText || '确认' }}</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 新增 / 编辑学生 ================= -->
+    <el-dialog v-model="stuDialogVisible" :title="stuEditingId ? '编辑学生' : '新增学生'" width="560px" :close-on-click-modal="false">
+      <el-form ref="stuFormRef" :model="stuForm" :rules="stuRules" label-width="84px">
+        <el-row :gutter="12">
+          <el-col :span="12"><el-form-item label="姓名" prop="name"><el-input v-model="stuForm.name" maxlength="20" placeholder="学生姓名"/></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="年级" prop="grade"><el-input v-model="stuForm.grade" maxlength="10" placeholder="如 高一"/></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="家长联系人"><el-input v-model="stuForm.parent" maxlength="20" placeholder="选填"/></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="家长电话" prop="phone"><el-input v-model="stuForm.phone" maxlength="11" placeholder="家长手机号，选填"/></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="就读学校"><el-input v-model="stuForm.school" maxlength="30" placeholder="选填"/></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="学科"><el-input model-value="语文" disabled/></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="家庭住址"><el-input v-model="stuForm.addr" maxlength="60" placeholder="选填"/></el-form-item></el-col>
+          <el-col :span="12">
+            <el-form-item label="单价" prop="price">
+              <div style="display:flex;align-items:center;gap:6px;width:100%">
+                <el-input-number v-model="stuForm.price" :min="0" :max="99999" :step="10" controls-position="right" style="flex:1"/>
+                <span class="muted" style="font-size:12px">元/节</span>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12"><el-form-item label="备注"><el-input v-model="stuForm.remark" maxlength="100" placeholder="选填"/></el-form-item></el-col>
+        </el-row>
+        <div class="cell-sub" style="padding-left:84px">收费标准按「学生 + 学科」记录；保存后自动为该生开设语文课程。</div>
+      </el-form>
+      <template #footer>
+        <el-button @click="stuDialogVisible=false">取消</el-button>
+        <el-button type="primary" @click="submitStu">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 学生详情抽屉 ================= -->
+    <el-drawer v-model="stuDrawer" size="640px" :with-header="false">
+      <template v-if="stuDetail">
+        <div class="drawer-title">
+          <span>{{ stuDetail.name }}</span>
+          <el-tag :type="tagType(stuDetail.status)" size="small" effect="light">{{ stuDetail.status }}</el-tag>
+          <el-button link type="primary" class="link-btn push" @click="openStuEdit(stuDetail); stuDrawer=false">编辑资料</el-button>
+          <el-button link class="link-btn" @click="stuDrawer=false">关闭</el-button>
+        </div>
+        <el-descriptions :column="2" size="small" border style="margin-top:14px">
+          <el-descriptions-item label="年级">{{ stuDetail.grade }}</el-descriptions-item>
+          <el-descriptions-item label="在读状态">{{ stuDetail.status }}</el-descriptions-item>
+          <el-descriptions-item label="家长联系人">{{ stuDetail.parent || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="家长电话">{{ stuDetail.phone || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="就读学校">{{ stuDetail.school || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="家庭住址">{{ stuDetail.addr || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="收费标准">语文 ¥{{ stuDetail.price }}/节</el-descriptions-item>
+          <el-descriptions-item label="课程">{{ courseState(stuDetail) }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="2">{{ stuDetail.remark || '—' }}</el-descriptions-item>
+        </el-descriptions>
+        <el-tabs v-model="stuTab" style="margin-top:12px">
+          <el-tab-pane label="课次" name="lessons">
+            <el-table v-if="stuLessons.length" :data="stuLessons" size="small" max-height="280">
+              <el-table-column prop="date" label="日期" width="104"/>
+              <el-table-column prop="time" label="时间" width="110"/>
+              <el-table-column label="状态" width="94"><template #default="s"><el-tag :type="tagType(s.row.status)" size="small" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+              <el-table-column label="课后记录" min-width="140"><template #default="s"><span class="muted">{{ recordText(s.row) }}</span></template></el-table-column>
+            </el-table>
+            <div v-else class="empty-line">暂无课次</div>
+          </el-tab-pane>
+          <el-tab-pane label="收费单" name="bills">
+            <el-table v-if="stuBills.length" :data="stuBills" size="small">
+              <el-table-column prop="month" label="月份" width="92"/>
+              <el-table-column label="明细" min-width="150"><template #default="s"><span style="font-size:12.5px">{{ billDetailText(s.row) }}</span></template></el-table-column>
+              <el-table-column label="金额" width="84" align="right"><template #default="s"><span class="num">¥{{ billTotal(s.row) }}</span></template></el-table-column>
+              <el-table-column label="状态" width="76"><template #default="s"><el-tag size="small" :type="tagType(s.row.status)" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+            </el-table>
+            <div v-else class="empty-line">暂无收费单</div>
+          </el-tab-pane>
+          <el-tab-pane label="退费单" name="refunds">
+            <el-table v-if="stuRefunds.length" :data="stuRefunds" size="small">
+              <el-table-column prop="date" label="日期" width="100"/>
+              <el-table-column prop="detail" label="明细" min-width="140"/>
+              <el-table-column label="金额" width="80" align="right"><template #default="s"><span class="num">¥{{ s.row.amount }}</span></template></el-table-column>
+              <el-table-column label="状态" width="76"><template #default="s"><el-tag size="small" :type="s.row.status==='已退' ? 'success' : 'warning'" effect="light">{{ s.row.status }}</el-tag></template></el-table-column>
+            </el-table>
+            <div v-else class="empty-line">暂无退费单</div>
+          </el-tab-pane>
+          <el-tab-pane label="操作记录" name="logs">
+            <el-timeline v-if="stuLogs.length" style="padding-left:2px;margin-top:6px">
+              <el-timeline-item v-for="o in stuLogs" :key="o.id" :timestamp="o.time" placement="top">
+                <div class="log-title">{{ o.object }}</div>
+                <div class="log-desc">{{ o.action }}<template v-if="o.remark"> · 备注：{{ o.remark }}</template><template v-if="o.images"> · 图片 {{ o.images }} 张</template></div>
+                <div class="log-meta">{{ o.actor }} · {{ o.source }}</div>
+              </el-timeline-item>
+            </el-timeline>
+            <div v-else class="empty-line">暂无操作记录</div>
+          </el-tab-pane>
+        </el-tabs>
+      </template>
+    </el-drawer>
+
+    <!-- ================= 课次详情抽屉 ================= -->
+    <el-drawer v-model="lessonDrawer" size="520px" :with-header="false">
+      <template v-if="lessonDetail">
+        <div class="drawer-title">
+          <span>{{ student(lessonDetail.sid).name }} · {{ lessonDetail.subject }}</span>
+          <el-tag :type="tagType(lessonDetail.status)" size="small" effect="light">{{ lessonDetail.status }}</el-tag>
+          <el-button link class="link-btn push" @click="lessonDrawer=false">关闭</el-button>
+        </div>
+        <el-descriptions :column="2" size="small" border style="margin-top:14px">
+          <el-descriptions-item label="日期">{{ lessonDetail.date }}</el-descriptions-item>
+          <el-descriptions-item label="时段">{{ lessonDetail.time }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ lessonDetail.status }}</el-descriptions-item>
+          <el-descriptions-item label="时长">{{ durationText(lessonDetail) }}</el-descriptions-item>
+          <el-descriptions-item label="计费归属" :span="2">{{ billingText(lessonDetail) }}</el-descriptions-item>
+          <el-descriptions-item label="课后记录" :span="2"><span style="white-space:pre-wrap">{{ detailRecord(lessonDetail) }}</span></el-descriptions-item>
+          <el-descriptions-item v-if="lessonDetail.note" label="说明" :span="2">{{ lessonDetail.note }}</el-descriptions-item>
+        </el-descriptions>
+        <div class="drawer-sec" v-if="!lessonDetail.isDeferred">
+          <div class="drawer-sec-title">操作记录</div>
+          <el-timeline v-if="lessonDetailLogs.length" style="padding-left:2px">
+            <el-timeline-item v-for="o in lessonDetailLogs" :key="o.id" :timestamp="o.time" placement="top">
+              <div class="log-title">{{ o.object }}</div>
+              <div class="log-desc">{{ o.action }}<template v-if="o.remark"> · 备注：{{ o.remark }}</template><template v-if="o.images"> · 图片 {{ o.images }} 张</template></div>
+              <div class="log-meta">{{ o.actor }} · {{ o.source }}</div>
+            </el-timeline-item>
+          </el-timeline>
+          <div v-else class="empty-line">暂无操作记录</div>
+        </div>
+      </template>
+    </el-drawer>
+
+    <!-- ================= 完成课次 / 补录课后记录 ================= -->
+    <el-dialog v-model="recDlg.visible" :title="recDlg.mode==='complete' ? '完成课次' : '补录课后记录'" width="520px" :close-on-click-modal="false">
+      <div class="task-tip" style="margin-bottom:14px" v-if="recLesson">{{ student(recLesson.sid).name }} · {{ recLesson.date }} {{ recLesson.time }} · 计划 {{ planHours(recLesson) }} 小时</div>
+      <el-form label-position="top">
+        <el-form-item label="本节课内容（选填）"><el-input v-model="recDlg.content" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="这节课讲了什么"/></el-form-item>
+        <el-form-item label="作业（选填）"><el-input v-model="recDlg.homework" maxlength="200" placeholder="布置的作业"/></el-form-item>
+        <el-form-item label="简要反馈（选填）"><el-input v-model="recDlg.feedback" type="textarea" :rows="2" maxlength="300" show-word-limit placeholder="学生课堂表现"/></el-form-item>
+        <el-form-item label="图片（选填）">
+          <el-upload action="#" list-type="picture-card" :auto-upload="false" v-model:file-list="recDlg.files" :limit="3" :on-exceed="onUploadExceed"><el-icon><Plus/></el-icon></el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="recDlg.visible=false">取消</el-button>
+        <el-button type="primary" @click="submitRecord">{{ recDlg.mode==='complete' ? '确认完成' : '保存记录' }}</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 部分上课 ================= -->
+    <el-dialog v-model="partDlg.visible" title="部分上课" width="480px" :close-on-click-modal="false">
+      <div class="task-tip" style="margin-bottom:14px" v-if="partLesson">{{ student(partLesson.sid).name }} · {{ partLesson.date }} {{ partLesson.time }} · 计划 {{ partPlan }} 小时</div>
+      <el-form label-position="top">
+        <el-form-item label="实上时长（小时）">
+          <el-input-number v-model="partDlg.actual" :min="0" :max="partPlan" :step="0.5" :precision="1" controls-position="right" style="width:160px"/>
+        </el-form-item>
+        <div class="hint-box" style="margin-bottom:14px">
+          <template v-if="partValid">少上 <b>{{ partShort }}</b> 小时 · 折价 <b>¥{{ partDeduct }}</b>（{{ partShort }} ÷ {{ partPlan }} × ¥{{ partPrice }}），在次月收费单中扣减；若次月停课或退课无账单可挂，转为未挂账退款。</template>
+          <template v-else><span style="color:#a55a00">实上时长需大于 0 且小于计划时长 {{ partPlan }} 小时</span></template>
+        </div>
+        <el-form-item label="备注（选填）"><el-input v-model="partDlg.remark" type="textarea" :rows="2" maxlength="200" placeholder="补充说明"/></el-form-item>
+        <el-form-item label="图片（选填）">
+          <el-upload action="#" list-type="picture-card" :auto-upload="false" v-model:file-list="partDlg.files" :limit="3" :on-exceed="onUploadExceed"><el-icon><Plus/></el-icon></el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="partDlg.visible=false">取消</el-button>
+        <el-button type="primary" @click="submitPartial">确认部分上课</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 时段编辑 ================= -->
+    <el-dialog v-model="slotDlgVisible" :title="slotEditingId ? '编辑时段' : '新增时段'" width="440px" :close-on-click-modal="false">
+      <el-form ref="slotFormRef" :model="slotForm" :rules="slotRules" label-width="84px">
+        <el-form-item label="时段名称" prop="name"><el-input v-model="slotForm.name" maxlength="10" placeholder="如 上午"/></el-form-item>
+        <el-form-item label="开始时间" prop="start"><el-time-select v-model="slotForm.start" start="07:00" step="00:30" end="22:00" placeholder="开始时间" style="width:100%"/></el-form-item>
+        <el-form-item label="结束时间" prop="end"><el-time-select v-model="slotForm.end" start="07:30" step="00:30" end="22:30" placeholder="结束时间" style="width:100%"/></el-form-item>
+      </el-form>
+      <div class="cell-sub">只改名称与时间，不设停用；已排课次保留排课时的时间快照。</div>
+      <template #footer>
+        <el-button @click="slotDlgVisible=false">取消</el-button>
+        <el-button type="primary" @click="submitSlot">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 保存排课 · 顺延待补确认 ================= -->
+    <el-dialog v-model="saveDlgVisible" title="保存排课 · 顺延待补确认" width="520px" :close-on-click-modal="false">
+      <div class="task-tip" style="margin-bottom:12px">本次补 <b>{{ saveSummary.placed }}</b> 节，还有 <b>{{ saveSummary.left }}</b> 节未排入；未排入的继续挂在顺延待补，下次保存时仍会提示。</div>
+      <div style="border:1px solid #f0f1f3;border-radius:4px;overflow:hidden">
+        <div v-for="(d, di) in deferredCards" :key="d.id" :style="di === deferredCards.length - 1 ? 'border-bottom:none' : ''" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #f0f1f3">
+          <el-tag v-if="d.lesson" size="small" type="warning" effect="light" style="flex-shrink:0">顺延</el-tag>
+          <el-tag v-else size="small" type="info" effect="light" style="flex-shrink:0">未排入</el-tag>
+          <b>{{ student(d.sid).name }}</b>
+          <span v-if="d.lesson" class="muted" style="font-size:12px">原 {{ md(d.from) }} → {{ md(d.lesson.date) }} {{ d.lesson.time }}</span>
+          <span v-else class="muted" style="font-size:12px">原 {{ md(d.from) }} · 继续挂账，可留到下月</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="saveDlgVisible=false">取消</el-button>
+        <el-button type="primary" @click="confirmSave">确认并保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ================= 修改密码 ================= -->
+    <el-dialog v-model="pwdVisible" title="修改密码" width="420px" :close-on-click-modal="false">
+      <div class="task-tip" style="margin-bottom:12px">账号：{{ user.phone || '13800138000' }}</div>
+      <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="88px">
+        <el-form-item label="当前密码" prop="old"><el-input v-model="pwdForm.old" type="password" show-password maxlength="20" placeholder="请输入当前密码"/></el-form-item>
+        <el-form-item label="新密码" prop="new"><el-input v-model="pwdForm.new" type="password" show-password maxlength="20" placeholder="至少 8 位"/></el-form-item>
+        <el-form-item label="确认新密码" prop="new2"><el-input v-model="pwdForm.new2" type="password" show-password maxlength="20" placeholder="再次输入新密码"/></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdVisible=false">取消</el-button>
+        <el-button type="primary" @click="submitPwd">保存</el-button>
+      </template>
+    </el-dialog>
+  </template>
+</div>
+</script>
+<style>
+  .el-upload--picture-card,.el-upload-list--picture-card .el-upload-list__item{width:84px;height:84px}
+  .el-upload--picture-card .el-icon{font-size:20px}
+  .el-upload-list--picture-card .el-upload-list__item-status-label{width:24px;height:24px;line-height:28px;right:-8px;top:-8px}
+  .el-upload-list--picture-card .el-upload-list__item-actions{font-size:14px}
+</style>
 <script>
-/* ---------------- 数据 ---------------- */
-let students = [
-  {id:'s1',name:'张伟',gender:'男',grade:'高一',price:200,parent:'张先生',phone:'138****1234',addr:'阳光小区3栋',school:'市一中',subject:'语文',status:'在读'},
-  {id:'s2',name:'李娜',gender:'女',grade:'高二',price:180,parent:'李女士',phone:'139****2233',addr:'翠湖花园',school:'市二中',subject:'语文',status:'在读'},
-  {id:'s3',name:'王芳',gender:'女',grade:'初三',price:150,parent:'王先生',phone:'137****5566',addr:'',school:'实验中学',subject:'语文',status:'在读'},
-  {id:'s4',name:'赵敏',gender:'女',grade:'初一',price:150,parent:'赵女士',phone:'136****7788',addr:'',school:'实验中学',subject:'语文',status:'在读'},
-  {id:'s5',name:'陈晨',gender:'男',grade:'初二',price:160,parent:'陈先生',phone:'135****9900',addr:'',school:'市三中',subject:'语文',status:'在读'}
-];
+const TODAY = '2027-01-05';
+const CUR_MONTH = '2027-01';
+const SCHED_MONTHS = ['2026-12', '2027-01', '2027-02'];
+let seq = 0;
+const uid = p => p + '-' + Date.now().toString(36) + (seq++);
 
-let slots = [
-  {id:'t1',name:'上午',start:'09:00',end:'10:30',enabled:true,order:1},
-  {id:'t2',name:'下午',start:'14:00',end:'15:30',enabled:true,order:2},
-  {id:'t3',name:'傍晚',start:'16:00',end:'17:30',enabled:true,order:3},
-  {id:'t4',name:'晚上',start:'19:00',end:'20:30',enabled:true,order:4}
-];
+const app = Vue.createApp({
+  template: '#main-tpl',
+  data(){
+    return {
+      /* ---------- 登录 ---------- */
+      loginMode: 'login',
+      loginForm: { phone: '13800138000', password: '123456' },
+      loginRules: {
+        phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }, { pattern: /^1\d{10}$/, message: '请输入 11 位手机号', trigger: 'blur' }],
+        password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+      },
+      regForm: { phone: '', password: '', name: '', city: '' },
+      regRules: {
+        phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }, { pattern: /^1\d{10}$/, message: '请输入 11 位手机号', trigger: 'blur' }],
+        password: [{ required: true, message: '请设置密码', trigger: 'blur' }, { min: 6, message: '密码至少 6 位', trigger: 'blur' }],
+        name: [{ required: true, message: '请填写姓名 / 称呼', trigger: 'blur' }],
+        city: [{ required: true, message: '请填写所在城市', trigger: 'blur' }]
+      },
+      loggedIn: false,
+      user: { name: '李老师', city: '北京', phone: '13800138000' },
+      pwdVisible: false,
+      pwdForm: { old: '', new: '', new2: '' },
 
-let lessonRecords = [
-  {date:'2026-12-15',time:'19:00-20:30',student:'王芳',status:'已完成',price:150,note:'文言文阅读，第三章'},
-  {date:'2026-12-16',time:'14:00-15:30',student:'张伟',status:'已完成',price:200,note:''},
-  {date:'2026-12-17',time:'19:00-20:30',student:'李娜',status:'请假',price:180,note:''},
-  {date:'2026-12-18',time:'16:00-17:30',student:'陈晨',status:'待确认',price:160,note:''},
-  {date:'2026-12-19',time:'09:00-10:30',student:'赵敏',status:'待上课',price:150,note:''},
-  {date:'2026-12-20',time:'14:00-15:30',student:'张伟',status:'待上课',price:200,note:''},
-  {date:'2026-12-21',time:'19:00-20:30',student:'王芳',status:'待上课',price:150,note:''}
-];
+      /* ---------- 外壳 ---------- */
+      active: 'dashboard',
+      menu: [
+        { group: '工作台', items: [{ key: 'dashboard', label: '今日工作台', icon: 'Odometer' }] },
+        { group: '教务', items: [
+          { key: 'students', label: '学生管理', icon: 'User' },
+          { key: 'schedule', label: '排课管理', icon: 'Calendar' },
+          { key: 'lessons', label: '课次管理', icon: 'Tickets' },
+          { key: 'slots', label: '时段模板', icon: 'Clock' }
+        ]},
+        { group: '账务', items: [
+          { key: 'bills', label: '收费单', icon: 'Wallet' },
+          { key: 'refunds', label: '退费单', icon: 'RefreshLeft' }
+        ]},
+        { group: '数据', items: [{ key: 'analytics', label: '统计看板', icon: 'DataAnalysis' }] },
+        { group: '设置', items: [{ key: 'subjects', label: '学科管理', icon: 'Collection' }] }
+      ],
+      pageMap: {
+        dashboard: { t: '今日工作台', d: '2027年1月5日 周二 · 今天要上的课与本月待办' },
+        students: { t: '学生管理', d: '单价按「学生 + 学科」记录；暂停 / 结课 / 退课在档案上操作，每次变更留痕' },
+        schedule: { t: '排课管理', d: '按学科整月排课；拖入月历格子即排课，保存时统一校验冲突并同步收费单' },
+        lessons: { t: '课次管理', d: '按时间查看全部学科课次；课后点完成 / 部分上课 / 请假，纠错仅限已完成、部分上课与请假之间互改' },
+        slots: { t: '时段模板', d: '月历列头使用的时段；修改只影响以后排课，已排课次保留当时的时间快照' },
+        bills: { t: '收费单', d: '每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价' },
+        refunds: { t: '退费单', d: '退课整退结算生成；未挂账的少上折价线下转账后在此处理' },
+        analytics: { t: '统计看板', d: '按月汇总课次进度与实收' },
+        subjects: { t: '学科管理', d: '学科由系统统一开通，当前仅语文；暂不支持在此增删改' }
+      },
+      statusTag: {
+        '待上课': 'primary', '已完成': 'success', '部分上课': 'warning', '调课': 'info', '请假': 'info', '顺延待排': 'warning', '顺延已补': 'info', '暂停待排': 'warning',
+        '在读': 'success', '暂停': 'warning', '结课': 'info', '退课': 'danger',
+        '未收': 'warning', '已收': 'success', '已取消': 'info',
+        '待退': 'warning', '已退': 'success'
+      },
 
-let bills = [
-  {month:'2027-01',student:'张伟',count:4,price:200,amount:800,status:'未收',paidAt:'',remark:''},
-  {month:'2027-01',student:'陈晨',count:4,price:160,amount:640,status:'未收',paidAt:'',remark:''},
-  {month:'2027-01',student:'赵敏',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:''},
-  {month:'2027-01',student:'王芳',count:4,price:150,amount:600,status:'已收',paidAt:'2026-12-28',remark:'含顺延 1 节（已计费，不重复收）'},
-  {month:'2027-01',student:'李娜',count:3,price:180,amount:540,status:'已收',paidAt:'2026-12-29',remark:''}
-];
+      /* ---------- 业务数据 ---------- */
+      subjects: [{ id: 'su1', name: '语文', enabled: true, order: 1 }],
+      students: [
+        { id: 's1', name: '张伟', grade: '高一', price: 200, parent: '张先生', phone: '138****1234', addr: '阳光小区 3 栋', school: '市一中', status: '在读', remark: '' },
+        { id: 's2', name: '李娜', grade: '高二', price: 180, parent: '李女士', phone: '139****2233', addr: '翠湖花园 6 栋', school: '市二中', status: '在读', remark: '' },
+        { id: 's3', name: '王芳', grade: '初三', price: 150, parent: '王先生', phone: '137****5566', addr: '', school: '实验中学', status: '在读', remark: '' },
+        { id: 's4', name: '赵敏', grade: '初一', price: 150, parent: '赵女士', phone: '136****7788', addr: '', school: '实验中学', status: '暂停', remark: '家长出差，暂停一个月' },
+        { id: 's5', name: '陈晨', grade: '初二', price: 150, parent: '陈先生', phone: '135****9900', addr: '', school: '市三中', status: '在读', remark: '' },
+        { id: 's6', name: '何雨', grade: '初二', price: 120, parent: '何女士', phone: '133****4321', addr: '', school: '市三中', status: '退课', remark: '2026-12-20 退课' },
+        { id: 's7', name: '孙悦', grade: '高三', price: 180, parent: '孙先生', phone: '132****8765', addr: '', school: '市一中', status: '退课', remark: '2026-11-25 退课' }
+      ],
+      slots: [
+        { id: 't1', name: '上午', start: '09:00', end: '10:30', order: 1 },
+        { id: 't2', name: '下午', start: '14:00', end: '15:30', order: 2 },
+        { id: 't3', name: '傍晚', start: '16:00', end: '17:30', order: 3 },
+        { id: 't4', name: '晚上', start: '19:00', end: '20:30', order: 4 }
+      ],
+      lessons: [
+        { id: 'l1', date: '2026-12-15', time: '19:00-20:30', slotId: 't4', sid: 's3', subject: '语文', status: '已完成', content: '文言文阅读，第三章', homework: '', feedback: '', plan: 1.5, actual: 1.5, bill: '2026-12' },
+        { id: 'l2', date: '2026-12-16', time: '14:00-15:30', slotId: 't2', sid: 's1', subject: '语文', status: '已完成', content: '现代文阅读训练', homework: '完成配套练习', feedback: '', plan: 1.5, actual: 1.5, bill: '2026-12' },
+        { id: 'l3', date: '2026-12-17', time: '19:00-20:30', slotId: 't4', sid: 's2', subject: '语文', status: '调课', note: '调至 12-18 19:00-20:30', bill: '2026-12' },
+        { id: 'l4', date: '2026-12-18', time: '19:00-20:30', slotId: 't4', sid: 's2', subject: '语文', status: '已完成', content: '古诗词鉴赏专题', plan: 1.5, actual: 1.5, bill: '2026-12' },
+        { id: 'l5', date: '2026-12-18', time: '16:00-17:30', slotId: 't3', sid: 's5', subject: '语文', status: '部分上课', content: '阅读训练，提前结束', plan: 1.5, actual: 0.5, short: 1, bill: '2026-12' },
+        { id: 'l6', date: '2026-12-19', time: '16:00-17:30', slotId: 't3', sid: 's1', subject: '语文', status: '顺延已补', note: '顺延至 2027-01-02 14:00-15:30（顺延新次）', bill: '2026-12' },
+        { id: 'l7', date: '2026-12-19', time: '09:00-10:30', slotId: 't1', sid: 's4', subject: '语文', status: '暂停待排', note: '学生暂停，课次挂起，不退款', bill: '2026-12' },
+        { id: 'l8', date: '2026-12-20', time: '19:00-20:30', slotId: 't4', sid: 's1', subject: '语文', status: '待上课', bill: '2026-12' },
+        { id: 'l3b', date: '2026-12-22', time: '19:00-20:30', slotId: 't4', sid: 's2', subject: '语文', status: '请假', note: '请假：原课次留痕，挂顺延待补', bill: '2026-12' },
+        { id: 'l9', date: '2027-01-02', time: '14:00-15:30', slotId: 't2', sid: 's1', subject: '语文', status: '待上课', plan: 1.5, bill: '2026-12', makeupOf: 'd2', originFrom: '2026-12-19' },
+        { id: 'l10', date: '2027-01-03', time: '09:00-10:30', slotId: 't1', sid: 's2', subject: '语文', status: '已完成', content: '古诗词复习', homework: '背诵《登高》', plan: 1.5, actual: 1.5, bill: '2027-01' },
+        { id: 'l10b', date: '2027-01-04', time: '19:00-20:30', slotId: 't4', sid: 's3', subject: '语文', status: '已完成', content: '记叙文写作训练', plan: 1.5, actual: 1.5, bill: '2027-01' },
+        { id: 'l11', date: '2027-01-05', time: '09:00-10:30', slotId: 't1', sid: 's3', subject: '语文', status: '待上课', plan: 1.5, bill: '2027-01' },
+        { id: 'l12', date: '2027-01-05', time: '16:00-17:30', slotId: 't3', sid: 's5', subject: '语文', status: '待上课', plan: 1.5, bill: '2027-01' },
+        { id: 'l13', date: '2027-01-07', time: '19:00-20:30', slotId: 't4', sid: 's4', subject: '语文', status: '待上课', plan: 1.5, bill: '2027-01' },
+        { id: 'l14', date: '2027-01-09', time: '16:00-17:30', slotId: 't3', sid: 's5', subject: '语文', status: '待上课', plan: 1.5, bill: '2027-01' }
+      ],
+      deferred: [
+        { id: 'd1', sid: 's2', from: '2026-12-22' },
+        { id: 'd2', sid: 's1', from: '2026-12-19' }
+      ],
+      refundPending: [
+        { id: 'rp1', sid: 's4', source: '2026-12-19 部分上课，少上 0.5h', month: '2026-12', amount: 50, done: false, doneAt: '' },
+        { id: 'rp2', sid: 's6', source: '2026-12-10 部分上课，少上 1h', month: '2026-12', amount: 80, done: false, doneAt: '' }
+      ],
+      bills: [
+        { id: 'b1', month: '2027-01', sid: 's1', detail: [{ s: '语文', n: 4, p: 200 }], deduct: 0, deductNote: '', status: '未收', paidAt: '' },
+        { id: 'b2', month: '2027-01', sid: 's5', detail: [{ s: '语文', n: 4, p: 150 }], deduct: 100, deductNote: '12-18 少上 1h，折价 ¥100', status: '未收', paidAt: '' },
+        { id: 'b3', month: '2027-01', sid: 's4', detail: [{ s: '语文', n: 4, p: 150 }], deduct: 0, deductNote: '', status: '已收', paidAt: '2026-12-28' },
+        { id: 'b4', month: '2027-01', sid: 's3', detail: [{ s: '语文', n: 4, p: 150 }], deduct: 0, deductNote: '', status: '已收', paidAt: '2026-12-28' },
+        { id: 'b5', month: '2027-01', sid: 's2', detail: [{ s: '语文', n: 3, p: 180 }], deduct: 0, deductNote: '', status: '已收', paidAt: '2026-12-29' },
+        { id: 'b6', month: '2026-12', sid: 's1', detail: [{ s: '语文', n: 4, p: 200 }], deduct: 0, deductNote: '', status: '已收', paidAt: '2026-12-05' },
+        { id: 'b7', month: '2026-12', sid: 's3', detail: [{ s: '语文', n: 4, p: 150 }], deduct: 0, deductNote: '', status: '已收', paidAt: '2026-12-05' }
+      ],
+      refunds: [
+        { id: 'r1', date: '2026-12-20', sid: 's6', bill: '2026-12', detail: '语文 2 节 × ¥120', amount: 240, status: '待退', remark: '学生退课，结算未上 2 节', handledAt: '' },
+        { id: 'r2', date: '2026-11-25', sid: 's7', bill: '2026-11', detail: '语文 1 节 × ¥180', amount: 180, status: '已退', remark: '学生退课', handledAt: '2026-11-26' }
+      ],
+      opLogs: [
+        { id: 'o1', time: '2027-01-04 20:05', lid: 'l10b', sid: 's3', object: '课次 · 完成', action: '2027-01-04 19:00-20:30 记叙文写作训练', remark: '', images: 0, actor: '李老师', source: 'Web 工作台' },
+        { id: 'o2', time: '2027-01-03 10:40', lid: 'l10', sid: 's2', object: '课次 · 完成', action: '2027-01-03 09:00-10:30 · 古诗词复习', remark: '', images: 0, actor: '李老师', source: 'Web 工作台' },
+        { id: 'o3', time: '2027-01-02 09:10', lid: 'l9', sid: 's1', object: '课次 · 顺延补课', action: '排入 2027-01-02 14:00-15:30，继承 2026-12 收费单，不重复收', remark: '补 12-19 请假课次', images: 0, actor: '李老师', source: 'Web 工作台' },
+        { id: 'o4', time: '2026-12-28 09:12', lid: '', sid: 's3', object: '收费单 · 标记已收', action: '2027-01 收费单 ¥600', remark: '微信收款', images: 1, actor: '李老师', source: 'Web 工作台' },
+        { id: 'o5', time: '2026-12-22 18:30', lid: 'l3b', sid: 's2', object: '课次 · 请假', action: '2026-12-22 19:00-20:30 原课次留痕 → 挂顺延待补', remark: '家里有事', images: 0, actor: '李老师', source: 'Web 工作台' },
+        { id: 'o6', time: '2026-12-20 11:02', lid: '', sid: 's6', object: '学生 · 退课', action: '整退结算：生成退费单 ¥240，少上折价转未挂账退款', remark: '家长提出不续', images: 0, actor: '李老师', source: 'Web 工作台' }
+      ],
 
-let refunds = [
-  {date:'2026-12-20',student:'赵敏',bill:'2027-01',count:2,price:150,amount:300,remark:'学生退课'},
-  {date:'2026-12-22',student:'李娜',bill:'2027-01',count:1,price:180,amount:180,remark:'学生退课'}
-];
+      /* ---------- 学生 ---------- */
+      stuKw: '', stuStatus: '', stuPage: 1, stuSize: 10,
+      stuDialogVisible: false, stuEditingId: '',
+      stuForm: { name: '', grade: '', parent: '', phone: '', school: '', addr: '', price: 150, remark: '' },
+      stuDrawer: false, stuDetailId: '', stuTab: 'lessons',
 
-let lessons = {
-  '2027-01-02#t2':'s1',
-  '2027-01-03#t1':'s2',
-  '2027-01-05#t4':'s3',
-  '2027-01-07#t4':'s4',
-  '2027-01-09#t3':'s5'
-};
+      /* ---------- 时段 ---------- */
+      slotDlgVisible: false, slotEditingId: '',
+      slotForm: { name: '', start: '', end: '' },
+      slotRules: {
+        name: [{ required: true, message: '请填写时段名称', trigger: 'blur' }],
+        start: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
+        end: [{ required: true, message: '请选择结束时间', trigger: 'change' }]
+      },
 
-/* ---------------- 通用 ---------------- */
-const statusMap = {
-  '待上课':'gray','待确认':'amber','已完成':'green','请假':'blue','旷课':'red'
-};
+      /* ---------- 排课 ---------- */
+      schedMonth: '2027-01', schedSubject: '语文', poolKw: '',
+      drag: null, dragOverKey: '', dirty: false, saveDlgVisible: false,
 
-function toast(msg){
-  const t=document.createElement('div');
-  t.className='toast'; t.textContent=msg;
-  document.body.appendChild(t);
-  requestAnimationFrame(()=>t.classList.add('show'));
-  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),200); },1700);
-}
+      /* ---------- 课次 ---------- */
+      lesKw: '', lesSubject: '', lesStatus: '', lesPage: 1, lesSize: 10,
+      lessonDrawer: false, lessonDetail: null,
 
-function doLogin(){
-  document.getElementById('loginPage').style.display='none';
-  document.getElementById('app').style.display='flex';
-}
+      /* ---------- 通用弹窗 ---------- */
+      pendingOp: null,
+      opDialog: { visible: false, title: '', hint: '', okText: '', danger: false, remark: '', files: [] },
+      recDlg: { visible: false, mode: 'complete', lessonId: '', content: '', homework: '', feedback: '', files: [] },
+      partDlg: { visible: false, lessonId: '', actual: 0.5, remark: '', files: [] },
 
-function showView(v){
-  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
-  document.getElementById('view-'+v).classList.add('active');
-  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active', el.dataset.view===v));
-  const titles={dashboard:'工作台',students:'学生管理',courses:'课程管理',slots:'时段模板',schedule:'排课管理',lessons:'课次管理',finance:'账务管理',analytics:'统计看板'};
-  document.getElementById('pageTitle').textContent=titles[v];
-}
+      /* ---------- 账务 / 统计 / 工作台 ---------- */
+      billMonth: '2027-01', billStatus: '', monthOptions: ['2027-01', '2026-12'],
+      anaMonth: '2027-01',
+      wbScope: 'all'
+    };
+  },
+  computed: {
+    userChar(){ return (this.user.name || '师').slice(0, 1); },
+    pageMeta(){ return this.pageMap[this.active] || { t: '', d: '' }; },
+    pwdRules(){
+      const vm = this;
+      return {
+        old: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
+        new: [{ required: true, message: '请输入新密码', trigger: 'blur' }, { min: 8, message: '新密码至少 8 位', trigger: 'blur' }],
+        new2: [
+          { required: true, message: '请再次输入新密码', trigger: 'blur' },
+          { validator: (r, v, cb) => { if (v !== vm.pwdForm.new) cb(new Error('两次输入的新密码不一致')); else cb(); }, trigger: 'blur' }
+        ]
+      };
+    },
 
-document.getElementById('nav').addEventListener('click',e=>{
-  const item=e.target.closest('.nav-item');
-  if(item) showView(item.dataset.view);
+    /* ---- 学生 ---- */
+    filteredStudents(){
+      const kw = (this.stuKw || '').trim();
+      return this.students.filter(s => (!kw || s.name.indexOf(kw) >= 0) && (!this.stuStatus || s.status === this.stuStatus));
+    },
+    pagedStudents(){
+      const start = (this.stuPage - 1) * this.stuSize;
+      return this.filteredStudents.slice(start, start + this.stuSize);
+    },
+    stuDetail(){ return this.students.find(s => s.id === this.stuDetailId) || null; },
+    stuLessons(){
+      if (!this.stuDetail) return [];
+      return this.lessons.filter(l => l.sid === this.stuDetail.id).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    },
+    stuBills(){ return this.stuDetail ? this.bills.filter(b => b.sid === this.stuDetail.id) : []; },
+    stuRefunds(){ return this.stuDetail ? this.refunds.filter(r => r.sid === this.stuDetail.id) : []; },
+    stuLogs(){ return this.stuDetail ? this.opLogs.filter(o => o.sid === this.stuDetail.id) : []; },
+    stuRules(){
+      return {
+        name: [{ required: true, message: '请填写学生姓名', trigger: 'blur' }],
+        grade: [{ required: true, message: '请填写年级', trigger: 'blur' }],
+        phone: [{ validator: (r, v, cb) => { if (!v || /^1\d{10}$/.test(v)) cb(); else cb(new Error('请输入 11 位手机号')); }, trigger: 'blur' }],
+        price: [{ required: true, message: '请填写单价', trigger: 'change' }]
+      };
+    },
+    subjectRows(){
+      const rel = this.students.filter(s => s.status === '在读' || s.status === '暂停');
+      const prices = rel.map(s => s.price).filter(n => typeof n === 'number');
+      const priceRange = prices.length ? ('¥' + Math.min.apply(null, prices) + ' – ¥' + Math.max.apply(null, prices)) : '—';
+      return this.subjects.map(su => Object.assign({}, su, { studentCount: rel.length, priceRange }));
+    },
+
+    /* ---- 排课 ---- */
+    canPrevMonth(){ return SCHED_MONTHS.indexOf(this.schedMonth) > 0; },
+    canNextMonth(){ return SCHED_MONTHS.indexOf(this.schedMonth) < SCHED_MONTHS.length - 1; },
+    poolStudents(){
+      const kw = (this.poolKw || '').trim();
+      return this.students.filter(s => s.status === '在读' && (!kw || s.name.indexOf(kw) >= 0));
+    },
+    deferredCards(){
+      return this.deferred.map(d => Object.assign({}, d, {
+        student: this.student(d.sid),
+        lesson: this.lessons.find(l => l.makeupOf === d.id) || null
+      }));
+    },
+    deferredUnplacedCount(){ return this.deferredCards.filter(d => !d.lesson).length; },
+    saveSummary(){
+      const placed = this.deferredCards.filter(d => d.lesson).length;
+      return { placed, left: this.deferredCards.length - placed };
+    },
+    grid(){
+      const p = this.schedMonth.split('-');
+      const y = Number(p[0]), m = Number(p[1]);
+      const days = new Date(y, m, 0).getDate();
+      const wdNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const activeStatus = ['待上课', '已完成', '部分上课'];
+      const rows = [];
+      for (let d = 1; d <= days; d++) {
+        const ds = this.schedMonth + '-' + String(d).padStart(2, '0');
+        const wd = new Date(y, m - 1, d).getDay();
+        const cells = this.slots.map(sl => {
+          const lesson = this.lessons.find(l => l.date === ds && l.slotId === sl.id && activeStatus.indexOf(l.status) >= 0) || null;
+          return { slotId: sl.id, key: ds + '#' + sl.id, lesson };
+        });
+        rows.push({ date: ds, day: d, wd: wdNames[wd], weekend: wd === 0 || wd === 6, readonly: this.isReadonly(ds), cells });
+      }
+      return rows;
+    },
+
+    /* ---- 课次 ---- */
+    lessonRows(){
+      const list = this.lessons.map(l => Object.assign({}, l, { isDeferred: false }));
+      const df = this.deferred.map(d => {
+        const placed = this.lessons.find(l => l.makeupOf === d.id);
+        return {
+          id: 'df-' + d.id, isDeferred: true, date: d.from, time: '—', sid: d.sid, subject: '语文', status: '顺延待排',
+          bill: d.from.slice(0, 7),
+          note: placed ? ('已排入 ' + placed.date + ' ' + placed.time + '，保存排课后原记录转「顺延已补」') : '待排入月历，保存排课时确认'
+        };
+      });
+      return list.concat(df).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+    },
+    filteredLessonRows(){
+      const kw = (this.lesKw || '').trim();
+      return this.lessonRows.filter(l => {
+        if (kw && this.student(l.sid).name.indexOf(kw) < 0) return false;
+        if (this.lesSubject && l.subject !== this.lesSubject) return false;
+        if (this.lesStatus && l.status !== this.lesStatus) return false;
+        return true;
+      });
+    },
+    pagedLessonRows(){
+      const start = (this.lesPage - 1) * this.lesSize;
+      return this.filteredLessonRows.slice(start, start + this.lesSize);
+    },
+    lessonDetailLogs(){ return this.lessonDetail ? this.opLogs.filter(o => o.lid === this.lessonDetail.id) : []; },
+
+    /* ---- 弹窗辅助 ---- */
+    recLesson(){ return this.lessons.find(l => l.id === this.recDlg.lessonId) || null; },
+    partLesson(){ return this.lessons.find(l => l.id === this.partDlg.lessonId) || null; },
+    partPlan(){ return this.partLesson ? this.planHours(this.partLesson) : 1.5; },
+    partValid(){ const a = Number(this.partDlg.actual); return a > 0 && a < this.partPlan; },
+    partShort(){ if (!this.partValid) return 0; return Math.round((this.partPlan - Number(this.partDlg.actual)) * 100) / 100; },
+    partPrice(){ return this.partLesson ? (this.student(this.partLesson.sid).price || 0) : 0; },
+    partDeduct(){ if (!this.partValid) return 0; return Math.round(this.partShort / this.partPlan * this.partPrice * 100) / 100; },
+
+    /* ---- 账务 ---- */
+    billRows(){ return this.bills.filter(b => b.month === this.billMonth && (!this.billStatus || b.status === this.billStatus)); },
+    billSummary(){
+      const list = this.bills.filter(b => b.month === this.billMonth);
+      let total = 0, paid = 0, paidCount = 0, unpaid = 0, unpaidCount = 0;
+      list.forEach(b => {
+        const t = this.billTotal(b); total += t;
+        if (b.status === '已收') { paid += t; paidCount++; }
+        else if (b.status === '未收') { unpaid += t; unpaidCount++; }
+      });
+      return { total, paid, unpaid, paidCount, unpaidCount, count: list.length };
+    },
+
+    /* ---- 工作台 ---- */
+    wbTodayList(){ return this.lessons.filter(l => l.date === TODAY).sort((a, b) => a.time.localeCompare(b.time)); },
+    wbPendingCount(){ return this.lessons.filter(l => l.status === '待上课' && l.date.slice(0, 7) === CUR_MONTH && l.date <= TODAY).length; },
+    wbMissedList(){ return this.lessons.filter(l => l.status === '待上课' && l.date.slice(0, 7) < CUR_MONTH).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); },
+    wbMonthList(){
+      return this.lessons.filter(l => l.date.slice(0, 7) === CUR_MONTH && (this.wbScope === 'all' || l.subject === this.wbScope))
+        .slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    },
+    wbMonthDone(){ return this.lessons.filter(l => l.date.slice(0, 7) === CUR_MONTH && (l.status === '已完成' || l.status === '部分上课')).length; },
+    wbPendingTodo(){ return this.refundPending.filter(r => !r.done); },
+    wbDoneTodo(){ return this.refundPending.filter(r => r.done).length; },
+
+    /* ---- 统计 ---- */
+    anaStats(){
+      const month = this.anaMonth;
+      const activeStatus = ['待上课', '已完成', '部分上课'];
+      const ms = this.lessons.filter(l => l.date.slice(0, 7) === month && activeStatus.indexOf(l.status) >= 0);
+      const done = ms.filter(l => l.status === '已完成').length;
+      const partial = ms.filter(l => l.status === '部分上课').length;
+      const paidAmount = this.bills.filter(b => b.month === month && b.status === '已收').reduce((a, b) => a + this.billTotal(b), 0);
+      return {
+        total: ms.length, done, partial, paidAmount,
+        rate: ms.length ? Math.round(done / ms.length * 100) : 0,
+        activeStudents: this.students.filter(s => s.status === '在读').length,
+        pausedStudents: this.students.filter(s => s.status === '暂停').length
+      };
+    },
+    anaRows(){
+      const month = this.anaMonth;
+      const rows = [];
+      this.students.forEach(s => {
+        const bill = this.bills.find(b => b.sid === s.id && b.month === month);
+        const ls = this.lessons.filter(l => l.sid === s.id && l.date.slice(0, 7) === month && (l.status === '已完成' || l.status === '部分上课'));
+        if (!bill && !ls.length) return;
+        const plan = bill ? bill.detail.reduce((a, d) => a + d.n, 0) : 0;
+        const done = ls.length;
+        rows.push({ id: s.id, name: s.name, grade: s.grade, plan, done, pct: plan ? Math.min(100, Math.round(done / plan * 100)) : 0 });
+      });
+      return rows;
+    },
+    anaDist(){
+      const month = this.anaMonth;
+      const activeStatus = ['待上课', '已完成', '部分上课'];
+      const ms = this.lessons.filter(l => l.date.slice(0, 7) === month && activeStatus.indexOf(l.status) >= 0);
+      const total = ms.length || 1;
+      return [
+        { name: '待上课', color: '#2b62e6' },
+        { name: '已完成', color: '#34a16b' },
+        { name: '部分上课', color: '#e6a23c' }
+      ].map(x => {
+        const count = ms.filter(l => l.status === x.name).length;
+        return { name: x.name, color: x.color, count, pct: Math.round(count / total * 100) };
+      });
+    }
+  },
+  methods: {
+    /* ---- 工具 ---- */
+    student(sid){ return this.students.find(s => s.id === sid) || { name: '—', grade: '', price: 0 }; },
+    md(dateStr){
+      if (!dateStr) return '—';
+      const p = dateStr.split('-');
+      return Number(p[1]) + '月' + Number(p[2]) + '日';
+    },
+    monthLabel(m){
+      if (!m) return '—';
+      const p = m.split('-');
+      return p[0] + '年' + Number(p[1]) + '月';
+    },
+    money(n){ return '¥' + Number(n || 0).toLocaleString(); },
+    tagType(status){ return this.statusTag[status] || 'info'; },
+    hoursOf(timeStr){
+      if (!timeStr || timeStr.indexOf('-') < 0) return 1.5;
+      const parts = timeStr.split('-');
+      const toMin = t => { const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+      return Math.round((toMin(parts[1]) - toMin(parts[0])) / 60 * 100) / 100;
+    },
+    planHours(l){ return l ? (l.plan || this.hoursOf(l.time)) : 1.5; },
+    toast(msg, type){
+      if (!window.ElementPlus) { return; }
+      window.ElementPlus.ElMessage({ message: msg, type: type || 'success', duration: 2400, showClose: true });
+    },
+    nowHM(){
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    },
+    pushLog(entry){
+      this.opLogs.unshift(Object.assign({
+        id: uid('o'), time: TODAY + ' ' + this.nowHM(), actor: this.user.name, source: 'Web 工作台', remark: '', images: 0
+      }, entry));
+    },
+    onUploadExceed(){ this.toast('最多上传 3 张图片', 'warning'); },
+    onMenuSelect(key){ this.active = key; },
+    onUserCmd(cmd){
+      if (cmd === 'pwd') this.openPwd();
+      else if (cmd === 'logout') this.logout();
+    },
+
+    /* ---- 登录 / 账号 ---- */
+    switchLoginMode(mode){ this.loginMode = mode; },
+    doLogin(){
+      this.$refs.loginForm.validate(valid => {
+        if (!valid) return;
+        this.loggedIn = true;
+        this.active = 'dashboard';
+        this.toast('登录成功，欢迎回来');
+      });
+    },
+    doRegister(){
+      this.$refs.regForm.validate(valid => {
+        if (!valid) return;
+        this.user.name = this.regForm.name.trim();
+        this.user.city = this.regForm.city.trim();
+        this.user.phone = this.regForm.phone.trim();
+        this.loggedIn = true;
+        this.active = 'dashboard';
+        this.loginMode = 'login';
+        this.toast('注册成功，已记录城市：' + this.regForm.city.trim());
+      });
+    },
+    logout(){
+      this.loggedIn = false;
+      this.active = 'dashboard';
+      this.toast('已退出登录', 'info');
+    },
+    openPwd(){
+      this.pwdForm = { old: '', new: '', new2: '' };
+      this.pwdVisible = true;
+      this.$nextTick(() => { if (this.$refs.pwdFormRef) this.$refs.pwdFormRef.clearValidate(); });
+    },
+    submitPwd(){
+      this.$refs.pwdFormRef.validate(valid => {
+        if (!valid) return;
+        this.pwdVisible = false;
+        this.toast('密码已修改，下次登录请用新密码');
+      });
+    },
+
+    /* ---- 通用操作弹窗 ---- */
+    openOp(cfg){
+      this.opDialog = { visible: true, title: cfg.title, hint: cfg.hint || '', okText: cfg.okText || '确认', danger: !!cfg.danger, remark: '', files: [] };
+      this.pendingOp = cfg.onOk || null;
+    },
+    confirmOp(){
+      const cb = this.pendingOp;
+      const remark = (this.opDialog.remark || '').trim();
+      const images = (this.opDialog.files || []).length;
+      this.opDialog.visible = false;
+      this.pendingOp = null;
+      if (cb) cb(remark, images);
+    },
+
+    /* ---- 学生 ---- */
+    resetStuFilter(){ this.stuKw = ''; this.stuStatus = ''; this.stuPage = 1; },
+    openStuAdd(){
+      this.stuEditingId = '';
+      this.stuForm = { name: '', grade: '', parent: '', phone: '', school: '', addr: '', price: 150, remark: '' };
+      this.stuDialogVisible = true;
+      this.$nextTick(() => { if (this.$refs.stuFormRef) this.$refs.stuFormRef.clearValidate(); });
+    },
+    openStuEdit(s){
+      if (!s) return;
+      this.stuEditingId = s.id;
+      this.stuForm = { name: s.name, grade: s.grade, parent: s.parent || '', phone: s.phone || '', school: s.school || '', addr: s.addr || '', price: s.price, remark: s.remark || '' };
+      this.stuDialogVisible = true;
+      this.$nextTick(() => { if (this.$refs.stuFormRef) this.$refs.stuFormRef.clearValidate(); });
+    },
+    submitStu(){
+      this.$refs.stuFormRef.validate(valid => {
+        if (!valid) return;
+        const f = this.stuForm;
+        if (this.stuEditingId) {
+          const s = this.students.find(x => x.id === this.stuEditingId);
+          Object.assign(s, { name: f.name.trim(), grade: f.grade.trim(), parent: (f.parent || '').trim(), phone: (f.phone || '').trim(), school: (f.school || '').trim(), addr: (f.addr || '').trim(), price: Number(f.price), remark: (f.remark || '').trim() });
+          this.toast('已保存学生资料：' + s.name);
+        } else {
+          this.students.push({ id: uid('s'), name: f.name.trim(), grade: f.grade.trim(), parent: (f.parent || '').trim(), phone: (f.phone || '').trim(), school: (f.school || '').trim(), addr: (f.addr || '').trim(), price: Number(f.price), remark: (f.remark || '').trim(), status: '在读' });
+          this.toast('已新增学生：' + f.name.trim() + '，已开设语文课程');
+        }
+        this.stuDialogVisible = false;
+      });
+    },
+    stuActions(s){
+      if (s.status === '在读') return ['暂停', '结课', '退课'];
+      if (s.status === '暂停') return ['恢复', '退课'];
+      return ['复课'];
+    },
+    stuActionHint(s, act){
+      const map = {
+        '暂停': '未上课次标记暂停待排，费用不退；恢复后作为顺延补上',
+        '恢复': '暂停期间未上的课次转入顺延待补，下月排课时补上；原收费单不重复收',
+        '结课': '名下课程同步结课，后续不再排课',
+        '退课': '整退结算：已收收费单按未上节数生成退费单；未收收费单已上为 0 置已取消、已上 > 0 按已上节数重算仍为未收；未上活记录作废',
+        '复课': '按当天单价新建一轮课程，旧课程保持结课留档；已退费单不追溯'
+      };
+      return map[act] || '';
+    },
+    openStudentAction(s, act){
+      if (act === '退课') {
+        const unpaid = this.bills.filter(b => b.sid === s.id && b.status === '未收').length;
+        const extra = unpaid ? ('（该生还有 ' + unpaid + ' 张未收收费单，将按已上节数重算后保留）') : '';
+        this.openOp({
+          title: '学生 · 退课', danger: true, okText: '确认退课',
+          hint: s.name + ' · ' + this.stuActionHint(s, act) + extra,
+          onOk: (remark, images) => {
+            const before = s.status;
+            s.status = '退课';
+            this.pushLog({ sid: s.id, object: '学生 · 退课', action: '状态 ' + before + ' → 退课；' + this.stuActionHint(s, act), remark, images });
+            this.toast(s.name + ' 已退课，已生成整退结算');
+          }
+        });
+      } else {
+        const target = (act === '复课' || act === '恢复') ? '在读' : act;
+        this.openOp({
+          title: '学生 · ' + act, okText: '确认' + act,
+          hint: s.name + ' · ' + this.stuActionHint(s, act),
+          onOk: (remark, images) => {
+            const before = s.status;
+            s.status = target;
+            const extra = act === '复课' ? '，按当天单价新建新一轮课程' : '';
+            this.pushLog({ sid: s.id, object: '学生 · ' + act, action: '状态 ' + before + ' → ' + target + extra + '；' + this.stuActionHint(s, act), remark, images });
+            this.toast(s.name + ' · ' + act + '成功');
+          }
+        });
+      }
+    },
+    openStuDetail(s){
+      this.stuDetailId = s.id;
+      this.stuTab = 'lessons';
+      this.stuDrawer = true;
+    },
+    courseState(s){
+      const state = s.status === '退课' ? '已结束（复课新建下一轮）' : (s.status === '结课' ? '已结课' : '进行中');
+      return '语文 · ' + state;
+    },
+
+    /* ---- 时段 ---- */
+    openSlotAdd(){
+      this.slotEditingId = '';
+      this.slotForm = { name: '', start: '', end: '' };
+      this.slotDlgVisible = true;
+      this.$nextTick(() => { if (this.$refs.slotFormRef) this.$refs.slotFormRef.clearValidate(); });
+    },
+    openSlotEdit(sl){
+      this.slotEditingId = sl.id;
+      this.slotForm = { name: sl.name, start: sl.start, end: sl.end };
+      this.slotDlgVisible = true;
+      this.$nextTick(() => { if (this.$refs.slotFormRef) this.$refs.slotFormRef.clearValidate(); });
+    },
+    submitSlot(){
+      this.$refs.slotFormRef.validate(valid => {
+        if (!valid) return;
+        if (!(this.slotForm.end > this.slotForm.start)) { this.toast('结束时间需晚于开始时间', 'warning'); return; }
+        if (this.slotEditingId) {
+          const sl = this.slots.find(x => x.id === this.slotEditingId);
+          Object.assign(sl, { name: this.slotForm.name.trim(), start: this.slotForm.start, end: this.slotForm.end });
+          this.toast('已保存时段：已排课次保留原时间快照');
+        } else {
+          const order = this.slots.reduce((a, x) => Math.max(a, x.order || 0), 0) + 1;
+          this.slots.push({ id: uid('t'), name: this.slotForm.name.trim(), start: this.slotForm.start, end: this.slotForm.end, order });
+          this.toast('已新增时段：' + this.slotForm.name.trim());
+        }
+        this.slotDlgVisible = false;
+      });
+    },
+
+    /* ---- 排课 ---- */
+    prevMonth(){
+      const i = SCHED_MONTHS.indexOf(this.schedMonth);
+      if (i > 0) { this.schedMonth = SCHED_MONTHS[i - 1]; this.drag = null; this.dragOverKey = ''; }
+    },
+    nextMonth(){
+      const i = SCHED_MONTHS.indexOf(this.schedMonth);
+      if (i < SCHED_MONTHS.length - 1) { this.schedMonth = SCHED_MONTHS[i + 1]; this.drag = null; this.dragOverKey = ''; }
+    },
+    isReadonly(dateStr){
+      const m = dateStr.slice(0, 7);
+      if (m < CUR_MONTH) return true;
+      if (m === CUR_MONTH && dateStr < TODAY) return true;
+      return false;
+    },
+    canDragLesson(l){
+      return !!l && !l.isDeferred && l.status === '待上课' && !this.isReadonly(l.date) && l.date.slice(0, 7) === this.schedMonth;
+    },
+    chipClass(l){
+      if (l.makeupOf) return 'mk';
+      if (l.status === '已完成') return 'done';
+      if (l.status === '部分上课') return 'part';
+      return '';
+    },
+    onDragStudent(e, s){
+      this.drag = { type: 'student', sid: s.id };
+      e.dataTransfer.effectAllowed = 'copy';
+      try { e.dataTransfer.setData('text/plain', s.id); } catch (err) {}
+    },
+    onDragDeferred(e, d){
+      if (d.lesson) { e.preventDefault(); return; }
+      this.drag = { type: 'deferred', id: d.id };
+      e.dataTransfer.effectAllowed = 'copy';
+      try { e.dataTransfer.setData('text/plain', d.id); } catch (err) {}
+    },
+    onDragLesson(e, l){
+      if (!this.canDragLesson(l)) { e.preventDefault(); return; }
+      this.drag = { type: 'lesson', id: l.id };
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', l.id); } catch (err) {}
+    },
+    onDragEnd(){ this.drag = null; this.dragOverKey = ''; },
+    onDropCell(date, slotId){
+      this.dragOverKey = '';
+      const d = this.drag;
+      if (!d) return;
+      if (this.isReadonly(date)) { this.drag = null; this.toast('已过去的日期不可排课', 'warning'); return; }
+      const sl = this.slots.find(x => x.id === slotId);
+      if (!sl) { this.drag = null; return; }
+      const activeStatus = ['待上课', '已完成', '部分上课'];
+      const occupied = this.lessons.find(l => l.date === date && l.slotId === slotId && activeStatus.indexOf(l.status) >= 0);
+      const time = sl.start + '-' + sl.end;
+
+      if (d.type === 'student') {
+        if (occupied) { this.drag = null; this.toast('该时段已有课次：' + this.student(occupied.sid).name + '，请先调整', 'warning'); return; }
+        this.lessons.push({ id: uid('l'), date, time, slotId, sid: d.sid, subject: this.schedSubject, status: '待上课', plan: this.hoursOf(time), bill: null });
+        this.dirty = true; this.drag = null;
+        this.toast('已排入：' + this.student(d.sid).name + ' · ' + this.md(date) + ' ' + sl.name);
+      } else if (d.type === 'lesson') {
+        const l = this.lessons.find(x => x.id === d.id);
+        if (!l || !this.canDragLesson(l)) { this.drag = null; return; }
+        if (occupied && occupied.id === l.id) { this.drag = null; return; }
+        if (occupied) { this.drag = null; this.toast('目标时段已有课次：' + this.student(occupied.sid).name, 'warning'); return; }
+        const oldText = l.date + ' ' + l.time;
+        l.date = date; l.slotId = slotId; l.time = time;
+        this.dirty = true; this.drag = null;
+        this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 调课', action: '原 ' + oldText + ' → ' + date + ' ' + time + '（留痕）' });
+        this.toast('已调课：' + this.student(l.sid).name + ' → ' + this.md(date) + ' ' + sl.name + '，留痕已记录');
+      } else if (d.type === 'deferred') {
+        const df = this.deferred.find(x => x.id === d.id);
+        if (!df) { this.drag = null; return; }
+        if (this.lessons.some(l => l.makeupOf === d.id)) { this.drag = null; this.toast('这节顺延课已排入月历，不能重复补', 'warning'); return; }
+        if (occupied) { this.drag = null; this.toast('该时段已有课次：' + this.student(occupied.sid).name + '，请先调整', 'warning'); return; }
+        this.lessons.push({ id: uid('l'), date, time, slotId, sid: df.sid, subject: '语文', status: '待上课', plan: this.hoursOf(time), bill: df.from.slice(0, 7), makeupOf: df.id, originFrom: df.from });
+        this.dirty = true; this.drag = null;
+        this.toast('已排入顺延课：' + this.student(df.sid).name + '，保存排课时确认');
+      }
+    },
+    onDropCancel(){
+      const d = this.drag;
+      this.drag = null; this.dragOverKey = '';
+      if (!d || d.type !== 'lesson') return;
+      const l = this.lessons.find(x => x.id === d.id);
+      if (!l || !this.canDragLesson(l)) return;
+      this.lessons = this.lessons.filter(x => x.id !== l.id);
+      this.dirty = true;
+      this.toast(l.makeupOf ? ('已取消排入，' + this.student(l.sid).name + ' 的顺延课仍挂在待补区') : ('已取消排课：' + this.student(l.sid).name + ' · ' + this.md(l.date)));
+    },
+    removeCellLesson(l){
+      if (!this.canDragLesson(l)) return;
+      this.lessons = this.lessons.filter(x => x.id !== l.id);
+      this.dirty = true;
+      this.toast(l.makeupOf ? '已取消排入，顺延课仍挂在待补区' : ('已取消排课：' + this.student(l.sid).name));
+    },
+    saveSchedule(){
+      if (this.deferredCards.length) { this.saveDlgVisible = true; return; }
+      this.finalizeSave(0);
+    },
+    confirmSave(){
+      const placedIds = this.deferredCards.filter(d => d.lesson).map(d => d.id);
+      this.saveDlgVisible = false;
+      if (placedIds.length) this.deferred = this.deferred.filter(d => placedIds.indexOf(d.id) < 0);
+      this.finalizeSave(placedIds.length);
+    },
+    finalizeSave(placedCount){
+      this.lessons.forEach(l => {
+        if (l.date.slice(0, 7) === this.schedMonth && !l.bill) l.bill = this.schedMonth;
+      });
+      this.dirty = false;
+      const activeStatus = ['待上课', '已完成', '部分上课'];
+      const count = this.lessons.filter(l => l.date.slice(0, 7) === this.schedMonth && activeStatus.indexOf(l.status) >= 0).length;
+      const left = this.deferredCards.length;
+      let msg = '保存成功：' + this.monthLabel(this.schedMonth) + '共 ' + count + ' 节课次，收费单已同步更新';
+      if (placedCount) msg += '；本次补顺延课 ' + placedCount + ' 节';
+      if (left) msg += '，仍有 ' + left + ' 节顺延待补';
+      this.toast(msg);
+    },
+
+    /* ---- 课次 ---- */
+    resetLesFilter(){ this.lesKw = ''; this.lesSubject = ''; this.lesStatus = ''; this.lesPage = 1; },
+    durationText(l){
+      if (!l || l.isDeferred) return '—';
+      if (l.status === '部分上课') return '实上 ' + l.actual + 'h，少 ' + l.short + 'h';
+      if (l.status === '调课' || l.status === '请假' || l.status === '顺延已补' || l.status === '暂停待排') return l.plan ? (l.plan + 'h') : '—';
+      return this.planHours(l) + 'h';
+    },
+    billingText(l){
+      if (!l) return '—';
+      if (l.isDeferred) return (l.bill || '—') + ' 收费单 · 顺延继承';
+      if (l.status === '调课') return (l.bill ? l.bill + ' 收费单 · ' : '') + '调出留痕';
+      if (l.status === '请假') return '留痕 · 已挂顺延待补';
+      if (l.status === '顺延已补') return '留痕 · 已补新课次';
+      if (l.status === '暂停待排') return '暂停 · 费用挂账（' + (l.bill || '—') + '）';
+      if (l.makeupOf) return (l.bill || '—') + ' 收费单 · 顺延继承，不重复收';
+      if (!l.bill) return '未计费（保存后归入当月）';
+      return l.bill + ' 收费单';
+    },
+    recordText(l){
+      if (!l) return '—';
+      if (l.isDeferred || ['调课', '请假', '顺延已补', '暂停待排'].indexOf(l.status) >= 0) return l.note || '—';
+      const parts = [];
+      if (l.content) parts.push(l.content);
+      if (l.homework) parts.push('作业：' + l.homework);
+      if (l.feedback) parts.push('反馈：' + l.feedback);
+      if (parts.length) return parts.join('；');
+      return l.note || '—';
+    },
+    detailRecord(l){
+      if (!l) return '—';
+      if (l.isDeferred) return l.note || '—';
+      const lines = [];
+      if (l.content) lines.push('内容：' + l.content);
+      if (l.homework) lines.push('作业：' + l.homework);
+      if (l.feedback) lines.push('反馈：' + l.feedback);
+      if (l.status === '部分上课') lines.push('时长：计划 ' + this.planHours(l) + 'h，实上 ' + l.actual + 'h，少上 ' + l.short + 'h');
+      if (l.note) lines.push('说明：' + l.note);
+      return lines.length ? lines.join('\n') : '—';
+    },
+    corrections(l){
+      if (!l || l.isDeferred) return [];
+      if (l.status === '已完成' || l.status === '部分上课') return [{ act: 'leave', label: '改判为「请假」' }];
+      if (l.status === '请假') return [{ act: 'done', label: '改判为「已完成」' }, { act: 'partial', label: '改判为「部分上课」' }];
+      return [];
+    },
+    removeUnplacedDeferred(sid, date){
+      this.deferred = this.deferred.filter(d => !(d.sid === sid && d.from === date && !this.lessons.some(x => x.makeupOf === d.id)));
+    },
+    handleCorrect(l, act){
+      const name = this.student(l.sid).name;
+      if (act === 'leave') {
+        this.openOp({
+          title: '改判为「请假」', danger: true, okText: '确认改判',
+          hint: name + ' · ' + l.date + ' ' + l.time + '：原课次置「请假」留痕，并挂一条顺延待补（继承原收费单，不重复收费）。',
+          onOk: (remark, images) => {
+            const before = l.status;
+            l.status = '请假';
+            l.note = '改判请假：原课次留痕，挂顺延待补' + (remark ? '（' + remark + '）' : '');
+            this.deferred.push({ id: uid('d'), sid: l.sid, from: l.date });
+            this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 改判请假', action: '状态 ' + before + ' → 请假，原课次留痕并挂顺延待补', remark, images });
+            this.toast(name + ' · ' + this.md(l.date) + ' 已改判为请假，顺延待补 +1');
+          }
+        });
+      } else if (act === 'done') {
+        this.openOp({
+          title: '改判为「已完成」', okText: '确认改判',
+          hint: name + ' · ' + l.date + ' ' + l.time + '：由「请假」改回已完成，该课次对应的顺延待补（若尚未排入）一并撤销。',
+          onOk: (remark, images) => {
+            l.status = '已完成';
+            l.actual = this.planHours(l);
+            l.note = '';
+            this.removeUnplacedDeferred(l.sid, l.date);
+            this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 改判已完成', action: '状态 请假 → 已完成，撤销对应顺延待补', remark, images });
+            this.toast(name + ' · ' + this.md(l.date) + ' 已改回已完成');
+          }
+        });
+      } else if (act === 'partial') {
+        this.openPartial(l);
+      }
+    },
+    openLessonDetail(l){
+      this.lessonDetail = l;
+      this.lessonDrawer = true;
+    },
+
+    /* ---- 完成 / 补录 ---- */
+    openComplete(l){
+      this.recDlg = { visible: true, mode: 'complete', lessonId: l.id, content: '', homework: '', feedback: '', files: [] };
+    },
+    openRecord(l){
+      this.recDlg = { visible: true, mode: 'record', lessonId: l.id, content: l.content || '', homework: l.homework || '', feedback: l.feedback || '', files: [] };
+    },
+    submitRecord(){
+      const l = this.lessons.find(x => x.id === this.recDlg.lessonId);
+      if (!l) return;
+      const d = this.recDlg;
+      const content = (d.content || '').trim();
+      const images = (d.files || []).length;
+      l.content = content;
+      l.homework = (d.homework || '').trim();
+      l.feedback = (d.feedback || '').trim();
+      if (d.mode === 'complete') {
+        l.status = '已完成';
+        l.actual = this.planHours(l);
+        l.note = '';
+        this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 完成', action: l.date + ' ' + l.time + (content ? ' · ' + content : ''), remark: '', images });
+        this.toast('已完成：' + this.student(l.sid).name + ' · ' + this.md(l.date));
+      } else {
+        this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 补录课后记录', action: l.date + ' ' + l.time + (content ? ' · ' + content : ''), remark: '', images });
+        this.toast('课后记录已保存');
+      }
+      d.visible = false;
+    },
+
+    /* ---- 部分上课 ---- */
+    openPartial(l){
+      const plan = this.planHours(l);
+      const initial = Math.max(0.5, Math.round((plan - 0.5) * 100) / 100);
+      this.partDlg = { visible: true, lessonId: l.id, actual: initial, remark: '', files: [] };
+    },
+    submitPartial(){
+      const l = this.lessons.find(x => x.id === this.partDlg.lessonId);
+      if (!l) return;
+      const plan = this.planHours(l);
+      const actual = Number(this.partDlg.actual);
+      if (!(actual > 0)) { this.toast('请填写实上时长', 'warning'); return; }
+      if (actual >= plan) { this.toast('实上时长需小于计划时长 ' + plan + ' 小时', 'warning'); return; }
+      const wasLeave = l.status === '请假';
+      const short = Math.round((plan - actual) * 100) / 100;
+      const remark = (this.partDlg.remark || '').trim();
+      const images = (this.partDlg.files || []).length;
+      l.status = '部分上课';
+      l.plan = plan;
+      l.actual = actual;
+      l.short = short;
+      l.note = '';
+      if (wasLeave) this.removeUnplacedDeferred(l.sid, l.date);
+      const price = this.student(l.sid).price || 0;
+      const deduct = Math.round(short / plan * price * 100) / 100;
+      this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 部分上课', action: l.date + ' ' + l.time + ' · 实上 ' + actual + 'h，少上 ' + short + 'h，折价 ¥' + deduct, remark, images });
+      this.partDlg.visible = false;
+      this.toast('已记部分上课：实上 ' + actual + 'h，少上 ' + short + 'h（折价在次月收费单扣减）');
+    },
+    askLeave(l){
+      const name = this.student(l.sid).name;
+      this.openOp({
+        title: '确认请假', okText: '确认请假',
+        hint: name + ' · ' + l.date + ' ' + l.time + '：原课次置「请假」留痕，并挂一条顺延待补；下月排课时把顺延课拖入月历格子、保存确认后补上。已收费不重复收。',
+        onOk: (remark, images) => {
+          l.status = '请假';
+          l.note = '请假：原课次留痕，挂顺延待补' + (remark ? '（' + remark + '）' : '');
+          this.deferred.push({ id: uid('d'), sid: l.sid, from: l.date });
+          this.pushLog({ lid: l.id, sid: l.sid, object: '课次 · 请假', action: l.date + ' ' + l.time + ' 原课次留痕 → 挂顺延待补', remark, images });
+          this.toast('已请假：原课次留痕，挂顺延待补');
+        }
+      });
+    },
+
+    /* ---- 账务 ---- */
+    billTotal(b){ return b.detail.reduce((a, d) => a + d.n * d.p, 0) - (b.deduct || 0); },
+    billDetailText(b){
+      let t = b.detail.map(d => d.s + ' ' + d.n + ' 节 × ¥' + d.p).join('，');
+      if (b.deduct) t += '，少上扣减 −¥' + b.deduct;
+      return t;
+    },
+    markPaid(b){
+      const name = this.student(b.sid).name;
+      const total = this.billTotal(b);
+      this.openOp({
+        title: '标记已收', okText: '确认已收',
+        hint: name + ' · ' + this.monthLabel(b.month) + ' 收费单 · ¥' + total + '；确认后记录收款日期为今天（2027-01-05）。',
+        onOk: (remark, images) => {
+          b.status = '已收';
+          b.paidAt = TODAY;
+          this.pushLog({ sid: b.sid, object: '收费单 · 标记已收', action: b.month + ' 收费单 ¥' + total, remark, images });
+          this.toast('已标记已收：' + name + ' ' + this.money(total));
+        }
+      });
+    },
+    unmarkPaid(b){
+      const name = this.student(b.sid).name;
+      const oldDate = b.paidAt;
+      this.openOp({
+        title: '撤销收款', okText: '确认撤销', danger: true,
+        hint: name + ' · ' + this.monthLabel(b.month) + ' 收费单，原收款日期 ' + oldDate + '；撤销后改回未收并留痕。',
+        onOk: (remark, images) => {
+          this.pushLog({ sid: b.sid, object: '收费单 · 撤销收款', action: b.month + ' 收费单 撤销收款（原收款日期 ' + oldDate + '）→ 改回未收', remark, images });
+          b.status = '未收';
+          b.paidAt = '';
+          this.toast('已撤销收款，改回未收');
+        }
+      });
+    },
+    markTransferred(r){
+      const name = this.student(r.sid).name;
+      this.openOp({
+        title: '确认已转账', okText: '确认已转账',
+        hint: name + ' · ' + r.source + ' · ¥' + r.amount + '；请确认已线下转账给家长，标记后本笔从待办清除。',
+        onOk: (remark, images) => {
+          r.done = true;
+          r.doneAt = TODAY;
+          this.pushLog({ sid: r.sid, object: '未挂账退款 · 已转账', action: r.source + ' ¥' + r.amount, remark, images });
+          this.toast('已标记转账：' + name + ' ' + this.money(r.amount));
+        }
+      });
+    },
+    markRefunded(r){
+      const name = this.student(r.sid).name;
+      this.openOp({
+        title: '标记已退', okText: '确认已退',
+        hint: name + ' · 退费单 ¥' + r.amount + '（原 ' + this.monthLabel(r.bill) + ' 收费单）；请确认已线下转账给家长，标记后不可撤销。',
+        onOk: (remark, images) => {
+          r.status = '已退';
+          r.handledAt = TODAY;
+          this.pushLog({ sid: r.sid, object: '退费单 · 标记已退', action: '原 ' + r.bill + ' 收费单 · ' + r.detail + ' · ¥' + r.amount, remark, images });
+          this.toast('已标记已退：' + name + ' ' + this.money(r.amount));
+        }
+      });
+    },
+
+    /* ---- 工作台 ---- */
+    wbCanOperate(l){
+      return l.status === '待上课' && l.date.slice(0, 7) === CUR_MONTH && l.date <= TODAY;
+    }
+  }
 });
 
-/* ---------------- 学生 ---------------- */
-function renderStudents(){
-  const kw=(document.getElementById('studentSearch').value||'').trim();
-  const st=document.getElementById('studentStatusFilter').value;
-  const list=students.filter(s=>(!kw||s.name.includes(kw))&&(!st||s.status===st));
-  document.getElementById('studentBody').innerHTML=list.map(s=>`
-    <tr>
-      <td><strong>${s.name}</strong></td>
-      <td>${s.gender}</td>
-      <td>${s.grade}</td>
-      <td>¥${s.price}</td>
-      <td>${s.parent||'—'} <span class="muted" style="font-size:12px">${s.phone||''}</span></td>
-      <td><span class="badge ${s.status==='在读'?'green':'gray'}">${s.status}</span></td>
-      <td>
-        <span class="link" onclick="toggleStudentStatus('${s.id}')">${s.status==='在读'?'结课':'复课'}</span>
-        <span class="muted"> · </span>
-        <span class="link" onclick="toast('原型演示：编辑 ${s.name}')">编辑</span>
-      </td>
-    </tr>`).join('');
-}
-
-function toggleStudentStatus(id){
-  const s=students.find(x=>x.id===id);
-  s.status=s.status==='在读'?'结课':'在读';
-  renderStudents(); toast(s.name+' 已设为'+s.status);
-}
-
-function openStudentModal(){ document.getElementById('studentModal').classList.add('show'); }
-function closeStudentModal(){ document.getElementById('studentModal').classList.remove('show'); }
-function addStudent(){
-  const name=document.getElementById('fName').value.trim();
-  if(!name){ toast('请填写姓名'); return; }
-  students.push({
-    id:'s'+(students.length+1),
-    name, gender:document.getElementById('fGender').value,
-    grade:document.getElementById('fGrade').value||'—',
-    price:Number(document.getElementById('fPrice').value)||0,
-    parent:document.getElementById('fParent').value,
-    phone:document.getElementById('fPhone').value,
-    addr:document.getElementById('fAddr').value,
-    school:document.getElementById('fSchool').value,
-    subject:document.getElementById('fSubject').value||'语文',
-    status:'在读'
+if (window.ElementPlusIconsVue) {
+  Object.keys(window.ElementPlusIconsVue).forEach(name => {
+    app.component(name, window.ElementPlusIconsVue[name]);
   });
-  closeStudentModal();
-  ['fName','fGrade','fPrice','fAddr','fParent','fPhone','fSchool','fRemark'].forEach(id=>document.getElementById(id).value='');
-  renderStudents(); renderCourses(); renderPool();
-  toast('已新增学生 '+name);
 }
-
-/* ---------------- 课程 ---------------- */
-function renderCourses(){
-  document.getElementById('courseBody').innerHTML=students.map(s=>{
-    const cnt=lessonRecords.filter(l=>l.student===s.name&&l.status==='已完成').length;
-    return `
-    <tr>
-      <td>${s.name}</td>
-      <td>${s.subject}</td>
-      <td><span class="badge ${s.status==='在读'?'green':'gray'}">${s.status==='在读'?'进行中':'已结课'}</span></td>
-      <td>${cnt} 节</td>
-      <td><span class="link" onclick="showView('schedule')">查看课次 / 调课</span></td>
-    </tr>`;}).join('');
-}
-
-/* ---------------- 时段模板 ---------------- */
-function renderSlots(){
-  document.getElementById('slotBody').innerHTML=slots.map(s=>`
-    <tr>
-      <td>${s.name}</td><td>${s.start}</td><td>${s.end}</td>
-      <td><span class="badge ${s.enabled?'green':'gray'}">${s.enabled?'启用':'停用'}</span></td>
-      <td>${s.order}</td>
-      <td><span class="link" onclick="toast('原型演示：编辑时段')">编辑</span> <span class="muted">·</span> <span class="link" onclick="toast('原型演示：停用时段')">停用</span></td>
-    </tr>`).join('');
-}
-
-/* ---------------- 排课 ---------------- */
-let dragType=null, dragId=null;
-
-function renderPool(){
-  document.getElementById('poolList').innerHTML=students.filter(s=>s.status==='在读').map(s=>`
-    <div class="pool-chip" draggable="true" ondragstart="dragStudent(event,'${s.id}')">
-      <span>${s.name}</span><span class="p-sub">${s.grade}</span>
-    </div>`).join('');
-}
-
-function dragStudent(e,sid){ dragType='student'; dragId=sid; e.dataTransfer.effectAllowed='copy'; }
-function dragLesson(e,key){ dragType='lesson'; dragId=key; e.dataTransfer.effectAllowed='move'; }
-
-function dropOnCell(key){
-  event.preventDefault();
-  if(dragType==='student'){
-    if(lessons[key]){ toast('该时段已占用：'+getStudent(lessons[key]).name); clearDrag(); return; }
-    lessons[key]=dragId; renderCalendar(); toast('已排入：'+getStudent(dragId).name);
-  } else if(dragType==='lesson'){
-    if(key===dragId){ clearDrag(); return; }
-    if(lessons[key]){ toast('该时段已占用：'+getStudent(lessons[key]).name); clearDrag(); return; }
-    const sid=lessons[dragId]; delete lessons[dragId]; lessons[key]=sid;
-    renderCalendar(); toast('已调课');
-  }
-  clearDrag();
-}
-
-function dropToPool(){
-  event.preventDefault();
-  if(dragType==='lesson'){
-    const sid=lessons[dragId]; delete lessons[dragId];
-    renderCalendar(); toast('已取消：'+getStudent(sid).name+' 的这节课');
-  }
-  clearDrag();
-}
-
-function clearDrag(){ dragType=null; dragId=null; }
-function getStudent(id){ return students.find(s=>s.id===id)||{name:'—'}; }
-
-function removeLesson(key){
-  const sid=lessons[key]; delete lessons[key];
-  renderCalendar(); toast('已取消：'+getStudent(sid).name);
-}
-
-function renderCalendar(){
-  const thead='<thead><tr><th class="col-date">日期</th>'+slots.map(s=>`<th>${s.name}<div class="slot-time">${s.start}-${s.end}</div></th>`).join('')+'</tr></thead>';
-  let tbody='<tbody>';
-  for(let d=1; d<=31; d++){
-    const ds='2027-01-'+String(d).padStart(2,'0');
-    const wd=new Date(ds).getDay();
-    const wdText=['日','一','二','三','四','五','六'][wd];
-    const wknd=wd===0||wd===6;
-    tbody+=`<tr><td class="col-date"><div class="d-num">${d}</div><div class="d-wd ${wknd?'weekend':''}">周${wdText}</div></td>`;
-    slots.forEach(s=>{
-      const key=ds+'#'+s.id;
-      const sid=lessons[key];
-      if(sid){
-        const st=getStudent(sid);
-        tbody+=`<td class="cell filled" ondragover="event.preventDefault()" ondrop="dropOnCell('${key}')">
-          <div class="lesson-chip" draggable="true" ondragstart="dragLesson(event,'${key}')">
-            <span>${st.name}</span><span class="chip-x" onclick="event.stopPropagation();removeLesson('${key}')">×</span>
-          </div></td>`;
-      } else {
-        tbody+=`<td class="cell" ondragover="event.preventDefault()" ondrop="dropOnCell('${key}')"></td>`;
-      }
-    });
-    tbody+='</tr>';
-  }
-  tbody+='</tbody>';
-  document.getElementById('calendar').innerHTML=thead+tbody;
-}
-
-function saveSchedule(){
-  const n=Object.keys(lessons).length;
-  toast('已保存排课 · 共 '+n+' 节课次（服务端校验通过）');
-}
-
-/* ---------------- 课次 ---------------- */
-function renderLessons(){
-  const f=document.getElementById('lessonStatusFilter').value;
-  const list=lessonRecords.filter(l=>!f||l.status===f);
-  document.getElementById('lessonBody').innerHTML=list.map(l=>`
-    <tr>
-      <td>${l.date}</td><td>${l.time}</td><td>${l.student}</td>
-      <td><span class="badge ${statusMap[l.status]||'gray'}">${l.status}</span></td>
-      <td>${l.status==='请假'? '<span class="badge gray">作废 · 顺延下月</span>':'<span class="muted">2027-01 收费单</span>'}</td>
-      <td>${l.note? `<span class="muted" style="font-size:12px">${l.note}</span>`:'—'}</td>
-      <td><span class="link" onclick="toast('原型演示：修正 ${l.student} 的状态')">修正</span> <span class="muted">·</span> <span class="link" onclick="toast('原型演示：补充课后记录')">补录记录</span></td>
-    </tr>`).join('');
-}
-
-/* ---------------- 账务 ---------------- */
-function renderFinance(){
-  document.getElementById('financeBody').innerHTML=bills.map(b=>`
-    <tr>
-      <td>${b.month}</td><td>${b.student}</td><td>${b.count} 节</td><td>¥${b.price}</td><td>¥${b.amount}</td>
-      <td><span class="badge ${b.status==='已收'?'green':'red'}">${b.status}</span></td>
-      <td>${b.paidAt||'—'}</td>
-      <td>${b.status==='未收'? `<span class="link" onclick="toast('原型演示：标记已收')">标记已收</span>`:'<span class="muted">—</span>'}</td>
-    </tr>`).join('');
-}
-
-function renderRefunds(){
-  document.getElementById('refundBody').innerHTML=refunds.map(r=>`
-    <tr>
-      <td>${r.date}</td><td>${r.student}</td><td>${r.bill} 收费单</td><td>${r.count} 节</td><td>¥${r.price}</td>
-      <td style="color:var(--red)">-¥${r.amount}</td><td><span class="muted">${r.remark}</span></td>
-    </tr>`).join('');
-}
-
-/* ---------------- 初始化 ---------------- */
-renderStudents();
-renderCourses();
-renderSlots();
-renderPool();
-renderCalendar();
-renderLessons();
-renderFinance();
-renderRefunds();
+app.use(window.ElementPlus, { locale: window.ElementPlusLocaleZhCn || undefined });
+app.mount('#app');
 </script>
 </body>
 </html>

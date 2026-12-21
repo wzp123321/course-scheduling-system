@@ -1,0 +1,29 @@
+import { request } from './request'
+import type {
+  WorkbenchMissedLessonsVO,
+  WorkbenchMissedQuery,
+  WorkbenchMonthLessonsVO,
+  WorkbenchMonthQuery,
+  WorkbenchOverviewVO,
+  WorkbenchQuery,
+} from '@/types/workbench'
+
+/**
+ * 工作台查询接口（契约 §14 / frontend-design §3.5 端点 45–47）。
+ * 只读取、不改数据；可选 query 由请求层 cleanParams 清洗；写操作复用 api/lesson.ts 与 api/billing.ts。
+ */
+
+/** #45 GET /api/workbench/overview 顶部指标 + 今日课表 + 待办（不传参则服务端按东八区今天默认） */
+export function getWorkbenchOverview(query: WorkbenchQuery = {}): Promise<WorkbenchOverviewVO> {
+  return request.get<WorkbenchOverviewVO>('/workbench/overview', { params: query })
+}
+
+/** #46 GET /api/workbench/month-lessons 本月排课（学科筛选 / 查看 + 已过日期补点） */
+export function getWorkbenchMonthLessons(query: WorkbenchMonthQuery = {}): Promise<WorkbenchMonthLessonsVO> {
+  return request.get<WorkbenchMonthLessonsVO>('/workbench/month-lessons', { params: query })
+}
+
+/** #47 GET /api/workbench/missed-lessons 上月漏点（默认服务端当前月的上一自然月） */
+export function getWorkbenchMissedLessons(query: WorkbenchMissedQuery = {}): Promise<WorkbenchMissedLessonsVO> {
+  return request.get<WorkbenchMissedLessonsVO>('/workbench/missed-lessons', { params: query })
+}

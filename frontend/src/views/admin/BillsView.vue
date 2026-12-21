@@ -1,0 +1,323 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { markBillPaid, listBills, revokeBillPaid } from '@/api/billing'
+import { ApiError, toFieldErrorMap } from '@/api/error'
+import { cleanParams } from '@/api/request'
+import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
+import StatusTag from '@/components/StatusTag.vue'
+import StudentSelect from '@/components/StudentSelect.vue'
+import { usePagination } from '@/composables/usePagination'
+import { useEnumsStore } from '@/stores/enums'
+import type { BillListItemVO } from '@/types/billing'
+import type { OpConfirmPayload } from '@/types/common'
+import { currentMonth, formatDate, monthLabel, todayStr } from '@/utils/date'
+import { formatYuan } from '@/utils/money'
+import { billSummaryText } from '@/utils/billingText'
+import BillDetailBlock from './billing/BillDetailBlock.vue'
+import BillDetailDialog from './billing/BillDetailDialog.vue'
+
+/**
+ * 收费单（frontend-design §4.8.1 / 任务 7.1）：月份 / 学生 / 状态筛选 + 分页列表 + 展开明细 +
+ * 标记已收（收款日期）/ 撤销收款（备注必填）/ 详情（含操作记录）。
+ * 按 §8-Q5 不渲染应收 / 已收 / 未收汇总卡（契约无汇总接口，按当前页计算会失真）。
+ */
+const enums = useEnumsStore()
+
+const query = reactive({
+  month: currentMonth() as string,
+  studentId: null as number | null,
+  status: '',
+})
+const statusOptions = computed(() => enums.options('billStatus'))
+
+const { page, size, total, list, loading, search, reload, onSizeChange, onPageChange } =
+  usePagination<BillListItemVO>((p) =>
+    listBills({
+      ...cleanParams({
+        month: query.month || undefined,
+        studentId: query.studentId ?? undefined,
+        status: query.status || undefined,
+      }),
+      page: p.page,
+      size: p.size,
+    }),
+  )
+
+function onMonthChange(): void {
+  void search()
+}
+
+function onStudentChange(): void {
+  void search()
+}
+
+function resetFilters(): void {
+  query.month = currentMonth()
+  query.studentId = null
+  query.status = ''
+  void search()
+}
+
+onMounted(() => {
+  void enums.ensureLoaded()
+  void search()
+})
+
+/* ------------------------------ 弹窗状态 ------------------------------ */
+
+const paidState = reactive<{ visible: boolean; bill: BillListItemVO | null; loading: boolean }>({
+  visible: false,
+  bill: null,
+  loading: false,
+})
+const revokeState = reactive<{ visible: boolean; bill: BillListItemVO | null; loading: boolean }>({
+  visible: false,
+  bill: null,
+  loading: false,
+})
+const detailState = reactive<{ visible: boolean; billId: number | null }>({
+  visible: false,
+  billId: null,
+})
+
+const paidDate = ref(todayStr())
+const paidDateError = ref('')
+
+/** 收款日期不得晚于今天（东八区，契约 §9.3） */
+function disableFutureDate(date: Date): boolean {
+  return formatDate(date) > todayStr()
+}
+
+function openPaid(row: BillListItemVO): void {
+  paidState.bill = row
+  paidDate.value = todayStr()
+  paidDateError.value = ''
+  paidState.visible = true
+}
+
+function openRevoke(row: BillListItemVO): void {
+  revokeState.bill = row
+  revokeState.visible = true
+}
+
+function openDetail(row: BillListItemVO): void {
+  detailState.billId = row.id
+  detailState.visible = true
+}
+
+function paidHint(bill: BillListItemVO | null): string {
+  if (!bill) return ''
+  return `${bill.studentName} · ${monthLabel(bill.month)} 收费单 · ${formatYuan(bill.totalAmount)}；确认后记录收款日期，收费单置为已收。`
+}
+
+function revokeHint(bill: BillListItemVO | null): string {
+  if (!bill) return ''
+  return `${bill.studentName} · ${monthLabel(bill.month)} 收费单，原收款日期 ${bill.paidDate ?? '—'}；撤销后改回未收并清空收款日期，操作留痕。`
+}
+
+async function onPaidConfirm(payload: OpConfirmPayload): Promise<void> {
+  const bill = paidState.bill
+  if (!bill || paidState.loading) return
+  if (!paidDate.value) {
+    ElMessage.warning('请选择收款日期')
+    return
+  }
+  paidState.loading = true
+  paidDateError.value = ''
+  try {
+    await markBillPaid(bill.id, {
+      paidDate: paidDate.value,
+      remark: payload.remark,
+      attachmentIds: payload.attachmentIds,
+    })
+    ElMessage.success(`已标记已收：${bill.studentName} ${formatYuan(bill.totalAmount)}`)
+    paidState.visible = false
+    void reload()
+  } catch (err) {
+    const map = toFieldErrorMap(err)
+    if (map?.paidDate) paidDateError.value = map.paidDate
+    // 42205（状态已变更）由请求层提示后刷新列表，避免展示过期状态
+    if (err instanceof ApiError && err.code === 42205) {
+      paidState.visible = false
+      void reload()
+    }
+  } finally {
+    paidState.loading = false
+  }
+}
+
+async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
+  const bill = revokeState.bill
+  if (!bill || revokeState.loading) return
+  revokeState.loading = true
+  try {
+    await revokeBillPaid(bill.id, { remark: payload.remark, attachmentIds: payload.attachmentIds })
+    ElMessage.success('已撤销收款，改回未收')
+    revokeState.visible = false
+    void reload()
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 42205) {
+      revokeState.visible = false
+      void reload()
+    }
+  } finally {
+    revokeState.loading = false
+  }
+}
+</script>
+
+<template>
+  <div class="panel">
+    <div class="panel-head br">
+      <div class="panel-title-wrap">
+        <span class="panel-title">收费单</span>
+        <span class="panel-sub">每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价</span>
+      </div>
+    </div>
+
+    <div class="filters bill-filters">
+      <el-date-picker
+        v-model="query.month"
+        type="month"
+        value-format="YYYY-MM"
+        placeholder="全部月份"
+        clearable
+        style="width: 150px"
+        @change="onMonthChange"
+      />
+      <StudentSelect v-model="query.studentId" class="bill-student" @change="onStudentChange" />
+      <el-radio-group v-model="query.status" size="small" @change="search">
+        <el-radio-button value="">全部</el-radio-button>
+        <el-radio-button v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
+          {{ opt.label }}
+        </el-radio-button>
+      </el-radio-group>
+      <el-button @click="resetFilters">重置</el-button>
+      <span class="muted push filter-hint">每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价</span>
+    </div>
+
+    <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无收费单">
+      <el-table-column type="expand">
+        <template #default="{ row }">
+          <div class="expand">
+            <BillDetailBlock :bill="row" />
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="账单号" width="90">
+        <template #default="{ row }"><span class="num muted">#{{ row.id }}</span></template>
+      </el-table-column>
+      <el-table-column label="月份" width="100">
+        <template #default="{ row }">{{ monthLabel(row.month) }}</template>
+      </el-table-column>
+      <el-table-column label="学生" width="92">
+        <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
+      </el-table-column>
+      <el-table-column label="学科明细" min-width="230">
+        <template #default="{ row }"><span>{{ billSummaryText(row) }}</span></template>
+      </el-table-column>
+      <el-table-column label="金额" width="110" align="right">
+        <template #default="{ row }"><span class="cell-strong num">{{ formatYuan(row.totalAmount) }}</span></template>
+      </el-table-column>
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <StatusTag kind="bill" :code="row.status" :label="row.statusLabel" />
+        </template>
+      </el-table-column>
+      <el-table-column label="收款日期" width="110">
+        <template #default="{ row }"><span class="num muted">{{ row.paidDate || '—' }}</span></template>
+      </el-table-column>
+      <el-table-column label="操作" width="160" fixed="right">
+        <template #default="{ row }">
+          <div class="op-links">
+            <el-button v-if="row.status === 'UNPAID'" link type="primary" class="link-btn" @click="openPaid(row)">
+              标记已收
+            </el-button>
+            <el-button v-else-if="row.status === 'PAID'" link type="primary" class="link-btn" @click="openRevoke(row)">
+              撤销收款
+            </el-button>
+            <span v-else class="muted">—</span>
+            <span class="op-divider">|</span>
+            <el-button link type="primary" class="link-btn" @click="openDetail(row)">详情</el-button>
+          </div>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="panel-foot">
+      <el-pagination
+        background
+        size="small"
+        layout="total, sizes, prev, pager, next"
+        :total="total"
+        :page-sizes="[10, 20, 50]"
+        v-model:current-page="page"
+        v-model:page-size="size"
+        @current-change="onPageChange"
+        @size-change="onSizeChange"
+      />
+    </div>
+  </div>
+
+  <!-- 标记已收：收款日期必填 + 备注 + 图片（≤3） -->
+  <OpConfirmDialog
+    v-model="paidState.visible"
+    title="标记已收"
+    ok-text="确认已收"
+    :hint="paidHint(paidState.bill)"
+    :loading="paidState.loading"
+    @confirm="onPaidConfirm"
+  >
+    <el-form-item label="收款日期（必填）" required>
+      <el-date-picker
+        v-model="paidDate"
+        type="date"
+        value-format="YYYY-MM-DD"
+        placeholder="收款日期"
+        :disabled-date="disableFutureDate"
+        :disabled="paidState.loading"
+        style="width: 100%"
+      />
+      <div class="field-tip muted">收款日期不得晚于今天</div>
+      <div v-if="paidDateError" class="field-error">{{ paidDateError }}</div>
+    </el-form-item>
+  </OpConfirmDialog>
+
+  <!-- 撤销收款：备注必填 + 图片（≤3） -->
+  <OpConfirmDialog
+    v-model="revokeState.visible"
+    title="撤销收款"
+    ok-text="确认撤销"
+    danger
+    :hint="revokeHint(revokeState.bill)"
+    :require-remark="true"
+    :loading="revokeState.loading"
+    @confirm="onRevokeConfirm"
+  />
+
+  <!-- 收费单详情 + 操作记录 -->
+  <BillDetailDialog v-model="detailState.visible" :bill-id="detailState.billId" />
+</template>
+
+<style scoped>
+.bill-filters {
+  padding: 10px 16px;
+  border-bottom: 1px solid #f0f1f3;
+}
+.bill-student {
+  width: 180px;
+}
+.filter-hint {
+  font-size: 12px;
+}
+.field-tip {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.field-error {
+  color: #d03050;
+  font-size: 12px;
+  line-height: 1.6;
+}
+</style>

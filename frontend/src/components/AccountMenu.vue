@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowDown } from '@element-plus/icons-vue'
+import ChangePasswordDialog from './ChangePasswordDialog.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+const pwdVisible = ref(false)
+
+function onCommand(command: string | number | object): void {
+  if (command === 'pwd') {
+    pwdVisible.value = true
+  } else if (command === 'logout') {
+    void handleLogout()
+  }
+}
+
+async function handleLogout(): Promise<void> {
+  try {
+    await ElMessageBox.confirm('确定退出登录吗？', '退出登录', {
+      type: 'warning',
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  auth.logout()
+  await router.replace({ name: 'login' })
+  ElMessage.info('已退出登录')
+}
+</script>
+
+<template>
+  <el-dropdown trigger="click" @command="onCommand">
+    <div class="hd-user">
+      <div class="u-avatar">{{ auth.avatarChar }}</div>
+      <span class="u-name">{{ auth.displayName }}</span>
+      <el-icon><ArrowDown /></el-icon>
+    </div>
+    <template #dropdown>
+      <el-dropdown-menu>
+        <el-dropdown-item command="pwd">修改密码</el-dropdown-item>
+        <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+      </el-dropdown-menu>
+    </template>
+  </el-dropdown>
+  <ChangePasswordDialog v-model="pwdVisible" />
+</template>

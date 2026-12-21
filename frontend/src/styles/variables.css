@@ -1,0 +1,45 @@
+/* 设计 token（对齐 prototype/index.html 与 frontend-design §1.8） */
+:root {
+  /* 主色 */
+  --el-color-primary: #2b62e6;
+  --el-color-primary-light-3: #6b91ee;
+  --el-color-primary-light-5: #95b1f3;
+  --el-color-primary-light-7: #bfd0f8;
+  --el-color-primary-light-8: #d5e0fa;
+  --el-color-primary-light-9: #eaeffd;
+  --el-color-primary-dark-2: #224eb8;
+
+  /* 文本 */
+  --el-text-color-primary: #1d2129;
+  --el-text-color-regular: #4e5969;
+  --el-text-color-secondary: #86909c;
+  --el-text-color-placeholder: #a8abb2;
+
+  /* 边框与填充 */
+  --el-border-color: #dcdfe6;
+  --el-border-color-light: #e5e6eb;
+  --el-border-color-lighter: #f0f1f3;
+  --el-fill-color-light: #f7f8fa;
+  --el-bg-color-page: #f4f5f7;
+  --el-border-radius-base: 4px;
+  --el-font-size-base: 13px;
+
+  /* 语义色 */
+  --css-color-success: #1a8f5a;
+  --css-color-warning: #a55a00;
+  --css-color-danger: #d03050;
+
+  /* 布局壳 */
+  --css-sidebar-width: 208px;
+  --css-sidebar-bg: #1d2129;
+  --css-sidebar-text: #a9aeb8;
+  --css-sidebar-group: #606673;
+  --css-sidebar-hover: #2a2f3a;
+  --css-header-height: 52px;
+  --css-page-max-width: 1500px;
+  --css-page-bg: #f4f5f7;
+  --css-panel-border: #e5e6eb;
+  --css-divider-inner: #f0f1f3;
+  --css-table-head-bg: #f7f8fa;
+  --css-table-row-hover: #f7f9fc;
+}
