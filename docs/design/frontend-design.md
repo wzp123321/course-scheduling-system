@@ -1,7 +1,7 @@
 # 前端详细设计（frontend-design）
 
 > 上游依据：`openspec/changes/course-core-design/design.md`（D11 前端结构与拖拽、D12 接口与错误约定；本文只引用编号不复述理由）、`openspec/changes/course-core-design/specs/*/spec.md`、`docs/PRD.md`、`docs/design/api-contract.md`（冻结版 v1.0，47 个端点，下文简称「契约 §x」）、`prototype/index.html`（页面结构、菜单分组、文案与视觉基线）。
-> 定位：文件 / 组件 / composable / 函数级实现锚点，供并行编码直接按锚点落文件。技术基线：Vue 3 + TypeScript + Vite + Element Plus + Pinia + vue-router；单工程两路由区 `/admin`、`/workbench`；拖拽用原生 HTML5 `dragstart / dragover / drop`（不引入 `vue-draggable-next`）；包管理 pnpm；Node v22 / pnpm 10；代码根 `frontend/`（与 `backend/` 平级）。
+> 定位：文件 / 组件 / composable / 函数级实现锚点，供并行编码直接按锚点落文件。技术基线：Vue 3 + TypeScript + Vite + Element Plus + Pinia + vue-router；单工程两路由区 `/admin`、`/workbench`；拖拽用原生 HTML5 `dragstart / dragover / drop`（不引入 `vue-draggable-next`）；包管理 pnpm；Node v22 / pnpm 10；代码根 `course-scheduling-web/`（与 `course-scheduling-server/` 平级）。
 > 标注约定：契约 / spec 已确定的口径直接写来源章节；**凡标注「设计拟稿」的条目是本文给出的界面默认值（字符上限、分页条数、防抖时长、默认月份、文案等），不属于需求条款，实现时可按需微调。**
 
 目录：§1 工程基线 · §2 路由与布局 · §3 公共层 · §4 页面设计 · §5 单测 · §6 任务对照 · §7 波次建议 · §8 待确认项
@@ -24,10 +24,10 @@
 | 单测 | Vitest 3.x + jsdom | 仅 composable / 工具单测（任务 6.10） |
 | 样式 | 原生 CSS（不引入 sass） | 设计 token 对齐原型（§1.8） |
 
-### 1.2 目录结构（`frontend/`）
+### 1.2 目录结构（`course-scheduling-web/`）
 
 ```text
-frontend/
+course-scheduling-web/
 ├─ index.html                           # 挂载点 #app，标题「课时管理」
 ├─ package.json
 ├─ pnpm-lock.yaml
@@ -164,7 +164,7 @@ frontend/
 ### 1.3 `vite.config.ts` 要点
 
 ```ts
-// frontend/vite.config.ts
+// course-scheduling-web/vite.config.ts
 import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
@@ -198,7 +198,7 @@ export default defineConfig({
 
 ```json
 {
-  "name": "course-scheduling-frontend",
+  "name": "course-scheduling-web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -230,7 +230,7 @@ export default defineConfig({
 ```
 
 - 依赖清单锁定：**不装** `vue-draggable-next` / `sortablejs`（D11：原生 HTML5 拖拽）；不装 UI 框架、不装 sass、不装图表库。
-- `pnpm build` = `vue-tsc --noEmit` 类型检查通过 + `vite build` 产出 `frontend/dist`（任务 1.4、3.5、5.5、6.10、7.1、7.4、8.3 的验证命令）。
+- `pnpm build` = `vue-tsc --noEmit` 类型检查通过 + `vite build` 产出 `course-scheduling-web/dist`（任务 1.4、3.5、5.5、6.10、7.1、7.4、8.3 的验证命令）。
 
 ### 1.5 `tsconfig.json` / `env.d.ts`
 
@@ -252,15 +252,15 @@ export default defineConfig({
 
 ### 1.7 构建与部署（任务 8.3 前端部分）
 
-1. 构建：在 `frontend/` 下 `pnpm install` → `pnpm build` → 产物 `frontend/dist/`（`index.html` + `assets/`）。
-2. 部署：将 `frontend/dist/` 内容拷到 Nginx 静态目录（示例 `/usr/share/nginx/html`）；Nginx 配置模板写入 `frontend/nginx.conf`：
+1. 构建：在 `course-scheduling-web/` 下 `pnpm install` → `pnpm build` → 产物 `course-scheduling-web/dist/`（`index.html` + `assets/`）。
+2. 部署：将 `course-scheduling-web/dist/` 内容拷到 Nginx 静态目录（示例 `/usr/share/nginx/html`）；Nginx 配置模板写入 `course-scheduling-web/nginx.conf`：
 
 ```nginx
 server {
     listen 80;
     server_name _;
 
-    root /usr/share/nginx/html;          # 拷贝 frontend/dist 内容到此处
+    root /usr/share/nginx/html;          # 拷贝 course-scheduling-web/dist 内容到此处
     index index.html;
 
     location / {
@@ -1724,7 +1724,7 @@ export function useScheduleDraft() {
 
 ### 5.1 测试文件与配置
 
-- 测试文件：`frontend/src/composables/__tests__/useScheduleDraft.spec.ts`（配套 fixture：`frontend/src/composables/__tests__/fixtures.ts`，导出 `makeGrid(overrides?)` 构造最小 `ScheduleGridVO`：1 个学科、2 个时段（09:00-10:30 / 14:00-15:30）、2 天、1 名学生池、1 条顺延卡片，可按参数增删课次/顺延/可编辑标记）。
+- 测试文件：`course-scheduling-web/src/composables/__tests__/useScheduleDraft.spec.ts`（配套 fixture：`course-scheduling-web/src/composables/__tests__/fixtures.ts`，导出 `makeGrid(overrides?)` 构造最小 `ScheduleGridVO`：1 个学科、2 个时段（09:00-10:30 / 14:00-15:30）、2 天、1 名学生池、1 条顺延卡片，可按参数增删课次/顺延/可编辑标记）。
 - 配置：`vite.config.ts` 的 `test.environment = 'jsdom'`（提供 `localStorage`）、`include: ['src/**/__tests__/**/*.spec.ts']`；命令 `pnpm test`（`vitest run`）。
 - 测试方式：直接调用 `useScheduleDraft()`（Pinia 无关、纯 `ref/computed` + `localStorage`）；`beforeEach(() => localStorage.clear())`；每个用例模拟「刷新」= 重新调用 `useScheduleDraft()` + `init(grid, ctx)`（同一 jsdom `localStorage`）。可选补充 `src/utils/__tests__/money.spec.ts`、`time.spec.ts`（`isTimeOverlap` 相邻端点不重叠、`yuanToCents` 精度）。
 
@@ -1765,7 +1765,7 @@ export function useScheduleDraft() {
 
 | 任务 | 落点文件 / 组件 / 函数 | 覆盖内容与验证 |
 |---|---|---|
-| 1.4 | `frontend/package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`.env.*`、`src/main.ts`、`src/App.vue`、`src/router/{index,routes,guards}.ts`、`src/layouts/AdminLayout.vue`、`src/layouts/WorkbenchLayout.vue`、`src/api/request.ts`、`src/api/error.ts`、`src/utils/{tokenStorage,sourceClient}.ts`、`src/stores/{auth,enums,subjects}.ts`、`src/api/{auth,meta}.ts`、`src/styles/*`、`src/types/*`、`src/utils/{money,duration,time,date,form,debounce,oplog}.ts` | 单工程初始化；`/admin`、`/workbench` 两布局壳；Pinia；`Authorization` + `X-Source-Client` 注入；枚举拉取缓存；验证 `pnpm build` 通过且两路由壳可打开 |
+| 1.4 | `course-scheduling-web/package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`.env.*`、`src/main.ts`、`src/App.vue`、`src/router/{index,routes,guards}.ts`、`src/layouts/AdminLayout.vue`、`src/layouts/WorkbenchLayout.vue`、`src/api/request.ts`、`src/api/error.ts`、`src/utils/{tokenStorage,sourceClient}.ts`、`src/stores/{auth,enums,subjects}.ts`、`src/api/{auth,meta}.ts`、`src/styles/*`、`src/types/*`、`src/utils/{money,duration,time,date,form,debounce,oplog}.ts` | 单工程初始化；`/admin`、`/workbench` 两布局壳；Pinia；`Authorization` + `X-Source-Client` 注入；枚举拉取缓存；验证 `pnpm build` 通过且两路由壳可打开 |
 | 2.4 | `src/views/auth/LoginView.vue`、`src/components/ProfileGuideDialog.vue`、`src/components/AccountMenu.vue`、`src/components/ChangePasswordDialog.vue`、`src/api/auth.ts`、`src/stores/auth.ts`、`src/router/guards.ts`、`src/utils/tokenStorage.ts` | 登录/注册页、首次登录画像引导、auth store（localStorage 存 token）、路由守卫；验证未登录访问 `/admin`、`/workbench` 跳登录（带 redirect），登录后回原路由 |
 | 3.5 | `src/views/admin/SubjectsView.vue`、`src/views/admin/StudentsView.vue`、`src/views/admin/students/StudentFormDialog.vue`、`StudentPriceDialog.vue`、`StudentActionDialog.vue`、`StudentDetailDrawer.vue`、`WithdrawResultDialog.vue`、`src/components/{OpConfirmDialog,ImageUpload,StatusTag,OperationTimeline,StudentSelect}.vue`、`src/api/{student,subject}.ts`、`src/composables/usePagination.ts` | 学科只读页；学生列表、新建/编辑弹窗（含新建分学科收费标准）、改单价、状态操作弹窗（备注+图片）、详情汇总档案/课程/收费标准/课次/收费单/退费单/操作记录时间线 |
 | 5.5 | `src/views/admin/LessonsView.vue`、`src/views/admin/lessons/LessonDetailDrawer.vue`、`src/components/lesson/{CorrectLessonDialog,LessonNoteDialog}.vue`、`src/api/lesson.ts`、`src/types/lesson.ts`、`src/components/{StatusTag,OperationTimeline}.vue`、`src/composables/usePagination.ts` | 课次列表筛选（月份/学生/学科/状态/含留痕/分页）、顺延待排虚拟行与留痕状态标签、详情抽屉、纠错弹窗（仅 已完成/部分上课 ↔ 请假）、课后记录补录/修改、操作记录 |
@@ -1773,7 +1773,7 @@ export function useScheduleDraft() {
 | 7.1 | `src/views/admin/BillsView.vue`、`src/views/admin/RefundsView.vue`、`src/views/admin/billing/{BillDetailBlock,BillDetailDialog,RefundDetailDialog}.vue`、`src/api/billing.ts`、`src/types/billing.ts`、`src/utils/{money,billingText}.ts`、`src/components/{OpConfirmDialog,StudentSelect,StatusTag,OperationTimeline,ImageUpload}.vue` | 收费单列表（月份/学生/状态/分页）+ 展开明细（正常计费/往月补计/少上扣减负向行/合计）+ 标记已收（收款日期）/撤销收款弹窗；退费单列表 + 标记已退（到账日期）弹窗；未挂账退款面板（状态/学生筛选）+ 标记已转账弹窗；详情与操作记录 |
 | 7.2（前端部分） | `src/views/admin/DashboardView.vue`、`src/components/{StatCard,MonthSwitcher}.vue`、`src/api/dashboard.ts`、`src/types/dashboard.ts`、`src/utils/money.ts` | 四张指标卡 + 月份切换；数据来自 `GET /api/dashboard/stats`；空月全 0 展示 |
 | 7.4 | `src/views/workbench/WorkbenchView.vue`、`src/views/workbench/components/{TodayLessonsPanel,TodoPanel,MonthLessonsPanel,MissedLessonsPanel}.vue`、`src/components/lesson/{CompleteLessonDialog,PartialLessonDialog}.vue`、`src/components/{OpConfirmDialog,StatusTag}.vue`、`src/api/workbench.ts`、`src/api/lesson.ts`、`src/api/billing.ts`、`src/types/workbench.ts`、`src/utils/duration.ts` | 顶部三项指标；今日课表与三个操作弹窗（完成：课后记录+备注+图片；部分上课：实上小时+少上自动计算+折价≈+备注+图片；请假确认）；本月排课按学科切换（来自字典）；上月漏点页签与补点（三种操作）；未挂账退款待办已转账弹窗；未来日期只读（`operable=false`）；刷新联动 |
-| 8.3（前端部分） | `frontend/vite.config.ts`（dev 代理）、`frontend/nginx.conf`、`frontend/package.json`（`pnpm build` → `frontend/dist`）、`frontend/.env.production` | `pnpm build` 产物由 Nginx 静态托管，history 路由回退使 `/admin`、`/workbench` 可访问，`/api`、`/uploads` 反代到 `http://127.0.0.1:8080` |
+| 8.3（前端部分） | `course-scheduling-web/vite.config.ts`（dev 代理）、`course-scheduling-web/nginx.conf`、`course-scheduling-web/package.json`（`pnpm build` → `course-scheduling-web/dist`）、`course-scheduling-web/.env.production` | `pnpm build` 产物由 Nginx 静态托管，history 路由回退使 `/admin`、`/workbench` 可访问，`/api`、`/uploads` 反代到 `http://127.0.0.1:8080` |
 
 ---
 

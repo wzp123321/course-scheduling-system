@@ -1,21 +1,21 @@
 # 后端详细设计（backend-design）
 
 > 上游依据：`openspec/changes/course-core-design/design.md`（决策 D1–D13，本文只引用编号不复述理由）、`specs/*/spec.md`、`docs/PRD.md`。
-> 配套产物：`docs/design/schema.sql`（DDL，落到 `backend/src/main/resources/db/migration/V1__init_schema.sql`）、`docs/design/api-contract.md`（接口契约）。
-> 定位：文件/类/方法级实现锚点。技术基线：Spring Boot 3.4 + Java 21 + MyBatis-Plus + MySQL 8 + Flyway + Spring Security + JWT；单模块 Maven，根包 `com.css`，代码根 `backend/`。
+> 配套产物：`docs/design/schema.sql`（DDL，落到 `course-scheduling-server/src/main/resources/db/migration/V1__init_schema.sql`）、`docs/design/api-contract.md`（接口契约）。
+> 定位：文件/类/方法级实现锚点。技术基线：Spring Boot 3.4 + Java 21 + MyBatis-Plus + MySQL 8 + Flyway + Spring Security + JWT；单模块 Maven，根包 `com.css`，代码根 `course-scheduling-server/`。
 
 ## 1. 工程与包结构
 
-### 1.1 Maven 坐标与依赖（`backend/pom.xml`）
+### 1.1 Maven 坐标与依赖（`course-scheduling-server/pom.xml`）
 
-- `groupId=com.css`，`artifactId=course-scheduling-backend`，`java.version=21`，`spring-boot-starter-parent=3.4.x`。
+- `groupId=com.css`，`artifactId=course-scheduling-server`，`java.version=21`，`spring-boot-starter-parent=3.4.x`。
 - 依赖：`spring-boot-starter-web`、`spring-boot-starter-security`、`spring-boot-starter-validation`、`mybatis-plus-spring-boot3-starter`（3.5.x）、`mysql-connector-j`、`flyway-core`、`flyway-mysql`、`jjwt-api/impl/jackson`（0.12.x）、`lombok`（provided）、`spring-boot-starter-test`、`spring-security-test`。
 - 启动类 `com.css.CssApplication`：`@SpringBootApplication`、`@EnableScheduling`；`@PostConstruct` 中 `TimeZone.setDefault(TimeZone.getTimeZone("Asia/Shanghai"))`（保证 `LocalDate.now()` / `LocalDateTime.now()` 即东八区）。
 
 ### 1.2 目录与文件清单
 
 ```text
-backend/
+course-scheduling-server/
 ├─ pom.xml
 └─ src/main/
    ├─ java/com/css/
@@ -779,10 +779,10 @@ ORDER BY id;
 
 | 任务 | 落点文件 / 方法 | 说明 |
 |---|---|---|
-| 1.1 | `backend/pom.xml`、`src/main/resources/application.yml`、`com.css.CssApplication`、`common/web/*`、`common/config/*` | 统一响应 `ApiResponse`/`PageResult`/`ErrorCode`/`BizException`/`GlobalExceptionHandler` |
+| 1.1 | `course-scheduling-server/pom.xml`、`src/main/resources/application.yml`、`com.css.CssApplication`、`common/web/*`、`common/config/*` | 统一响应 `ApiResponse`/`PageResult`/`ErrorCode`/`BizException`/`GlobalExceptionHandler` |
 | 1.2 | `db/migration/V1__init_schema.sql`（= `docs/design/schema.sql`）、`db/migration/V2__seed_subject.sql` | 16 张表（tasks 文字「15 张」为笔误，见 P1） |
 | 1.3 | `common/enums/*`、`common/meta/MetaController#enums`、`common/meta/MetaService#dictionary/#items` | 单测 `MetaEnumsTest` |
-| 1.4 | 前端工程（`frontend/`，非后端） | 接口 `GET /api/meta/enums` 见契约 §3.1 |
+| 1.4 | 前端工程（`course-scheduling-web/`，非后端） | 接口 `GET /api/meta/enums` 见契约 §3.1 |
 | 2.1 | `auth/service/AuthService#register/#login`、`auth/controller/AuthController`、`common/security/JwtTokenProvider#generate`、`auth/mapper/TeacherMapper` | 密码 BCrypt |
 | 2.2 | `auth/service/TeacherService#getMe/#updateProfile`、`auth/controller/TeacherController`、`teacher.profile_completed` | 首次登录标记与清除 |
 | 2.3 | `common/config/SecurityConfig`、`JwtAuthenticationFilter`、`RestAuthenticationEntryPoint`、`CurrentTeacherArgumentResolver`、`SourceClientFilter`、`SourceClientContext` + 各 `assertOwned` | 无令牌 401 + 跨教师 40401 |
@@ -824,17 +824,17 @@ ORDER BY id;
 
 ### 7.1 测试数据库选型与配置
 
-- **选型：本机 MySQL 8 独立测试库 `course_scheduling_test`，不使用 H2。** 原因：DDL 使用 `utf8mb4_0900_ai_ci`、`year` 无关的 `month` 列名、`TIME`/`DATE`/`DATETIME`、MySQL 方言 SQL（`DATE_FORMAT`、`COALESCE(SUM(...),0)` 等），H2 MySQL 兼容模式无法保证与 MySQL 8 行为一致；D13 已假定 MySQL 8。
+- **选型：本机 MySQL 独立测试库 `course_scheduling_test`，不使用 H2。** 原因：DDL 使用 `utf8mb4_unicode_ci`（MySQL 5.7/8.0 均可用的排序规则）、`year` 无关的 `month` 列名、`TIME`/`DATE`/`DATETIME`、MySQL 方言 SQL（`DATE_FORMAT`、`COALESCE(SUM(...),0)` 等），H2 MySQL 兼容模式无法保证与 MySQL 行为一致；D13 已假定 MySQL。
 - 连接：`127.0.0.1:3306`，`root/123456`；初始化：
   ```sql
-  CREATE DATABASE IF NOT EXISTS `course_scheduling`      DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; -- 开发库
-  CREATE DATABASE IF NOT EXISTS `course_scheduling_test` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; -- 测试库
+  CREATE DATABASE IF NOT EXISTS `course_scheduling`      DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; -- 开发库
+  CREATE DATABASE IF NOT EXISTS `course_scheduling_test` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; -- 测试库
   ```
-- `backend/src/test/resources/application-test.yml`：datasource 指向 `course_scheduling_test`；`spring.flyway.clean-disabled: false`；`app.upload.dir: ./target/test-uploads`；`app.jwt.secret` 固定测试值；`logging.level.com.css: DEBUG`。
+- `course-scheduling-server/src/test/resources/application-test.yml`：datasource 指向 `course_scheduling_test`；`spring.flyway.clean-disabled: false`；`app.upload.dir: ./target/test-uploads`；`app.jwt.secret` 固定测试值；`logging.level.com.css: DEBUG`。
 - 测试基类 `com.css.support.AbstractApiIT`：`@SpringBootTest`、`@AutoConfigureMockMvc`、`@ActiveProfiles("test")`、`@Transactional`（默认每个测试方法回滚，MockMvc 与测试同线程，控制器写入参与同一事务）；对需要真实提交/跨事务的场景（`SettlementJob` 独立事务、定时任务）使用 `@Commit` 或 `TransactionTemplate` + `@Sql(scripts = "/test/clean.sql", executionPhase = BEFORE_TEST_METHOD)`（`clean.sql` 按依赖顺序 `TRUNCATE` 全部 16 张表并重置种子 `subject`）。工具方法：`registerAndLogin()` 返回 JWT、`mockUser(phone)` 注入 `Authorization` 与 `X-Source-Client`、JSON 断言辅助。
 - 单测（纯 JUnit 5，不起 Spring）：`MoneyUtilTest`、`LessonQueryTest`、`ScheduleConflictCheckerTest`、`MetaEnumsTest`、`JwtTokenProviderTest`；其余为 `@SpringBootTest` 集成测试（命名 `*IT`，`mvn test` 全量执行，surefire 默认包含 `*Test` 与 `*IT` 需在 pom 配置 `<includes>` 或统一命名 `*Test`，实现时统一为 `*Test` 亦可）。
 
-### 7.2 测试文件清单（`backend/src/test/java/com/css/...`）
+### 7.2 测试文件清单（`course-scheduling-server/src/test/java/com/css/...`）
 
 | 文件 | 覆盖（tasks 对应） |
 |---|---|
@@ -869,7 +869,7 @@ ORDER BY id;
 
 ## 8. 配置项清单
 
-### 8.1 `backend/src/main/resources/application.yml`（开发默认值）
+### 8.1 `course-scheduling-server/src/main/resources/application.yml`（开发默认值）
 
 ```yaml
 server:
@@ -928,7 +928,7 @@ app:
 - **JWT**：`app.jwt.secret` 部署时必须替换为随机长密钥（≥32 字节）；`expire-minutes` 默认 10080；载荷 `sub=teacherId`、`phone`。
 - **日志**：默认 Spring Boot logback；`SettlementJob`、`BillingService` 记录关键 info 日志。
 
-### 8.2 `backend/src/test/resources/application-test.yml`
+### 8.2 `course-scheduling-server/src/test/resources/application-test.yml`
 
 ```yaml
 spring:

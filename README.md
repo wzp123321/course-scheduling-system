@@ -1,11 +1,253 @@
-# course-scheduling-system
+# 独立教师课程管理系统（course-scheduling-system）
 
-独立教师课程管理系统。面向多教师的一对一课程经营工具，覆盖建档、排课、上课、进度与账务闭环。
+面向多教师的**一对一课程经营工具**：从学生建档、排课、上课确认，到按月收费单、少上折价、退课退费，形成一条可追溯的经营闭环。多教师之间数据隔离，所有写操作留痕（备注、图片）。
+
+## 第一版范围
+
+- **两个 Web 端（同一 Vue 工程的两个路由区）**
+  - `/admin`：管理后台（看板、学生、排课、课次、时段、收费单、退费单、学科只读等）。
+  - `/workbench`：Web 工作台（今日课表、本月排课、上月漏点、待办与完成 / 部分上课 / 请假操作）。
+- **后端**：Spring Boot 3.4.5 单体服务（Java 21），REST API 统一前缀 `/api`，JWT 鉴权，MySQL 存储，Flyway 管理数据库版本。
+- **第一版数据**：学科字典只读，仅内置一条「语文」；数据模型已按多学科预留。
+- **不做**：见文末「第一版不做边界」。
+
+## 目录结构
+
+```text
+course-scheduling-system/
+├─ course-scheduling-server/                         Spring Boot 单体后端
+│  ├─ src/main/java/com/css/        业务代码（auth、student、schedule、lesson、billing 等）
+│  ├─ src/main/resources/
+│  │  ├─ application.yml            本地默认配置（端口 8080、MySQL 连接、JWT、上传目录）
+│  │  └─ db/migration/              Flyway 迁移：V1__init_schema.sql、V2__seed_subject.sql
+│  ├─ src/test/                     单元 / 集成测试（application-test.yml 指向测试库）
+│  └─ pom.xml
+├─ course-scheduling-web/                        Vue 3 + Vite + Element Plus 前端
+│  ├─ src/                          路由、页面、API、状态管理等（/admin、/workbench）
+│  ├─ .env.development              开发环境 VITE_API_BASE=/api
+│  ├─ .env.production               生产环境 VITE_API_BASE=/api
+│  ├─ vite.config.ts                开发端口 5173，代理 /api、/uploads 到后端 8080
+│  ├─ package.json
+│  └─ pnpm-lock.yaml
+├─ deploy/
+│  └─ nginx.conf                    生产 Nginx 示例（静态托管 + /api、/uploads 反代）
+├─ docs/                            PRD、流程图与设计文档
+├─ openspec/changes/course-core-design/  本次变更的提案、设计、任务清单
+├─ prototype/                       UI 原型
+└─ README.md
+```
+
+## 环境要求
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| JDK | 21 | 后端编译与运行 |
+| Maven | 3.9+ | 后端构建、测试 |
+| MySQL | 5.7 或 8.0 | 库与表统一使用 `utf8mb4` / `utf8mb4_unicode_ci` |
+| Node.js | 22 | 前端构建与开发 |
+| pnpm | 10 | 前端包管理（仓库使用 `pnpm-lock.yaml`） |
+| Nginx | 生产环境需要 | 生产静态托管与反向代理；仅本地开发可不装 |
+
+## 数据库初始化
+
+默认连接：`127.0.0.1:3306`，用户名 `root`，密码 `123456`。默认使用开发库 `course_scheduling`；自动化测试使用独立测试库 `course_scheduling_test`。**两个库都需要先建好。**
+
+```sql
+CREATE DATABASE IF NOT EXISTS `course_scheduling`      DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS `course_scheduling_test` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+也可用命令行一次创建：
+
+```bash
+mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS course_scheduling DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS course_scheduling_test DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+- 表结构无需手工导入：后端启动时 Flyway 自动执行 `V1__init_schema.sql`、`V2__seed_subject.sql`。
+- 首次启动要求库为空（或已由 Flyway 管理）；`baseline-on-migrate: false`，库中若存在未纳入 Flyway 的同名表会启动失败。
+- 不要改动连接信息以外的其他初始内容，尤其不要手工插入 Flyway 历史记录。
+- 如本机连接不是上述默认值，改 `course-scheduling-server/src/main/resources/application.yml` 的 `spring.datasource.*`，或按「配置覆盖」用环境变量覆盖。
+- 测试会自动清理并重建 `course_scheduling_test`，请勿把测试库指向真实业务库。
+
+## 配置覆盖
+
+`course-scheduling-server/src/main/resources/application.yml` 是本地默认配置，生产或本机差异可用环境变量覆盖（Spring Boot 宽松绑定）：
+
+| 环境变量 | 对应配置 | 默认值 / 说明 |
+|---|---|---|
+| `SERVER_PORT` | `server.port` | `8080` |
+| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | `jdbc:mysql://127.0.0.1:3306/course_scheduling?...` |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | `root` |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | `123456` |
+| `APP_JWT_SECRET` | `app.jwt.secret` | 仓库内为占位值，生产**必须替换**为 ≥ 32 字节的随机长密钥 |
+| `APP_UPLOAD_DIR` | `app.upload.dir` | `./data/uploads`（相对启动目录）；生产建议改为持久化绝对路径 |
+
+## 后端：本地运行
+
+在仓库根目录执行：
+
+```bash
+cd course-scheduling-server
+mvn -B test          # 运行单元 / 集成测试，连 course_scheduling_test（会清理并重建该库）
+mvn -B package       # 打包，产物 target/course-scheduling-server-1.0.0.jar
+java -jar target/course-scheduling-server-1.0.0.jar
+```
+
+- 启动前确保 MySQL 已运行、`course_scheduling` 已创建；启动日志会显示 Flyway 迁移与 8080 端口监听。
+- 本地 `mvn -B test` 与 `mvn -B package` 均需可用的 MySQL；测试库缺失会导致测试失败。
+- `java -jar` 建议在 `course-scheduling-server/` 目录执行，默认上传目录 `./data/uploads` 将落在该目录下。
+- 启动后先登录（`POST /api/auth/login`，写请求需带 `X-Source-Client`，如 `web-admin`）取得 `data.token`，再带 `Authorization: Bearer <token>` 访问 `http://127.0.0.1:8080/api/meta/enums`，应返回 `code = 0` 的枚举 JSON；匿名仅允许注册 / 登录接口，未带令牌访问该接口会返回 401。
+- 生产启动前请先替换 JWT 密钥（见「生产部署」与「生产必改项」）。
+
+## 前端：本地运行
+
+```bash
+cd course-scheduling-web
+pnpm install --frozen-lockfile   # 按 lockfile 安装依赖
+pnpm dev                         # 开发服务器 http://127.0.0.1:5173
+pnpm test                        # Vitest 单元测试
+pnpm build                       # 类型检查 + 构建，产物在 course-scheduling-web/dist/
+```
+
+- 开发端口固定 `5173`（`strictPort`）；开发期 `/api`、`/uploads` 由 Vite 代理到 `http://127.0.0.1:8080`，因此需先启动后端。
+- 浏览器打开 `http://127.0.0.1:5173/`（跳转 `/admin`），未登录会进入 `/login`；登录页可切换「立即注册」创建教师账号。工作台地址为 `http://127.0.0.1:5173/workbench`。
+- 前端只请求同源相对路径 `/api/**`、`/uploads/**`，不配置后端绝对地址；生产由 Nginx 同源反代。
+
+## 生产部署
+
+以下以 Linux 为例，部署目录 `/opt/course-scheduling` 为**示例**，可按实际环境替换；仓库不依赖任何本机盘符路径。
+
+### 1. 构建制品
+
+在仓库根目录执行：
+
+```bash
+(cd course-scheduling-server && mvn -B package)
+(cd course-scheduling-web && pnpm install --frozen-lockfile && pnpm build)
+```
+
+产出：
+
+- 后端：`course-scheduling-server/target/course-scheduling-server-1.0.0.jar`
+- 前端：`course-scheduling-web/dist/`（`index.html` 与 `assets/`）
+
+### 2. 准备部署目录并拷贝
+
+```bash
+sudo mkdir -p /opt/course-scheduling/server \
+              /opt/course-scheduling/web/dist \
+              /opt/course-scheduling/data/uploads
+
+sudo cp course-scheduling-server/target/course-scheduling-server-1.0.0.jar /opt/course-scheduling/server/
+sudo cp -r course-scheduling-web/dist/. /opt/course-scheduling/web/dist/
+
+sudo chown -R <运行用户>:<运行用户> /opt/course-scheduling/data/uploads
+```
+
+说明：
+
+- `/opt/course-scheduling/web/dist` 是 Nginx 的静态根目录，部署时必须与 `deploy/nginx.conf` 中的 `root` 一致。
+- `/opt/course-scheduling/data/uploads` 是上传目录，需对后端运行用户可写；建议纳入备份，且不要放在前端静态目录中。
+- 上面 `chown` 中的 `<运行用户>` 是占位符，请替换为实际运行后端的系统用户（专用账号或 Nginx 运行用户均可）。
+- 若用其他部署路径，后续替换 `root` 与 `APP_UPLOAD_DIR` 时使用对应绝对路径。
+
+### 3. 安装 Nginx 配置
+
+`deploy/nginx.conf` 是一个 server 块（示例监听 `8081`），放入 Nginx 的 http 上下文（如 `/etc/nginx/conf.d/`）：
+
+```bash
+sudo cp deploy/nginx.conf /etc/nginx/conf.d/course-scheduling.conf
+sudo sed -i 's|__FRONTEND_DIST__|/opt/course-scheduling/web/dist|' /etc/nginx/conf.d/course-scheduling.conf
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+- 必须把 `root __FRONTEND_DIST__;` 中的占位符替换为真实的前端 `dist` 绝对路径（可用上面的 `sed`，也可手动编辑）。
+- 示例监听 `8081`，访问地址为 `http://<服务器地址>:8081/`。如改用 `80`，修改 `listen` 并确认不与系统默认站点冲突；若保留 8081，请确保防火墙放行。
+- 配置已包含：`try_files $uri $uri/ /index.html;`（SPA 回退）、`/api/` 与 `/uploads/` 反代到 `http://127.0.0.1:8080`、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
+- 本 README 不要求在本机安装 Nginx；仅生产部署需要。
+
+### 4. 启动后端（含数据库迁移）
+
+```bash
+cd /opt/course-scheduling/server
+
+export APP_JWT_SECRET='<替换为至少 32 字节的随机长密钥>'
+export APP_UPLOAD_DIR='/opt/course-scheduling/data/uploads'
+# 如数据库不是默认的 127.0.0.1:3306 / root / 123456，请补充：
+# export SPRING_DATASOURCE_URL='jdbc:mysql://<host>:3306/course_scheduling?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true'
+# export SPRING_DATASOURCE_USERNAME='<用户名>'
+# export SPRING_DATASOURCE_PASSWORD='<密码>'
+
+java -jar course-scheduling-server-1.0.0.jar
+```
+
+- 首次启动自动执行 Flyway 迁移（`V1` 建表、`V2` 写入语文学科种子）。启动前确保目标库已创建且为空 / 已由 Flyway 管理。
+- 上述为前台启动示例；生产建议由 systemd 等进程管理器托管，并保证环境变量随服务注入。
+- 后端默认监听 `8080`，应与 Nginx 配置中的反代地址一致；如需改端口，同时调整 `deploy/nginx.conf` 的 `proxy_pass`。
+
+### 5. 访问验证
+
+1. 浏览器访问 `http://<服务器地址>:8081/admin`（未登录会跳转 `/login`），登录页可正常打开；首次可切换「立即注册」。
+2. 登录后访问 `http://<服务器地址>:8081/workbench`，应进入工作台；直接刷新 `/admin/students` 等深链接也应正常（SPA 回退生效）。
+3. 登录后携带 `Authorization: Bearer <token>` 访问 `http://<服务器地址>:8081/api/meta/enums`，返回 `{"code":0,...}` 的枚举 JSON；未登录直接访问会返回 401（匿名仅允许注册 / 登录接口）。
+4. 上传一张图片后，列表 / 详情中的 `/uploads/...` 链接应能正常显示（经 Nginx 反代到后端）。
+5. 任务 8.3 的完整验收：按上述步骤从零启动，能访问登录页并完成登录。
+
+### 6. 生产必改项
+
+- **JWT secret**：`application.yml` 中的 `change-me-to-a-random-secret-at-least-32-bytes-long!!` 仅为本地占位。生产必须通过 `APP_JWT_SECRET` 或修改配置替换为 ≥ 32 字节的随机密钥；更换后已签发令牌全部失效。
+- **上传目录**：默认 `./data/uploads` 相对启动目录，生产必须通过 `APP_UPLOAD_DIR` 指向持久化、可写、已备份的绝对路径。
+- **数据库连接**：`root/123456` 仅是本机开发默认值；生产应使用最小权限账号、强密码，并通过环境变量或配置覆盖。
+- 生产环境不要暴露 MySQL 端口，且不要直接使用默认端口 / 默认口令。
+
+## 常用验证命令
+
+```bash
+# 匿名可调用的只有 POST /api/auth/register 与 POST /api/auth/login；
+# 两者都是写请求，仍需带 X-Source-Client。下面登录后从 data.token 取令牌。
+curl -s -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -H 'X-Source-Client: web-admin' \
+  -d '{"phone":"13800000000","password":"<你的密码>"}'
+
+# /api/meta/enums 需要 JWT：未带令牌返回 401，携带后才返回枚举
+curl -i http://127.0.0.1:8080/api/meta/enums \
+  -H 'Authorization: Bearer <token>'
+
+# 经 Nginx 访问枚举接口（生产示例端口 8081），同样需要 Bearer token
+curl -i http://127.0.0.1:8081/api/meta/enums \
+  -H 'Authorization: Bearer <token>'
+
+# SPA 路由（应返回 200 且为 index.html）
+curl -I http://127.0.0.1:8081/admin
+curl -I http://127.0.0.1:8081/workbench
+
+# 查看数据库表与 Flyway 迁移记录
+mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES; SELECT version, success FROM flyway_schema_history;"
+```
 
 ## 文档
 
-- [产品需求文档](docs/PRD.md) — 产品定位、概念模型、功能范围、排课交互、状态机、账务规则。
+- [产品需求文档](docs/PRD.md) — 产品定位、概念模型、功能范围、状态机、账务规则。
+- [业务流程图](docs/flowchart.md)
+- [接口契约](docs/design/api-contract.md) — 统一响应体、错误码、全部 `/api` 端点。
+- [后端设计](docs/design/backend-design.md)
+- [前端设计](docs/design/frontend-design.md)
+- [数据库结构](docs/design/schema.sql)
+- [变更提案](openspec/changes/course-core-design/proposal.md)
+- [设计说明](openspec/changes/course-core-design/design.md)
+- [任务清单](openspec/changes/course-core-design/tasks.md)
+- [Nginx 生产示例](deploy/nginx.conf)
+- [UI 原型](prototype/index.html)
 
-## 当前状态
+## 第一版不做边界
 
-需求讨论阶段。第一版业务边界与概念模型已锁定，技术设计待启动。
+- 小程序、家长端、师生撮合 / 师资搜索、班级课与小班插班。
+- 消息通知、课前提醒、订阅消息、短信、站内通知。
+- 支付网关、自动对账、部分收款、欠费统计 / 提醒 / 清单（无「欠费」概念）。
+- 签到定位、课堂录像、到课自动置状态（课次由老师手动点完成 / 部分上课 / 请假）。
+- Excel 数据导出。
+- 周期规则自动生成排课、跨月调课。
+- 学科增删改（第一版仅只读展示）、给学生增加第二门课的入口。
+- 教师注销、学生物理删除。

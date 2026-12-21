@@ -1,0 +1,241 @@
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import AdminLayout from '../AdminLayout.vue'
+import WorkbenchLayout from '../WorkbenchLayout.vue'
+import { useAuthStore } from '@/stores/auth'
+import type { TeacherVO } from '@/types/teacher'
+
+const Dummy = defineComponent({ name: 'Dummy', render: () => h('div', { class: 'dummy-view' }) })
+
+const ElContainer = defineComponent({
+  name: 'ElContainer',
+  setup(_, { slots }) {
+    return () => h('div', { class: 'el-container' }, slots.default?.())
+  },
+})
+const ElAside = defineComponent({
+  name: 'ElAside',
+  props: { width: String },
+  setup(_, { slots }) {
+    return () => h('aside', { class: 'el-aside' }, slots.default?.())
+  },
+})
+const ElHeader = defineComponent({
+  name: 'ElHeader',
+  props: { height: String },
+  setup(_, { slots }) {
+    return () => h('header', { class: 'el-header' }, slots.default?.())
+  },
+})
+const ElMain = defineComponent({
+  name: 'ElMain',
+  setup(_, { slots }) {
+    return () => h('main', { class: 'el-main' }, slots.default?.())
+  },
+})
+const ElMenu = defineComponent({
+  name: 'ElMenu',
+  props: { defaultActive: String },
+  emits: ['select'],
+  setup(_, { slots, emit }) {
+    return () => h('nav', { class: 'el-menu', onClick: (e: MouseEvent) => {
+      const target = (e.target as HTMLElement).closest('[data-index]') as HTMLElement | null
+      if (target) emit('select', target.dataset.index)
+    } }, slots.default?.())
+  },
+})
+const ElMenuItem = defineComponent({
+  name: 'ElMenuItem',
+  props: { index: String },
+  setup(props, { slots }) {
+    return () => h('div', { class: 'el-menu-item', 'data-index': props.index }, slots.default?.())
+  },
+})
+const ElIcon = defineComponent({
+  name: 'ElIcon',
+  setup(_, { slots }) {
+    return () => h('i', {}, slots.default?.())
+  },
+})
+const ElButton = defineComponent({
+  name: 'ElButton',
+  props: { link: Boolean, type: String },
+  emits: ['click'],
+  setup(_, { slots, emit }) {
+    return () => h('button', { class: 'el-button', onClick: () => emit('click') }, slots.default?.())
+  },
+})
+
+const sharedComponents = { ElContainer, ElAside, ElHeader, ElMain, ElMenu, ElMenuItem, ElIcon, ElButton }
+
+const teacher: TeacherVO = {
+  id: 1,
+  phone: '13800138000',
+  name: '李老师',
+  city: '北京',
+  profileCompleted: true,
+  lastLoginAt: null,
+  createdAt: '2027-01-01 10:00:00',
+}
+
+function makeAdminRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/admin/analytics', name: 'analytics', component: Dummy, meta: { title: '统计看板', desc: '按月份汇总' } },
+      { path: '/admin/students', name: 'students', component: Dummy, meta: { title: '学生管理' } },
+      { path: '/admin/bills', name: 'bills', component: Dummy, meta: { title: '收费单', desc: '每生每月一张' } },
+    ],
+  })
+}
+
+function makePinia(withTeacher = true) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (withTeacher) {
+    const auth = useAuthStore()
+    auth.token = 't-1'
+    auth.teacher = teacher
+  }
+  return pinia
+}
+
+describe('layouts/AdminLayout', () => {
+  it('渲染侧栏菜单分组、当前页标题 / 说明、城市与日期', async () => {
+    const router = makeAdminRouter()
+    await router.push('/admin/bills')
+    await router.isReady()
+    const pinia = makePinia()
+    const wrapper = mount(AdminLayout, {
+      global: {
+        plugins: [router, pinia],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    expect(wrapper.findAll('.menu-group').map((item) => item.text())).toEqual([
+      '工作台',
+      '教务',
+      '账务',
+      '数据',
+      '设置',
+    ])
+    expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
+      '今日工作台',
+      '学生管理',
+      '排课管理',
+      '课次管理',
+      '时段模板',
+      '收费单',
+      '退费单',
+      '统计看板',
+      '学科管理',
+    ])
+    expect(wrapper.find('.hd-title').text()).toBe('收费单')
+    expect(wrapper.find('.hd-desc').text()).toBe('每生每月一张')
+    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：北京')
+    expect(wrapper.find('.hd-date').text()).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日]$/)
+    expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/admin/bills')
+  })
+
+  it('教师城市为空时显示「未填写」', async () => {
+    const router = makeAdminRouter()
+    await router.push('/admin/students')
+    await router.isReady()
+    const pinia = makePinia()
+    useAuthStore().teacher = { ...teacher, city: '' }
+    const wrapper = mount(AdminLayout, {
+      global: {
+        plugins: [router, pinia],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未填写')
+  })
+
+  it('菜单选择跳转其他路由，点击当前路由不重复 push', async () => {
+    const router = makeAdminRouter()
+    await router.push('/admin/bills')
+    await router.isReady()
+    const pinia = makePinia()
+    const wrapper = mount(AdminLayout, {
+      global: {
+        plugins: [router, pinia],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    const pushSpy = vi.spyOn(router, 'push')
+    const menu = wrapper.findComponent(ElMenu)
+
+    menu.vm.$emit('select', '/admin/bills')
+    await flushPromises()
+    expect(pushSpy).not.toHaveBeenCalled()
+
+    menu.vm.$emit('select', '/admin/students')
+    await flushPromises()
+    expect(pushSpy).toHaveBeenCalledWith('/admin/students')
+    expect(router.currentRoute.value.path).toBe('/admin/students')
+  })
+})
+
+describe('layouts/WorkbenchLayout', () => {
+  function makeWorkbenchRouter(meta?: Record<string, unknown>) {
+    return createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/workbench', name: 'wb', component: Dummy, meta },
+        { path: '/admin/analytics', name: 'analytics', component: Dummy },
+      ],
+    })
+  }
+
+  it('使用路由 meta.title；缺失时回退「今日工作台」', async () => {
+    const router = makeWorkbenchRouter({ title: '今日工作台' })
+    await router.push('/workbench')
+    await router.isReady()
+    const wrapper = mount(WorkbenchLayout, {
+      global: {
+        plugins: [router, makePinia()],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    expect(wrapper.find('.wb-title').text()).toBe('今日工作台')
+    expect(wrapper.find('.wb-brand').text()).toContain('课时管理 · 工作台')
+
+    const router2 = makeWorkbenchRouter()
+    await router2.push('/workbench')
+    await router2.isReady()
+    const wrapper2 = mount(WorkbenchLayout, {
+      global: {
+        plugins: [router2, makePinia()],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    expect(wrapper2.find('.wb-title').text()).toBe('今日工作台')
+  })
+
+  it('点击「进入管理后台」跳转 /admin/analytics', async () => {
+    const router = makeWorkbenchRouter({ title: '今日工作台' })
+    await router.push('/workbench')
+    await router.isReady()
+    const wrapper = mount(WorkbenchLayout, {
+      global: {
+        plugins: [router, makePinia()],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    const button = wrapper.find('button.el-button')
+    expect(button.text()).toBe('进入管理后台')
+    await button.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/admin/analytics')
+  })
+})

@@ -1,0 +1,267 @@
+package com.css.workbench.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.css.billing.entity.RefundPending;
+import com.css.billing.mapper.RefundPendingMapper;
+import com.css.billing.vo.RefundPendingVO;
+import com.css.common.enums.LessonOriginType;
+import com.css.common.enums.LessonStatus;
+import com.css.common.enums.LessonStatusView;
+import com.css.common.enums.RefundPendingStatus;
+import com.css.common.util.DateTimeUtil;
+import com.css.common.util.MonthUtil;
+import com.css.lesson.entity.Lesson;
+import com.css.lesson.mapper.LessonListQuery;
+import com.css.lesson.mapper.LessonListRow;
+import com.css.lesson.mapper.LessonMapper;
+import com.css.lesson.service.LessonQuery;
+import com.css.student.entity.Course;
+import com.css.student.entity.Student;
+import com.css.student.mapper.CourseMapper;
+import com.css.student.mapper.StudentMapper;
+import com.css.subject.entity.Subject;
+import com.css.subject.mapper.SubjectMapper;
+import com.css.workbench.vo.WorkbenchLessonListVO;
+import com.css.workbench.vo.WorkbenchLessonVO;
+import com.css.workbench.vo.WorkbenchMissedVO;
+import com.css.workbench.vo.WorkbenchOverviewVO;
+import com.css.workbench.vo.WorkbenchStatsVO;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * 工作台查询（tasks 7.3 / api-contract.md §14 / backend-design §3.9）。
+ * 全部为只读查询；身份只取 teacherId，所有查询带 teacher_id 隔离；日期与月份取服务端东八区。
+ */
+@Service
+public class WorkbenchService {
+
+    /** 今日课表 / 本月排课 / 上月漏点统一排序：日期 ASC、时段开始 ASC、id ASC。 */
+    private static final Comparator<WorkbenchLessonVO> LESSON_ORDER =
+            Comparator.comparing(WorkbenchLessonVO::lessonDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(WorkbenchLessonVO::slotStart, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(WorkbenchLessonVO::lessonId, Comparator.nullsLast(Comparator.naturalOrder()));
+
+    private final LessonMapper lessonMapper;
+    private final RefundPendingMapper refundPendingMapper;
+    private final CourseMapper courseMapper;
+    private final StudentMapper studentMapper;
+    private final SubjectMapper subjectMapper;
+
+    public WorkbenchService(LessonMapper lessonMapper, RefundPendingMapper refundPendingMapper,
+                            CourseMapper courseMapper, StudentMapper studentMapper, SubjectMapper subjectMapper) {
+        this.lessonMapper = lessonMapper;
+        this.refundPendingMapper = refundPendingMapper;
+        this.courseMapper = courseMapper;
+        this.studentMapper = studentMapper;
+        this.subjectMapper = subjectMapper;
+    }
+
+    // ------------------------------------------------------------------ 14.1 概览
+
+    /**
+     * 工作台概览：date 默认服务端今天，month 默认 date 所在月。
+     * 顶部指标严格按 §14.1：todayLessonCount=todayLessons.size()；
+     * monthPendingCount=月内 ≤ date 且未暂停 PENDING；todoCount=PENDING 未挂账退款；
+     * missedCount=month 上一自然月内未暂停 PENDING。
+     */
+    public WorkbenchOverviewVO overview(Long teacherId, LocalDate date, YearMonth month) {
+        LocalDate serverToday = DateTimeUtil.today();
+        YearMonth currentMonth = YearMonth.from(serverToday);
+        LocalDate targetDate = date == null ? serverToday : date;
+        YearMonth targetMonth = month == null ? YearMonth.from(targetDate) : month;
+
+        // 今日课表：全部学科、有日期活记录（含暂停待排）
+        LessonListQuery todayQuery = baseQuery(teacherId);
+        todayQuery.setStartDate(targetDate);
+        todayQuery.setEndDate(targetDate);
+        todayQuery.setLiveOnly(true);
+        todayQuery.setLiveStatuses(LessonQuery.DATED_ACTIVE);
+        List<WorkbenchLessonVO> todayLessons = toLessonVOs(selectRows(todayQuery), serverToday, currentMonth);
+        todayLessons.sort(LESSON_ORDER);
+
+        // 本月待点完成数：月内、日期不晚于 date、PENDING 且未暂停
+        LessonListQuery pendingQuery = baseQuery(teacherId);
+        pendingQuery.setMonthStart(targetMonth.atDay(1));
+        pendingQuery.setMonthEnd(targetMonth.atEndOfMonth());
+        pendingQuery.setStatusCode(LessonStatus.PENDING.getCode());
+        long monthPendingCount = selectRows(pendingQuery).stream()
+                .filter(row -> !Boolean.TRUE.equals(row.getPausedPending()))
+                .filter(row -> row.getLessonDate() != null && !row.getLessonDate().isAfter(targetDate))
+                .count();
+
+        List<RefundPendingVO> todos = todos(teacherId);
+        List<WorkbenchLessonVO> missed = missedLessonVOs(teacherId, targetMonth.minusMonths(1), currentMonth);
+
+        WorkbenchStatsVO stats = new WorkbenchStatsVO(
+                todayLessons.size(), toInt(monthPendingCount), todos.size(), missed.size());
+        return new WorkbenchOverviewVO(targetDate.toString(), MonthUtil.format(targetMonth),
+                stats, todayLessons, todos);
+    }
+
+    // ------------------------------------------------------------------ 14.2 本月排课
+
+    /**
+     * 本月排课：默认服务端当月；subjectId 可选（来自学科字典传参）；
+     * includeDead=false 仅有日期活记录，true 额外包含有日期留痕记录（顺延待排无日期自然排除）。
+     */
+    public WorkbenchLessonListVO monthLessons(Long teacherId, YearMonth month, Long subjectId, boolean includeDead) {
+        YearMonth targetMonth = month == null ? DateTimeUtil.currentMonth() : month;
+        LessonListQuery query = baseQuery(teacherId);
+        query.setMonthStart(targetMonth.atDay(1));
+        query.setMonthEnd(targetMonth.atEndOfMonth());
+        query.setSubjectId(subjectId);
+        if (!includeDead) {
+            query.setLiveOnly(true);
+            query.setLiveStatuses(LessonQuery.DATED_ACTIVE);
+        }
+        List<WorkbenchLessonVO> lessons = toLessonVOs(selectRows(query), DateTimeUtil.today(), DateTimeUtil.currentMonth());
+        lessons.sort(LESSON_ORDER);
+        return new WorkbenchLessonListVO(MonthUtil.format(targetMonth), subjectId, lessons.size(), lessons);
+    }
+
+    // ------------------------------------------------------------------ 14.3 上月漏点
+
+    /**
+     * 上月漏点：默认服务端上一自然月；month 必须早于服务端当前月，否则空列表。
+     * 仅 PENDING 且未暂停；补点后不再出现。
+     */
+    public WorkbenchMissedVO missedLessons(Long teacherId, YearMonth month) {
+        YearMonth currentMonth = DateTimeUtil.currentMonth();
+        YearMonth targetMonth = month == null ? currentMonth.minusMonths(1) : month;
+        if (!targetMonth.isBefore(currentMonth)) {
+            return new WorkbenchMissedVO(MonthUtil.format(targetMonth), 0, List.of());
+        }
+        List<WorkbenchLessonVO> lessons = missedLessonVOs(teacherId, targetMonth, currentMonth);
+        return new WorkbenchMissedVO(MonthUtil.format(targetMonth), lessons.size(), lessons);
+    }
+
+    // ------------------------------------------------------------------ 内部
+
+    /** 待办：全部 PENDING 未挂账退款，id DESC，跨月不消失（无月份过滤）。 */
+    private List<RefundPendingVO> todos(Long teacherId) {
+        List<RefundPending> pendings = refundPendingMapper.selectList(new LambdaQueryWrapper<RefundPending>()
+                .eq(RefundPending::getTeacherId, teacherId)
+                .eq(RefundPending::getStatus, RefundPendingStatus.PENDING.getCode())
+                .orderByDesc(RefundPending::getId));
+        return pendings.stream().map(this::toRefundPendingVO).toList();
+    }
+
+    private List<WorkbenchLessonVO> missedLessonVOs(Long teacherId, YearMonth month, YearMonth currentMonth) {
+        LessonListQuery query = baseQuery(teacherId);
+        query.setMonthStart(month.atDay(1));
+        query.setMonthEnd(month.atEndOfMonth());
+        query.setStatusCode(LessonStatus.PENDING.getCode());
+        List<WorkbenchLessonVO> lessons = toLessonVOs(selectRows(query), DateTimeUtil.today(), currentMonth).stream()
+                .filter(lesson -> !lesson.pausedPending())
+                .toList();
+        List<WorkbenchLessonVO> sorted = new ArrayList<>(lessons);
+        sorted.sort(LESSON_ORDER);
+        return sorted;
+    }
+
+    private List<LessonListRow> selectRows(LessonListQuery query) {
+        List<LessonListRow> rows = lessonMapper.selectRows(query);
+        return rows == null ? List.of() : rows;
+    }
+
+    private static LessonListQuery baseQuery(Long teacherId) {
+        LessonListQuery query = new LessonListQuery();
+        query.setTeacherId(teacherId);
+        return query;
+    }
+
+    /** 返回可变列表，供 overview / monthLessons 原地按 LESSON_ORDER 排序。 */
+    private List<WorkbenchLessonVO> toLessonVOs(List<LessonListRow> rows, LocalDate serverToday, YearMonth currentMonth) {
+        return new ArrayList<>(rows.stream().map(row -> toLessonVO(row, serverToday, currentMonth)).toList());
+    }
+
+    private WorkbenchLessonVO toLessonVO(LessonListRow row, LocalDate serverToday, YearMonth currentMonth) {
+        boolean paused = Boolean.TRUE.equals(row.getPausedPending());
+        String status = row.getStatus();
+        return new WorkbenchLessonVO(
+                row.getId(),
+                row.getStudentId(),
+                row.getStudentName(),
+                row.getSubjectId(),
+                row.getSubjectName(),
+                row.getLessonDate(),
+                row.getSlotName(),
+                row.getSlotStart(),
+                row.getSlotEnd(),
+                row.getPlannedMinutes(),
+                row.getActualMinutes(),
+                row.getShortMinutes() == null ? 0 : row.getShortMinutes(),
+                status,
+                LessonStatusView.labelOf(status, paused),
+                paused,
+                LessonOriginType.MAKEUP.getCode().equals(row.getOriginType()),
+                row.getBillId(),
+                isOperable(status, paused, row.getLessonDate(), serverToday, currentMonth));
+    }
+
+    /**
+     * 服务端可操作性判定（backend-design §4.3，仅展示用）：
+     * PENDING 且未暂停；本月内且日期 ≤ 今天，或上月（漏点入口放行）；其余（未来/更早）只读。
+     */
+    private boolean isOperable(String status, boolean paused, LocalDate lessonDate,
+                               LocalDate serverToday, YearMonth currentMonth) {
+        if (!LessonStatus.PENDING.getCode().equals(status) || paused || lessonDate == null) {
+            return false;
+        }
+        YearMonth month = YearMonth.from(lessonDate);
+        return (month.equals(currentMonth) && !lessonDate.isAfter(serverToday))
+                || month.equals(currentMonth.minusMonths(1));
+    }
+
+    private RefundPendingVO toRefundPendingVO(RefundPending pending) {
+        Lesson lesson = lessonMapper.selectById(pending.getSourceLessonId());
+        Long subjectId = null;
+        if (lesson != null && lesson.getCourseId() != null) {
+            Course course = courseMapper.selectById(lesson.getCourseId());
+            subjectId = course == null ? null : course.getSubjectId();
+        }
+        return new RefundPendingVO(
+                pending.getId(),
+                pending.getStudentId(),
+                studentName(pending.getStudentId()),
+                pending.getSourceLessonId(),
+                pending.getSourceMonth(),
+                lesson == null ? null : lesson.getLessonDate(),
+                subjectId,
+                subjectName(subjectId),
+                lesson == null ? null : lesson.getShortMinutes(),
+                lesson == null ? null : lesson.getPlannedMinutes(),
+                pending.getAmount(),
+                pending.getStatus(),
+                RefundPendingStatus.labelOf(pending.getStatus()),
+                pending.getProcessedAt(),
+                pending.getRemark() == null ? "" : pending.getRemark(),
+                pending.getCreatedAt());
+    }
+
+    private String studentName(Long studentId) {
+        if (studentId == null) {
+            return null;
+        }
+        Student student = studentMapper.selectById(studentId);
+        return student == null ? null : student.getName();
+    }
+
+    private String subjectName(Long subjectId) {
+        if (subjectId == null) {
+            return null;
+        }
+        Subject subject = subjectMapper.selectById(subjectId);
+        return subject == null ? null : subject.getName();
+    }
+
+    private static int toInt(long value) {
+        return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
+    }
+}

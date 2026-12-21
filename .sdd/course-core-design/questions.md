@@ -77,3 +77,15 @@
 ### W3 实施期发现
 - 三处 billing 测试期望写错（非产品 bug）：① BillApiTest keyword「张三」对应学生有两张账单，期望 1→2；② RefundPendingApiTest 同一学生有两条未挂账退款，期望 1→2；③ RefundApiTest 用 2026-12-29 作到账日期晚于当天（2026-12-21），按契约 §10.3「不得晚于今天」改为 2026-12-20。已修，全量 167/167 通过。
 - W5 待办：W2 的 `views/admin/students/studentTabs.ts` 直连 `/bills`、`/refunds`，改用 W3 的 `api/billing.ts` 与 `utils/billingText.ts`；保留 vitest 落盘日志。
+
+### 接力续跑（2026-12-21 续）
+
+| 编号 | 问题 | 处理 | 状态 |
+|---|---|---|---|
+| Q39 | 用户要求继续开发并使用多 Agent skill 节省 token | 采用**轻量接力**：单波 ≤3 路并行、任务包带读取锚点、每路完成即时回写 tasks/STATUS；§12.2 质量门不降级，卡点④提交门保留 | 已确认（用户指令） |
+| Q40 | 本机测试库/开发库缺失（Q14 曾确认存在） | 按 Q14 的库名重建 `course_scheduling`、`course_scheduling_test`（3306 / root / 123456）；仅环境修复，不改产品代码 | 已处理 |
+| Q41 | 本机 MySQL 实际为 5.7.17，V1 迁移用 MySQL 8 专属 `utf8mb4_0900_ai_ci`，Flyway 迁移失败 | 统一改为 5.7/8.0 均可用的 `utf8mb4_unicode_ci`（迁移 + `docs/design/schema.sql` + backend-design 同步），不改变字段/索引/业务口径；记为环境兼容修复 | 已定（编排层按环境约束） |
+| Q42 | `RefundService.createRefund` 将同一 remark 同时用于退费单备注与 `REFUND_GENERATE` 日志 | 按 backend-design §3.3.1：退费单备注「学生退课，结算未上 N 节」，日志 remark 另带原收费单月份与金额；billing 包增加独立日志备注参数/重载，不动金额与状态 | 已定（按设计） |
+| Q43 | 复课 `prices` 重复 subjectId 的错误码契约未规定 | 按 40001（字段 `prices[i].subjectId`）处理，与建档 prices 重复校验一致 | 默认（用户可改） |
+| Q44 | `StudentService.updatePrice` 未校验该生该学科课程存在（W2 评审 P2-2） | 补校验：课程不存在按 40401 处理（与 student_price 不存在一致）；不改变已有合法路径 | 已定（按评审遗留收口） |
+| Q45 | 8.1 集成测试自检发现：D9 退费按未上节数×单价快照，不扣该账单已入账的少上折价；例如次月账单 20000−15000=5000 已付，退未上 1 节却退 20000 | 经核算：前月多付 15000 已通过折价返还，次月退课再全额冲销未上 1 节，净额恰为「已完成 20000 + 部分上课 5000 = 25000」，与 D9 一致，不存在多退；保持设计口径，不改 D9 | 已核对（不修改） |

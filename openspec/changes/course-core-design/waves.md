@@ -2,7 +2,7 @@
 
 > 只引用 `tasks.md` 编号标波次与依赖，不改任务正文；完成度以 `openspec status --change course-core-design --json` 为准（任务复选框由编排者在验证通过后统一回写）。
 > 派活输入锚点：`docs/design/backend-design.md`（§6 tasks→文件/方法对照）、`docs/design/api-contract.md`（47 端点 + 枚举字典）、`docs/design/frontend-design.md`（§6 任务对照）、`docs/design/schema.sql`（16 表 DDL）。
-> 约定：前后端目录 `backend/`、`frontend/`；后端根包 `com.css`；每个子智能体只写自己负责的文件，不跨模块改动；实体与 Mapper 基座在 W0 一次性生成，后续波次只写各自 service/controller/dto/vo（或前端页面/组件），不重复建。
+> 约定：前后端目录 `course-scheduling-server/`、`course-scheduling-web/`；后端根包 `com.css`；每个子智能体只写自己负责的文件，不跨模块改动；实体与 Mapper 基座在 W0 一次性生成，后续波次只写各自 service/controller/dto/vo（或前端页面/组件），不重复建。
 
 ## 波次总览
 

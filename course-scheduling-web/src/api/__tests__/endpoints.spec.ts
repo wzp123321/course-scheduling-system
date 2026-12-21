@@ -1,0 +1,320 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const request = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+  delete: vi.fn(),
+  upload: vi.fn(),
+}))
+
+vi.mock('@/api/request', () => ({ request, default: request }))
+
+import {
+  changePassword,
+  getMe,
+  login,
+  register,
+  updateProfile,
+} from '../auth'
+import {
+  getBill,
+  getRefund,
+  listBills,
+  listRefundPendings,
+  listRefunds,
+  markBillPaid,
+  markRefundRefunded,
+  revokeBillPaid,
+  transferRefundPending,
+} from '../billing'
+import { getDashboardStats } from '../dashboard'
+import { uploadImage } from '../file'
+import {
+  completeLesson,
+  createLessonNote,
+  correctLesson,
+  getLesson,
+  leaveLesson,
+  listLessons,
+  partialLesson,
+  updateLessonNote,
+} from '../lesson'
+import { getEnums } from '../meta'
+import { listStudentOperationLogs } from '../oplog'
+import { getSchedule, getScheduleGrid, saveSchedule } from '../schedule'
+import { createSlot, deleteSlot, listSlots, sortSlots, updateSlot } from '../slot'
+import {
+  closeStudent,
+  createStudent,
+  getStudent,
+  listStudents,
+  pauseStudent,
+  reopenStudent,
+  resumeStudent,
+  updateStudent,
+  updateStudentPrice,
+  withdrawStudent,
+} from '../student'
+import { listSubjects } from '../subject'
+import {
+  getWorkbenchMissedLessons,
+  getWorkbenchMonthLessons,
+  getWorkbenchOverview,
+} from '../workbench'
+
+beforeEach(() => {
+  for (const fn of Object.values(request)) fn.mockReset()
+  for (const fn of Object.values(request)) fn.mockResolvedValue(undefined)
+})
+
+describe('api/auth 契约', () => {
+  it('register / login 用 POST 且 skipAuth；teachers/me 用 GET / PUT', () => {
+    register({ phone: '13800138000', password: 'password1' })
+    expect(request.post).toHaveBeenCalledWith(
+      '/auth/register',
+      { phone: '13800138000', password: 'password1' },
+      { meta: { skipAuth: true } },
+    )
+
+    login({ phone: '13800138000', password: 'password1' })
+    expect(request.post).toHaveBeenCalledWith(
+      '/auth/login',
+      { phone: '13800138000', password: 'password1' },
+      { meta: { skipAuth: true } },
+    )
+
+    getMe()
+    expect(request.get).toHaveBeenCalledWith('/teachers/me')
+
+    updateProfile({ name: '李老师', city: '北京' })
+    expect(request.put).toHaveBeenCalledWith('/teachers/me', { name: '李老师', city: '北京' })
+
+    changePassword({ oldPassword: 'old-pass1', newPassword: 'new-pass1' })
+    expect(request.put).toHaveBeenCalledWith('/teachers/me/password', {
+      oldPassword: 'old-pass1',
+      newPassword: 'new-pass1',
+    })
+  })
+})
+
+describe('api/meta、subject、dashboard', () => {
+  it('getEnums / listSubjects / getDashboardStats 的路径与参数', () => {
+    getEnums()
+    expect(request.get).toHaveBeenCalledWith('/meta/enums')
+
+    listSubjects()
+    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: undefined })
+    listSubjects({ enabledOnly: false })
+    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: undefined })
+    listSubjects({ enabledOnly: true })
+    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: { enabledOnly: true } })
+
+    getDashboardStats('2027-02')
+    expect(request.get).toHaveBeenLastCalledWith('/dashboard/stats', { params: { month: '2027-02' } })
+  })
+})
+
+describe('api/student 契约', () => {
+  it('列表 / 建档 / 详情 / 编辑路径与方法', () => {
+    const query = { keyword: '张', page: 1, size: 20 }
+    listStudents(query)
+    expect(request.get).toHaveBeenCalledWith('/students', { params: query })
+
+    createStudent({ name: '张伟', grade: '高一', prices: [{ subjectId: 1, unitPrice: 20000 }] })
+    expect(request.post).toHaveBeenCalledWith('/students', {
+      name: '张伟',
+      grade: '高一',
+      prices: [{ subjectId: 1, unitPrice: 20000 }],
+    })
+
+    const config = { meta: { silentError: true } }
+    getStudent(9, config)
+    expect(request.get).toHaveBeenCalledWith('/students/9', config)
+
+    updateStudent(9, { name: '张伟', grade: '高二' })
+    expect(request.put).toHaveBeenCalledWith('/students/9', { name: '张伟', grade: '高二' })
+
+    updateStudentPrice(9, 2, { unitPrice: 18000 })
+    expect(request.put).toHaveBeenCalledWith('/students/9/prices/2', { unitPrice: 18000 })
+  })
+
+  it('五类状态操作路径与请求体（复课含 prices）', () => {
+    const req = { remark: '原因', attachmentIds: [1, 2] }
+    closeStudent(9, req)
+    expect(request.post).toHaveBeenCalledWith('/students/9/close', req)
+    pauseStudent(9, req)
+    expect(request.post).toHaveBeenCalledWith('/students/9/pause', req)
+    resumeStudent(9, req)
+    expect(request.post).toHaveBeenCalledWith('/students/9/resume', req)
+    withdrawStudent(9, req)
+    expect(request.post).toHaveBeenCalledWith('/students/9/withdraw', req)
+
+    const reopen = { ...req, prices: [{ subjectId: 1, unitPrice: 21000 }] }
+    reopenStudent(9, reopen)
+    expect(request.post).toHaveBeenCalledWith('/students/9/reopen', reopen)
+  })
+
+  it('学生维度操作记录复用 oplog 路径', () => {
+    listStudentOperationLogs(9, { page: 1, size: 10, objectType: 'LESSON' })
+    expect(request.get).toHaveBeenCalledWith('/students/9/operation-logs', {
+      params: { page: 1, size: 10, objectType: 'LESSON' },
+    })
+  })
+})
+
+describe('api/lesson 契约', () => {
+  it('列表 / 详情与 5 个动作端点', () => {
+    listLessons({ month: '2027-02', status: 'PENDING' })
+    expect(request.get).toHaveBeenCalledWith('/lessons', { params: { month: '2027-02', status: 'PENDING' } })
+
+    const config = { meta: { silentError: true } }
+    getLesson(7, config)
+    expect(request.get).toHaveBeenCalledWith('/lessons/7', config)
+
+    completeLesson(7, { remark: '完成' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/complete', { remark: '完成' })
+    partialLesson(7, { actualMinutes: 60 })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/partial', { actualMinutes: 60 })
+    leaveLesson(7, { remark: '病假' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/leave', { remark: '病假' })
+    correctLesson(7, { targetStatus: 'LEAVE', remark: '纠错' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/correct', { targetStatus: 'LEAVE', remark: '纠错' })
+  })
+
+  it('课后备注新增用 POST、修改用 PUT', () => {
+    createLessonNote(7, { content: '表现不错' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/note', { content: '表现不错' })
+    updateLessonNote(7, { content: '修改后的内容' })
+    expect(request.put).toHaveBeenCalledWith('/lessons/7/note', { content: '修改后的内容' })
+  })
+})
+
+describe('api/schedule 与 slot 契约', () => {
+  it('排课网格查询、保存与别名', () => {
+    const params = { subjectId: 1, month: '2027-02' }
+    const config = { meta: { silentError: true } }
+    getSchedule(params, config)
+    expect(request.get).toHaveBeenCalledWith('/schedule', { params, ...config })
+    expect(getScheduleGrid).toBe(getSchedule)
+
+    const payload = {
+      subjectId: 1,
+      month: '2027-02',
+      changes: [{ clientId: 'c1', type: 'ADD' as const, studentId: 3, date: '2027-02-06', slotId: 2 }],
+    }
+    saveSchedule(payload, config)
+    expect(request.post).toHaveBeenCalledWith('/schedule/save', payload, config)
+  })
+
+  it('时段列表 / 新增 / 编辑 / 删除 / 排序', () => {
+    listSlots()
+    expect(request.get).toHaveBeenCalledWith('/slots')
+
+    createSlot({ name: '上午', startTime: '09:00', endTime: '10:30' })
+    expect(request.post).toHaveBeenCalledWith('/slots', { name: '上午', startTime: '09:00', endTime: '10:30' })
+
+    updateSlot(5, { name: '下午', startTime: '14:00', endTime: '15:30' })
+    expect(request.put).toHaveBeenCalledWith('/slots/5', { name: '下午', startTime: '14:00', endTime: '15:30' })
+
+    deleteSlot(5)
+    expect(request.delete).toHaveBeenCalledWith('/slots/5')
+
+    sortSlots({ slotIds: [3, 1, 2] })
+    expect(request.put).toHaveBeenCalledWith('/slots/sort', { slotIds: [3, 1, 2] })
+  })
+})
+
+describe('api/billing 契约', () => {
+  it('收费单列表 / 详情 / 标记已收 / 撤销收款', () => {
+    listBills({ month: '2027-02', status: 'UNPAID' })
+    expect(request.get).toHaveBeenCalledWith('/bills', { params: { month: '2027-02', status: 'UNPAID' } })
+
+    listBills()
+    expect(request.get).toHaveBeenLastCalledWith('/bills', { params: {} })
+
+    getBill(3)
+    expect(request.get).toHaveBeenCalledWith('/bills/3')
+
+    markBillPaid(3, { paidDate: '2027-02-05', remark: '现金', attachmentIds: [9] })
+    expect(request.post).toHaveBeenCalledWith('/bills/3/mark-paid', {
+      paidDate: '2027-02-05',
+      remark: '现金',
+      attachmentIds: [9],
+    })
+
+    revokeBillPaid(3, { remark: '撤销', attachmentIds: [] })
+    expect(request.post).toHaveBeenCalledWith('/bills/3/revoke-paid', { remark: '撤销', attachmentIds: [] })
+  })
+
+  it('退费单与未挂账退款（跨月，无月份过滤）', () => {
+    listRefunds({ status: 'PENDING_REFUND', page: 2 })
+    expect(request.get).toHaveBeenCalledWith('/refunds', { params: { status: 'PENDING_REFUND', page: 2 } })
+
+    getRefund(4)
+    expect(request.get).toHaveBeenCalledWith('/refunds/4')
+
+    markRefundRefunded(4, { refundDate: '2027-02-06', remark: '已转账' })
+    expect(request.post).toHaveBeenCalledWith('/refunds/4/mark-refunded', {
+      refundDate: '2027-02-06',
+      remark: '已转账',
+    })
+
+    listRefundPendings({ status: 'PENDING' })
+    expect(request.get).toHaveBeenCalledWith('/refund-pendings', { params: { status: 'PENDING' } })
+
+    transferRefundPending(6, { remark: '已转线下', attachmentIds: [3] })
+    expect(request.post).toHaveBeenCalledWith('/refund-pendings/6/transfer', {
+      remark: '已转线下',
+      attachmentIds: [3],
+    })
+  })
+})
+
+describe('api/workbench 契约', () => {
+  it('overview / month-lessons / missed-lessons 查询参数透传', () => {
+    getWorkbenchOverview()
+    expect(request.get).toHaveBeenCalledWith('/workbench/overview', { params: {} })
+
+    getWorkbenchOverview({ date: '2027-02-06' })
+    expect(request.get).toHaveBeenLastCalledWith('/workbench/overview', { params: { date: '2027-02-06' } })
+
+    getWorkbenchMonthLessons({ month: '2027-02', subjectId: 1, includeDead: true })
+    expect(request.get).toHaveBeenCalledWith('/workbench/month-lessons', {
+      params: { month: '2027-02', subjectId: 1, includeDead: true },
+    })
+
+    getWorkbenchMissedLessons({ month: '2027-01' })
+    expect(request.get).toHaveBeenCalledWith('/workbench/missed-lessons', { params: { month: '2027-01' } })
+  })
+})
+
+describe('api/file 图片上传', () => {
+  it('表单字段为 file，仅文件存在时上报进度百分比', async () => {
+    request.upload.mockImplementation(async (_url: string, _form: FormData, config: { onUploadProgress?: (e: { loaded: number; total?: number }) => void }) => {
+      config.onUploadProgress?.({ loaded: 50, total: 100 })
+      return { id: 1, url: '/uploads/1.jpg', originalName: 'a.jpg', sizeBytes: 10 }
+    })
+    const progress = vi.fn()
+    const file = new File(['abc'], 'a.jpg', { type: 'image/jpeg' })
+    const result = await uploadImage(file, progress)
+
+    expect(request.upload).toHaveBeenCalledTimes(1)
+    const [url, form, config] = request.upload.mock.calls[0]
+    expect(url).toBe('/files/upload')
+    expect(form).toBeInstanceOf(FormData)
+    expect((form as FormData).get('file')).toBe(file)
+    expect(typeof config.onUploadProgress).toBe('function')
+    expect(progress).toHaveBeenCalledWith(50)
+    expect(result).toEqual({ id: 1, url: '/uploads/1.jpg', originalName: 'a.jpg', sizeBytes: 10 })
+  })
+
+  it('无 progress 回调 / 无 total 时不抛错', async () => {
+    request.upload.mockImplementation(async (_url: string, _form: FormData, config: { onUploadProgress?: (e: { loaded: number; total?: number }) => void }) => {
+      config.onUploadProgress?.({ loaded: 20 })
+      return { id: 2, url: '/uploads/2.jpg', originalName: 'b.png', sizeBytes: 20 }
+    })
+    const file = new File(['abc'], 'b.png', { type: 'image/png' })
+    await expect(uploadImage(file)).resolves.toMatchObject({ id: 2 })
+  })
+})

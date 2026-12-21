@@ -1,9 +1,9 @@
 -- ============================================================================
--- 独立教师课程管理系统 · MySQL 8 初始化建表脚本（共 16 张表）
--- 落地路径：backend/src/main/resources/db/migration/V1__init_schema.sql
+-- 独立教师课程管理系统 · MySQL 5.7/8.0 初始化建表脚本（共 16 张表）
+-- 落地路径：course-scheduling-server/src/main/resources/db/migration/V1__init_schema.sql
 --
 -- 全局约定：
---   1. 引擎 InnoDB，字符集 utf8mb4，排序规则 utf8mb4_0900_ai_ci。
+--   1. 引擎 InnoDB，字符集 utf8mb4，排序规则 utf8mb4_unicode_ci。
 --   2. 金额字段一律 INT，单位「分」；时长字段一律 INT，单位「分钟」（D4）。
 --   3. 状态/枚举字段 VARCHAR(32) 存枚举 code，枚举单源在后端
 --      com.css.common.enums，并经 GET /api/meta/enums 下发。
@@ -43,7 +43,7 @@ CREATE TABLE `teacher` (
   `updated_at`        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_teacher_phone` (`phone`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='教师账号与画像（不提供注销/删除）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='教师账号与画像（不提供注销/删除）';
 
 
 -- ----------------------------------------------------------------------------
@@ -58,7 +58,7 @@ CREATE TABLE `subject` (
   `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_subject_name` (`name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='学科字典（第一版无增删改接口）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学科字典（第一版无增删改接口）';
 
 
 -- ----------------------------------------------------------------------------
@@ -80,7 +80,7 @@ CREATE TABLE `student` (
   PRIMARY KEY (`id`),
   KEY `idx_student_name` (`name`),
   KEY `idx_student_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='学生档案（纯档案，不做物理删除；不存 teacher_id 与课时余额）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学生档案（纯档案，不做物理删除；不存 teacher_id 与课时余额）';
 
 
 -- ----------------------------------------------------------------------------
@@ -96,7 +96,7 @@ CREATE TABLE `student_price` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_student_price` (`student_id`, `subject_id`),
   KEY `idx_student_price_subject` (`subject_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='学生分学科收费标准（单价快照在 bill_item，不在此表）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学生分学科收费标准（单价快照在 bill_item，不在此表）';
 
 
 -- ----------------------------------------------------------------------------
@@ -115,7 +115,7 @@ CREATE TABLE `course` (
   UNIQUE KEY `uk_course_student_subject_round` (`student_id`, `subject_id`, `round`),
   KEY `idx_course_teacher_student` (`teacher_id`, `student_id`),
   KEY `idx_course_teacher_subject_status` (`teacher_id`, `subject_id`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='课程：承载 teacher+student+subject 归属，带状态与轮次，只由 StudentStateService 改写';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='课程：承载 teacher+student+subject 归属，带状态与轮次，只由 StudentStateService 改写';
 
 
 -- ----------------------------------------------------------------------------
@@ -132,7 +132,7 @@ CREATE TABLE `slot` (
   `updated_at`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_slot_teacher_sort` (`teacher_id`, `sort_order`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='教师时段模板（可删改；不设停用；删除不影响已生成课次的时段快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='教师时段模板（可删改；不设停用；删除不影响已生成课次的时段快照）';
 
 
 -- ----------------------------------------------------------------------------
@@ -177,7 +177,7 @@ CREATE TABLE `lesson` (
   KEY `idx_lesson_origin_lesson` (`origin_lesson_id`),
   KEY `idx_lesson_student_status` (`student_id`, `status`),
   KEY `idx_lesson_teacher_belong_status` (`teacher_id`, `belong_month`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='课次：教学与账务唯一事实源，状态流转统一走 LessonStateService';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='课次：教学与账务唯一事实源，状态流转统一走 LessonStateService';
 
 
 -- ----------------------------------------------------------------------------
@@ -193,7 +193,7 @@ CREATE TABLE `lesson_note` (
   `updated_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_lesson_note_lesson` (`lesson_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='课后记录（完成/部分上课时选填，支持后续补录；每课次唯一）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='课后记录（完成/部分上课时选填，支持后续补录；每课次唯一）';
 
 
 -- ----------------------------------------------------------------------------
@@ -214,7 +214,7 @@ CREATE TABLE `bill` (
   UNIQUE KEY `uk_bill_student_month` (`student_id`, `month`),
   KEY `idx_bill_teacher_month` (`teacher_id`, `month`),
   KEY `idx_bill_teacher_status_paid_date` (`teacher_id`, `status`, `paid_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='收费单：每生每月一张，分学科明细 + 少上折价扣减';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='收费单：每生每月一张，分学科明细 + 少上折价扣减';
 
 
 -- ----------------------------------------------------------------------------
@@ -236,7 +236,7 @@ CREATE TABLE `bill_item` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_bill_item_line` (`bill_id`, `subject_id`, `item_type`, `source_month`),
   KEY `idx_bill_item_bill_subject` (`bill_id`, `subject_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='收费单明细行（分学科；单价快照；含往月补计行）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='收费单明细行（分学科；单价快照；含往月补计行）';
 
 
 -- ----------------------------------------------------------------------------
@@ -258,7 +258,7 @@ CREATE TABLE `bill_deduction` (
   UNIQUE KEY `uk_bill_deduction_lesson` (`lesson_id`),
   KEY `idx_bill_deduction_bill` (`bill_id`),
   KEY `idx_bill_deduction_student` (`student_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='收费单少上折价扣减明细（负向明细；每课次折价只入账一次）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='收费单少上折价扣减明细（负向明细；每课次折价只入账一次）';
 
 
 -- ----------------------------------------------------------------------------
@@ -279,7 +279,7 @@ CREATE TABLE `refund` (
   UNIQUE KEY `uk_refund_bill` (`bill_id`),
   KEY `idx_refund_teacher_status` (`teacher_id`, `status`),
   KEY `idx_refund_student` (`student_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退费单（退课结算生成；待退/已退两态）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='退费单（退课结算生成；待退/已退两态）';
 
 
 -- ----------------------------------------------------------------------------
@@ -295,7 +295,7 @@ CREATE TABLE `refund_item` (
   `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`),
   KEY `idx_refund_item_refund` (`refund_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退费单明细行（分学科；单价快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='退费单明细行（分学科；单价快照）';
 
 
 -- ----------------------------------------------------------------------------
@@ -317,7 +317,7 @@ CREATE TABLE `refund_pending` (
   UNIQUE KEY `uk_refund_pending_lesson` (`source_lesson_id`),
   KEY `idx_refund_pending_teacher_status` (`teacher_id`, `status`),
   KEY `idx_refund_pending_student` (`student_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='未挂账退款（少上折价无处挂账；线下转账后标记已处理）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='未挂账退款（少上折价无处挂账；线下转账后标记已处理）';
 
 
 -- ----------------------------------------------------------------------------
@@ -341,7 +341,7 @@ CREATE TABLE `operation_log` (
   KEY `idx_oplog_object` (`object_type`, `object_id`),
   KEY `idx_oplog_student_time` (`student_id`, `created_at`),
   KEY `idx_oplog_teacher_time` (`teacher_id`, `created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作记录（统一留痕：对象/动作/原状态→新状态/备注/操作人/来源端/时间）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='操作记录（统一留痕：对象/动作/原状态→新状态/备注/操作人/来源端/时间）';
 
 
 -- ----------------------------------------------------------------------------
@@ -359,7 +359,7 @@ CREATE TABLE `attachment` (
   PRIMARY KEY (`id`),
   KEY `idx_attachment_log` (`log_id`),
   KEY `idx_attachment_teacher` (`teacher_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='附件（操作记录图片，落本机磁盘，第一版不做对象存储）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='附件（操作记录图片，落本机磁盘，第一版不做对象存储）';
 
 
 -- ============================================================================
