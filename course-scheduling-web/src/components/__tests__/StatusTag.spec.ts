@@ -90,8 +90,8 @@ describe('components/StatusTag', () => {
     expect(typeOf(mountTag({ code, kind }))).toBe(expected)
   })
 
-  it('size 默认 small，可覆盖', () => {
-    expect(mountTag({ code: 'PENDING', kind: 'lesson' }).findComponent(ElTag).props('size')).toBe('small')
+  it('size 默认 default，可覆盖', () => {
+    expect(mountTag({ code: 'PENDING', kind: 'lesson' }).findComponent(ElTag).props('size')).toBe('default')
     expect(
       mountTag({ code: 'PENDING', kind: 'lesson', size: 'large' }).findComponent(ElTag).props('size'),
     ).toBe('large')

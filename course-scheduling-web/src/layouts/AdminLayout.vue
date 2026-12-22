@@ -7,13 +7,13 @@ import {
   Clock,
   Collection,
   DataAnalysis,
-  Odometer,
   RefreshLeft,
   Tickets,
   User,
   Wallet,
 } from '@element-plus/icons-vue'
 import AccountMenu from '@/components/AccountMenu.vue'
+import AppSwitcher from '@/components/AppSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 import { todayCnLabel } from '@/utils/date'
 
@@ -28,12 +28,8 @@ interface MenuGroup {
   items: MenuItem[]
 }
 
-/** 侧栏菜单分组（对齐原型：工作台 / 教务 / 账务 / 数据 / 设置） */
+/** 侧栏菜单分组（工作台与管理后台由顶栏切换器统一切换） */
 const MENU_GROUPS: MenuGroup[] = [
-  {
-    group: '工作台',
-    items: [{ label: '今日工作台', to: '/workbench', icon: markRaw(Odometer) }],
-  },
   {
     group: '教务',
     items: [
@@ -103,6 +99,7 @@ function onSelect(index: string): void {
           <div class="hd-desc">{{ pageDesc }}</div>
         </div>
         <div class="hd-right">
+          <AppSwitcher />
           <span class="hd-date">{{ todayLabel }}</span>
           <AccountMenu />
         </div>

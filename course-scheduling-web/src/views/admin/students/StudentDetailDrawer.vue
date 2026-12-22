@@ -209,7 +209,7 @@ defineExpose({ reload, reloadDetail })
           <el-button link class="link-btn" @click="visible = false">关闭</el-button>
         </div>
 
-        <el-descriptions :column="2" size="small" border class="stu-desc">
+        <el-descriptions :column="2" border class="stu-desc">
           <el-descriptions-item label="年级">{{ detail.grade || '—' }}</el-descriptions-item>
           <el-descriptions-item label="在读状态">{{ detail.statusLabel || '—' }}</el-descriptions-item>
           <el-descriptions-item label="性别">{{ detail.genderLabel || '—' }}</el-descriptions-item>
@@ -244,8 +244,7 @@ defineExpose({ reload, reloadDetail })
             <el-table
               :data="lessons"
               v-loading="lessonsLoading"
-              size="small"
-              max-height="300"
+                           max-height="300"
               row-key="id"
               empty-text="暂无课次"
             >
@@ -257,7 +256,7 @@ defineExpose({ reload, reloadDetail })
               <el-table-column label="时段" width="118">
                 <template #default="{ row }">
                   <div class="num">{{ row.slotName }} {{ row.slotStart }}-{{ row.slotEnd }}</div>
-                  <el-tag v-if="row.isMakeup" size="small" type="warning" effect="light">顺延</el-tag>
+                  <el-tag v-if="row.isMakeup" type="warning" effect="light">顺延</el-tag>
                 </template>
               </el-table-column>
               <el-table-column label="学科" width="56">
@@ -286,7 +285,7 @@ defineExpose({ reload, reloadDetail })
             </el-table>
             <div v-if="lessonsTotal > 0" class="stu-tab-foot">
               <el-pagination
-                size="small"
+                background
                 layout="total, prev, pager, next"
                 :total="lessonsTotal"
                 :current-page="lessonsPage"
@@ -300,8 +299,7 @@ defineExpose({ reload, reloadDetail })
             <el-table
               :data="bills"
               v-loading="billsLoading"
-              size="small"
-              max-height="300"
+                           max-height="300"
               row-key="id"
               empty-text="暂无收费单"
             >
@@ -333,7 +331,7 @@ defineExpose({ reload, reloadDetail })
             </el-table>
             <div v-if="billsTotal > 0" class="stu-tab-foot">
               <el-pagination
-                size="small"
+                background
                 layout="total, prev, pager, next"
                 :total="billsTotal"
                 :current-page="billsPage"
@@ -347,8 +345,7 @@ defineExpose({ reload, reloadDetail })
             <el-table
               :data="refunds"
               v-loading="refundsLoading"
-              size="small"
-              max-height="300"
+                           max-height="300"
               row-key="id"
               empty-text="暂无退费单"
             >
@@ -380,7 +377,7 @@ defineExpose({ reload, reloadDetail })
             </el-table>
             <div v-if="refundsTotal > 0" class="stu-tab-foot">
               <el-pagination
-                size="small"
+                background
                 layout="total, prev, pager, next"
                 :total="refundsTotal"
                 :current-page="refundsPage"
@@ -394,7 +391,7 @@ defineExpose({ reload, reloadDetail })
             <OperationTimeline :logs="logs" :loading="logsLoading" empty-text="暂无操作记录" />
             <div v-if="logsTotal > 0" class="stu-tab-foot">
               <el-pagination
-                size="small"
+                background
                 layout="total, prev, pager, next"
                 :total="logsTotal"
                 :current-page="logsPage"

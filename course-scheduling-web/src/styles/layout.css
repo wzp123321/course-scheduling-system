@@ -217,12 +217,13 @@ body {
 .hd-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   flex-shrink: 0;
 }
 .hd-date {
   font-size: 12.5px;
   color: #86909c;
+  white-space: nowrap;
 }
 .hd-user {
   display: flex;
@@ -253,14 +254,26 @@ body {
 }
 
 .main {
+  flex: 1;
+  min-height: 0;
   background: #f4f5f7;
-  padding: 16px 20px;
-  overflow: auto;
-  height: calc(100vh - 52px);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
+/* 主内容白色面板铺满可视区域，浅灰仅作为最外层留白 */
 .page {
-  max-width: 1500px;
-  margin: 0 auto;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* ---------- 工作台外壳（浅色顶栏 + 单栏内容） ---------- */
@@ -313,16 +326,42 @@ body {
 .panel + .panel {
   margin-top: 12px;
 }
+/* 表格页铺满 .page 剩余高度：表头/筛选固定，表体内部滚动，分页固定底部 */
+.panel-fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+.panel-fill + .panel-fill {
+  margin-top: 12px;
+}
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.table-scroll > .el-table {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
 .panel-head {
-  padding: 12px 16px;
+  padding: 10px 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
-  min-height: 48px;
+  min-height: 52px;
+  flex-shrink: 0;
 }
 .panel-head.br {
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid #e5e6eb;
 }
 .panel-title {
   font-size: 14px;
@@ -333,7 +372,7 @@ body {
 .panel-sub {
   font-size: 12px;
   color: #86909c;
-  margin-top: 2px;
+  margin-top: 3px;
   line-height: 1.5;
 }
 .panel-title-wrap {
@@ -341,11 +380,12 @@ body {
   flex-direction: column;
 }
 .panel-foot {
-  padding: 12px 16px;
-  border-top: 1px solid #f0f1f3;
+  padding: 10px 16px;
+  border-top: 1px solid #e5e6eb;
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 .panel-foot.between {
   justify-content: space-between;
@@ -353,7 +393,7 @@ body {
 .filters {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 .stats {
@@ -369,14 +409,14 @@ body {
   background: #fff;
   border: 1px solid #e5e6eb;
   border-radius: 6px;
-  padding: 14px 16px;
+  padding: 10px 14px;
 }
 .stat-label {
   font-size: 12px;
   color: #86909c;
 }
 .stat-value {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 600;
   color: #1d2129;
   line-height: 1.3;
@@ -429,14 +469,14 @@ body {
 .op-links {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 .op-links .el-button + .el-button {
-  margin-left: 2px;
+  margin-left: 4px;
 }
 .op-divider {
-  color: #dcdfe6;
+  color: #e5e6eb;
   font-size: 12px;
   margin: 0 2px;
 }
@@ -458,7 +498,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 16px;
+  padding: 8px 12px;
   border-bottom: 1px solid #f0f1f3;
 }
 .today-item:last-child {
@@ -486,7 +526,7 @@ body {
   margin-top: 1px;
 }
 .todo-sec {
-  padding: 12px 16px;
+  padding: 10px 12px;
   border-bottom: 1px solid #f0f1f3;
 }
 .todo-sec:last-child {
@@ -548,8 +588,8 @@ body {
   background: #fff;
   border: 1px solid #e5e6eb;
   border-radius: 6px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
 }
 .sched-month {
   font-size: 14px;
@@ -564,11 +604,11 @@ body {
   align-items: flex-start;
 }
 .sched-side {
-  width: 220px;
+  width: 200px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .side-panel {
   background: #fff;
@@ -577,7 +617,7 @@ body {
   overflow: hidden;
 }
 .side-head {
-  padding: 10px 12px;
+  padding: 8px 10px;
   font-size: 12.5px;
   font-weight: 600;
   color: #1d2129;
@@ -596,12 +636,12 @@ body {
   padding: 8px 8px 4px;
 }
 .side-body {
-  padding: 6px 8px 8px;
-  max-height: 236px;
+  padding: 6px 8px;
+  max-height: 300px;
   overflow: auto;
 }
 .side-body.tall {
-  max-height: 236px;
+  max-height: 300px;
 }
 .side-tip {
   font-size: 11.5px;
@@ -702,8 +742,8 @@ table.tgrid {
 }
 .tgrid td {
   border-bottom: 1px solid #f0f1f3;
-  height: 46px;
-  padding: 3px 4px;
+  height: 40px;
+  padding: 2px 4px;
   vertical-align: middle;
 }
 .tgrid tr:last-child td {
@@ -885,6 +925,7 @@ table.tgrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  margin-bottom: 12px;
 }
 .bar-row {
   display: flex;
@@ -909,6 +950,7 @@ table.tgrid {
   overflow: hidden;
 }
 .bar-fill {
+  display: block;
   height: 100%;
   border-radius: 2px;
   background: #2b62e6;

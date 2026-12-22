@@ -123,10 +123,10 @@ defineExpose({ reload })
           <el-button link class="link-btn" @click="visible = false">关闭</el-button>
         </div>
 
-        <el-descriptions :column="2" size="small" border class="lesson-desc">
+        <el-descriptions :column="2" border class="lesson-desc">
           <el-descriptions-item label="日期">
             <span class="num">{{ dateText }}</span>
-            <el-tag v-if="detail.isMakeup" size="small" type="warning" effect="light" class="desc-tag">顺延课次</el-tag>
+            <el-tag v-if="detail.isMakeup" type="warning" effect="light" class="desc-tag">顺延课次</el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="时段（快照）">
             <span class="num">{{ slotText }}</span>

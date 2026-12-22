@@ -32,7 +32,7 @@ course-scheduling-system/
 │  ├─ src/                          路由、页面、API、状态管理等（/admin、/workbench）
 │  ├─ .env.development              开发环境 VITE_API_BASE=/api
 │  ├─ .env.production               生产环境 VITE_API_BASE=/api
-│  ├─ vite.config.ts                开发端口 5173，代理 /api、/uploads 到后端 8080
+│  ├─ vite.config.ts                开发端口 19399，代理 /api、/uploads 到后端 8080；build 时 base 切到 /web/courseSchedulingWeb/
 │  ├─ package.json
 │  └─ pnpm-lock.yaml
 ├─ deploy/
@@ -112,13 +112,15 @@ java -jar target/course-scheduling-server-1.0.0.jar
 ```bash
 cd course-scheduling-web
 pnpm install --frozen-lockfile   # 按 lockfile 安装依赖
-pnpm dev                         # 开发服务器 http://127.0.0.1:5173
+pnpm dev                         # 开发服务器 http://127.0.0.1:19399
 pnpm test                        # Vitest 单元测试
 pnpm build                       # 类型检查 + 构建，产物在 course-scheduling-web/dist/
 ```
 
-- 开发端口固定 `5173`（`strictPort`）；开发期 `/api`、`/uploads` 由 Vite 代理到 `http://127.0.0.1:8080`，因此需先启动后端。
-- 浏览器打开 `http://127.0.0.1:5173/`（跳转 `/admin`），未登录会进入 `/login`；登录页可切换「立即注册」创建教师账号。工作台地址为 `http://127.0.0.1:5173/workbench`。
+- 开发端口固定 `19399`（`strictPort`）；开发期 base 为 `/`，`/api`、`/uploads` 由 Vite 代理到 `http://127.0.0.1:8080`，因此需先启动后端。
+- 生产构建（`pnpm build`）时 base 自动切为 `/web/courseSchedulingWeb/`，产物资源与路由均带该前缀；开发构建不受影响。
+- 构建优化：`manualChunks` 将 vue / element-plus / axios 独立分包（业务入口约 21KB，依赖包可长缓存）；生产 `esbuild` 去除 `console`/`debugger`；`target: es2020`、CSS 分包、≤4KB 资源内联、hash 文件名。配合 Nginx `gzip`（见 `deploy/nginx.conf`），element-plus 包 929KB → gzip 约 300KB 传输。
+- 浏览器打开 `http://127.0.0.1:19399/`（跳转 `/admin`），未登录会进入 `/login`；登录页可切换「立即注册」创建教师账号。工作台地址为 `http://127.0.0.1:19399/workbench`。
 - 前端只请求同源相对路径 `/api/**`、`/uploads/**`，不配置后端绝对地址；生产由 Nginx 同源反代。
 
 ## 测试与自测
@@ -172,36 +174,37 @@ pnpm build             # vue-tsc --noEmit && vite build
 
 ```bash
 sudo mkdir -p /opt/course-scheduling/server \
-              /opt/course-scheduling/web/dist \
+              /opt/course-scheduling/web/courseSchedulingWeb \
               /opt/course-scheduling/data/uploads
 
 sudo cp course-scheduling-server/target/course-scheduling-server-1.0.0.jar /opt/course-scheduling/server/
-sudo cp -r course-scheduling-web/dist/. /opt/course-scheduling/web/dist/
+sudo cp -r course-scheduling-web/dist/. /opt/course-scheduling/web/courseSchedulingWeb/
 
 sudo chown -R <运行用户>:<运行用户> /opt/course-scheduling/data/uploads
 ```
 
 说明：
 
-- `/opt/course-scheduling/web/dist` 是 Nginx 的静态根目录，部署时必须与 `deploy/nginx.conf` 中的 `root` 一致。
+- 前端以子路径对外提供，访问入口为 `/web/courseSchedulingWeb/`。`dist/` 内容放到 `/opt/course-scheduling/web/courseSchedulingWeb/`，Nginx 用 `root /opt/course-scheduling` + `location ^~ /web/` 通配映射（见 `deploy/nginx.conf`）。
 - `/opt/course-scheduling/data/uploads` 是上传目录，需对后端运行用户可写；建议纳入备份，且不要放在前端静态目录中。
 - 上面 `chown` 中的 `<运行用户>` 是占位符，请替换为实际运行后端的系统用户（专用账号或 Nginx 运行用户均可）。
 - 若用其他部署路径，后续替换 `root` 与 `APP_UPLOAD_DIR` 时使用对应绝对路径。
 
 ### 3. 安装 Nginx 配置
 
-`deploy/nginx.conf` 是一个 server 块（示例监听 `8081`），放入 Nginx 的 http 上下文（如 `/etc/nginx/conf.d/`）：
+`deploy/nginx.conf` 是一个完整 conf.d 文件（含 `map` + `server` 块，示例监听 `8081`），放入 Nginx 的 http 上下文（如 `/etc/nginx/conf.d/`）：
 
 ```bash
 sudo cp deploy/nginx.conf /etc/nginx/conf.d/course-scheduling.conf
-sudo sed -i 's|__FRONTEND_DIST__|/opt/course-scheduling/web/dist|' /etc/nginx/conf.d/course-scheduling.conf
+sudo sed -i 's|__FRONTEND_ROOT__|/opt/course-scheduling|' /etc/nginx/conf.d/course-scheduling.conf
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-- 必须把 `root __FRONTEND_DIST__;` 中的占位符替换为真实的前端 `dist` 绝对路径（可用上面的 `sed`，也可手动编辑）。
-- 示例监听 `8081`，访问地址为 `http://<服务器地址>:8081/`。如改用 `80`，修改 `listen` 并确认不与系统默认站点冲突；若保留 8081，请确保防火墙放行。
-- 配置已包含：`try_files $uri $uri/ /index.html;`（SPA 回退）、`/api/` 与 `/uploads/` 反代到 `http://127.0.0.1:8080`、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
+- 必须把 `root __FRONTEND_ROOT__;` 中的占位符替换为部署根目录（其下含 `web/courseSchedulingWeb/`，可用上面的 `sed`）。
+- 访问地址为 `http://<服务器地址>:<listen>/web/courseSchedulingWeb/`，根路径 `/` 会 302 到该入口。
+- 配置已包含：`map $uri $web_spa_index` + `try_files $uri $uri/ $web_spa_index =404`（子路径 SPA 回退）、`/api/` 与 `/uploads/` 反代到后端（示例 `http://127.0.0.1:8080`，按实际后端端口调整）、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
+- 示例监听 `8081`：若前后端同机且后端也是 8080，用示例端口即可；若后端另占端口（如线上实际后端 8081、Nginx 对外 8080），改 `listen` 与 `proxy_pass` 即可，前端子路径不变。确保防火墙 / 安全组放行对外端口。
 - 本 README 不要求在本机安装 Nginx；仅生产部署需要。
 
 ### 4. 启动后端（含数据库迁移）
@@ -225,9 +228,9 @@ java -jar course-scheduling-server-1.0.0.jar
 
 ### 5. 访问验证
 
-1. 浏览器访问 `http://<服务器地址>:8081/admin`（未登录会跳转 `/login`），登录页可正常打开；首次可切换「立即注册」。
-2. 登录后访问 `http://<服务器地址>:8081/workbench`，应进入工作台；直接刷新 `/admin/students` 等深链接也应正常（SPA 回退生效）。
-3. 登录后携带 `Authorization: Bearer <token>` 访问 `http://<服务器地址>:8081/api/meta/enums`，返回 `{"code":0,...}` 的枚举 JSON；未登录直接访问会返回 401（匿名仅允许注册 / 登录接口）。
+1. 浏览器访问 `http://<服务器地址>:8080/web/courseSchedulingWeb/`（8080 为示例线上对外端口；根路径 `/` 会自动 302 到该入口），未登录会跳转 `/web/courseSchedulingWeb/login`，登录页可正常打开；首次可切换「立即注册」。
+2. 登录后进入工作台（`/web/courseSchedulingWeb/workbench`）；直接刷新 `/web/courseSchedulingWeb/admin/students` 等深链接也应正常（SPA 回退生效）。
+3. 登录后携带 `Authorization: Bearer <token>` 访问 `http://<服务器地址>:8080/api/meta/enums`，返回 `{"code":0,...}` 的枚举 JSON；未登录直接访问会返回 401（匿名仅允许注册 / 登录接口）。
 4. 上传一张图片后，列表 / 详情中的 `/uploads/...` 链接应能正常显示（经 Nginx 反代到后端）。
 5. 任务 8.3 的完整验收：按上述步骤从零启动，能访问登录页并完成登录。
 
@@ -252,13 +255,14 @@ curl -s -X POST http://127.0.0.1:8080/api/auth/login \
 curl -i http://127.0.0.1:8080/api/meta/enums \
   -H 'Authorization: Bearer <token>'
 
-# 经 Nginx 访问枚举接口（生产示例端口 8081），同样需要 Bearer token
-curl -i http://127.0.0.1:8081/api/meta/enums \
+# 经 Nginx 访问枚举接口（生产示例对外端口 8080），同样需要 Bearer token
+curl -i http://127.0.0.1:8080/api/meta/enums \
   -H 'Authorization: Bearer <token>'
 
-# SPA 路由（应返回 200 且为 index.html）
-curl -I http://127.0.0.1:8081/admin
-curl -I http://127.0.0.1:8081/workbench
+# SPA 系统入口与深链接（应返回 200，根路径 302 到子路径）
+curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/
+curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/admin/students
+curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/workbench
 
 # 查看数据库表与 Flyway 迁移记录
 mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES; SELECT version, success FROM flyway_schema_history;"
@@ -269,11 +273,11 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - **MySQL 版本与排序规则**：MySQL 5.7 / 8.0 均可，建库与迁移统一使用 `utf8mb4_unicode_ci`；不要改回 MySQL 8 专属的 `utf8mb4_0900_ai_ci`，否则 5.7 上 Flyway 迁移会失败。
 - **`/api/meta/enums` 返回 401**：该接口需要 JWT；匿名只允许 `POST /api/auth/register`、`POST /api/auth/login`（写请求仍带 `X-Source-Client`）。先登录取得 `data.token`，再带 `Authorization: Bearer <token>`。
 - **`mvn -B test` 失败先查测试库**：测试依赖 `course_scheduling_test`，且每次会清理重建；库不存在、连接信息不符或误指向开发 / 生产库都会出问题。
-- **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_DIST__;` 替换为真实前端 `dist` 的绝对路径，并执行 `nginx -t` 后 reload。
+- **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_ROOT__;` 替换为部署根目录（其下含 `web/courseSchedulingWeb/`），确认前端 `dist` 已放到该子目录，并执行 `nginx -t` 后 reload。
 - **上传失败 / 重启后图片丢失**：`app.upload.dir` 默认 `./data/uploads` 相对启动目录；生产用 `APP_UPLOAD_DIR` 指向持久化绝对路径，并确保对后端运行用户可写、已备份。
 - **JWT 失效或安全告警**：必须替换默认 `APP_JWT_SECRET` 占位值；更换后旧令牌会全部失效。
 - **目录重命名后前端异常**：`backend/` → `course-scheduling-server/`、`frontend/` → `course-scheduling-web/` 后，需在 `course-scheduling-web/` 重新执行 `pnpm install --frozen-lockfile`，重建 `node_modules` 链接（不要只改目录名）。
-- **端口对应关系**：后端 `8080`、Vite 开发 `5173`、Nginx 生产示例 `8081`；改端口时同步调整 Nginx `proxy_pass` 与访问地址。
+- **端口与路径对应关系**：后端示例 `8080`（线上实际 8081）、Vite 开发 `19399`、Nginx 对外示例 `8081`（线上实际 8080）；前端统一通过子路径 `/web/courseSchedulingWeb/` 访问，改端口时同步调整 Nginx `listen`/`proxy_pass` 与访问地址。
 - **测试数据与开发库隔离**：`course_scheduling` 是开发库、`course_scheduling_test` 是测试库；自动化测试会清理测试库，请勿让测试指向开发 / 生产库，也不要在开发库保存不可恢复的数据。
 
 ## 文档

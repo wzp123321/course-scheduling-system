@@ -116,6 +116,7 @@ defineExpose({ reset })
           :rows="2"
           :maxlength="remarkMaxlength"
           show-word-limit
+          clearable
           placeholder="留一句说明，方便以后查"
         />
       </el-form-item>

@@ -51,9 +51,9 @@ export function correctHint(
 ): string {
   const brief = rowBrief(row)
   if (act === 'leave') {
-    return `${brief}：原课次置「请假」留痕，并挂一条顺延待补（继承原收费单，不重复收费）；部分上课未入账的折价将同时清除。`
+    return `${brief}：改为请假并生成顺延待排，未入账折价同时清除。`
   }
-  return `${brief}：由「请假」改回已完成，该课次对应的顺延待排（若尚未补课）一并撤销。`
+  return `${brief}：改回已完成，对应顺延待排一并撤销。`
 }
 
 /** 纠错成功文案 */

@@ -43,10 +43,10 @@ function close(): void {
         style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #f0f1f3"
         :style="index === cards.length - 1 ? 'border-bottom: none' : ''"
       >
-        <el-tag v-if="placements[card.originLessonId]" type="warning" size="small" effect="light" style="flex-shrink: 0">
+        <el-tag v-if="placements[card.originLessonId]" type="warning" effect="light" style="flex-shrink: 0">
           顺延
         </el-tag>
-        <el-tag v-else type="info" size="small" effect="light" style="flex-shrink: 0">未排入</el-tag>
+        <el-tag v-else type="info" effect="light" style="flex-shrink: 0">未排入</el-tag>
         <b>{{ card.studentName }}</b>
         <span v-if="placements[card.originLessonId]" class="muted" style="font-size: 12px">
           原 {{ card.sourceMonth }} → {{ shortDate(placements[card.originLessonId].date) }}

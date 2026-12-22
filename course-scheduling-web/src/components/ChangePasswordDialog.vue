@@ -98,6 +98,7 @@ async function submit(): Promise<void> {
           type="password"
           show-password
           maxlength="20"
+          clearable
           placeholder="请输入原密码"
           autocomplete="current-password"
           @input="clearErr('oldPassword')"
@@ -109,6 +110,7 @@ async function submit(): Promise<void> {
           type="password"
           show-password
           maxlength="20"
+          clearable
           placeholder="8–20 位，且不能与原密码相同"
           autocomplete="new-password"
           @input="clearErr('newPassword')"
@@ -120,6 +122,7 @@ async function submit(): Promise<void> {
           type="password"
           show-password
           maxlength="20"
+          clearable
           placeholder="请再次输入新密码"
           autocomplete="new-password"
           @input="clearErr('confirmPassword')"

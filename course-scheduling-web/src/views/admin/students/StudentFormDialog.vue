@@ -254,12 +254,12 @@ async function submit(): Promise<void> {
       <el-row :gutter="12">
         <el-col :span="12">
           <el-form-item label="姓名" prop="name" :error="serverErrors.name">
-            <el-input v-model="form.name" maxlength="20" placeholder="学生姓名" @input="clearErr('name')" />
+            <el-input v-model="form.name" maxlength="20" show-word-limit clearable placeholder="学生姓名" @input="clearErr('name')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="年级" prop="grade" :error="serverErrors.grade">
-            <el-input v-model="form.grade" maxlength="10" placeholder="如 高一" @input="clearErr('grade')" />
+            <el-input v-model="form.grade" maxlength="10" show-word-limit clearable placeholder="如 高一" @input="clearErr('grade')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -280,6 +280,8 @@ async function submit(): Promise<void> {
             <el-input
               v-model="form.parentName"
               maxlength="20"
+              show-word-limit
+              clearable
               placeholder="选填"
               @input="clearErr('parentName')"
             />
@@ -290,6 +292,7 @@ async function submit(): Promise<void> {
             <el-input
               v-model="form.parentPhone"
               maxlength="11"
+              clearable
               placeholder="家长手机号，选填"
               @input="clearErr('parentPhone')"
             />
@@ -297,12 +300,12 @@ async function submit(): Promise<void> {
         </el-col>
         <el-col :span="12">
           <el-form-item label="就读学校" prop="school" :error="serverErrors.school">
-            <el-input v-model="form.school" maxlength="30" placeholder="选填" @input="clearErr('school')" />
+            <el-input v-model="form.school" maxlength="30" show-word-limit clearable placeholder="选填" @input="clearErr('school')" />
           </el-form-item>
         </el-col>
         <el-col :span="24">
           <el-form-item label="家庭住址" prop="address" :error="serverErrors.address">
-            <el-input v-model="form.address" maxlength="60" placeholder="选填" @input="clearErr('address')" />
+            <el-input v-model="form.address" maxlength="60" show-word-limit clearable placeholder="选填" @input="clearErr('address')" />
           </el-form-item>
         </el-col>
         <el-col :span="24">
@@ -313,6 +316,7 @@ async function submit(): Promise<void> {
               :rows="2"
               maxlength="100"
               show-word-limit
+              clearable
               placeholder="选填"
               @input="clearErr('remark')"
             />

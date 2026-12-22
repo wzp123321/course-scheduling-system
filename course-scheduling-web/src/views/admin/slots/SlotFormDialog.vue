@@ -129,6 +129,8 @@ async function submit(): Promise<void> {
         <el-input
           v-model="form.name"
           maxlength="10"
+          show-word-limit
+          clearable
           placeholder="如 上午"
           @input="onNameInput"
           @keyup.enter="submit"

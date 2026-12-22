@@ -227,7 +227,7 @@ function canAddNote(row: LessonRow): boolean {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="filters">
         <el-date-picker
@@ -263,11 +263,12 @@ function canAddNote(row: LessonRow): boolean {
       </div>
     </div>
 
-    <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无课次">
+    <div class="table-scroll">
+      <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无课次" height="100%">
       <el-table-column label="日期" width="120">
         <template #default="{ row }">
           <div class="num">{{ row.lessonDate ?? '—' }}</div>
-          <el-tag v-if="row.isMakeup" size="small" type="warning" effect="plain">顺延</el-tag>
+          <el-tag v-if="row.isMakeup" type="warning" effect="plain">顺延</el-tag>
           <div v-if="row.__virtual" class="cell-sub">无日期 · 原 {{ row.originLessonDate ?? '—' }}</div>
         </template>
       </el-table-column>
@@ -288,12 +289,12 @@ function canAddNote(row: LessonRow): boolean {
           <StatusTag kind="lesson" :code="row.status" :label="row.statusLabel" :paused="row.pausedPending" />
         </template>
       </el-table-column>
-      <el-table-column label="时长" width="160">
+      <el-table-column label="时长" min-width="160">
         <template #default="{ row }">
           <span :class="row.status === 'PARTIAL' ? 'num warn-text' : 'num'">{{ lessonDurationText(row) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="计费归属" width="150">
+      <el-table-column label="计费归属" min-width="150">
         <template #default="{ row }">
           <span :class="row.billId ? 'num' : 'muted'">{{ lessonBillingText(row) }}</span>
         </template>
@@ -340,7 +341,8 @@ function canAddNote(row: LessonRow): boolean {
           </div>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <div class="panel-foot" :class="deferredTotal > 0 ? 'between' : ''">
       <span v-if="deferredTotal > 0" class="muted deferred-hint">
@@ -348,7 +350,6 @@ function canAddNote(row: LessonRow): boolean {
       </span>
       <el-pagination
         background
-        size="small"
         layout="total, sizes, prev, pager, next"
         :total="total"
         :page-sizes="[10, 20, 50]"

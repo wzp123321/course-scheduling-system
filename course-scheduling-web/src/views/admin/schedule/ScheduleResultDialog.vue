@@ -36,7 +36,7 @@ function close(): void {
         <div class="res-title">冲突清单</div>
         <div class="res-list">
           <div v-for="(conflict, index) in result.conflicts" :key="index" class="res-row">
-            <el-tag type="danger" size="small" effect="light">{{ enums.labelOf('scheduleChangeType', conflict.type) }}</el-tag>
+            <el-tag type="danger" effect="light">{{ enums.labelOf('scheduleChangeType', conflict.type) }}</el-tag>
             <span>{{ conflict.reasonLabel || conflict.reason }}</span>
             <span v-if="conflict.occupant" class="muted">
               占用：{{ conflict.occupant.studentName }} {{ shortDate(conflict.occupant.lessonDate) }}
@@ -54,7 +54,7 @@ function close(): void {
         <div class="res-list">
           <div v-for="bill in result.bills" :key="bill.billId" class="res-row">
             <span>{{ bill.studentName }} · {{ bill.month }}</span>
-            <el-tag :type="bill.action === 'SKIPPED_PAID' ? 'warning' : 'success'" size="small" effect="light">
+            <el-tag :type="bill.action === 'SKIPPED_PAID' ? 'warning' : 'success'" effect="light">
               {{ bill.actionLabel || enums.labelOf('billGenerateAction', bill.action) }}
             </el-tag>
             <span class="num">{{ formatYuan(bill.totalAmount) }}</span>
@@ -74,8 +74,7 @@ function close(): void {
           <div v-for="item in result.deferredSummary.items" :key="item.originLessonId" class="res-row">
             <el-tag
               :type="item.outcome === 'PLACED' ? 'success' : item.outcome === 'CONFLICT' ? 'danger' : 'info'"
-              size="small"
-              effect="light"
+                           effect="light"
             >
               {{ enums.labelOf('deferredOutcome', item.outcome) || item.outcome }}
             </el-tag>

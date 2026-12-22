@@ -24,7 +24,7 @@ const props = withDefaults(
   {
     label: '',
     paused: false,
-    size: 'small',
+    size: 'default',
   },
 )
 

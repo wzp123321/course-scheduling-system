@@ -74,6 +74,8 @@ async function submit(): Promise<void> {
         <el-input
           v-model="form.name"
           maxlength="20"
+          show-word-limit
+          clearable
           placeholder="如 李老师"
           @input="clearErr('name')"
           @keyup.enter="submit"
@@ -83,6 +85,8 @@ async function submit(): Promise<void> {
         <el-input
           v-model="form.city"
           maxlength="20"
+          show-word-limit
+          clearable
           placeholder="如 北京"
           @input="clearErr('city')"
           @keyup.enter="submit"

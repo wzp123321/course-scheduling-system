@@ -47,7 +47,7 @@ watch(
 <template>
   <el-dialog v-model="visible" title="退费单详情" width="560px" append-to-body v-loading="loading">
     <template v-if="detail">
-      <el-descriptions :column="2" border size="small">
+      <el-descriptions :column="2" border>
         <el-descriptions-item label="学生">{{ detail.studentName }}</el-descriptions-item>
         <el-descriptions-item label="原收费单">{{ monthLabel(detail.billMonth) }}</el-descriptions-item>
         <el-descriptions-item label="状态">

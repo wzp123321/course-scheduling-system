@@ -48,7 +48,7 @@ watch(
 <template>
   <el-dialog v-model="visible" title="收费单详情" width="600px" append-to-body v-loading="loading">
     <template v-if="detail">
-      <el-descriptions :column="2" border size="small">
+      <el-descriptions :column="2" border>
         <el-descriptions-item label="月份">{{ monthLabel(detail.month) }}</el-descriptions-item>
         <el-descriptions-item label="学生">{{ detail.studentName }}</el-descriptions-item>
         <el-descriptions-item label="状态">

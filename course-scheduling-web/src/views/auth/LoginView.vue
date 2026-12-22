@@ -140,9 +140,9 @@ async function submitRegister(): Promise<void> {
           <el-input
             v-model="loginForm.phone"
             maxlength="11"
+            clearable
             placeholder="手机号"
-            size="large"
-            autocomplete="username"
+                       autocomplete="username"
             @input="clearErr('phone')"
             @keyup.enter="submitLogin"
           />
@@ -154,13 +154,12 @@ async function submitRegister(): Promise<void> {
             show-password
             maxlength="20"
             placeholder="密码"
-            size="large"
-            autocomplete="current-password"
+                       autocomplete="current-password"
             @input="clearErr('password')"
             @keyup.enter="submitLogin"
           />
         </el-form-item>
-        <el-button type="primary" size="large" style="width: 100%; margin-top: 2px" :loading="submitting" @click="submitLogin">
+        <el-button type="primary" style="width: 100%; margin-top: 2px" :loading="submitting" @click="submitLogin">
           登录
         </el-button>
         <div class="login-foot">
@@ -181,9 +180,9 @@ async function submitRegister(): Promise<void> {
           <el-input
             v-model="registerForm.phone"
             maxlength="11"
+            clearable
             placeholder="手机号（主账号）"
-            size="large"
-            autocomplete="username"
+                       autocomplete="username"
             @input="clearErr('phone')"
           />
         </el-form-item>
@@ -194,8 +193,7 @@ async function submitRegister(): Promise<void> {
             show-password
             maxlength="20"
             placeholder="密码（8–20 位）"
-            size="large"
-            autocomplete="new-password"
+                       autocomplete="new-password"
             @input="clearErr('password')"
           />
         </el-form-item>
@@ -203,22 +201,24 @@ async function submitRegister(): Promise<void> {
           <el-input
             v-model="registerForm.name"
             maxlength="20"
+            show-word-limit
+            clearable
             placeholder="姓名 / 称呼，如 李老师（选填）"
-            size="large"
-            @input="clearErr('name')"
+                       @input="clearErr('name')"
           />
         </el-form-item>
         <el-form-item prop="city" :error="serverErrors.city">
           <el-input
             v-model="registerForm.city"
             maxlength="20"
+            show-word-limit
+            clearable
             placeholder="所在城市，如 北京（选填）"
-            size="large"
-            @input="clearErr('city')"
+                       @input="clearErr('city')"
             @keyup.enter="submitRegister"
           />
         </el-form-item>
-        <el-button type="primary" size="large" style="width: 100%; margin-top: 2px" :loading="submitting" @click="submitRegister">
+        <el-button type="primary" style="width: 100%; margin-top: 2px" :loading="submitting" @click="submitRegister">
           注册并进入
         </el-button>
         <div class="login-foot">

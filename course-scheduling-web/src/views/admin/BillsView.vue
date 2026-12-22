@@ -168,7 +168,7 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="panel-title-wrap">
         <span class="panel-title">收费单</span>
@@ -187,17 +187,17 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
         @change="onMonthChange"
       />
       <StudentSelect v-model="query.studentId" class="bill-student" @change="onStudentChange" />
-      <el-radio-group v-model="query.status" size="small" @change="search">
+      <el-radio-group v-model="query.status" @change="search">
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
           {{ opt.label }}
         </el-radio-button>
       </el-radio-group>
       <el-button @click="resetFilters">重置</el-button>
-      <span class="muted push filter-hint">每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价</span>
     </div>
 
-    <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无收费单">
+    <div class="table-scroll">
+      <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无收费单" height="100%">
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="expand">
@@ -243,12 +243,12 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
           </div>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <div class="panel-foot">
       <el-pagination
         background
-        size="small"
         layout="total, sizes, prev, pager, next"
         :total="total"
         :page-sizes="[10, 20, 50]"
@@ -303,13 +303,11 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
 <style scoped>
 .bill-filters {
   padding: 10px 16px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid #e5e6eb;
+  flex-shrink: 0;
 }
 .bill-student {
   width: 180px;
-}
-.filter-hint {
-  font-size: 12px;
 }
 .field-tip {
   font-size: 12px;

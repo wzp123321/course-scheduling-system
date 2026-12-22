@@ -5,7 +5,7 @@ import type { WorkbenchLessonVO } from '@/types/workbench'
 import { shortDate, weekdayLabel } from '@/utils/date'
 import { formatMinutes } from '@/utils/duration'
 
-/** 今日课表（frontend-design §4.9.3）：是否可操作只读服务端 operable，前端不自行计算日期范围。 */
+/** 今日课表时间轴：是否可操作只读服务端 operable，前端不自行计算日期范围。 */
 const props = defineProps<{
   lessons: WorkbenchLessonVO[]
   date?: string
@@ -20,49 +20,199 @@ const emit = defineEmits<{
 
 const subText = computed(() => {
   const date = props.date
-  const day = date ? `${shortDate(date)} ${weekdayLabel(date)}` : '—'
-  return `${day} · 课后手动点完成 / 部分上课 / 请假`
+  return date ? `${shortDate(date)} ${weekdayLabel(date)} · 逐节点完成` : '今天 · 逐节点完成'
 })
+const doneCount = computed(
+  () => props.lessons.filter((l) => l.status === 'COMPLETED' || l.status === 'PARTIAL').length,
+)
+const donePct = computed(() =>
+  props.lessons.length ? Math.round((doneCount.value / props.lessons.length) * 100) : 0,
+)
+
+function dotClass(l: WorkbenchLessonVO): string {
+  if (l.status === 'COMPLETED') return 'done'
+  if (l.status === 'PARTIAL') return 'partial'
+  if (l.status === 'LEAVE' || l.pausedPending) return 'muted'
+  return 'pending'
+}
 
 function readOnlyText(l: WorkbenchLessonVO): string {
-  if (l.pausedPending) return '暂停待排不可操作'
-  return l.status === 'PENDING' ? '不可操作' : '—'
+  if (l.pausedPending) return '暂停待排'
+  return l.status === 'PENDING' ? '未到操作范围' : '已处理'
 }
 </script>
 
 <template>
-  <div class="panel">
-    <div class="panel-head br">
+  <div class="panel timeline-card">
+    <div class="panel-head br timeline-head">
       <div class="panel-title-wrap">
         <span class="panel-title">今日课表</span>
         <span class="panel-sub">{{ subText }}</span>
       </div>
+      <div class="timeline-progress">
+        <span class="num">{{ doneCount }}/{{ lessons.length }} 已完成</span>
+        <span class="mini-track"><i :style="{ width: donePct + '%' }" /></span>
+      </div>
     </div>
-    <div v-loading="loading">
+    <div v-loading="loading" class="timeline-body">
       <template v-if="lessons.length > 0">
-        <div v-for="l in lessons" :key="l.lessonId" class="today-item">
-          <div class="today-time num">{{ l.slotStart }}-{{ l.slotEnd }}</div>
-          <div class="today-main">
-            <div class="today-name">
-              {{ l.studentName }} · {{ l.subjectName }}
-              <el-tag v-if="l.isMakeup" size="small" type="warning" effect="plain">顺延</el-tag>
+        <div v-for="l in lessons" :key="l.lessonId" class="tl-item" :class="dotClass(l)">
+          <div class="tl-rail">
+            <span class="tl-dot" />
+            <span class="tl-line" />
+          </div>
+          <div class="tl-time num">{{ l.slotStart }}<small>{{ l.slotEnd }}</small></div>
+          <div class="tl-main">
+            <div class="tl-title">
+              <strong>{{ l.studentName }}</strong>
+              <span class="tl-subject">{{ l.subjectName }}</span>
+              <el-tag v-if="l.isMakeup" type="warning" effect="plain">顺延</el-tag>
             </div>
-            <div class="today-sub">计划 {{ formatMinutes(l.plannedMinutes) }}<template v-if="l.pausedPending"> · 暂停待排</template></div>
+            <div class="tl-meta">计划 {{ formatMinutes(l.plannedMinutes) }}<template v-if="l.pausedPending"> · 暂停待排</template></div>
           </div>
           <StatusTag kind="lesson" :code="l.status" :label="l.statusLabel" :paused="l.pausedPending" />
-          <div class="op-links">
+          <div class="tl-ops">
             <template v-if="l.operable">
-              <el-button link type="primary" size="small" class="link-btn" @click="emit('complete', l)">完成</el-button>
+              <el-button link type="primary" class="link-btn" @click="emit('complete', l)">完成</el-button>
               <span class="op-divider">|</span>
-              <el-button link type="primary" size="small" class="link-btn" @click="emit('partial', l)">部分上课</el-button>
+              <el-button link type="primary" class="link-btn" @click="emit('partial', l)">部分上课</el-button>
               <span class="op-divider">|</span>
-              <el-button link type="primary" size="small" class="link-btn" @click="emit('leave', l)">请假</el-button>
+              <el-button link type="primary" class="link-btn" @click="emit('leave', l)">请假</el-button>
             </template>
-            <span v-else class="muted">{{ readOnlyText(l) }}</span>
+            <span v-else class="muted tl-readonly">{{ readOnlyText(l) }}</span>
           </div>
         </div>
       </template>
-      <div v-else class="empty-line">今天没有课</div>
+      <div v-else class="empty-line">今天没有课，可以安排备课或排课</div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.timeline-head {
+  justify-content: space-between;
+}
+.timeline-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #86909c;
+}
+.mini-track {
+  width: 72px;
+  height: 5px;
+  border-radius: 3px;
+  background: #f2f3f5;
+  overflow: hidden;
+}
+.mini-track i {
+  display: block;
+  height: 100%;
+  background: #2b62e6;
+  transition: width 0.3s ease;
+}
+.timeline-body {
+  padding: 6px 16px 12px;
+}
+.tl-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+.tl-item:hover {
+  background: #f7f9fc;
+  border-color: #e5e6eb;
+}
+.tl-rail {
+  position: relative;
+  width: 14px;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tl-dot {
+  position: absolute;
+  top: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2b62e6;
+  box-shadow: 0 0 0 3px #eaeffd;
+}
+.tl-item.done .tl-dot {
+  background: #1a8f5a;
+  box-shadow: 0 0 0 3px #e6f6ee;
+}
+.tl-item.partial .tl-dot {
+  background: #d46b08;
+  box-shadow: 0 0 0 3px #fff3e4;
+}
+.tl-item.muted .tl-dot {
+  background: #c9cdd4;
+  box-shadow: 0 0 0 3px #f2f3f5;
+}
+.tl-line {
+  position: absolute;
+  top: 20px;
+  bottom: -14px;
+  width: 1px;
+  background: #e5e6eb;
+}
+.tl-item:last-child .tl-line {
+  display: none;
+}
+.tl-time {
+  width: 54px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1d2129;
+  line-height: 1.2;
+}
+.tl-time small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #86909c;
+  margin-top: 2px;
+}
+.tl-main {
+  flex: 1;
+  min-width: 0;
+}
+.tl-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tl-title strong {
+  font-size: 14px;
+  color: #1d2129;
+  font-weight: 600;
+}
+.tl-subject {
+  font-size: 12px;
+  color: #4e5969;
+  background: #f2f3f5;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.tl-meta {
+  font-size: 12px;
+  color: #86909c;
+  margin-top: 3px;
+}
+.tl-ops {
+  flex-shrink: 0;
+}
+.tl-readonly {
+  font-size: 12px;
+}
+</style>

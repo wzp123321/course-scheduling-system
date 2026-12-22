@@ -71,7 +71,7 @@ function openTransfer(row: RefundPendingVO): void {
 
 function transferHint(row: RefundPendingVO | null): string {
   if (!row) return ''
-  return `${row.studentName} · ${row.subjectName} · 来源 ${monthLabel(row.sourceMonth)} 部分上课少上折价 ${formatYuan(row.amount)}；请确认已线下转账给家长，标记后本笔从待办清除。`
+  return `${row.studentName} · ${row.subjectName} · ${monthLabel(row.sourceMonth)} 折价 ${formatYuan(row.amount)}`
 }
 
 async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
@@ -160,7 +160,7 @@ function openDetail(row: RefundListItemVO): void {
 
 function refundedHint(row: RefundListItemVO | null): string {
   if (!row) return ''
-  return `${row.studentName} · 退费单 ${formatYuan(row.totalAmount)}（原 ${monthLabel(row.billMonth)} 收费单）；请确认已线下转账给家长，标记后不可撤销。`
+  return `${row.studentName} · 退费单 ${formatYuan(row.totalAmount)} · ${monthLabel(row.billMonth)}`
 }
 
 function refundDetailText(row: RefundListItemVO): string {
@@ -210,16 +210,16 @@ onMounted(() => {
 
 <template>
   <!-- 面板 A：未挂账退款 -->
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="panel-title-wrap">
         <span class="panel-title">未挂账退款</span>
-        <span class="panel-sub">少上课次因次月停课 / 退课无收费单可挂的折价；线下转账给家长后点「已转账」</span>
+        <span class="panel-sub">少上折价 · 无收费单可挂</span>
       </div>
     </div>
 
     <div class="filters panel-filters">
-      <el-radio-group v-model="pendingQuery.status" size="small" @change="pendingSearch">
+      <el-radio-group v-model="pendingQuery.status" @change="pendingSearch">
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button v-for="opt in pendingStatusOptions" :key="opt.value" :value="opt.value">
           {{ opt.label }}
@@ -229,7 +229,8 @@ onMounted(() => {
       <el-button @click="resetPendingFilters">重置</el-button>
     </div>
 
-    <el-table :data="pendingList" v-loading="pendingLoading" row-key="id" empty-text="暂无未挂账退款">
+    <div class="table-scroll">
+      <el-table :data="pendingList" v-loading="pendingLoading" row-key="id" empty-text="暂无未挂账退款" height="100%">
       <el-table-column label="学生" width="92">
         <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
       </el-table-column>
@@ -266,12 +267,12 @@ onMounted(() => {
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <div class="panel-foot">
       <el-pagination
         background
-        size="small"
         layout="total, sizes, prev, pager, next"
         :total="pendingTotal"
         :page-sizes="[10, 20, 50]"
@@ -284,16 +285,16 @@ onMounted(() => {
   </div>
 
   <!-- 面板 B：退费单 -->
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="panel-title-wrap">
         <span class="panel-title">退费单</span>
-        <span class="panel-sub">退课整退结算生成：各科未上节数 × 原收费单单价快照；线下转账后标记已退</span>
+        <span class="panel-sub">退课整退结算 · 未上节数 × 原单价</span>
       </div>
     </div>
 
     <div class="filters panel-filters">
-      <el-radio-group v-model="refundQuery.status" size="small" @change="refundSearch">
+      <el-radio-group v-model="refundQuery.status" @change="refundSearch">
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button v-for="opt in refundStatusOptions" :key="opt.value" :value="opt.value">
           {{ opt.label }}
@@ -303,7 +304,8 @@ onMounted(() => {
       <el-button @click="resetRefundFilters">重置</el-button>
     </div>
 
-    <el-table :data="refundList" v-loading="refundLoading" row-key="id" empty-text="暂无退费单">
+    <div class="table-scroll">
+      <el-table :data="refundList" v-loading="refundLoading" row-key="id" empty-text="暂无退费单" height="100%">
       <el-table-column label="学生" width="92">
         <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
       </el-table-column>
@@ -341,12 +343,12 @@ onMounted(() => {
           </div>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <div class="panel-foot">
       <el-pagination
         background
-        size="small"
         layout="total, sizes, prev, pager, next"
         :total="refundTotal"
         :page-sizes="[10, 20, 50]"
@@ -399,7 +401,8 @@ onMounted(() => {
 <style scoped>
 .panel-filters {
   padding: 10px 16px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid #e5e6eb;
+  flex-shrink: 0;
 }
 .panel-student {
   width: 180px;

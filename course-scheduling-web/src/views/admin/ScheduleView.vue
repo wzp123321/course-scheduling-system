@@ -182,13 +182,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page" @dragover.prevent @drop="board.onCancelZoneDrop()">
+  <div class="schedule-page" @dragover.prevent @drop="board.onCancelZoneDrop()">
     <div class="sched-bar">
       <el-select v-model="subjectId" style="width: 110px" placeholder="学科">
         <el-option v-for="s in subjectsStore.enabled" :key="s.id" :label="s.name" :value="s.id" />
       </el-select>
       <MonthSwitcher v-model="month" />
-      <el-tag v-if="draft.dirty.value" type="warning" size="small" effect="light">
+      <el-tag v-if="draft.dirty.value" type="warning" effect="light">
         有未保存的改动 · {{ draft.changes.value.length }} 项
       </el-tag>
       <span class="muted" style="font-size: 12px">
@@ -231,7 +231,7 @@ onMounted(async () => {
     <div v-else-if="!grid && !loading" class="panel">
       <div class="empty-line">加载失败，点击重试</div>
       <div style="text-align: center; padding-bottom: 16px">
-        <el-button size="small" @click="loadGrid">重试</el-button>
+        <el-button @click="loadGrid">重试</el-button>
       </div>
     </div>
     <div v-else class="sched-wrap">
@@ -281,3 +281,24 @@ onMounted(async () => {
     <ScheduleResultDialog v-model="resultVisible" :result="saveResult" />
   </div>
 </template>
+
+<style scoped>
+.schedule-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.schedule-page :deep(.sched-wrap) {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.schedule-page :deep(.sched-side) {
+  overflow-y: auto;
+}
+.schedule-page :deep(.grid-wrap) {
+  max-height: none;
+  height: 100%;
+}
+</style>

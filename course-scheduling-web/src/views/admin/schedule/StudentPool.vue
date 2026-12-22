@@ -27,7 +27,7 @@ const filtered = computed(() => {
       <span class="cnt">{{ filtered.length }} 人</span>
     </div>
     <div class="side-search">
-      <el-input v-model="poolKw" size="small" placeholder="搜索学生" clearable maxlength="20">
+      <el-input v-model="poolKw" placeholder="搜索学生" clearable maxlength="20">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
     </div>

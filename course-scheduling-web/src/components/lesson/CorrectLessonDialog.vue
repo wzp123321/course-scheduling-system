@@ -48,7 +48,7 @@ const tipText = computed(() => {
 
 const previewText = computed(
   () =>
-    `少上 ${formatMinutes(shortMinutes.value)}（${minutesToHours(shortMinutes.value)} 小时）；折价按收费单单价快照计算并置为待入账，在次月收费单扣减或转未挂账退款；对应顺延待排将一并撤销。`,
+    `少上 ${formatMinutes(shortMinutes.value)} · 折价按收费单快照计算，顺延待排一并撤销`,
 )
 
 function resetForm(): void {
@@ -173,6 +173,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
         :rows="3"
         :maxlength="500"
         show-word-limit
+        clearable
         placeholder="这节课讲了什么"
         :disabled="submitting"
         @input="onInput('content')"
@@ -182,6 +183,8 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
       <el-input
         v-model="homework"
         :maxlength="200"
+        show-word-limit
+        clearable
         placeholder="布置的作业"
         :disabled="submitting"
         @input="onInput('homework')"
@@ -194,6 +197,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
         :rows="2"
         :maxlength="300"
         show-word-limit
+        clearable
         placeholder="学生课堂表现"
         :disabled="submitting"
         @input="onInput('feedback')"

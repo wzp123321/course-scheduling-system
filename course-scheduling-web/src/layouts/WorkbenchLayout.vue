@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AccountMenu from '@/components/AccountMenu.vue'
+import AppSwitcher from '@/components/AppSwitcher.vue'
+import { todayCnLabel } from '@/utils/date'
 
 const route = useRoute()
-const router = useRouter()
-
 const pageTitle = computed(() => route.meta.title ?? '今日工作台')
-
-function goAdmin(): void {
-  void router.push('/admin/analytics')
-}
+const todayLabel = todayCnLabel()
 </script>
 
 <template>
@@ -18,11 +15,12 @@ function goAdmin(): void {
     <header class="wb-header">
       <div class="wb-brand">
         <div class="logo-sq">课</div>
-        <div class="brand-name">课时管理 · 工作台</div>
+        <div class="brand-name">课时管理</div>
         <span class="wb-title">{{ pageTitle }}</span>
       </div>
       <div class="hd-right">
-        <el-button link type="primary" @click="goAdmin">进入管理后台</el-button>
+        <AppSwitcher />
+        <span class="hd-date">{{ todayLabel }}</span>
         <AccountMenu />
       </div>
     </header>

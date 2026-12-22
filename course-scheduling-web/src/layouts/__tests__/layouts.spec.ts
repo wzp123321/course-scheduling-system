@@ -68,8 +68,14 @@ const ElButton = defineComponent({
     return () => h('button', { class: 'el-button', onClick: () => emit('click') }, slots.default?.())
   },
 })
+const AppSwitcher = defineComponent({
+  name: 'AppSwitcher',
+  setup() {
+    return () => h('div', { class: 'app-switcher' })
+  },
+})
 
-const sharedComponents = { ElContainer, ElAside, ElHeader, ElMain, ElMenu, ElMenuItem, ElIcon, ElButton }
+const sharedComponents = { ElContainer, ElAside, ElHeader, ElMain, ElMenu, ElMenuItem, ElIcon, ElButton, AppSwitcher }
 
 const teacher: TeacherVO = {
   id: 1,
@@ -117,14 +123,12 @@ describe('layouts/AdminLayout', () => {
       },
     })
     expect(wrapper.findAll('.menu-group').map((item) => item.text())).toEqual([
-      '工作台',
       '教务',
       '账务',
       '数据',
       '设置',
     ])
     expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
-      '今日工作台',
       '学生管理',
       '排课管理',
       '课次管理',
@@ -206,7 +210,7 @@ describe('layouts/WorkbenchLayout', () => {
       },
     })
     expect(wrapper.find('.wb-title').text()).toBe('今日工作台')
-    expect(wrapper.find('.wb-brand').text()).toContain('课时管理 · 工作台')
+    expect(wrapper.find('.wb-brand').text()).toContain('课时管理')
 
     const router2 = makeWorkbenchRouter()
     await router2.push('/workbench')
@@ -221,7 +225,7 @@ describe('layouts/WorkbenchLayout', () => {
     expect(wrapper2.find('.wb-title').text()).toBe('今日工作台')
   })
 
-  it('点击「进入管理后台」跳转 /admin/analytics', async () => {
+  it('顶栏提供全局工作区切换器，不再使用「进入管理后台」跳链', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -232,10 +236,7 @@ describe('layouts/WorkbenchLayout', () => {
         stubs: { AccountMenu: true, RouterView: true },
       },
     })
-    const button = wrapper.find('button.el-button')
-    expect(button.text()).toBe('进入管理后台')
-    await button.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/admin/analytics')
+    expect(wrapper.findComponent(AppSwitcher).exists()).toBe(true)
+    expect(wrapper.find('.wb-header').text()).not.toContain('进入管理后台')
   })
 })

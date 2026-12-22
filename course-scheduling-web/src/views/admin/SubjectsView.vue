@@ -26,14 +26,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="panel-title-wrap">
         <span class="panel-title">学科列表</span>
         <span class="panel-sub">当前仅开设语文；学科由系统统一开通，暂不支持在此增删改</span>
       </div>
     </div>
-    <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无学科">
+    <div class="table-scroll">
+      <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无学科" height="100%">
       <el-table-column label="学科" width="150">
         <template #default="{ row }">
           <span class="cell-strong">{{ row.name }}</span>
@@ -41,7 +42,7 @@ onMounted(() => {
       </el-table-column>
       <el-table-column label="启用状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="row.enabled ? 'success' : 'info'" size="small" effect="light">
+          <el-tag :type="row.enabled ? 'success' : 'info'" effect="light">
             {{ row.enabled ? '启用' : '停用' }}
           </el-tag>
         </template>
@@ -57,6 +58,7 @@ onMounted(() => {
           <span class="num">{{ formatPriceRange(row.priceMin, row.priceMax) }}</span>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
   </div>
 </template>

@@ -201,7 +201,7 @@ function onDrawerEditPrice(detail: StudentDetailVO): void {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel panel-fill">
     <div class="panel-head br">
       <div class="filters">
         <el-input
@@ -241,7 +241,8 @@ function onDrawerEditPrice(detail: StudentDetailVO): void {
       <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
     </div>
 
-    <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无学生">
+    <div class="table-scroll">
+      <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无学生" height="100%">
       <el-table-column label="姓名" min-width="100">
         <template #default="{ row }">
           <el-button link type="primary" class="link-btn" @click="openDetail(row)">{{ row.name }}</el-button>
@@ -297,12 +298,12 @@ function onDrawerEditPrice(detail: StudentDetailVO): void {
           </div>
         </template>
       </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <div class="panel-foot">
       <el-pagination
         background
-        size="small"
         layout="total, sizes, prev, pager, next"
         :total="total"
         :page-sizes="[10, 20, 50]"

@@ -21,3 +21,11 @@
 
 ## 文档
 - docs/PRD.md（需求）、docs/flowchart.md（Mermaid 流程图）、prototype/index.html（原型）三份需保持口径同步。
+
+## 前端布局与组件口径（2026-12-22 定）
+- 外壳统一：顶栏 AppSwitcher 分段切「工作台 / 管理后台」（记住上次管理页），侧栏只放管理菜单；不再出现「进入管理后台」跳链或独立工作台壳。
+- 内容区：`.main` 浅灰留白 + `.page` 白底铺满且内部滚动；表格页用 `.panel-fill` + `.table-scroll` + `el-table height="100%"`，表头/筛选固定、表体内部滚动、分页固定底部；所有分页器带 background。
+- 组件尺寸全站统一 default（含表格/分页/标签/按钮/输入框/描述列表/登录页），不再混用 small/large；StatusTag 默认 size=default。
+- 输入治理口径：所有文本输入按后端 @Size 设 maxlength + clearable + show-word-limit；表单校验 + 服务端字段错误回填。
+- 看板取明细必须分页 size≤100（后端上限），不可一次 size=500。
+- 工作台视觉：场景化 Hero（深墨蓝网格+进度环+快捷入口）+ 今日课表时间轴 + 待办聚焦磁贴 + 本月节奏柱图；与 B 端管理页视觉区分但仍用同一设计 token。
