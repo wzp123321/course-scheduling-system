@@ -169,6 +169,7 @@ public class BizException extends RuntimeException {
 ```
 
 `ErrorCode` 枚举（`code, defaultMessage, httpStatus`）：`0` 不在此枚举；`40001..40005`、`40101`(HTTP 401)、`40102`、`40103`、`40401`、`40901..40903`、`42201..42210`、`50000`，取值与中文默认文案严格按 `api-contract.md §1.2`。常用静态实例命名：`PARAM_INVALID(40001)`、`DATE_FORMAT_INVALID(40002)`、`SOURCE_CLIENT_INVALID(40003)`、`BODY_UNREADABLE(40004)`、`UPLOAD_INVALID(40005)`、`UNAUTHENTICATED(40101, 401)`、`LOGIN_FAILED(40102)`、`OLD_PASSWORD_WRONG(40103)`、`NOT_FOUND(40401)`、`PHONE_EXISTS(40901)`、`PRICE_DUPLICATE(40902)`、`NOTE_EXISTS(40903)`、`STATE_NOT_ALLOWED(42201)`、`LESSON_TIME_RANGE(42202)`、`SCHEDULE_READONLY(42203)`、`LESSON_BILLED_CANNOT_CANCEL(42204)`、`DOC_STATUS_NOT_ALLOWED(42205)`、`STUDENT_STATUS_NOT_ALLOWED(42206)`、`CORRECTION_NOT_ALLOWED(42207)`、`DEDUCTION_ALREADY_BILLED(42208)`、`DEFERRED_ALREADY_HANDLED(42209)`、`PRICE_MISSING(42210)`、`INTERNAL_ERROR(50000)`。
+`teacher-agent-assistant` 另增助手错误码（全部 HTTP 200，位于 `INTERNAL_ERROR` 之前，见 §10.5）：`AGENT_DISABLED(42401)`、`AGENT_RUN_BUSY(42402)`、`AGENT_QUOTA_EXCEEDED(42403)`、`AGENT_MODEL_UNAVAILABLE(42404)`、`AGENT_ACTION_STALE(42405)`、`AGENT_ACTION_EXPIRED(42406)`、`AGENT_ACTION_INVALID(42407)`、`AGENT_EXECUTION_RETRYABLE(42408)`、`AGENT_RUN_STEP_LIMIT(42409)`、`AGENT_RUN_TIMEOUT(42410)`、`AGENT_RUN_INTERRUPTED(42411)`、`AGENT_CLIENT_REQUEST_CONFLICT(42412)`、`AGENT_CONVERSATION_AREA_MISMATCH(42413)`；不重编号既有错误码。
 
 `GlobalExceptionHandler` 处理顺序与映射：
 
@@ -228,7 +229,7 @@ public Long write(OperationWriteCommand cmd);
 
 `write` 实现步骤：
 1. 校验 `sourceClient != null`（否则用 `SourceClientContext.current()`；仍为 null 抛 `IllegalStateException`）；`remark` 截断到 500 字符内（超长前置由 DTO 校验，内部调用方自行保证）。
-2. `operationLogMapper.insert(OperationLog)`：`createdAt = LocalDateTime.now()`（东八区默认时区）、`actorId = cmd.teacherId()`（系统任务同样写数据所属教师 ID）、`studentId` 必填（所有操作记录对象都归属于某个学生；由调用方传入）。
+2. `operationLogMapper.insert(OperationLog)`：`createdAt = LocalDateTime.now()`（东八区默认时区）、`actorId = cmd.teacherId()`（系统任务同样写数据所属教师 ID）、`studentId` 必填（所有操作记录对象都归属于某个学生；由调用方传入）、`traceId = TraceContext.get()`（普通请求/未设置时为 NULL，仅服务端上下文，不接受外部参数，见 §10.3）。
 3. 若 `attachmentIds` 非空：去重；`size > 3` → `BizException(40001,"最多上传 3 张图片")`；调用
    ```java
    int bound = attachmentMapper.bindToLog(logId, teacherId, distinctIds);
@@ -975,3 +976,78 @@ logging:
 
 （另：`bill.remark` 存最近一次收款/撤销备注、撤销后清空 `paid_date`；上月漏点补点复用 `/api/lessons/{id}/complete|partial|leave` 并由服务端按日期规则放行上月 `PENDING`——均为实现口径，已写入契约与本文，不另列编号。）
 
+---
+
+## 10. 智能体助手基础层（teacher-agent-assistant 1.1–1.5）
+
+> 本节只描述后端基础数据/配置/审计层；运行循环、工具、动作、Service/Controller、前端与 Nginx 由 `openspec/changes/teacher-agent-assistant/design-detail.md` 的后续任务实现。
+
+### 10.1 包边界与依赖方向
+
+- 新增 `com.css.agent`，只允许 `agent → 既有业务包 / common`；既有业务包和 `common` 不 import `com.css.agent`。共享执行上下文 `common.trace.TraceContext`（以及 C1 泳道负责的 `common.lock.TeacherWriteLock`）放在 `common`，不带 agent 语义。
+- 基础层新增：`com.css.agent.config.AgentProperties`、`com.css.agent.entity` 下 6 个实体、`com.css.agent.mapper` 下 6 个 Mapper。
+- 运行态配置类（`AgentConfiguration`、`AgentAvailability`、`AgentExecutorConfig`）、运行循环、工具、动作、Service/Controller 不在 1.1–1.5 内；后续实现只能依赖既有业务 Service/查询组件，不直接写业务表、不回调 HTTP。
+- agent 的运行时代码不得让既有业务包反向依赖；`common` 的 `OperationLogger` 仍只依赖 common 内类型。
+
+### 10.2 增量表与迁移（V3）
+
+- `V1__init_schema.sql`、`V2__seed_subject.sql` 不变；新增 `V3__agent_assistant.sql`（由已通过的 `openspec/.../ddl/agent-assistant.sql` 原样落地）。迁移后测试库为 **22 张业务表**（原 16 + 6 助手表）加 `flyway_schema_history`，Flyway 版本 1/2/3。
+- 新增 6 张表（InnoDB / utf8mb4 / utf8mb4_unicode_ci，无物理外键）：
+  - `agent_conversation`：会话；字段含 `teacher_id, area, title, summary, summary_until_message_id, summary_updated_at, purged_at, created_at, updated_at`。
+  - `agent_message`：消息；含 `conversation_id, run_id, teacher_id, role, content, meta_json, action_id, created_at`。
+  - `agent_run`：运行；含 `conversation_id, teacher_id, area, status, client_request_id, context_json, model, prompt_version, tool_schema_version, prompt_tokens, completion_tokens, total_tokens, reserved_tokens, model_calls, step_count, cancel_requested, error_code, error_message, final_message_id, started_at, finished_at, created_at, updated_at`，以及数据库生成列 `running_conversation_id`。
+  - `agent_run_event`：事件；含 `run_id, seq, event_type, payload_json, created_at`。
+  - `agent_tool_call`：工具审计；含 `run_id, provider_call_id, tool_name, tool_type, tool_group, status, arguments_digest, object_ids_json, data_categories, duration_ms, error_code, created_at, finished_at`。
+  - `agent_action`：动作；含 `run_id, conversation_id, teacher_id, area, mode, kind, target_type, target_id, payload_json, preview_json, revision, impact_digest, status, expires_at, confirmed_at, executed_at, result_json, error_code, error_message, trace_id, created_at`。
+- 3 个唯一键：`agent_run.uk_agent_run_client_request(teacher_id, client_request_id)`、`agent_run.uk_agent_run_running_conversation(running_conversation_id)`、`agent_run_event.uk_agent_event_run_seq(run_id, seq)`；19 个普通索引（清单见 V3/design-detail §3.1）含 `operation_log.idx_oplog_trace(trace_id)`。
+- `operation_log` 仅新增可空 `trace_id VARCHAR(64) NULL DEFAULT NULL` 与索引；不回填旧数据（旧行保持 NULL）。
+- `agent_run.running_conversation_id` 是 `GENERATED ALWAYS AS (IF(status='RUNNING', conversation_id, NULL)) STORED`，只供数据库唯一约束兜底；`AgentRun` 实体**不映射**该字段，`AgentRunMapper` 的 insert/update 不包含该列。
+- 兼容 MySQL 5.7/8.0；不使用 JSON/CHECK/ADD COLUMN IF NOT EXISTS/外键/`SKIP LOCKED`。详情与保留清理见 design-detail §3、§7。
+
+### 10.3 trace_id 与 TraceContext
+
+- `com.css.common.trace.TraceContext`（纯 ThreadLocal，无 agent 依赖）：`set(String)`（null 等价清理）、`get()`（未设置为 null）、`clear()`、`with(String, Supplier<T>)`（finally 恢复执行前的旧值，包括异常路径与嵌套调用）。
+- `OperationLog` 新增 `traceId`（`operation_log.trace_id`，`@TableField(insertStrategy = FieldStrategy.ALWAYS)`）；`OperationLogger.write` 在构建日志时执行 `log.setTraceId(TraceContext.get())`，经 Mapper 插入；普通请求也会显式写入 `trace_id = NULL`。
+- 普通请求或不带 `TraceContext` 的调用写 NULL；助手确认执行器用 `TraceContext.with(action.traceId, …)` 包裹整个业务写事务，finally 自动恢复，异常/回滚不泄漏到线程池复用线程。
+- `OperationWriteCommand.sourceClient()` 仍优先于 `SourceClientContext`；`trace_id` 只由服务端动作生成，不接受外部请求参数指定，既有查询接口不新增该字段暴露。
+
+### 10.4 配置：`app.agent.*`（`AgentProperties`，默认关闭）
+
+- 配置类：`com.css.agent.config.AgentProperties`，`@ConfigurationProperties(prefix="app.agent")`、`@Validated`；`@EnableConfigurationProperties` 由后续运行态配置类接入（本基础层不注册运行 Bean）。
+- 全部字段与默认值（`application.yml` 同步提供；`APP_AGENT_*` 环境变量按 Spring 宽松绑定覆盖，白名单用逗号分隔）：
+
+| 配置键（`app.agent.*`） | 默认值 |
+|---|---|
+| enabled | false |
+| base-url / api-key / model | "" / "" / "" |
+| allowed-base-urls | [] |
+| connect-timeout-ms / model-timeout-ms | 5000 / 30000 |
+| max-steps / max-run-seconds | 8 / 90 |
+| max-output-tokens / temperature | 1024 / 0.2 |
+| max-retries / retry-backoff-ms | 1 / 300 |
+| circuit-failure-threshold / circuit-open-seconds | 5 / 60 |
+| action-ttl-seconds / retention-days | 600 / 30 |
+| daily-run-quota / daily-token-quota | 100 / 200000 |
+| max-concurrent-runs-per-teacher / max-concurrent-runs / run-queue-capacity | 1 / 4 / 20 |
+| max-sse-subscribers-per-run / sse-timeout-ms / heartbeat-ms / expiry-scan-ms | 3 / 180000 / 15000 / 60000 |
+| max-message-chars | 4000 |
+| history-recent-messages / history-trigger-messages / history-max-chars / history-message-max-chars | 12 / 30 / 24000 / 4000 |
+| summary-max-chars / summary-max-tokens / summary-max-calls-per-run / summary-chunk-messages / summary-input-max-chars | 2000 / 512 / 2 / 40 / 16000 |
+| max-tool-calls-per-model-response / max-tool-calls-per-run | 8 / 24 |
+| tool-result-max-chars / tool-result-max-items / max-guide-links | 12000 / 30 / 50 |
+| prompt-version / summary-prompt-version / tool-schema-version / preview-schema-version | teacher-agent-v1 / teacher-agent-summary-v1 / teacher-tools-v1 / agent-preview-v1 |
+
+- 校验/可用性：基础层在 `AgentProperties` 提供 `normalizedBaseUrl()`、`normalizedAllowedBaseUrls()`、`modelConfigIssue()`、`isModelConfigured()`；原因码为 `MODEL_CONFIG_INCOMPLETE`、`ENDPOINT_NOT_ALLOWED`（另有 `REASON_DISABLED` 常量）。`baseUrl` 必须为 http/https、无 userinfo/query/fragment；规范化采用 trim + 小写 scheme/host + 去默认端口 + 去末尾斜杠；白名单精确匹配（不做前缀匹配）。缺失密钥/模型或端点不在白名单时 `modelConfigIssue()` 返回非 null，运行态不得调用模型（创建运行返回 `AGENT_MODEL_UNAVAILABLE`）；绑定本身不失败，不因缺密钥阻止主应用启动。`AgentConfiguration/AgentAvailability` 由后续泳道按同一规则接入状态与原因。
+- 密钥：`apiKey` 仅用于 `Authorization: Bearer`；`AgentProperties.toString()` 排除 `apiKey`，状态/日志/异常/原因码不得输出密钥。`application.yml` 只有 `${APP_AGENT_API_KEY:}` 空占位；`course-scheduling-server/.env.example` 仅列键名/空占位；根与后端 `.gitignore` 忽略 `.env`、`.env.*`、`application-*.local.yml`、`application-local.yml` 并保留 `.env.example`，真实密钥只从部署环境注入，禁止写入前端或 `VITE_*`。
+
+### 10.5 错误码（`ErrorCode`，42401–42413，全部 HTTP 200）
+
+`AGENT_DISABLED(42401 助手未启用)`、`AGENT_RUN_BUSY(42402)`、`AGENT_QUOTA_EXCEEDED(42403)`、`AGENT_MODEL_UNAVAILABLE(42404)`、`AGENT_ACTION_STALE(42405)`、`AGENT_ACTION_EXPIRED(42406)`、`AGENT_ACTION_INVALID(42407)`、`AGENT_EXECUTION_RETRYABLE(42408)`、`AGENT_RUN_STEP_LIMIT(42409)`、`AGENT_RUN_TIMEOUT(42410)`、`AGENT_RUN_INTERRUPTED(42411)`、`AGENT_CLIENT_REQUEST_CONFLICT(42412)`、`AGENT_CONVERSATION_AREA_MISMATCH(42413)`。默认中文文案与使用规则见 design-detail §6.6；不重编号既有错误码，只有 40101 使用 HTTP 401。
+
+### 10.6 基础层测试落点
+
+- `MigrationTest` / `MigrationRerunTest`：22 张业务表、Flyway 1/2/3、重跑无操作。
+- `AgentSchemaMigrationTest`：6 表列、必填/可空/默认值、生成列、3 唯一键 + 19 普通索引、`operation_log.trace_id` 可空且旧式插入为 NULL。
+- `AgentPropertiesBindingTest` / `AgentPropertiesValidationTest`：默认关闭与默认值、`application.yml` 键名完整、环境变量覆盖、缺密钥/端点不在白名单不启用、密钥不进 toString/原因码。
+- `TraceContextTest` / `OperationLoggerTraceTest`：普通请求 NULL、指定 trace 落库、嵌套恢复、异常/回滚不泄漏、显式 sourceClient 优先。
+- `MapperSmokeTest` / `AgentMapperTest`：22 个 Mapper、六实体 CRUD、教师过滤、关联查询、RUNNING 生成列唯一、事件 `(run_id, seq)` 唯一、清理工具 `AgentTestDataCleaner` 先子后父删除且不触碰业务表/operation_log。

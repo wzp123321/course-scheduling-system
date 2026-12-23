@@ -29,6 +29,7 @@ import com.css.common.log.dto.OperationWriteCommand;
 import com.css.common.log.vo.OperationLogVO;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.common.web.PageResult;
@@ -59,11 +60,13 @@ public class BillService {
     private final OperationLogger operationLogger;
     private final OperationLogService operationLogService;
     private final BillingSupport support;
+    private final TeacherWriteLock teacherWriteLock;
 
     public BillService(BillMapper billMapper, BillItemMapper billItemMapper,
                        BillDeductionMapper billDeductionMapper, LessonMapper lessonMapper,
                        StudentMapper studentMapper, OperationLogger operationLogger,
-                       OperationLogService operationLogService, BillingSupport support) {
+                       OperationLogService operationLogService, BillingSupport support,
+                       TeacherWriteLock teacherWriteLock) {
         this.billMapper = billMapper;
         this.billItemMapper = billItemMapper;
         this.billDeductionMapper = billDeductionMapper;
@@ -72,6 +75,7 @@ public class BillService {
         this.operationLogger = operationLogger;
         this.operationLogService = operationLogService;
         this.support = support;
+        this.teacherWriteLock = teacherWriteLock;
     }
 
     /** 列表（§9.1）：月份/学生/状态/姓名模糊筛选，month DESC, id DESC，分页。 */
@@ -119,6 +123,7 @@ public class BillService {
     /** 标记已收（§9.3）：仅 UNPAID，收款日期不得晚于今天。 */
     @Transactional(rollbackFor = Exception.class)
     public BillDetailVO markPaid(Long teacherId, SourceClient source, Long billId, BillMarkPaidRequest req) {
+        teacherWriteLock.lock(teacherId);
         Bill bill = assertOwned(teacherId, billId);
         if (!BillStatus.UNPAID.getCode().equals(bill.getStatus())) {
             throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "仅未收收费单可标记已收");
@@ -132,11 +137,16 @@ public class BillService {
             throw BizException.param("paidDate", "收款日期不得晚于今天");
         }
         OpMeta meta = request.toMeta();
-        billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+        int rows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
                 .eq(Bill::getId, billId)
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
                 .set(Bill::getStatus, BillStatus.PAID.getCode())
                 .set(Bill::getPaidDate, paidDate)
                 .set(Bill::getRemark, meta.remark()));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "仅未收收费单可标记已收");
+        }
         operationLogger.write(new OperationWriteCommand(
                 teacherId, bill.getStudentId(), OperationObjectType.BILL, billId, OperationAction.BILL_MARK_PAID,
                 BillStatus.UNPAID.getCode(), BillStatus.PAID.getCode(), meta.remark(),
@@ -148,17 +158,23 @@ public class BillService {
     /** 撤销收款（§9.4）：仅 PAID，清空 paid_date，明细/金额/课次归属不变。 */
     @Transactional(rollbackFor = Exception.class)
     public BillDetailVO revokePaid(Long teacherId, SourceClient source, Long billId, BillRevokeRequest req) {
+        teacherWriteLock.lock(teacherId);
         Bill bill = assertOwned(teacherId, billId);
         if (!BillStatus.PAID.getCode().equals(bill.getStatus())) {
             throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "仅已收收费单可撤销收款");
         }
         LocalDate originalPaidDate = bill.getPaidDate();
         OpMeta meta = req == null ? BillRevokeRequest.empty().toMeta() : req.toMeta();
-        billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+        int rows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
                 .eq(Bill::getId, billId)
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStatus, BillStatus.PAID.getCode())
                 .set(Bill::getStatus, BillStatus.UNPAID.getCode())
                 .set(Bill::getPaidDate, null)
                 .set(Bill::getRemark, meta.remark()));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "仅已收收费单可撤销收款");
+        }
         operationLogger.write(new OperationWriteCommand(
                 teacherId, bill.getStudentId(), OperationObjectType.BILL, billId, OperationAction.BILL_REVOKE_PAID,
                 BillStatus.PAID.getCode(), BillStatus.UNPAID.getCode(), meta.remark(),

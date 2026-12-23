@@ -25,6 +25,7 @@ import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
 import com.css.common.log.OperationLogger;
 import com.css.common.log.dto.OperationWriteCommand;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.common.web.PageResult;
@@ -119,6 +120,7 @@ public class StudentService {
     private final LessonStateService lessonStateService;
     private final OperationLogger operationLogger;
     private final ObjectMapper objectMapper;
+    private final TeacherWriteLock teacherWriteLock;
 
     public StudentService(StudentMapper studentMapper,
                           StudentPriceMapper studentPriceMapper,
@@ -134,7 +136,8 @@ public class StudentService {
                           RefundPendingService refundPendingService,
                           LessonStateService lessonStateService,
                           OperationLogger operationLogger,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          TeacherWriteLock teacherWriteLock) {
         this.studentMapper = studentMapper;
         this.studentPriceMapper = studentPriceMapper;
         this.courseMapper = courseMapper;
@@ -150,6 +153,7 @@ public class StudentService {
         this.lessonStateService = lessonStateService;
         this.operationLogger = operationLogger;
         this.objectMapper = objectMapper;
+        this.teacherWriteLock = teacherWriteLock;
     }
 
     // ------------------------------------------------------------------ 列表
@@ -206,30 +210,13 @@ public class StudentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public StudentDetailVO create(Long teacherId, StudentCreateRequest req) {
-        if (req == null) {
-            throw BizException.param("body", "请求体不能为空");
-        }
-        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
-                req.parentName(), req.parentPhone(), req.school(), req.remark());
-
+        teacherWriteLock.lock(teacherId);
+        validateCreateRequest(req);
         List<PriceItemRequest> prices = req.prices();
-        if (prices == null || prices.isEmpty()) {
-            throw BizException.param("prices", "收费标准不能为空");
-        }
-        // 逐项校验 + 请求内重复 subjectId → 40902（api-contract.md §5.2：含请求内重复）
         Set<Long> subjectIds = new LinkedHashSet<>();
-        for (int i = 0; i < prices.size(); i++) {
-            PriceItemRequest item = prices.get(i);
-            validatePriceItem(item, i);
-            if (!subjectIds.add(item.subjectId())) {
-                throw BizException.of(ErrorCode.PRICE_DUPLICATE);
-            }
+        for (PriceItemRequest item : prices) {
+            subjectIds.add(item.subjectId());
         }
-        // 学科存在且启用：不存在 40401、已停用 42201（在写入前校验，失败不留任何数据）
-        for (Long subjectId : subjectIds) {
-            subjectService.getEnabledOrThrow(subjectId);
-        }
-
         Student student = new Student();
         student.setName(req.name());
         student.setGender(normalizeGender(req.gender()));
@@ -265,6 +252,36 @@ public class StudentService {
         return detail(teacherId, student.getId());
     }
 
+    /**
+     * 学生建档请求的只读校验（建档与助手预览共用，不写库）：
+     * 档案字段、收费标准、请求内重复学科、学科存在且启用。
+     */
+    public void validateCreateRequest(StudentCreateRequest req) {
+        if (req == null) {
+            throw BizException.param("body", "请求体不能为空");
+        }
+        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
+                req.parentName(), req.parentPhone(), req.school(), req.remark());
+
+        List<PriceItemRequest> prices = req.prices();
+        if (prices == null || prices.isEmpty()) {
+            throw BizException.param("prices", "收费标准不能为空");
+        }
+        // 逐项校验 + 请求内重复 subjectId → 40902（api-contract.md §5.2：含请求内重复）
+        Set<Long> subjectIds = new LinkedHashSet<>();
+        for (int i = 0; i < prices.size(); i++) {
+            PriceItemRequest item = prices.get(i);
+            validatePriceItem(item, i);
+            if (!subjectIds.add(item.subjectId())) {
+                throw BizException.of(ErrorCode.PRICE_DUPLICATE);
+            }
+        }
+        // 学科存在且启用：不存在 40401、已停用 42201（在写入前校验，失败不留任何数据）
+        for (Long subjectId : subjectIds) {
+            subjectService.getEnabledOrThrow(subjectId);
+        }
+    }
+
     // ------------------------------------------------------------------ 编辑档案
 
     /**
@@ -273,15 +290,10 @@ public class StudentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public StudentDetailVO update(Long teacherId, Long studentId, StudentUpdateRequest req) {
-        Student existing = assertOwned(teacherId, studentId);
-        if (req == null) {
-            throw BizException.param("body", "请求体不能为空");
-        }
-        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
-                req.parentName(), req.parentPhone(), req.school(), req.remark());
-
+        Student existing = lockOwnedForUpdate(teacherId, studentId);
+        validateUpdateRequest(req);
         // 只 SET 档案列：不触碰 status / student_price / course
-        studentMapper.update(null, new LambdaUpdateWrapper<Student>()
+        int rows = studentMapper.update(null, new LambdaUpdateWrapper<Student>()
                 .eq(Student::getId, existing.getId())
                 .set(Student::getName, req.name())
                 .set(Student::getGender, normalizeGender(req.gender()))
@@ -291,7 +303,19 @@ public class StudentService {
                 .set(Student::getParentPhone, nvl(req.parentPhone()))
                 .set(Student::getSchool, nvl(req.school()))
                 .set(Student::getRemark, nvl(req.remark())));
+        if (rows != 1) {
+            throw BizException.notFound("学生");
+        }
         return detail(teacherId, existing.getId());
+    }
+
+    /** 学生档案编辑请求的只读校验（编辑与助手预览共用，不写库）。 */
+    public void validateUpdateRequest(StudentUpdateRequest req) {
+        if (req == null) {
+            throw BizException.param("body", "请求体不能为空");
+        }
+        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
+                req.parentName(), req.parentPhone(), req.school(), req.remark());
     }
 
     // ------------------------------------------------------------------ 详情
@@ -325,7 +349,7 @@ public class StudentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public StudentPriceVO updatePrice(Long teacherId, Long studentId, Long subjectId, StudentPriceUpdateRequest req) {
-        assertOwned(teacherId, studentId);
+        lockOwnedForUpdate(teacherId, studentId);
         Integer unitPrice = req == null ? null : req.unitPrice();
         validateUnitPrice(unitPrice, "unitPrice");
 
@@ -342,11 +366,14 @@ public class StudentService {
         if (courseCount == 0L) {
             throw BizException.notFound("课程");
         }
-        studentPriceMapper.update(null, new LambdaUpdateWrapper<StudentPrice>()
+        int rows = studentPriceMapper.update(null, new LambdaUpdateWrapper<StudentPrice>()
                 .eq(StudentPrice::getId, price.getId())
                 .eq(StudentPrice::getStudentId, studentId)
                 .eq(StudentPrice::getSubjectId, subjectId)
                 .set(StudentPrice::getUnitPrice, unitPrice));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生收费标准已变化，请刷新后重试");
+        }
 
         Subject subject = subjectMapper.selectById(subjectId);
         return new StudentPriceVO(subjectId, subject == null ? "" : subject.getName(), unitPrice);
@@ -369,7 +396,7 @@ public class StudentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public StudentStateResultVO withdraw(Long teacherId, SourceClient source, Long studentId, StudentStateRequest req) {
-        Student student = assertOwned(teacherId, studentId);
+        Student student = lockOwnedForUpdate(teacherId, studentId);
         String fromStatus = student.getStatus();
         if (!StudentStatus.ACTIVE.getCode().equals(fromStatus)
                 && !StudentStatus.PAUSED.getCode().equals(fromStatus)) {
@@ -448,10 +475,14 @@ public class StudentService {
                 int taughtTotal = taughtByLine.values().stream().mapToInt(Integer::intValue).sum();
                 int oldTotalAmount = intValue(bill.getTotalAmount());
                 if (taughtTotal == 0) {
-                    billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+                    int cancelRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
                             .eq(Bill::getId, bill.getId())
                             .eq(Bill::getTeacherId, teacherId)
+                            .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
                             .set(Bill::getStatus, BillStatus.CANCELLED.getCode()));
+                    if (cancelRows != 1) {
+                        throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
+                    }
                     operationLogger.write(new OperationWriteCommand(
                             teacherId, studentId, OperationObjectType.BILL, bill.getId(),
                             OperationAction.BILL_CANCEL, BillStatus.UNPAID.getCode(), BillStatus.CANCELLED.getCode(),
@@ -465,10 +496,13 @@ public class StudentService {
                                 billLineKey(item.getSubjectId(), item.getSourceMonth()), 0);
                         int unitPrice = intValue(item.getUnitPrice());
                         int subtotal = taught * unitPrice;
-                        billItemMapper.update(null, new LambdaUpdateWrapper<BillItem>()
+                        int itemRows = billItemMapper.update(null, new LambdaUpdateWrapper<BillItem>()
                                 .eq(BillItem::getId, item.getId())
                                 .set(BillItem::getLessonCount, taught)
                                 .set(BillItem::getSubtotal, subtotal));
+                        if (itemRows != 1) {
+                            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单明细已变化，请刷新后重试");
+                        }
                         subtotalSum += subtotal;
                         itemVOs.add(new BillItemVO(item.getId(), item.getSubjectId(), subjectName(item.getSubjectId()),
                                 item.getItemType(), BillItemType.labelOf(item.getItemType()), item.getSourceMonth(),
@@ -476,12 +510,16 @@ public class StudentService {
                     }
                     int deductionTotal = billDeductionTotal(bill.getId());
                     int newTotalAmount = Math.max(0, subtotalSum - deductionTotal);
-                    billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+                    int recalcRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
                             .eq(Bill::getId, bill.getId())
                             .eq(Bill::getTeacherId, teacherId)
+                            .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
                             .set(Bill::getTotalAmount, newTotalAmount)
                             .set(Bill::getStatus, BillStatus.UNPAID.getCode())
                             .set(Bill::getPaidDate, null));
+                    if (recalcRows != 1) {
+                        throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
+                    }
                     Map<String, Object> extra = new LinkedHashMap<>();
                     extra.put("oldTotalAmount", oldTotalAmount);
                     extra.put("newTotalAmount", newTotalAmount);
@@ -556,14 +594,21 @@ public class StudentService {
                         .eq(Course::getStatus, CourseStatus.ACTIVE.getCode())
                         .orderByAsc(Course::getId))
                 .stream().map(Course::getId).toList();
-        courseMapper.update(null, new LambdaUpdateWrapper<Course>()
+        int closedCourses = courseMapper.update(null, new LambdaUpdateWrapper<Course>()
                 .eq(Course::getTeacherId, teacherId)
                 .eq(Course::getStudentId, studentId)
                 .eq(Course::getStatus, CourseStatus.ACTIVE.getCode())
                 .set(Course::getStatus, CourseStatus.CLOSED.getCode()));
-        studentMapper.update(null, new LambdaUpdateWrapper<Student>()
+        if (closedCourses != courseIds.size()) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生课程状态已变化，请刷新后重试");
+        }
+        int studentRows = studentMapper.update(null, new LambdaUpdateWrapper<Student>()
                 .eq(Student::getId, studentId)
+                .eq(Student::getStatus, fromStatus)
                 .set(Student::getStatus, StudentStatus.WITHDRAWN.getCode()));
+        if (studentRows != 1) {
+            throw BizException.of(ErrorCode.STUDENT_STATUS_NOT_ALLOWED, "学生当前状态不允许退课");
+        }
 
         String requestedRemark = request.toMeta().remark();
         String logRemark = requestedRemark == null || requestedRemark.isBlank()
@@ -645,6 +690,24 @@ public class StudentService {
     }
 
     // ------------------------------------------------------------------ 归属校验
+
+    /**
+     * 写链路归属校验：先取教师锁，再锁定学生主键行并读取最新状态，最后校验当前教师仍拥有该学生。
+     */
+    public Student lockOwnedForUpdate(Long teacherId, Long studentId) {
+        teacherWriteLock.lock(teacherId);
+        Student student = studentId == null ? null : studentMapper.selectForUpdate(studentId);
+        if (student == null) {
+            throw BizException.notFound("学生");
+        }
+        Long owned = courseMapper.selectCount(new LambdaQueryWrapper<Course>()
+                .eq(Course::getTeacherId, teacherId)
+                .eq(Course::getStudentId, studentId));
+        if (owned == null || owned <= 0L) {
+            throw BizException.notFound("学生");
+        }
+        return student;
+    }
 
     /**
      * 学生归属校验：学生存在且属于当前教师（EXISTS course(teacher_id, student_id)）；否则统一 40401。

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { listRefundPendings, listRefunds, markRefundRefunded, transferRefundPending } from '@/api/billing'
+import { getRefund, listRefundPendings, listRefunds, markRefundRefunded, transferRefundPending } from '@/api/billing'
 import { ApiError, toFieldErrorMap } from '@/api/error'
 import { cleanParams } from '@/api/request'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
@@ -9,11 +10,13 @@ import StatusTag from '@/components/StatusTag.vue'
 import StudentSelect from '@/components/StudentSelect.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
+import { useAgentContextStore } from '@/stores/agentContext'
 import type { RefundListItemVO, RefundPendingVO } from '@/types/billing'
 import type { OpConfirmPayload } from '@/types/common'
 import { formatDate, monthLabel, todayStr } from '@/utils/date'
 import { formatMinutes } from '@/utils/duration'
 import { formatYuan } from '@/utils/money'
+import { positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import RefundDetailDialog from './billing/RefundDetailDialog.vue'
 
 /**
@@ -22,6 +25,10 @@ import RefundDetailDialog from './billing/RefundDetailDialog.vue'
  * 两区块各自维护分页与弹窗状态，互不干扰；操作成功后仅刷新所属区块。
  */
 const enums = useEnumsStore()
+const route = useRoute()
+const router = useRouter()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-refunds'
 
 /* ------------------------------ 面板 A：未挂账退款 ------------------------------ */
 
@@ -206,6 +213,165 @@ onMounted(() => {
   void pendingSearch()
   void refundSearch()
 })
+
+// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
+const guidedPendingId = ref<number | null>(null)
+
+watch(
+  [
+    () => transferState.visible,
+    () => transferState.row?.id,
+    () => refundedState.visible,
+    () => refundedState.row?.id,
+    () => detailState.visible,
+    () => detailState.refundId,
+  ],
+  () => {
+    let refundId: number | null = null
+    let refundPendingId: number | null = null
+    if (transferState.visible) refundPendingId = transferState.row?.id ?? null
+    else if (refundedState.visible) refundId = refundedState.row?.id ?? null
+    else if (detailState.visible) refundId = detailState.refundId
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'admin-refunds',
+      refundId: refundId ?? undefined,
+      refundPendingId: refundPendingId ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
+let guideFullPath = ''
+let guideRunning = false
+
+async function clearGuideQuery(): Promise<void> {
+  if (route.query.intent === undefined) return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, [
+    'intent',
+    'refundId',
+    'refundPendingId',
+    'studentId',
+  ])
+  await router.replace({ path: route.path, query: rest })
+}
+
+async function loadRefundForGuide(id: number): Promise<RefundListItemVO | null> {
+  try {
+    return await getRefund(id)
+  } catch {
+    ElMessage.warning(GUIDE_INVALID)
+    return null
+  }
+}
+
+/** 未挂账退款无按 ID 详情接口：逐页（size=100）查找并校验状态，绝不取第一页猜一行 */
+async function findPendingRefund(id: number): Promise<RefundPendingVO | null | 'error'> {
+  try {
+    let page = 1
+    for (;;) {
+      const res = await listRefundPendings({ page, size: 100 })
+      const list = Array.isArray(res?.list) ? res.list : []
+      const found = list.find((row) => row.id === id)
+      if (found) return found
+      const total = typeof res?.total === 'number' ? res.total : list.length
+      if (list.length === 0 || page * 100 >= total) return null
+      page += 1
+    }
+  } catch {
+    ElMessage.warning('查询未挂账退款失败，请稍后重试')
+    return 'error'
+  }
+}
+
+async function handleGuideIntent(): Promise<void> {
+  const intent = singleQueryValue(route.query.intent)
+  if (!intent) {
+    guideFullPath = ''
+    return
+  }
+  if (intent !== 'list' && intent !== 'mark-refunded' && intent !== 'mark-transferred') return
+  const key = route.fullPath
+  if (guideRunning || key === guideFullPath) return
+  guideFullPath = key
+  guideRunning = true
+  try {
+    const rawRefund = singleQueryValue(route.query.refundId)
+    const rawPending = singleQueryValue(route.query.refundPendingId)
+    const rawStudent = singleQueryValue(route.query.studentId)
+    const refundId = rawRefund === null ? null : positiveIdQuery(rawRefund)
+    const refundPendingId = rawPending === null ? null : positiveIdQuery(rawPending)
+    const studentId = rawStudent === null ? null : positiveIdQuery(rawStudent)
+    if (
+      (rawRefund !== null && refundId === null) ||
+      (rawPending !== null && refundPendingId === null) ||
+      (rawStudent !== null && studentId === null)
+    ) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    if (intent === 'list') {
+      if (studentId !== null) {
+        pendingQuery.studentId = studentId
+        refundQuery.studentId = studentId
+        await Promise.all([pendingSearch(), refundSearch()])
+      }
+      if (refundId !== null) {
+        const detail = await loadRefundForGuide(refundId)
+        if (!detail) return
+        detailState.refundId = detail.id
+        detailState.visible = true
+      } else if (refundPendingId !== null) {
+        guidedPendingId.value = pendingList.value.some((row) => row.id === refundPendingId) ? refundPendingId : null
+      }
+      return
+    }
+    if (intent === 'mark-refunded') {
+      if (refundId === null) {
+        ElMessage.warning(GUIDE_INVALID)
+        return
+      }
+      const detail = await loadRefundForGuide(refundId)
+      if (!detail) return
+      if (detail.status !== 'PENDING_REFUND') {
+        ElMessage.warning(GUIDE_INVALID)
+        return
+      }
+      openRefunded(detail)
+      return
+    }
+    // intent === 'mark-transferred'
+    if (refundPendingId === null) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    const found = await findPendingRefund(refundPendingId)
+    if (found === 'error') return
+    if (!found || found.status !== 'PENDING') {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    guidedPendingId.value = found.id
+    openTransfer(found)
+  } finally {
+    guideRunning = false
+    await clearGuideQuery()
+  }
+}
+
+function pendingRowClassName({ row }: { row: RefundPendingVO }): string {
+  return guidedPendingId.value !== null && row.id === guidedPendingId.value ? 'agent-guided-row' : ''
+}
+
+watch(
+  () => route.query,
+  () => {
+    void handleGuideIntent()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -230,7 +396,14 @@ onMounted(() => {
     </div>
 
     <div class="table-scroll">
-      <el-table :data="pendingList" v-loading="pendingLoading" row-key="id" empty-text="暂无未挂账退款" height="100%">
+      <el-table
+        :data="pendingList"
+        v-loading="pendingLoading"
+        row-key="id"
+        empty-text="暂无未挂账退款"
+        height="100%"
+        :row-class-name="pendingRowClassName"
+      >
       <el-table-column label="学生" width="92">
         <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
       </el-table-column>
@@ -423,5 +596,9 @@ onMounted(() => {
   color: #d03050;
   font-size: 12px;
   line-height: 1.6;
+}
+/* 助手引导定位的未挂账退款行（仅高亮，不打开弹窗） */
+:deep(.agent-guided-row) {
+  background: var(--el-color-warning-light-9, #fdf6ec) !important;
 }
 </style>

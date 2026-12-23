@@ -14,6 +14,7 @@ import com.css.common.log.OperationLogService;
 import com.css.common.log.dto.LessonNoteCommand;
 import com.css.common.log.dto.OpMeta;
 import com.css.common.log.vo.OperationLogVO;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
@@ -35,6 +36,7 @@ import com.css.lesson.vo.LessonActionVO;
 import com.css.lesson.vo.LessonDetailVO;
 import com.css.lesson.vo.LessonListItemVO;
 import com.css.lesson.vo.LessonNoteVO;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,15 +67,21 @@ public class LessonService {
     private final LessonNoteMapper lessonNoteMapper;
     private final LessonStateService lessonStateService;
     private final OperationLogService operationLogService;
+    private final TeacherWriteLock teacherWriteLock;
+    private final LessonTransitionRules transitionRules;
 
     public LessonService(LessonMapper lessonMapper,
                          LessonNoteMapper lessonNoteMapper,
                          LessonStateService lessonStateService,
-                         OperationLogService operationLogService) {
+                         OperationLogService operationLogService,
+                         TeacherWriteLock teacherWriteLock,
+                         LessonTransitionRules transitionRules) {
         this.lessonMapper = lessonMapper;
         this.lessonNoteMapper = lessonNoteMapper;
         this.lessonStateService = lessonStateService;
         this.operationLogService = operationLogService;
+        this.teacherWriteLock = teacherWriteLock;
+        this.transitionRules = transitionRules;
     }
 
     // ------------------------------------------------------------------ 5.1 查询
@@ -159,7 +167,8 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonActionVO complete(Long teacherId, SourceClient source, Long lessonId, LessonCompleteRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         assertOperableNow(lesson);
         LessonCompleteRequest r = req == null ? new LessonCompleteRequest(null, null, null) : req;
         OpMeta meta = r.toMeta();
@@ -174,12 +183,13 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonActionVO partial(Long teacherId, SourceClient source, Long lessonId, LessonPartialRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         assertOperableNow(lesson);
         if (req == null || req.actualMinutes() == null) {
             throw BizException.param("actualMinutes", "实上时长不能为空");
         }
-        validateActualMinutes(req.actualMinutes(), lesson.getPlannedMinutes());
+        transitionRules.validateActualMinutes(lesson, req.actualMinutes());
         OpMeta meta = req.toMeta();
         LessonNoteCommand note = req.note() == null ? null : req.note().toCommand();
         lessonStateService.partial(lesson, source, meta, req.actualMinutes(), note);
@@ -192,7 +202,8 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonActionVO leave(Long teacherId, SourceClient source, Long lessonId, LessonLeaveRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         assertOperableNow(lesson);
         LessonLeaveRequest r = req == null ? new LessonLeaveRequest(null, null) : req;
         OpMeta meta = r.toMeta();
@@ -208,21 +219,22 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonActionVO correct(Long teacherId, SourceClient source, Long lessonId, LessonCorrectRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         if (req == null || !hasText(req.targetStatus())) {
             throw BizException.param("targetStatus", "目标状态不能为空");
         }
         String target = req.targetStatus().trim();
-        String current = lesson.getStatus();
         boolean toLeave = LessonStatus.LEAVE.getCode().equals(target);
         boolean toCompleted = LessonStatus.COMPLETED.getCode().equals(target);
         boolean toPartial = LessonStatus.PARTIAL.getCode().equals(target);
-        boolean legal = (toLeave && (LessonStatus.COMPLETED.getCode().equals(current)
-                || LessonStatus.PARTIAL.getCode().equals(current)))
-                || ((toCompleted || toPartial) && LessonStatus.LEAVE.getCode().equals(current));
-        if (!legal) {
+        if (!toLeave && !toCompleted && !toPartial) {
             throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED);
         }
+        if (toPartial && req.actualMinutes() == null) {
+            throw BizException.param("actualMinutes", "改判部分上课时实上时长不能为空");
+        }
+        transitionRules.assertCorrectionAllowed(lesson, target, req.actualMinutes());
         OpMeta meta = req.toMeta();
         LessonNoteCommand note = req.note() == null ? null : req.note().toCommand();
 
@@ -231,7 +243,7 @@ public class LessonService {
             if (actualMinutes == null) {
                 throw BizException.param("actualMinutes", "改判部分上课时实上时长不能为空");
             }
-            validateActualMinutes(actualMinutes, lesson.getPlannedMinutes());
+            transitionRules.validateActualMinutes(lesson, actualMinutes);
             LessonStateService.CorrectResult result =
                     lessonStateService.correctToPartial(lesson, source, meta, actualMinutes, note);
             return new LessonActionVO(detail(teacherId, lessonId), null, result.cancelledDeferredLesson().getId());
@@ -253,7 +265,8 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonNoteVO createNote(Long teacherId, Long lessonId, LessonNoteRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         if (req == null || req.toCommand().isBlank()) {
             throw BizException.param("content", "内容、作业、反馈至少填写一项");
         }
@@ -266,7 +279,11 @@ public class LessonService {
         note.setContent(emptyIfNull(req.content()));
         note.setHomework(emptyIfNull(req.homework()));
         note.setFeedback(emptyIfNull(req.feedback()));
-        lessonNoteMapper.insert(note);
+        try {
+            lessonNoteMapper.insert(note);
+        } catch (DuplicateKeyException ex) {
+            throw BizException.of(ErrorCode.NOTE_EXISTS);
+        }
         return toNoteVO(findNote(lessonId));
     }
 
@@ -276,7 +293,8 @@ public class LessonService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LessonNoteVO updateNote(Long teacherId, Long lessonId, LessonNoteRequest req) {
-        Lesson lesson = assertOwned(teacherId, lessonId);
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
         if (req == null || req.toCommand().isBlank()) {
             throw BizException.param("content", "内容、作业、反馈至少填写一项");
         }
@@ -285,11 +303,15 @@ public class LessonService {
             throw BizException.notFound("课后记录");
         }
         assertNoteStatus(lesson);
-        lessonNoteMapper.update(null, new LambdaUpdateWrapper<LessonNote>()
+        int rows = lessonNoteMapper.update(null, new LambdaUpdateWrapper<LessonNote>()
                 .eq(LessonNote::getId, existing.getId())
+                .eq(LessonNote::getLessonId, lessonId)
                 .set(LessonNote::getContent, emptyIfNull(req.content()))
                 .set(LessonNote::getHomework, emptyIfNull(req.homework()))
                 .set(LessonNote::getFeedback, emptyIfNull(req.feedback())));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课后记录已变化，请刷新后重试");
+        }
         return toNoteVO(findNote(lessonId));
     }
 
@@ -306,19 +328,33 @@ public class LessonService {
         return lesson;
     }
 
+    /** 写链路锁内重新读取课次（必须先持有教师锁），避免使用查询前的旧状态。 */
+    private Lesson lockOwned(Long teacherId, Long lessonId) {
+        Lesson lesson = lessonId == null ? null : lessonMapper.selectForUpdate(lessonId, teacherId);
+        if (lesson == null) {
+            throw BizException.notFound("课次");
+        }
+        return lesson;
+    }
+
     /**
      * 可操作时间范围校验（backend-design §4.3）：
      * 1) 非 PENDING → 42201；2) 暂停待排（paused_pending=1）→ 42201；
      * 3) 日期：本月内且 ≤ 今天 → 允许；上月 → 放行（上月漏点入口）；其余（未来日期、更早月份）→ 42202。
      */
     public void assertOperableNow(Lesson lesson) {
+        assertOperableNow(lesson, DateTimeUtil.today());
+    }
+
+    /** 与 {@link #assertOperableNow(Lesson)} 同规则，但“今天”由调用方提供（助手按 Clock/运行时间预览）。 */
+    public void assertOperableNow(Lesson lesson, LocalDate today) {
         if (lesson == null || !LessonStatus.PENDING.getCode().equals(lesson.getStatus())) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅待上课课次可执行该操作");
         }
         if (Boolean.TRUE.equals(lesson.getPausedPending())) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "暂停待排课次不可操作，请先恢复学生");
         }
-        if (!isOperable(lesson)) {
+        if (!isOperable(lesson, today)) {
             throw BizException.of(ErrorCode.LESSON_TIME_RANGE,
                     "课次不在可操作时间范围内（仅本月内不晚于今天的待上课课次，或上月漏点课次可操作）");
         }
@@ -328,10 +364,14 @@ public class LessonService {
      * 是否处于可操作时间范围（仅看日期规则，不含状态/暂停标记）：本月内 ≤ 今天，或上月（上月漏点入口放行）。
      */
     public boolean isOperable(Lesson lesson) {
+        return isOperable(lesson, DateTimeUtil.today());
+    }
+
+    /** 与 {@link #isOperable(Lesson)} 同规则，但“今天”由调用方提供。 */
+    public boolean isOperable(Lesson lesson, LocalDate today) {
         if (lesson == null || lesson.getLessonDate() == null) {
             return false;
         }
-        LocalDate today = DateTimeUtil.today();
         LocalDate date = lesson.getLessonDate();
         YearMonth current = YearMonth.from(today);
         YearMonth month = YearMonth.from(date);
@@ -339,10 +379,7 @@ public class LessonService {
     }
 
     private void assertNoteStatus(Lesson lesson) {
-        String status = lesson.getStatus();
-        if (!LessonStatus.COMPLETED.getCode().equals(status) && !LessonStatus.PARTIAL.getCode().equals(status)) {
-            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅已完成或部分上课的课次可填写课后记录");
-        }
+        transitionRules.assertNoteWritable(lesson);
     }
 
     private void validateActualMinutes(int actualMinutes, Integer plannedMinutes) {

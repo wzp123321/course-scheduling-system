@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getSchedule, saveSchedule } from '@/api/schedule'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
@@ -8,6 +8,8 @@ import { useScheduleDraft } from '@/composables/useScheduleDraft'
 import { useAuthStore } from '@/stores/auth'
 import { useEnumsStore } from '@/stores/enums'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useAgentContextStore } from '@/stores/agentContext'
+import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import type { ScheduleGridVO, ScheduleSaveReq, ScheduleSaveResultVO } from '@/types/schedule'
 import { currentMonth, nextMonth } from '@/utils/date'
 import DeferredConfirmDialog from './schedule/DeferredConfirmDialog.vue'
@@ -20,9 +22,12 @@ import { loadScheduleSelection, saveScheduleSelection } from './schedule/schedul
 
 /** 排课页壳（frontend-design §4.6.2）：工具栏、banner、三栏布局、加载 / 保存编排 */
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const subjectsStore = useSubjectsStore()
 const enums = useEnumsStore()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-schedule'
 
 const selectionTeacherId = auth.teacher?.id ?? 0
 const storedSelection = selectionTeacherId > 0 ? loadScheduleSelection(selectionTeacherId) : null
@@ -166,6 +171,97 @@ function onSubjectOrMonthChange(): void {
 
 watch([subjectId, month], onSubjectOrMonthChange)
 
+// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
+watch(
+  [subjectId, month],
+  () => {
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'admin-schedule',
+      subjectId: subjectId.value ?? undefined,
+      month: monthQuery(month.value) ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+let guideFullPath = ''
+let guideRunning = false
+
+async function clearGuideQuery(): Promise<void> {
+  if (route.query.intent === undefined) return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'subjectId', 'month'])
+  await router.replace({ path: route.path, query: rest })
+}
+
+async function handleGuideIntent(): Promise<void> {
+  const intent = singleQueryValue(route.query.intent)
+  if (intent !== 'schedule') {
+    guideFullPath = ''
+    return
+  }
+  const key = route.fullPath
+  if (guideRunning || key === guideFullPath) return
+  guideFullPath = key
+  guideRunning = true
+  try {
+    const rawSubject = singleQueryValue(route.query.subjectId)
+    const rawMonth = singleQueryValue(route.query.month)
+    const targetSubject = rawSubject === null ? null : positiveIdQuery(rawSubject)
+    const targetMonth = rawMonth === null ? null : monthQuery(rawMonth)
+    if ((rawSubject !== null && targetSubject === null) || (rawMonth !== null && targetMonth === null)) {
+      ElMessage.warning('引导已失效，请在原页面重新办理')
+      return
+    }
+    if (targetSubject === null && targetMonth === null) return
+    const subjects = await subjectsStore.loadEnabled(true)
+    if (targetSubject !== null && !subjects.some((s) => s.id === targetSubject)) {
+      ElMessage.warning('引导已失效，请在原页面重新办理')
+      return
+    }
+    const nextSubject = targetSubject ?? subjectId.value
+    const nextMonth = targetMonth ?? month.value
+    const sameSubject = nextSubject === subjectId.value
+    const sameMonth = nextMonth === month.value
+    if (sameSubject && sameMonth) return // 目标一致：不重载，不覆盖草稿
+
+    if (draft.dirty.value) {
+      let discard = false
+      try {
+        await ElMessageBox.confirm(
+          '当前有未保存的排课草稿。前往助手引导的学科/月份会放弃草稿，是否继续？',
+          '有未保存草稿',
+          { type: 'warning', confirmButtonText: '放弃草稿并前往', cancelButtonText: '留在当前页' },
+        )
+        discard = true
+      } catch {
+        discard = false
+      }
+      if (!discard) {
+        ElMessage.info('草稿未改动，处理后可再次点击助手引导')
+        return
+      }
+      draft.clear()
+      board.clearDrag()
+      staleWarning.value = null
+    }
+    if (nextSubject !== null && !sameSubject) subjectId.value = nextSubject
+    if (!sameMonth) month.value = nextMonth
+  } finally {
+    guideRunning = false
+    await clearGuideQuery()
+  }
+}
+
+watch(
+  () => route.query,
+  () => {
+    void handleGuideIntent()
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
   void enums.ensureLoaded()
   const subjects = await subjectsStore.loadEnabled(true)
@@ -175,6 +271,8 @@ onMounted(async () => {
     loading.value = false
     return
   }
+  // 引导已先设置目标学科时不要被默认/上次选择覆盖
+  if (subjectId.value !== null) return
   const restoredSubject = storedSelection?.subjectId
   const matched = restoredSubject !== undefined ? subjects.find((s) => s.id === restoredSubject) : undefined
   subjectId.value = matched?.id ?? subjects[0].id

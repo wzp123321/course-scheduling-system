@@ -1093,3 +1093,96 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 5. 枚举下拉/标签全部来自 `GET /api/meta/enums`（`code` 提交、`label` 展示；`PAUSED_PENDING` 仅作列表筛选用）；`statusLabel` 字段已由后端给出展示标签，可直接渲染。
 6. 图片：先 `POST /api/files/upload` 取 `id`，提交操作时在 `attachmentIds` 中带上；展示时直接使用 `attachments[].url`（相对路径，经前端代理/静态映射访问 `/uploads/**`）。
 
+---
+
+## 17. 教师助手 `/api/agent/**`（teacher-agent-assistant，前端对接口径）
+
+> 完整字段以 OpenSpec `teacher-agent-assistant/design-detail.md` 第 6、10 章为准；前端类型见 `course-scheduling-web/src/types/agent.ts`，请求封装见 `src/api/agent.ts`。普通请求与既有接口一样带 `Authorization: Bearer <token>` 与 `X-Source-Client`（`web-admin` / `web-workbench`），统一响应体 `{ code, message, data }`；助手前端请求全部 `silentError`，错误由 store 按 `ApiError.code` 落卡/落提示，401 仍由请求层统一处理。
+
+### 17.1 普通端点
+
+| 方法与路径 | 参数 / 请求体 | 响应 `data` |
+|---|---|---|
+| `GET /api/agent/status` | query `area=admin\|workbench` | `AgentStatusVO{ enabled, modelConfigured, disabledReason, area, areaLabel, tools[], limits{ actionTtlSeconds, maxMessageChars, retentionDays } }` |
+| `GET /api/agent/conversations` | query `area`, `page`, `size`（前端默认 1 / 20） | `PageResult<AgentConversationSummaryVO>`，当前教师当前区域 |
+| `GET /api/agent/conversations/{id}` | query `messagePage`（默认 1）、`messageSize`（默认 30）、`actionPage`（默认 1）、`actionSize`（默认 20） | `AgentConversationDetailVO{ conversation, messages: PageResult<AgentMessageVO>, runs: AgentRunVO[], actions: PageResult<AgentActionVO> }` |
+| `POST /api/agent/runs` | `AgentRunCreateRequest{ conversationId, area, message, context, clientRequestId }`，仅这 5 个字段 | `AgentRunCreatedVO{ runId, conversationId, status, duplicate }` |
+| `POST /api/agent/runs/{runId}/cancel` | 无请求体 | `AgentRunVO`（请求取消后的运行快照） |
+| `GET /api/agent/runs/{runId}` | — | `AgentRunDetailVO{ run, assistantMessage, actions[] }` |
+| `GET /api/agent/actions/{actionId}` | — | `AgentActionVO` |
+| `POST /api/agent/actions/{actionId}/confirm` | **只允许** `{ "expectedRevision": "<revision>" }`，不携带业务参数、金额或日期 | `AgentActionVO`（执行后的最终动作；失败也可能以业务码抛出，`data` 可能带最新动作） |
+| `POST /api/agent/actions/{actionId}/cancel` | 无请求体 | `AgentActionVO` |
+
+补充约定：
+
+- `conversationId=null` 表示新建会话；`clientRequestId` 由前端 `crypto.randomUUID()` 生成（≤64 字符），只用于本次发送的幂等。**网络/超时等结果未知时，重试必须原样复用同一请求快照（含同一 `clientRequestId` 与当时的 `context`）**；明确失败后清掉待发，下一次发送生成新 ID；`42412` 冲突后丢弃待发、不自动重发。
+- `context` 只允许 9 个白名单键：`routeName`、`month`、`date`、`subjectId`、`studentId`、`lessonId`、`billId`、`refundId`、`refundPendingId`；无可用上下文时传 `null`。前端在发送前从页面登记的快照中过滤用户已移除的键、区域不匹配的 `routeName` 与空值；不发送筛选关键词、token、手机号、消息正文等任何额外字段。`routeName` 取值为现有路由名：`admin-dashboard`、`admin-students`、`admin-schedule`、`admin-lessons`、`admin-slots`、`admin-bills`、`admin-refunds`、`admin-subjects`、`workbench-home`。
+- 动作状态：`PROPOSED → SUCCEEDED | PARTIAL | FAILED | STALE | CANCELLED | EXPIRED | SUPERSEDED`（`GUIDED` 模式的动作终态为 `GUIDE_ONLY`）。`revision` 是确认时的并发版本凭证，只能由服务端更新；卡片每次展示/更新以服务端返回的 action 为准。`PROPOSED` 动作过期后前端立即禁用确认/取消（按 `expiresAt` 东八区时间）并提示“动作已过期，未写入”。
+- 列表/详情读取为只读；`action.total`、`messages.total` 用于分页，“加载更早消息/更多动作”按既有页大小继续翻页，不重拉已加载区间。
+- 详情接口的 `runs[]` 用于刷新后恢复当前运行的可见状态；最新 `RUNNING` 的 run 重新订阅 SSE，`WAITING_CONFIRMATION` 的动作仍可确认（以服务端返回的状态/有效期为准）。
+
+### 17.2 事件流 `GET /api/agent/runs/{runId}/events`
+
+- 请求：`Accept: text/event-stream`、`Cache-Control: no-cache`；与普通请求相同的 `Authorization` 与 `X-Source-Client`（不把 token 放 URL）。**不使用 EventSource**，用 `fetch` + `ReadableStream` 手动解析，以支持请求头与 `Last-Event-ID`。
+- 重连：同一 run 携带 `Last-Event-ID: <已消费的最大 seq>`；没有已消费事件时不带该头。
+- 帧格式：`id: <seq>`、`event: <type>`、`data: <JSON 信封>`，以空行结束。信封字段 `{ runId, seq, type, createdAt, payload }` 必须自洽（`id === seq`、`event === type`、`runId` 与订阅的 run 一致）；多行 `data:` 以换行拼接；以 `:` 开头的心跳/注释行（服务端心跳形如 `: hb`）忽略但用于重置客户端 45 秒看门狗。分块传输可能把一帧或一个多字节 UTF-8 字符拆开，客户端必须按字节缓冲。
+- 事件类型与 payload：
+
+| `type` | `payload` 关键字段 | 前端处理 |
+|---|---|---|
+| `run.started` | `conversationId, area, status, startedAt` | 标记运行中，重置工具进度 |
+| `tool.started` | `toolCallId, toolName, toolGroup, toolType, step` | 记录进行中的工具 |
+| `tool.completed` | `toolCallId, toolName, status(SUCCEEDED\|FAILED), durationMs, errorCode, objectIds` | 更新工具完成/失败 |
+| `message.completed` | `messageId, role, content, meta, createdAt` | 按 `messageId` 幂等插入助手消息 |
+| `action.proposed` | `actionId, kind, kindLabel, mode=EXECUTABLE, status=PROPOSED, revision, impactDigest, targetType, targetId, expiresAt, preview` | 以 `actionId` 重新 GET 动作详情为准，显示确认卡 |
+| `guided.proposed` | `actionId, kind, kindLabel, mode=GUIDED, status=GUIDE_ONLY, targetType, targetId, preview` | 只显示引导卡，无确认入口 |
+| `run.waiting_confirmation` | `status=WAITING_CONFIRMATION, finishedAt, actionId` | 停止 run 传输，GET run/action 并按需轮询 `PROPOSED` 动作 |
+| `run.completed` | `status=COMPLETED, finishedAt, finalMessageId, actionId?, usage` | 停止传输，加载最终消息/动作并刷新会话 |
+| `run.failed` | `status=FAILED, finishedAt, errorCode, message` | 标记 run 失败并给出固定文案（`42409/42410/42411` 等） |
+| `run.cancelled` | `status=CANCELLED, finishedAt` | 标记 run 已取消 |
+
+- 序号与重连：只按连续 `seq` 应用事件（首帧 seq=1，其后逐 1 递增）。发现缺口时不得跳号应用——先缓存缺口之后的事件，abort 当前流，并立即以 `Last-Event-ID=<已连续消费的最大 seq>` 重连，收到缺失段后按序补放缓存。每 45 秒未收到任何字节（含心跳）视为看门狗超时，同样以 `Last-Event-ID` 重连。
+- 传输降级：HTTP 401/`40101` 按统一登录失效处理并停止本地流；HTTP 404 或非 `text/event-stream`、代理错误页、空响应等（**不是**业务 `40401`）不把 run 当失败：停止 SSE，改用 `GET /api/agent/runs/{runId}` 轮询（约 2s 起，逐步退避到最多 5s），直到 run 进入终态或 `WAITING_CONFIRMATION`；`42402` 等订阅错误同样只降级为轮询，不产生新的 run。网络中断/超时或坏帧/信封不合法属于协议异常：不应用半截数据，按重连策略回到 `GET run` 核对后恢复/降级，绝不重放或新建 run。
+- 对 `PROPOSED` 动作的核对轮询用 `GET /api/agent/actions/{actionId}`（约 2s 起，退避到最多 4s）；动作进入任意终态即停止该动作轮询。run 状态与动作状态分别维护：动作成功不会把 `WAITING_CONFIRMATION` 的 run 擅自改成 `COMPLETED`。
+
+### 17.3 确认、取消与错误处理（`ApiError.code` / 枚举名）
+
+| 场景 | 前端行为 |
+|---|---|
+| 确认 | 仅在教师点击“确认执行”后发送 `POST confirm`，只带 `expectedRevision`；界面在请求期间进入 `submitting`，重复点击/取消互斥 |
+| 确认响应未知（网络/超时/`-1`/未知 5xx/畸形响应） | 进入 `uncertain`，**不重试 POST**；`GET action` 核对。仅当核对结果仍为 `PROPOSED` 且 revision 未变时进入 `retryable`，由教师显式点击“重试同一动作”再次提交（仍用当前 actionId + 当前 revision）；若已终态则以服务端终态为准 |
+| `42408 AGENT_EXECUTION_RETRYABLE` | 动作仍 `PROPOSED`：提示“本次未写入，可重试同一动作”，显示显式“重试同一动作”按钮（同 actionId/当前 revision）；若之后 GET 变终态，以终态为准；绝不自动重试或新建动作 |
+| `42405 AGENT_ACTION_STALE` | 先 upsert `data` 中最新 action。`STALE` 是终态（未写入，按钮消失）；若 `data` 仍 `PROPOSED`（revision 不匹配）则 GET action 核对：revision 更新则替换卡片并要求重新核对，不自动重试 |
+| `42406 AGENT_ACTION_EXPIRED` | upsert `EXPIRED` 卡（无按钮），提示“动作已过期，未写入”；不重试 |
+| `42407 AGENT_ACTION_INVALID` | 先 upsert `data` 或 GET 最新 action，按实际终态展示；仍异常 `PROPOSED` 也不循环重试。引导卡无确认入口 |
+| `42402`（创建/SSE 订阅） | 发送提示“当前有助手任务正在运行”；SSE 场景仅该流转 GET run 轮询，不把 run 判失败 |
+| `42401` / `42404` | `42401` 置该区域不可用；`42404` 提示模型服务暂不可用且不自动重试 run；既有 `PROPOSED` 动作仍按自身有效期独立处理 |
+| `42403 AGENT_QUOTA_EXCEEDED` | 发送提示“今日助手使用额度已用尽”，清待发且不自动重试 run；既有 `PROPOSED` 动作仍按自身有效期独立处理 |
+| `42413` | 区域与会话不一致：清当前会话/订阅与待发，刷新当前区域会话列表并提示；不跨区展示旧会话、不复用其 action |
+| `422xx` / `40902`（如 `42205`、`42207`） | 既有业务拒绝：确认/取消对应的动作展示 `FAILED` 与服务端 `errorMessage`，并附“未写入，请按最新页面状态重新发起预览”；不显示 STALE 文案；不自动重试；`42205` 页面并发变化优先刷新会话/动作与原列表 |
+| `40401` | “记录不存在或已不可用”：清当前会话/动作引用并停止本地流，不重试。SSE HTTP 404 属于传输层，先 GET run 核对，仅 GET 返回业务 `40401` 才按本条处理 |
+| 取消 | 只在显式点击“取消”后调用 `POST cancel`；响应未知时 GET action 核对，不误报已取消。关闭抽屉、切区、离开页面只停止本地订阅/timer，不调用服务端取消/确认 |
+
+### 17.4 引导链接（`AgentGuideLinkVO` → 既有页面）
+
+前端只接受白名单站内路由与固定 `intent`，校验 `targetArea`、`route`、`query` 键集合、正整数 ID、`YYYY-MM`、真实日历日期；未知 intent、外链、绝对地址、额外参数一律拒绝并提示“引导链接无效，请在原页面办理”。通过校验后只做路由跳转与定位，**从不代填业务表单、不调用原页面写接口**；原页面的提交仍由教师本人操作并走原校验/错误提示。
+
+| 意图 `intent` | `route` | `query`（除固定 `intent` 外必带 / 可选） | 原页面动作 |
+|---|---|---|---|
+| `STUDENT_CREATE` | `/admin/students` | 无 | 打开新增学生弹窗 |
+| `STUDENT_EDIT` | `/admin/students` | `studentId`（必） | 打开编辑学生弹窗 |
+| `STUDENT_PRICE_UPDATE` | `/admin/students` | `studentId`（必） | 打开“修改单价”弹窗 |
+| `STUDENT_PAUSE` / `STUDENT_RESUME` / `STUDENT_CLOSE` / `STUDENT_WITHDRAW` / `STUDENT_REOPEN` | `/admin/students` | `studentId`（必） | 打开对应状态操作弹窗（仅当该生当前状态允许该操作，否则提示失效） |
+| `SCHEDULE_EDIT` | `/admin/schedule` | 可选 `subjectId`、`month` | 定位到对应学科/月份的排课页；不自动保存 |
+| `SLOT_MANAGE` | `/admin/slots` | 无 | 仅定位到时段模板管理并消费 `intent=slots`；不自动打开新增/编辑弹窗 |
+| `LESSON_CORRECT` | `/admin/lessons` | `lessonId`（必） | 仅当唯一合法的纠错目标可确定时打开原纠错弹窗；有多个可选目标时只打开课次详情；无可纠错目标时提示失效且不打开弹窗 |
+| `LESSON_NOTE` | `/admin/lessons` | `lessonId`（必） | 仅对 `COMPLETED` / `PARTIAL` 课次打开课后记录补录/修改 |
+| `BILLING` | `/admin/bills` | 可选 `billId`、`studentId`、`month` | 定位账单列表/详情 |
+| `BILL_MARK_PAID` | `/admin/bills` | `billId`（必） | 仅对仍 `UNPAID` 的账单打开“标记已收”弹窗 |
+| `BILL_REVOKE_PAID` | `/admin/bills` | `billId`（必） | 仅对 `PAID` 账单打开“撤销收款”弹窗 |
+| `REFUND_LIST` | `/admin/refunds` | 可选 `refundId`、`refundPendingId`、`studentId` | 定位退费单 / 未挂账退款列表或详情；`refundPendingId` 通过既有分页（size≤100）逐页定位并校验状态，找不到不打开弹窗 |
+| `REFUND_MARK_REFUNDED` | `/admin/refunds` | `refundId`（必） | 仅对 `PENDING_REFUND` 退费单打开“标记已退”弹窗 |
+| `REFUND_PENDING_MARK_TRANSFERRED` | `/admin/refunds` | `refundPendingId`（必） | 仅对 `PENDING` 未挂账退款打开“已转账”弹窗 |
+| `LESSON_DAILY` | `/workbench` | `lessonId`（必）、`date`（可选，`YYYY-MM-DD`） | 工作台定位到该课次行（今日/本月/上月漏点按列表查询）并滚动；不自动打开完成/部分上课/请假弹窗，由教师自行选择 |
+
+跳转消费完引导参数后，原页面用 `router.replace` 去掉 `intent`/业务 ID 等引导 query（保留无关 query），避免刷新重复触发或误打开弹窗。

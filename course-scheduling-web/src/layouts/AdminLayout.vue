@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, markRaw } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted } from 'vue'
 import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -14,7 +14,11 @@ import {
 } from '@element-plus/icons-vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
+import AgentEntry from '@/components/agent/AgentEntry.vue'
+import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useAgentStore } from '@/stores/agent'
+import { useAgentContextStore } from '@/stores/agentContext'
 import { todayCnLabel } from '@/utils/date'
 
 interface MenuItem {
@@ -59,6 +63,8 @@ const MENU_GROUPS: MenuGroup[] = [
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const agent = useAgentStore()
+const agentContext = useAgentContextStore()
 
 const todayLabel = todayCnLabel()
 const activeMenu = computed(() => route.path)
@@ -68,6 +74,12 @@ const pageDesc = computed(() => route.meta.desc ?? '')
 function onSelect(index: string): void {
   if (index !== route.path) void router.push(index)
 }
+
+onMounted(() => agent.enterArea('admin'))
+onBeforeUnmount(() => {
+  agent.leaveArea('admin')
+  agentContext.clearAll()
+})
 </script>
 
 <template>
@@ -99,6 +111,7 @@ function onSelect(index: string): void {
           <div class="hd-desc">{{ pageDesc }}</div>
         </div>
         <div class="hd-right">
+          <AgentEntry area="admin" />
           <AppSwitcher />
           <span class="hd-date">{{ todayLabel }}</span>
           <AccountMenu />
@@ -111,5 +124,6 @@ function onSelect(index: string): void {
         </div>
       </el-main>
     </el-container>
+    <AgentDrawer area="admin" />
   </el-container>
 </template>

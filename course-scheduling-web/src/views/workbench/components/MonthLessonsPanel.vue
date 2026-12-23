@@ -11,6 +11,7 @@ const props = defineProps<{
   subjects: SubjectVO[]
   subjectId: number
   loading: boolean
+  guidedLessonId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -30,6 +31,10 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   if (l.pausedPending) return '暂停待排'
   return l.status === 'PENDING' ? '未到上课日' : '—'
 }
+
+function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
+  return props.guidedLessonId === row.lessonId ? 'agent-guided-lesson' : ''
+}
 </script>
 
 <template>
@@ -40,7 +45,13 @@ function readOnlyText(l: WorkbenchLessonVO): string {
         <el-radio-button v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</el-radio-button>
       </el-radio-group>
     </div>
-    <el-table :data="lessons" v-loading="loading" empty-text="本月暂无排课" row-key="lessonId">
+    <el-table
+      :data="lessons"
+      v-loading="loading"
+      empty-text="本月暂无排课"
+      row-key="lessonId"
+      :row-class-name="rowClassName"
+    >
       <el-table-column label="日期" min-width="104">
         <template #default="{ row }"><span class="num">{{ row.lessonDate }}</span></template>
       </el-table-column>

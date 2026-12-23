@@ -10,6 +10,7 @@ const props = defineProps<{
   lessons: WorkbenchLessonVO[]
   date?: string
   loading: boolean
+  guidedLessonId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -56,7 +57,13 @@ function readOnlyText(l: WorkbenchLessonVO): string {
     </div>
     <div v-loading="loading" class="timeline-body">
       <template v-if="lessons.length > 0">
-        <div v-for="l in lessons" :key="l.lessonId" class="tl-item" :class="dotClass(l)">
+        <div
+          v-for="l in lessons"
+          :key="l.lessonId"
+          class="tl-item"
+          :class="[dotClass(l), { 'agent-guided-lesson': guidedLessonId === l.lessonId }]"
+          :data-lesson-id="l.lessonId"
+        >
           <div class="tl-rail">
             <span class="tl-dot" />
             <span class="tl-line" />

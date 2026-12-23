@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useAgentContextStore } from '@/stores/agentContext'
 import { formatPriceRange } from '@/utils/money'
 
 /**
@@ -8,6 +9,8 @@ import { formatPriceRange } from '@/utils/money'
  * 学科由系统统一开通（当前仅语文），本页不提供任何新增 / 编辑 / 删除 / 停用入口。
  */
 const subjectsStore = useSubjectsStore()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-subjects'
 const rows = computed(() => subjectsStore.all)
 const loading = ref(false)
 
@@ -21,8 +24,10 @@ async function load(): Promise<void> {
 }
 
 onMounted(() => {
+  agentContext.setPageContext(CONTEXT_OWNER, { routeName: 'admin-subjects' })
   void load()
 })
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
 </script>
 
 <template>

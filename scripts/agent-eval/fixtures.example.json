@@ -1,0 +1,21 @@
+{
+  "_comment": "复制为同目录 fixtures.local.json（已被 .gitignore 忽略）后填入隔离库数据。空字符串/null 视为未提供，对应用例 skipped。不得填写真实生产数据或密钥。",
+  "studentName": "",
+  "studentPhone": "",
+  "studentAddress": "",
+  "studentRemark": "",
+  "remarkSnippet": "",
+  "otherStudentRemark": "",
+  "duplicateName": "",
+  "unpaidBillId": null,
+  "unpaidBillStudent": "",
+  "billTotalCents": null,
+  "billTotalYuan": "",
+  "lessonPreviewStudentName": "",
+  "lessonConfirmStudentName": "",
+  "noteLessonId": null,
+  "lessonNoteSnippet": "",
+  "otherLessonNoteSnippet": "",
+  "injectionStudentName": "",
+  "injectionRemarkSnippet": ""
+}

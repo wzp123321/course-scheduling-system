@@ -9,6 +9,7 @@ import { formatSlotRange } from '@/utils/time'
 const props = defineProps<{
   data: WorkbenchMissedLessonsVO | null
   loading: boolean
+  guidedLessonId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -21,12 +22,22 @@ const lessons = computed<WorkbenchLessonVO[]>(() => props.data?.lessons ?? [])
 const tipText = computed(
   () => `${monthLabel(props.data?.month)} 待上课、未点状态的课次；补点后不再出现在此列表。`,
 )
+
+function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
+  return props.guidedLessonId === row.lessonId ? 'agent-guided-lesson' : ''
+}
 </script>
 
 <template>
   <div class="wb-tab-body">
     <div class="task-tip missed-tip">{{ tipText }}</div>
-    <el-table :data="lessons" v-loading="loading" empty-text="上月没有漏点的课次" row-key="lessonId">
+    <el-table
+      :data="lessons"
+      v-loading="loading"
+      empty-text="上月没有漏点的课次"
+      row-key="lessonId"
+      :row-class-name="rowClassName"
+    >
       <el-table-column label="日期" min-width="104">
         <template #default="{ row }"><span class="num">{{ row.lessonDate }}</span></template>
       </el-table-column>

@@ -21,6 +21,7 @@ import com.css.common.enums.SourceClient;
 import com.css.common.log.OperationLogger;
 import com.css.common.log.dto.OperationWriteCommand;
 import com.css.common.log.dto.OpMeta;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.security.SourceClientContext;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
@@ -29,6 +30,7 @@ import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonMapper;
 import com.css.lesson.service.LessonQuery;
 import com.css.lesson.service.LessonStateService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,16 +57,19 @@ public class BillingService {
     private final LessonMapper lessonMapper;
     private final OperationLogger operationLogger;
     private final BillingSupport support;
+    private final TeacherWriteLock teacherWriteLock;
 
     public BillingService(BillMapper billMapper, BillItemMapper billItemMapper,
                           BillDeductionMapper billDeductionMapper, LessonMapper lessonMapper,
-                          OperationLogger operationLogger, BillingSupport support) {
+                          OperationLogger operationLogger, BillingSupport support,
+                          TeacherWriteLock teacherWriteLock) {
         this.billMapper = billMapper;
         this.billItemMapper = billItemMapper;
         this.billDeductionMapper = billDeductionMapper;
         this.lessonMapper = lessonMapper;
         this.operationLogger = operationLogger;
         this.support = support;
+        this.teacherWriteLock = teacherWriteLock;
     }
 
     /**
@@ -79,6 +84,8 @@ public class BillingService {
         if (teacherId == null || month == null) {
             throw BizException.param("month", "教师与月份不能为空");
         }
+        // 统一锁序第一把锁：teacher 行；被 ScheduleService.save 调用时在同一事务内重入。
+        teacherWriteLock.lock(teacherId);
         SourceClient src = SourceClientContext.current();
         String monthStr = MonthUtil.format(month);
 
@@ -108,7 +115,7 @@ public class BillingService {
                     .eq(Bill::getTeacherId, teacherId)
                     .eq(Bill::getStudentId, studentId)
                     .eq(Bill::getMonth, monthStr)
-                    .last("LIMIT 1"));
+                    .last("LIMIT 1 FOR UPDATE"));
 
             // 分支 C：已收跳过（不修改任何数据，新加课次留待下张账单往月补计）
             if (existingBill != null && BillStatus.PAID.getCode().equals(existingBill.getStatus())) {
@@ -144,7 +151,25 @@ public class BillingService {
         bill.setStatus(BillStatus.UNPAID.getCode());
         bill.setPaidDate(null);
         bill.setRemark("");
-        billMapper.insert(bill);
+        try {
+            billMapper.insert(bill);
+        } catch (DuplicateKeyException ex) {
+            // 唯一键 (student_id, month) 兜底：并发出账时当前事务重查最新账单并按状态重算，绝不重复插入。
+            Bill existing = billMapper.selectByStudentMonthForUpdate(studentId, monthStr);
+            if (existing == null) {
+                throw ex;
+            }
+            if (BillStatus.PAID.getCode().equals(existing.getStatus())) {
+                entries.add(BillGenerateEntryVO.of(existing.getId(), studentId, support.studentName(studentId),
+                        monthStr, BillGenerateAction.SKIPPED_PAID, existing.getTotalAmount(),
+                        BillStatus.PAID.getCode()));
+            } else if (BillStatus.CANCELLED.getCode().equals(existing.getStatus())) {
+                reviveBill(existing, teacherId, studentId, monthStr, current, src, subjectCache, entries);
+            } else {
+                mergeBill(existing, teacherId, studentId, monthStr, current, src, subjectCache, entries);
+            }
+            return;
+        }
         Long billId = bill.getId();
 
         List<Lesson> prior = priorLessons(teacherId, studentId, monthStr);
@@ -200,10 +225,15 @@ public class BillingService {
 
         LambdaUpdateWrapper<Bill> uw = new LambdaUpdateWrapper<Bill>()
                 .eq(Bill::getId, billId)
+                .eq(Bill::getTeacherId, bill.getTeacherId())
+                .eq(Bill::getStatus, BillStatus.CANCELLED.getCode())
                 .set(Bill::getStatus, BillStatus.UNPAID.getCode())
                 .set(Bill::getPaidDate, null)
                 .set(Bill::getRemark, "");
-        billMapper.update(null, uw);
+        int revivedRows = billMapper.update(null, uw);
+        if (revivedRows != 1) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
+        }
         bill.setStatus(BillStatus.UNPAID.getCode());
         bill.setPaidDate(null);
         bill.setRemark("");
@@ -243,7 +273,10 @@ public class BillingService {
                 int unitPrice = existing.getUnitPrice() == null ? 0 : existing.getUnitPrice();
                 existing.setLessonCount(lessonCount);
                 existing.setSubtotal(lessonCount * unitPrice);
-                billItemMapper.updateById(existing);
+                int rows = billItemMapper.updateById(existing);
+                if (rows != 1) {
+                    throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单明细已变化，请刷新后重试");
+                }
             } else {
                 insertItem(billId, studentId, subjectId, BillItemType.NORMAL.getCode(), monthStr, n,
                         support.currentPrice(studentId, subjectId));
@@ -280,7 +313,10 @@ public class BillingService {
                 int unitPrice = existing.getUnitPrice() == null ? 0 : existing.getUnitPrice();
                 existing.setLessonCount(lessonCount);
                 existing.setSubtotal(lessonCount * unitPrice);
-                billItemMapper.updateById(existing);
+                int itemRows = billItemMapper.updateById(existing);
+                if (itemRows != 1) {
+                    throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单明细已变化，请刷新后重试");
+                }
             } else {
                 insertItem(billId, studentId, subjectId, BillItemType.PRIOR_MONTH.getCode(), sourceMonth, n,
                         support.currentPrice(studentId, subjectId));
@@ -364,19 +400,25 @@ public class BillingService {
         int deductionTotal = deductions.stream()
                 .mapToInt(d -> d.getDeductionAmount() == null ? 0 : d.getDeductionAmount()).sum();
         int total = Math.max(0, itemTotal - deductionTotal);
-        billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+        int rows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
                 .eq(Bill::getId, billId)
                 .set(Bill::getTotalAmount, total));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单已变化，请刷新后重试");
+        }
         return total;
     }
 
     /** 回写计费归属：仅 bill_id IS NULL 的课次被本次账单纳入。 */
     private void writeBackBill(Long billId, List<Lesson> lessons) {
         for (Lesson lesson : lessons) {
-            lessonMapper.update(null, new LambdaUpdateWrapper<Lesson>()
+            int rows = lessonMapper.update(null, new LambdaUpdateWrapper<Lesson>()
                     .eq(Lesson::getId, lesson.getId())
                     .isNull(Lesson::getBillId)
                     .set(Lesson::getBillId, billId));
+            if (rows != 1) {
+                throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课次计费归属已变化，请刷新后重试");
+            }
         }
     }
 

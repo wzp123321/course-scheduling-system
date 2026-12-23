@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
 import { deleteSlot, listSlots, sortSlots } from '@/api/slot'
 import type { SlotVO } from '@/types/slot'
 import { formatMinutes } from '@/utils/duration'
+import { singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import SlotFormDialog from './slots/SlotFormDialog.vue'
+import { useAgentContextStore } from '@/stores/agentContext'
 
 /**
  * 时段模板（frontend-design §4.5.1 / 契约 §6）：
@@ -19,6 +22,28 @@ const formState = reactive<{ visible: boolean; slot: SlotVO | null }>({
   visible: false,
   slot: null,
 })
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-slots'
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+const route = useRoute()
+const router = useRouter()
+
+/** `SLOT_MANAGE` 只定位到时段模板原页面：无目标 ID，不自动打开弹窗或提交 */
+async function consumeSlotGuide(): Promise<void> {
+  if (singleQueryValue(route.query.intent) !== 'slots') return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent'])
+  await router.replace({ path: route.path, query: rest, hash: route.hash })
+}
+
+watch(
+  () => route.query.intent,
+  () => {
+    void consumeSlotGuide()
+  },
+  { immediate: true },
+)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -32,6 +57,7 @@ async function load(): Promise<void> {
 }
 
 onMounted(() => {
+  agentContext.setPageContext(CONTEXT_OWNER, { routeName: 'admin-slots' })
   void load()
 })
 

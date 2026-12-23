@@ -64,4 +64,10 @@ public interface LessonMapper extends BaseMapper<Lesson> {
      */
     @Select("<script>" + ROW_SELECT + ROW_ORDER + "</script>")
     List<LessonListRow> selectRows(@Param("q") LessonListQuery q);
+
+    /**
+     * 锁定并重新读取当前课次行：必须在持有教师锁之后调用，读到的是锁内最新状态。
+     */
+    @Select("SELECT * FROM lesson WHERE id = #{lessonId} AND teacher_id = #{teacherId} FOR UPDATE")
+    Lesson selectForUpdate(@Param("lessonId") Long lessonId, @Param("teacherId") Long teacherId);
 }

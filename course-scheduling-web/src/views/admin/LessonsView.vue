@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { cleanParams } from '@/api/request'
-import { correctLesson, listLessons } from '@/api/lesson'
+import { correctLesson, getLesson, listLessons } from '@/api/lesson'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import StudentSelect from '@/components/StudentSelect.vue'
@@ -13,9 +14,11 @@ import LessonNoteDialog from '@/components/lesson/LessonNoteDialog.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useAgentContextStore } from '@/stores/agentContext'
 import type { OpConfirmPayload } from '@/types/common'
 import type { LessonActionVO, LessonDetailVO, LessonListItemVO, LessonListQuery } from '@/types/lesson'
 import { currentMonth } from '@/utils/date'
+import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import {
   correctHint,
   correctSuccessText,
@@ -35,6 +38,10 @@ import type { LessonCorrectionAct } from './lessons/lessonActions'
  */
 const enums = useEnumsStore()
 const subjectsStore = useSubjectsStore()
+const route = useRoute()
+const router = useRouter()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-lessons'
 
 type LessonRow = LessonListItemVO & { __virtual?: boolean }
 
@@ -224,6 +231,108 @@ onMounted(() => {
 function canAddNote(row: LessonRow): boolean {
   return !row.__virtual && (row.status === 'COMPLETED' || row.status === 'PARTIAL')
 }
+
+// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
+watch(
+  [
+    () => drawerState.visible,
+    () => drawerState.lessonId,
+    () => correctState.visible,
+    () => correctState.lesson?.id,
+    () => partialState.visible,
+    () => partialState.lesson?.id,
+    () => noteState.visible,
+    () => noteState.lessonId,
+    () => query.month,
+    () => query.studentId,
+    () => query.subjectId,
+  ],
+  () => {
+    let lessonId: number | null = null
+    if (drawerState.visible) lessonId = drawerState.lessonId
+    else if (correctState.visible) lessonId = correctState.lesson?.id ?? null
+    else if (partialState.visible) lessonId = partialState.lesson?.id ?? null
+    else if (noteState.visible) lessonId = noteState.lessonId
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'admin-lessons',
+      month: monthQuery(query.month) ?? undefined,
+      studentId: query.studentId ?? undefined,
+      subjectId: query.subjectId ?? undefined,
+      lessonId: lessonId ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
+let guideFullPath = ''
+let guideRunning = false
+
+async function clearGuideQuery(): Promise<void> {
+  if (route.query.intent === undefined) return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'lessonId'])
+  await router.replace({ path: route.path, query: rest })
+}
+
+async function handleGuideIntent(): Promise<void> {
+  const intent = singleQueryValue(route.query.intent)
+  if (!intent) {
+    guideFullPath = ''
+    return
+  }
+  if (intent !== 'correct' && intent !== 'note') return
+  const key = route.fullPath
+  if (guideRunning || key === guideFullPath) return
+  guideFullPath = key
+  guideRunning = true
+  try {
+    const lessonId = positiveIdQuery(singleQueryValue(route.query.lessonId))
+    if (lessonId === null) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    let detail: LessonDetailVO
+    try {
+      detail = await getLesson(lessonId)
+    } catch {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    if (intent === 'note') {
+      if (detail.status !== 'COMPLETED' && detail.status !== 'PARTIAL') {
+        ElMessage.warning(GUIDE_INVALID)
+        return
+      }
+      noteState.lessonId = detail.id
+      noteState.visible = true
+      return
+    }
+    // intent === 'correct'：只有唯一合法目标时才打开对应原弹窗，否则只开详情（不猜目标状态）
+    const options = correctionOptions(detail)
+    if (options.length === 0) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    if (options.length > 1) {
+      openDetail(detail)
+      return
+    }
+    onRowCommand(detail, options[0].act)
+  } finally {
+    guideRunning = false
+    await clearGuideQuery()
+  }
+}
+
+watch(
+  () => route.query,
+  () => {
+    void handleGuideIntent()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

@@ -6,6 +6,7 @@ import com.css.common.enums.SourceClient;
 import com.css.common.log.dto.OperationWriteCommand;
 import com.css.common.log.entity.OperationLog;
 import com.css.common.security.SourceClientContext;
+import com.css.common.trace.TraceContext;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
 import org.springframework.stereotype.Component;
@@ -86,6 +87,8 @@ public class OperationLogger {
         log.setExtra(cmd.extra());
         log.setActorId(teacherId);
         log.setSourceClient(sourceClient.getCode());
+        // 链路 ID：仅从服务端 ThreadLocal 取；普通请求未设置时写入 null（列可空）
+        log.setTraceId(TraceContext.get());
         log.setCreatedAt(DateTimeUtil.now().withNano(0));
         operationLogMapper.insert(log);
         Long logId = log.getId();

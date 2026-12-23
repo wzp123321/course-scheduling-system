@@ -1,3 +1,10 @@
 target/
 data/
 *.log
+
+# 本地秘密（模型密钥等）；只提交空示例
+.env
+.env.*
+!.env.example
+application-*.local.yml
+application-local.yml

@@ -14,20 +14,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Flyway 迁移验证：16 张表存在、语文学科种子存在、迁移历史 V1/V2 全部成功。
+ * Flyway 迁移验证：22 张业务表存在、语文学科种子存在、迁移历史 V1/V2/V3 全部成功。
  */
 class MigrationTest extends AbstractApiTest {
 
     private static final List<String> TABLES = List.of(
             "teacher", "subject", "student", "student_price", "course", "slot", "lesson", "lesson_note",
             "bill", "bill_item", "bill_deduction", "refund", "refund_item", "refund_pending",
-            "operation_log", "attachment");
+            "operation_log", "attachment",
+            "agent_conversation", "agent_message", "agent_run", "agent_run_event",
+            "agent_tool_call", "agent_action");
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void sixteenBusinessTablesExistInTestDatabase() {
+    void twentyTwoBusinessTablesExistInTestDatabase() {
         List<String> actual = jdbcTemplate.queryForList(
                 "SELECT LOWER(table_name) FROM information_schema.tables WHERE table_schema = DATABASE()", String.class);
         Set<String> actualSet = new HashSet<>(actual);
@@ -35,11 +37,11 @@ class MigrationTest extends AbstractApiTest {
         for (String table : TABLES) {
             assertTrue(actualSet.contains(table), "缺少表: " + table);
         }
-        assertEquals(16, TABLES.size(), "业务表清单应为 16 张");
+        assertEquals(22, TABLES.size(), "业务表清单应为 16 张原业务表 + 6 张助手表");
 
         Set<String> expectedAll = new HashSet<>(TABLES);
         expectedAll.add("flyway_schema_history");
-        assertEquals(expectedAll, actualSet, "库中表集合应恰为 16 张业务表 + flyway_schema_history");
+        assertEquals(expectedAll, actualSet, "库中表集合应恰为 22 张业务表 + flyway_schema_history");
     }
 
     @Test
@@ -52,11 +54,11 @@ class MigrationTest extends AbstractApiTest {
     }
 
     @Test
-    void flywayHistoryContainsV1AndV2BothSuccessful() {
+    void flywayHistoryContainsV1ToV3AllSuccessful() {
         List<String> versions = jdbcTemplate.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1 ORDER BY installed_rank",
                 String.class);
-        assertEquals(List.of("1", "2"), versions);
+        assertEquals(List.of("1", "2", "3"), versions);
         Integer failed = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0", Integer.class);
         assertEquals(0, failed);

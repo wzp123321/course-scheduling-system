@@ -27,7 +27,7 @@ class MigrationRerunTest extends AbstractApiTest {
         Integer historyBefore = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history", Integer.class);
         assertNotNull(historyBefore);
-        assertEquals(2, historyBefore);
+        assertEquals(3, historyBefore);
 
         MigrateResult first = flyway.migrate();
         assertEquals(0, first.migrationsExecuted, "已迁移库再次 migrate 不应执行任何脚本");
@@ -43,7 +43,7 @@ class MigrationRerunTest extends AbstractApiTest {
         MigrationInfo current = flyway.info().current();
         assertNotNull(current, "应存在当前版本");
         assertNotNull(current.getVersion());
-        assertEquals("2", current.getVersion().getVersion());
+        assertEquals("3", current.getVersion().getVersion());
         assertEquals(0, flyway.info().pending().length, "不应存在待执行迁移");
     }
 }

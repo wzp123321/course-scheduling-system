@@ -2,3 +2,14 @@
 .sdd/e2e/
 .sdd/e2e-after-rename/
 .sdd/e2e-fixes/
+
+# 本地秘密（模型密钥等）；只提交空示例
+.env
+.env.*
+!.env.example
+application-*.local.yml
+application-local.yml
+
+# 真实模型评估：本地隔离夹具与报告可能含业务数据 / 令牌，不纳入版本库
+scripts/agent-eval/fixtures.local.json
+scripts/agent-eval/reports/

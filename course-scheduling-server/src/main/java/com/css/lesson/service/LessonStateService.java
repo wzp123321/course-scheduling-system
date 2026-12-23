@@ -15,6 +15,7 @@ import com.css.common.log.OperationLogger;
 import com.css.common.log.dto.LessonNoteCommand;
 import com.css.common.log.dto.OpMeta;
 import com.css.common.log.dto.OperationWriteCommand;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.util.MoneyUtil;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
@@ -30,6 +31,8 @@ import com.css.student.mapper.CourseMapper;
 import com.css.student.mapper.StudentPriceMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +63,8 @@ public class LessonStateService {
     private final StudentPriceMapper studentPriceMapper;
     private final OperationLogger operationLogger;
     private final ObjectMapper objectMapper;
+    private final TeacherWriteLock teacherWriteLock;
+    private final LessonTransitionRules transitionRules;
 
     public LessonStateService(LessonMapper lessonMapper,
                               LessonNoteMapper lessonNoteMapper,
@@ -67,7 +72,9 @@ public class LessonStateService {
                               BillItemMapper billItemMapper,
                               StudentPriceMapper studentPriceMapper,
                               OperationLogger operationLogger,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              TeacherWriteLock teacherWriteLock,
+                              LessonTransitionRules transitionRules) {
         this.lessonMapper = lessonMapper;
         this.lessonNoteMapper = lessonNoteMapper;
         this.courseMapper = courseMapper;
@@ -75,6 +82,8 @@ public class LessonStateService {
         this.studentPriceMapper = studentPriceMapper;
         this.operationLogger = operationLogger;
         this.objectMapper = objectMapper;
+        this.teacherWriteLock = teacherWriteLock;
+        this.transitionRules = transitionRules;
     }
 
     /** 请假 / 暂停恢复结果：original=原课次（已转 LEAVE 或 DEFERRED_PENDING），deferred=顺延待排记录。 */
@@ -115,6 +124,7 @@ public class LessonStateService {
         if (teacherId == null || course == null || date == null || slot == null) {
             throw new IllegalArgumentException("teacherId/course/date/slot 不能为空");
         }
+        teacherWriteLock.lock(teacherId);
         Lesson lesson = new Lesson();
         lesson.setTeacherId(teacherId);
         lesson.setStudentId(course.getStudentId());
@@ -150,14 +160,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Lesson complete(Lesson lesson, SourceClient source, OpMeta meta, LessonNoteCommand note) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson).guardDeductionState();
         lesson.setStatus(LessonStatus.COMPLETED.getCode());
         lesson.setActualMinutes(lesson.getPlannedMinutes());
         lesson.setShortMinutes(0);
         lesson.setDeductionState(null);
         lesson.setDeductionAmount(0);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         saveOrUpdateNote(lesson.getId(), note, true);
         writeLog(lesson, OperationAction.LESSON_COMPLETE, LessonStatus.PENDING.getCode(),
                 LessonStatus.COMPLETED.getCode(), remarkOf(m),
@@ -174,20 +186,20 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Lesson partial(Lesson lesson, SourceClient source, OpMeta meta, int actualMinutes, LessonNoteCommand note) {
-        assertPendingAndNotPaused(lesson);
-        int planned = plannedOf(lesson);
-        validateActualMinutes(actualMinutes, planned);
-        int shortMinutes = planned - actualMinutes;
-        int unitPrice = resolveDeductionUnitPrice(lesson);
-        int deductionAmount = MoneyUtil.deduction(shortMinutes, planned, unitPrice);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
+        LessonTransitionRules.PartialLessonCalculation calc = transitionRules.calculatePartial(lesson, actualMinutes);
+        int shortMinutes = calc.shortMinutes();
+        int deductionAmount = calc.deductionAmount();
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson).guardDeductionState();
 
         lesson.setStatus(LessonStatus.PARTIAL.getCode());
         lesson.setActualMinutes(actualMinutes);
         lesson.setShortMinutes(shortMinutes);
         lesson.setDeductionState(DeductionState.PENDING.getCode());
         lesson.setDeductionAmount(deductionAmount);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         saveOrUpdateNote(lesson.getId(), note, true);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -208,14 +220,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public DeferredResult leave(Lesson lesson, SourceClient source, OpMeta meta) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setStatus(LessonStatus.LEAVE.getCode());
         lesson.setActualMinutes(null);
         lesson.setShortMinutes(0);
         lesson.setDeductionState(null);
         lesson.setDeductionAmount(0);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_LEAVE, LessonStatus.PENDING.getCode(),
                 LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source);
 
@@ -234,23 +248,17 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public CorrectResult correctToLeave(Lesson lesson, SourceClient source, OpMeta meta, LessonNoteCommand note) {
+        lockCurrent(lesson);
         String current = lesson.getStatus();
-        if (!LessonStatus.COMPLETED.getCode().equals(current) && !LessonStatus.PARTIAL.getCode().equals(current)) {
-            throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED, "仅已完成或部分上课的课次可改判为请假");
-        }
-        if (LessonStatus.PARTIAL.getCode().equals(current)) {
-            String deductionState = lesson.getDeductionState();
-            if (deductionState != null && !DeductionState.PENDING.getCode().equals(deductionState)) {
-                throw BizException.of(ErrorCode.DEDUCTION_ALREADY_BILLED);
-            }
-        }
+        transitionRules.assertCorrectionAllowed(lesson, LessonStatus.LEAVE.getCode(), null);
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson).guardDeductionState();
         lesson.setStatus(LessonStatus.LEAVE.getCode());
         lesson.setActualMinutes(null);
         lesson.setShortMinutes(0);
         lesson.setDeductionState(null);
         lesson.setDeductionAmount(0);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         upsertNoteKeepExisting(lesson.getId(), note);
         writeLog(lesson, OperationAction.LESSON_CORRECT_TO_LEAVE, current,
                 LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source);
@@ -268,15 +276,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public CorrectResult correctToCompleted(Lesson lesson, SourceClient source, OpMeta meta, LessonNoteCommand note) {
-        if (!LessonStatus.LEAVE.getCode().equals(lesson.getStatus())) {
-            throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED, "仅请假课次可改判回已完成");
-        }
-        Lesson child = requireDeferredChild(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertCorrectionAllowed(lesson, LessonStatus.COMPLETED.getCode(), null);
+        Lesson child = transitionRules.requireDeferredChild(lesson);
         OpMeta m = metaOf(meta);
+        ExpectedLessonState childExpected = ExpectedLessonState.of(child);
+        ExpectedLessonState lessonExpected = ExpectedLessonState.of(lesson).guardDeductionState();
 
         child.setStatus(LessonStatus.CANCELLED.getCode());
         child.setRemark("纠错撤销顺延待排");
-        persist(child);
+        persistGuarded(child, childExpected);
         writeLog(child, OperationAction.LESSON_CORRECT_CANCEL_DEFER, LessonStatus.DEFERRED_PENDING.getCode(),
                 LessonStatus.CANCELLED.getCode(), "原课次 " + lesson.getId() + " 纠错回已完成，撤销顺延待排",
                 null, List.of(), source);
@@ -286,7 +295,7 @@ public class LessonStateService {
         lesson.setShortMinutes(0);
         lesson.setDeductionState(null);
         lesson.setDeductionAmount(0);
-        persist(lesson);
+        persistGuarded(lesson, lessonExpected);
         upsertNoteKeepExisting(lesson.getId(), note);
         writeLog(lesson, OperationAction.LESSON_CORRECT_TO_COMPLETED, LessonStatus.LEAVE.getCode(),
                 LessonStatus.COMPLETED.getCode(), remarkOf(m), null, attachmentsOf(m), source);
@@ -300,20 +309,19 @@ public class LessonStateService {
     @Transactional(rollbackFor = Exception.class)
     public CorrectResult correctToPartial(Lesson lesson, SourceClient source, OpMeta meta,
                                           int actualMinutes, LessonNoteCommand note) {
-        if (!LessonStatus.LEAVE.getCode().equals(lesson.getStatus())) {
-            throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED, "仅请假课次可改判回部分上课");
-        }
-        Lesson child = requireDeferredChild(lesson);
-        int planned = plannedOf(lesson);
-        validateActualMinutes(actualMinutes, planned);
-        int shortMinutes = planned - actualMinutes;
-        int unitPrice = resolveDeductionUnitPrice(lesson);
-        int deductionAmount = MoneyUtil.deduction(shortMinutes, planned, unitPrice);
+        lockCurrent(lesson);
+        transitionRules.assertCorrectionAllowed(lesson, LessonStatus.PARTIAL.getCode(), actualMinutes);
+        Lesson child = transitionRules.requireDeferredChild(lesson);
+        LessonTransitionRules.PartialLessonCalculation calc = transitionRules.calculatePartial(lesson, actualMinutes);
+        int shortMinutes = calc.shortMinutes();
+        int deductionAmount = calc.deductionAmount();
         OpMeta m = metaOf(meta);
+        ExpectedLessonState childExpected = ExpectedLessonState.of(child);
+        ExpectedLessonState lessonExpected = ExpectedLessonState.of(lesson).guardDeductionState();
 
         child.setStatus(LessonStatus.CANCELLED.getCode());
         child.setRemark("纠错撤销顺延待排");
-        persist(child);
+        persistGuarded(child, childExpected);
         writeLog(child, OperationAction.LESSON_CORRECT_CANCEL_DEFER, LessonStatus.DEFERRED_PENDING.getCode(),
                 LessonStatus.CANCELLED.getCode(), "原课次 " + lesson.getId() + " 纠错回部分上课，撤销顺延待排",
                 null, List.of(), source);
@@ -328,7 +336,7 @@ public class LessonStateService {
         lesson.setShortMinutes(shortMinutes);
         lesson.setDeductionState(DeductionState.PENDING.getCode());
         lesson.setDeductionAmount(deductionAmount);
-        persist(lesson);
+        persistGuarded(lesson, lessonExpected);
         upsertNoteKeepExisting(lesson.getId(), note);
 
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -349,7 +357,8 @@ public class LessonStateService {
     @Transactional(rollbackFor = Exception.class)
     public RescheduleResult reschedule(Lesson lesson, LocalDate toDate, Slot toSlot,
                                        SourceClient source, OpMeta meta) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
         if (toDate == null || toSlot == null) {
             throw new IllegalArgumentException("toDate/toSlot 不能为空");
         }
@@ -358,13 +367,14 @@ public class LessonStateService {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "跨月调课不允许，请走顺延");
         }
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
 
         // remark 格式：调至 {toDate} {slotName} {start}-{end}
         String remark = "调至 " + toDate + " " + toSlot.getName() + " "
                 + formatTime(toSlot.getStartTime()) + "-" + formatTime(toSlot.getEndTime());
         lesson.setStatus(LessonStatus.RESCHEDULED.getCode());
         lesson.setRemark(remark);
-        persist(lesson);
+        persistGuarded(lesson, expected);
 
         Lesson newLesson = new Lesson();
         newLesson.setTeacherId(lesson.getTeacherId());
@@ -407,14 +417,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Lesson cancelUnbilled(Lesson lesson, SourceClient source, OpMeta meta) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
         if (lesson.getBillId() != null) {
             throw BizException.of(ErrorCode.LESSON_BILLED_CANNOT_CANCEL);
         }
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson).requireBillIdNull();
         lesson.setStatus(LessonStatus.CANCELLED.getCode());
         lesson.setRemark("取消排课");
-        persist(lesson);
+        persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_CANCEL, LessonStatus.PENDING.getCode(),
                 LessonStatus.CANCELLED.getCode(), remarkOf(m), null, attachmentsOf(m), source);
         return lesson;
@@ -428,11 +440,13 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Lesson defer(Lesson lesson, SourceClient source, OpMeta meta) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
         OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setStatus(LessonStatus.CANCELLED.getCode());
         lesson.setRemark("顺延下月");
-        persist(lesson);
+        persistGuarded(lesson, expected);
 
         Lesson deferred = createDeferredFrom(lesson);
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -454,6 +468,7 @@ public class LessonStateService {
     @Transactional(rollbackFor = Exception.class)
     public MakeupResult makeupFromDeferred(Lesson originDeferred, LocalDate date, Slot slot, Course activeCourse,
                                            SourceClient source, OpMeta meta) {
+        lockCurrent(originDeferred);
         if (originDeferred == null || !LessonStatus.DEFERRED_PENDING.getCode().equals(originDeferred.getStatus())) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅顺延待排记录可补课");
         }
@@ -494,9 +509,10 @@ public class LessonStateService {
         lessonMapper.insert(newLesson);
 
         String timeRange = formatTime(slot.getStartTime()) + "-" + formatTime(slot.getEndTime());
+        ExpectedLessonState expected = ExpectedLessonState.of(originDeferred);
         originDeferred.setStatus(LessonStatus.DEFERRED_SCHEDULED.getCode());
         originDeferred.setRemark("补至 " + date + " " + slot.getName() + " " + timeRange + "（课次 " + newLesson.getId() + "）");
-        persist(originDeferred);
+        persistGuarded(originDeferred, expected);
 
         writeLog(originDeferred, OperationAction.LESSON_MAKEUP_ARCHIVE, LessonStatus.DEFERRED_PENDING.getCode(),
                 LessonStatus.DEFERRED_SCHEDULED.getCode(),
@@ -516,9 +532,11 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void markPausePending(Lesson lesson, SourceClient source) {
-        assertPendingAndNotPaused(lesson);
+        lockCurrent(lesson);
+        transitionRules.assertPendingNotPaused(lesson);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setPausedPending(true);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_PAUSE_PENDING, LessonStatus.PENDING.getCode(),
                 LessonStatus.PENDING.getCode(), "学生暂停，标记暂停待排", null, List.of(), source);
     }
@@ -531,14 +549,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public DeferredResult resumePausedToDeferred(Lesson lesson, SourceClient source) {
+        lockCurrent(lesson);
         if (lesson == null || !LessonStatus.PENDING.getCode().equals(lesson.getStatus())
                 || !Boolean.TRUE.equals(lesson.getPausedPending())) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅暂停待排课次可恢复转入顺延待排");
         }
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setPausedPending(false);
         lesson.setStatus(LessonStatus.DEFERRED_PENDING.getCode());
         lesson.setLessonDate(null);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_PAUSE_RESUME, LessonStatus.PENDING.getCode(),
                 LessonStatus.DEFERRED_PENDING.getCode(), "暂停恢复，转入顺延待排", null, List.of(), source);
         return new DeferredResult(lesson, lesson);
@@ -552,14 +572,16 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void voidForWithdraw(Lesson lesson, SourceClient source, String reason) {
+        lockCurrent(lesson);
         String current = lesson == null ? null : lesson.getStatus();
         if (!LessonQuery.isLive(current)) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅活记录课次可退课作废");
         }
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setStatus(LessonStatus.CANCELLED.getCode());
         lesson.setPausedPending(false);
         lesson.setRemark(reason == null ? "" : reason);
-        persist(lesson);
+        persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_WITHDRAW_CANCEL, current, LessonStatus.CANCELLED.getCode(),
                 lesson.getRemark(), null, List.of(), source);
     }
@@ -575,41 +597,7 @@ public class LessonStateService {
      * </ul>
      */
     public int resolveDeductionUnitPrice(Lesson lesson) {
-        if (lesson == null || lesson.getCourseId() == null) {
-            throw BizException.of(ErrorCode.PRICE_MISSING, "缺少学科单价，无法计算少上折价");
-        }
-        Course course = courseMapper.selectById(lesson.getCourseId());
-        if (course == null || course.getSubjectId() == null) {
-            throw BizException.of(ErrorCode.PRICE_MISSING, "缺少学科单价，无法计算少上折价");
-        }
-        Long subjectId = course.getSubjectId();
-        if (lesson.getBillId() != null) {
-            List<BillItem> items = billItemMapper.selectList(new LambdaQueryWrapper<BillItem>()
-                    .eq(BillItem::getBillId, lesson.getBillId())
-                    .eq(BillItem::getSubjectId, subjectId)
-                    .orderByAsc(BillItem::getId));
-            if (items == null || items.isEmpty()) {
-                throw BizException.of(ErrorCode.PRICE_MISSING, "收费单缺少该学科单价快照，无法计算少上折价");
-            }
-            BillItem chosen = items.get(0);
-            for (BillItem item : items) {
-                if (BillItemType.NORMAL.getCode().equals(item.getItemType())) {
-                    chosen = item;
-                    break;
-                }
-            }
-            if (chosen.getUnitPrice() == null) {
-                throw BizException.of(ErrorCode.PRICE_MISSING, "收费单缺少该学科单价快照，无法计算少上折价");
-            }
-            return chosen.getUnitPrice();
-        }
-        StudentPrice price = studentPriceMapper.selectOne(new LambdaQueryWrapper<StudentPrice>()
-                .eq(StudentPrice::getStudentId, lesson.getStudentId())
-                .eq(StudentPrice::getSubjectId, subjectId));
-        if (price == null || price.getUnitPrice() == null) {
-            throw BizException.of(ErrorCode.PRICE_MISSING, "学生缺少学科收费标准，无法计算少上折价");
-        }
-        return price.getUnitPrice();
+        return transitionRules.resolveDeductionUnitPrice(lesson);
     }
 
     // ------------------------------------------------------------------ 内部工具
@@ -698,13 +686,27 @@ public class LessonStateService {
     }
 
     /**
-     * 全列显式更新（可写 NULL：lesson_date / actual_minutes / deduction_state 等）；
-     * 按 id + teacher_id 限定，避免跨教师改写。
+     * 带期望快照的条件更新（可写 NULL：lesson_date / actual_minutes / deduction_state 等）：
+     * WHERE id + teacher_id + 变更前 status/paused_pending（按需再带 deduction_state、bill_id IS NULL）。
+     * 影响行数不为 1 说明课次已被其他写链路改变：取消遇已计费抛 42204，其余抛 42201。
      */
-    private void persist(Lesson lesson) {
-        lessonMapper.update(null, new LambdaUpdateWrapper<Lesson>()
+    private void persistGuarded(Lesson lesson, ExpectedLessonState expected) {
+        LambdaUpdateWrapper<Lesson> wrapper = new LambdaUpdateWrapper<Lesson>()
                 .eq(Lesson::getId, lesson.getId())
                 .eq(Lesson::getTeacherId, lesson.getTeacherId())
+                .eq(Lesson::getStatus, expected.status())
+                .eq(Lesson::getPausedPending, expected.pausedPending());
+        if (expected.deductionGuarded()) {
+            if (expected.deductionState() == null) {
+                wrapper.isNull(Lesson::getDeductionState);
+            } else {
+                wrapper.eq(Lesson::getDeductionState, expected.deductionState());
+            }
+        }
+        if (expected.billIdMustBeNull()) {
+            wrapper.isNull(Lesson::getBillId);
+        }
+        wrapper
                 .set(Lesson::getLessonDate, lesson.getLessonDate())
                 .set(Lesson::getSlotId, lesson.getSlotId())
                 .set(Lesson::getSlotName, lesson.getSlotName())
@@ -721,7 +723,48 @@ public class LessonStateService {
                 .set(Lesson::getDeductionState, lesson.getDeductionState())
                 .set(Lesson::getDeductionAmount, lesson.getDeductionAmount() == null ? 0 : lesson.getDeductionAmount())
                 .set(Lesson::getBelongMonth, lesson.getBelongMonth())
-                .set(Lesson::getRemark, lesson.getRemark() == null ? "" : lesson.getRemark()));
+                .set(Lesson::getRemark, lesson.getRemark() == null ? "" : lesson.getRemark());
+        int rows = lessonMapper.update(null, wrapper);
+        if (rows != 1) {
+            if (expected.billIdMustBeNull()) {
+                Lesson latest = lessonMapper.selectById(lesson.getId());
+                if (latest != null && latest.getBillId() != null) {
+                    throw BizException.of(ErrorCode.LESSON_BILLED_CANNOT_CANCEL);
+                }
+            }
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课次状态已变化，请刷新后重试");
+        }
+    }
+
+    /** 写链路锁内重读：先取教师锁，再按主键 + 教师锁定课次行，并把最新值回填到调用方持有的对象。 */
+    private Lesson lockCurrent(Lesson lesson) {
+        if (lesson == null) {
+            return null;
+        }
+        teacherWriteLock.lock(lesson.getTeacherId());
+        Lesson fresh = lessonMapper.selectForUpdate(lesson.getId(), lesson.getTeacherId());
+        if (fresh == null) {
+            throw BizException.notFound("课次");
+        }
+        BeanUtils.copyProperties(fresh, lesson);
+        return lesson;
+    }
+
+    /** 状态流转前的期望快照：作为条件更新的 WHERE 谓词，防止丢失更新与重复流转。 */
+    private record ExpectedLessonState(String status, boolean pausedPending, String deductionState,
+                                       boolean deductionGuarded, boolean billIdMustBeNull) {
+        static ExpectedLessonState of(Lesson lesson) {
+            return new ExpectedLessonState(lesson.getStatus(), Boolean.TRUE.equals(lesson.getPausedPending()),
+                    lesson.getDeductionState(), false, false);
+        }
+
+        ExpectedLessonState guardDeductionState() {
+            return new ExpectedLessonState(status, pausedPending, deductionState, true, billIdMustBeNull);
+        }
+
+        ExpectedLessonState requireBillIdNull() {
+            return new ExpectedLessonState(status, pausedPending, deductionState, deductionGuarded, true);
+        }
     }
 
     /**
@@ -733,17 +776,22 @@ public class LessonStateService {
             return;
         }
         LessonNote existing = findNote(lessonId);
-        if (existing != null) {
+        if (existing == null) {
+            if (insertNote(lessonId, note)) {
+                return;
+            }
+            existing = findNote(lessonId);
+            if (existing == null) {
+                throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课后记录已变化，请刷新后重试");
+            }
             if (!updateIfExists) {
                 return;
             }
-            existing.setContent(emptyIfNull(note.content()));
-            existing.setHomework(emptyIfNull(note.homework()));
-            existing.setFeedback(emptyIfNull(note.feedback()));
-            lessonNoteMapper.updateById(existing);
-            return;
         }
-        insertNote(lessonId, note);
+        existing.setContent(emptyIfNull(note.content()));
+        existing.setHomework(emptyIfNull(note.homework()));
+        existing.setFeedback(emptyIfNull(note.feedback()));
+        updateNoteGuarded(existing);
     }
 
     /**
@@ -754,29 +802,53 @@ public class LessonStateService {
             return;
         }
         LessonNote existing = findNote(lessonId);
-        if (existing != null) {
-            if (hasText(note.content())) {
-                existing.setContent(note.content());
+        if (existing == null) {
+            if (insertNote(lessonId, note)) {
+                return;
             }
-            if (hasText(note.homework())) {
-                existing.setHomework(note.homework());
+            existing = findNote(lessonId);
+            if (existing == null) {
+                throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课后记录已变化，请刷新后重试");
             }
-            if (hasText(note.feedback())) {
-                existing.setFeedback(note.feedback());
-            }
-            lessonNoteMapper.updateById(existing);
-            return;
         }
-        insertNote(lessonId, note);
+        if (hasText(note.content())) {
+            existing.setContent(note.content());
+        }
+        if (hasText(note.homework())) {
+            existing.setHomework(note.homework());
+        }
+        if (hasText(note.feedback())) {
+            existing.setFeedback(note.feedback());
+        }
+        updateNoteGuarded(existing);
     }
 
-    private void insertNote(Long lessonId, LessonNoteCommand note) {
+    private boolean insertNote(Long lessonId, LessonNoteCommand note) {
         LessonNote row = new LessonNote();
         row.setLessonId(lessonId);
         row.setContent(emptyIfNull(note.content()));
         row.setHomework(emptyIfNull(note.homework()));
         row.setFeedback(emptyIfNull(note.feedback()));
-        lessonNoteMapper.insert(row);
+        try {
+            lessonNoteMapper.insert(row);
+            return true;
+        } catch (DuplicateKeyException ex) {
+            // uk_lesson_note_lesson 兜底：并发补录时退化为更新/保留已有记录
+            return false;
+        }
+    }
+
+    /** 更新课后记录：WHERE id + lesson_id，并按影响行数判断是否已被并发修改。 */
+    private void updateNoteGuarded(LessonNote existing) {
+        int rows = lessonNoteMapper.update(null, new LambdaUpdateWrapper<LessonNote>()
+                .eq(LessonNote::getId, existing.getId())
+                .eq(LessonNote::getLessonId, existing.getLessonId())
+                .set(LessonNote::getContent, existing.getContent())
+                .set(LessonNote::getHomework, existing.getHomework())
+                .set(LessonNote::getFeedback, existing.getFeedback()));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "课后记录已变化，请刷新后重试");
+        }
     }
 
     private LessonNote findNote(Long lessonId) {

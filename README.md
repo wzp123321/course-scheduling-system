@@ -17,6 +17,22 @@
 - **第一版数据**：学科字典只读，仅内置一条「语文」；数据模型已按多学科预留。
 - **不做**：见文末「第一版不做边界」。
 
+## 教师助手（teacher-agent-assistant）前端入口
+
+管理后台（`/admin`）与工作台（`/workbench`）页头都提供「教师助手」入口，点击打开右侧抽屉；入口与抽屉由 `course-scheduling-web/src/components/agent/*` 提供，状态在 `src/stores/agent.ts`，接口封装在 `src/api/agent.ts`。主要约定：
+
+- 助手只生成**预览**；涉及写操作必须由教师点击卡片上的「确认执行」，请求体只带 `expectedRevision`。模型回复中出现的“确认/执行”等文字不会触发任何写入。确认结果未知时先 `GET` 对账，不会自动重放；只有明确可重试错误才出现「重试同一动作」。
+- 引导类建议只做站内跳转与定位（学生、排课、课次、账单、退费、工作台课次），不会自动提交或代填原页面表单；跳转后保持原页面自己的校验与权限。
+- 抽屉/事件流只在本地区域内生效；关闭抽屉、切换区域或离开页面只停止本地订阅，不会取消服务端正在执行的动作。页面上下文快照只发送白名单字段（见 `docs/design/api-contract.md` §17）。
+- 助手默认关闭；需在后端开启（如 `APP_AGENT_ENABLED=true`，并配置 `APP_AGENT_BASE_URL`、`APP_AGENT_API_KEY`、`APP_AGENT_MODEL`、`APP_AGENT_ALLOWED_BASE_URLS` 等，完整清单见 `course-scheduling-server/.env.example`）。未启用或模型配置不完整时，原页面所有功能不受影响。API Key 只配置在后端环境变量中，前端不保存、不展示任何模型密钥或 baseUrl。
+- 生产经 Nginx 反代时，`/api/agent/` 需对 SSE 关闭代理缓冲/缓存/压缩并设置足够长的读超时（`deploy/nginx.conf` 已提供 `proxy_buffering off`、`proxy_cache off`、`gzip off`、180s 超时；后端同时返回 `X-Accel-Buffering: no`）。Nginx 若重新压缩或缓冲事件流，助手进度可能延迟或断流。
+
+接口与字段、SSE 事件/重连、错误码、19 个引导意图映射见 `docs/design/api-contract.md` §17；前端 store/组件/交互口径与测试落点见 `docs/design/frontend-design.md` §9。前端验证命令不变：在 `course-scheduling-web/` 执行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
+
+### 真实模型评估（可选，手动运行）
+
+`tasks.md` 6.3 的真实模型评估脚手架在 [`scripts/agent-eval/`](scripts/agent-eval/README.md)：固定中文金标清单（8 类、18 条）、轮询式脚本与报告说明。无模型环境可先执行 `node scripts/agent-eval/run-agent-eval.mjs --dry-run` 离线校验清单；真实运行需要已启用模型的后端和隔离教师 JWT（`AGENT_EVAL_BASE_URL`、`AGENT_EVAL_TOKEN`）。默认安全模式只产生预览、不确认；只有 `AGENT_EVAL_ALLOW_WRITES=1` 才可能在 `confirm_execution` 用例调用确认并修改隔离环境的真实数据。评估报告只写入本地的 `scripts/agent-eval/reports/`（已忽略），不属于 `mvn test`/`pnpm test` 的前置，仓库不包含真实模型评估通过结论，`--dry-run` 通过也不代表评估通过。
+
 ## 目录结构
 
 ```text

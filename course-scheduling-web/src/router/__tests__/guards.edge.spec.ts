@@ -76,7 +76,7 @@ describe('router/guards 登录态边界', () => {
     const router = makeRouter()
     await router.push('/login?redirect=/admin/slots&redirect=/admin/bills')
     expect(router.currentRoute.value.fullPath).toBe('/admin/slots')
-  })
+  }, 60000) // 本文件首次导航会懒加载布局与页面组件，冷启动慢于默认 5s
 
   it('已登录但没有本地教师信息时，守卫补拉 /teachers/me', async () => {
     saveAuth({ token: 't-1', teacher: null as unknown as TeacherVO })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getDashboardStats } from '@/api/dashboard'
 import { listLessons } from '@/api/lesson'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
@@ -9,16 +9,33 @@ import type { DashboardStatsVO } from '@/types/dashboard'
 import type { LessonListItemVO } from '@/types/lesson'
 import { currentMonth, monthLabel } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
+import { useAgentContextStore } from '@/stores/agentContext'
+import { monthQuery } from '@/utils/agent'
 
 /**
  * 统计看板：月份切换 + 四张指标卡 + 本月课次状态分布 / 学生课时排行 / 最近课次。
  * 指标取自 dashboard/stats；明细取自 lessons 列表（同月一次请求，前端聚合），均为真实数据。
  */
 const month = ref(currentMonth())
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-dashboard'
 const stats = ref<DashboardStatsVO | null>(null)
 const lessons = ref<LessonListItemVO[]>([])
 const loading = ref(false)
 let seq = 0
+
+// 助手页面上下文（design-detail §10.6.1）：仅 routeName + 当前看板月份
+watch(
+  month,
+  (value) => {
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'admin-dashboard',
+      month: monthQuery(value) ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
 
 const scheduledCount = computed<string | number>(() => stats.value?.scheduledLessonCount ?? '—')
 const completedCount = computed<string | number>(() => stats.value?.completedLessonCount ?? '—')

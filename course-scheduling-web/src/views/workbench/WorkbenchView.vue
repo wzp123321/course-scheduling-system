@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, Calendar, Collection, DataAnalysis, Tickets } from '@element-plus/icons-vue'
 import { transferRefundPending } from '@/api/billing'
 import { ApiError } from '@/api/error'
 import { cleanParams } from '@/api/request'
+import { getLesson } from '@/api/lesson'
 import { getWorkbenchMissedLessons, getWorkbenchMonthLessons, getWorkbenchOverview } from '@/api/workbench'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import CompleteLessonDialog from '@/components/lesson/CompleteLessonDialog.vue'
@@ -13,6 +14,7 @@ import LeaveLessonDialog from '@/components/lesson/LeaveLessonDialog.vue'
 import PartialLessonDialog from '@/components/lesson/PartialLessonDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSubjectsStore } from '@/stores/subjects'
+import { useAgentContextStore } from '@/stores/agentContext'
 import type { RefundPendingVO } from '@/types/billing'
 import type { OpConfirmPayload } from '@/types/common'
 import type { LessonActionTarget } from '@/types/lesson'
@@ -23,6 +25,7 @@ import type {
   WorkbenchOverviewVO,
 } from '@/types/workbench'
 import { monthLabel, shortDate, weekdayLabel } from '@/utils/date'
+import { dateQuery, monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import { formatYuan } from '@/utils/money'
 import MissedLessonsPanel from './components/MissedLessonsPanel.vue'
 import MonthLessonsPanel from './components/MonthLessonsPanel.vue'
@@ -35,8 +38,11 @@ import { toActionTarget } from './workbenchLogic'
  * 全部数据来自 workbench 接口；operable 一律以服务端响应为准。
  */
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const subjectsStore = useSubjectsStore()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'workbench-home'
 
 const overview = ref<WorkbenchOverviewVO | null>(null)
 const overviewLoading = ref(false)
@@ -225,6 +231,107 @@ onMounted(async () => {
   await loadOverview()
   await Promise.all([loadMonthLessons(), loadMissedLessons()])
 })
+
+// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
+const guidedLessonId = ref<number | null>(null)
+
+const contextLessonId = computed<number | null>(() => {
+  if (completeState.visible && completeState.target) return completeState.target.lessonId
+  if (partialState.visible && partialState.target) return partialState.target.lessonId
+  if (leaveState.visible && leaveState.target) return leaveState.target.lessonId
+  return guidedLessonId.value
+})
+
+watch(
+  [() => overview.value?.date, () => overview.value?.month, contextLessonId],
+  () => {
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'workbench-home',
+      date: dateQuery(overview.value?.date) ?? undefined,
+      month: monthQuery(overview.value?.month) ?? undefined,
+      lessonId: contextLessonId.value ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
+let guideFullPath = ''
+let guideRunning = false
+
+async function clearGuideQuery(): Promise<void> {
+  if (route.query.intent === undefined) return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'lessonId', 'date'])
+  await router.replace({ path: route.path, query: rest })
+}
+
+async function ensureWorkbenchDataLoaded(): Promise<void> {
+  if (!overview.value) await loadOverview()
+  await Promise.all([loadMonthLessons(), loadMissedLessons()])
+}
+
+async function handleGuideIntent(): Promise<void> {
+  const intent = singleQueryValue(route.query.intent)
+  if (!intent) {
+    guideFullPath = ''
+    return
+  }
+  if (intent !== 'daily') return
+  const key = route.fullPath
+  if (guideRunning || key === guideFullPath) return
+  guideFullPath = key
+  guideRunning = true
+  try {
+    const lessonId = positiveIdQuery(singleQueryValue(route.query.lessonId))
+    const rawDate = singleQueryValue(route.query.date)
+    const date = rawDate === null ? null : dateQuery(rawDate)
+    if (lessonId === null || (rawDate !== null && date === null)) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    let detail: Awaited<ReturnType<typeof getLesson>>
+    try {
+      detail = await getLesson(lessonId)
+    } catch {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    if (date !== null && detail.lessonDate && detail.lessonDate !== date) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    await ensureWorkbenchDataLoaded()
+    const inToday = todayLessons.value.some((l) => l.lessonId === lessonId)
+    const inMonth = (monthData.value?.lessons ?? []).some((l) => l.lessonId === lessonId)
+    const inMissed = (missedData.value?.lessons ?? []).some((l) => l.lessonId === lessonId)
+    if (!inToday && !inMonth && !inMissed) {
+      ElMessage.info('该课次不在当前日期或列表中，请切换到对应日期/列表后，按页面原有按钮办理')
+      return
+    }
+    guidedLessonId.value = lessonId
+    if (!inToday && !inMonth && inMissed) activeTab.value = 'missed'
+    await nextTick()
+    const sel = `.agent-guided-lesson[data-lesson-id="${lessonId}"]`
+    const row =
+      (todayPanelRef.value?.querySelector(sel) as HTMLElement | null) ??
+      (tabsPanelRef.value?.querySelector(sel) as HTMLElement | null) ??
+      (document.querySelector(sel) as HTMLElement | null)
+    row?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  } finally {
+    guideRunning = false
+    await clearGuideQuery()
+  }
+}
+
+watch(
+  () => route.query,
+  () => {
+    void handleGuideIntent()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -289,6 +396,7 @@ onMounted(async () => {
         :lessons="todayLessons"
         :date="overview?.date"
         :loading="overviewLoading"
+        :guided-lesson-id="guidedLessonId"
         @complete="openComplete"
         @partial="openPartial"
         @leave="openLeave"
@@ -368,6 +476,7 @@ onMounted(async () => {
         :subjects="subjectsStore.enabled"
         :subject-id="monthSubjectId"
         :loading="monthLoading"
+        :guided-lesson-id="guidedLessonId"
         @update:subject-id="onSubjectChange"
         @complete="openComplete"
         @partial="openPartial"
@@ -377,6 +486,7 @@ onMounted(async () => {
         v-else
         :data="missedData"
         :loading="missedLoading"
+        :guided-lesson-id="guidedLessonId"
         @complete="openComplete"
         @partial="openPartial"
         @leave="openLeave"
@@ -763,5 +873,10 @@ onMounted(async () => {
 .rhythm-col small {
   font-size: 10px;
   color: #a8abb2;
+}
+/* 助手 daily 引导定位的高亮行（不改变任何操作按钮/权限） */
+:deep(.agent-guided-lesson) {
+  background: var(--el-color-warning-light-9, #fdf6ec) !important;
+  box-shadow: inset 3px 0 0 var(--el-color-warning, #e6a23c);
 }
 </style>

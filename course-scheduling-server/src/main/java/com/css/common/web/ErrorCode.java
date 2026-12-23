@@ -55,6 +55,33 @@ public enum ErrorCode {
     /** 学生缺少学科收费标准，无法生成收费单（数据不完整） */
     PRICE_MISSING(42210, "学生缺少学科收费标准，无法生成收费单", 200),
 
+    /** 教师助手未启用（teacher-agent-assistant 详设 6.6） */
+    AGENT_DISABLED(42401, "助手未启用", 200),
+    /** 当前会话或教师已有运行中的助手任务 */
+    AGENT_RUN_BUSY(42402, "当前会话或教师已有运行中的助手任务，请稍后重试", 200),
+    /** 今日助手使用额度已用尽 */
+    AGENT_QUOTA_EXCEEDED(42403, "今日助手使用额度已用尽", 200),
+    /** 助手模型未配置、熔断或调用异常 */
+    AGENT_MODEL_UNAVAILABLE(42404, "助手模型服务暂不可用", 200),
+    /** 动作影响摘要漂移或预期版本不匹配 */
+    AGENT_ACTION_STALE(42405, "动作预览已失效，请重新发起", 200),
+    /** 动作已过期 */
+    AGENT_ACTION_EXPIRED(42406, "动作已过期，请重新发起", 200),
+    /** 当前动作状态不允许该操作 */
+    AGENT_ACTION_INVALID(42407, "当前动作状态不允许该操作", 200),
+    /** 执行瞬时受阻，业务未写入，可重试同一动作 */
+    AGENT_EXECUTION_RETRYABLE(42408, "执行暂时受阻，业务未写入，可重试同一动作", 200),
+    /** 本次运行模型调用步数已达上限 */
+    AGENT_RUN_STEP_LIMIT(42409, "助手本次处理步骤已达上限", 200),
+    /** 本次运行超过总时限 */
+    AGENT_RUN_TIMEOUT(42410, "助手本次处理超时", 200),
+    /** 服务重启导致运行中断 */
+    AGENT_RUN_INTERRUPTED(42411, "助手运行因服务重启中断，请重新发送消息", 200),
+    /** clientRequestId 已被同一教师的不同请求使用 */
+    AGENT_CLIENT_REQUEST_CONFLICT(42412, "clientRequestId 已被不同的请求使用", 200),
+    /** 会话与当前区域不一致 */
+    AGENT_CONVERSATION_AREA_MISMATCH(42413, "会话与当前区域不一致", 200),
+
     /** 系统内部错误 */
     INTERNAL_ERROR(50000, "系统内部错误", 200);
 

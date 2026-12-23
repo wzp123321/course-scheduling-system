@@ -43,6 +43,54 @@ app:
     dir: ./data/uploads            # 本机磁盘目录（相对后端启动目录）；启动时确保存在
     max-file-size: 5242880         # 5 MB
     allowed-extensions: jpg,jpeg,png,webp,gif
+  agent:
+    # 教师助手：默认关闭；密钥只在服务端通过环境变量注入，禁止提交真实密钥
+    enabled: ${APP_AGENT_ENABLED:false}
+    base-url: "${APP_AGENT_BASE_URL:}"
+    api-key: "${APP_AGENT_API_KEY:}"
+    model: "${APP_AGENT_MODEL:}"
+    # 精确规范化 URL 白名单；环境变量 APP_AGENT_ALLOWED_BASE_URLS 用逗号分隔覆盖
+    allowed-base-urls: []
+    connect-timeout-ms: ${APP_AGENT_CONNECT_TIMEOUT_MS:5000}
+    model-timeout-ms: ${APP_AGENT_MODEL_TIMEOUT_MS:30000}
+    max-steps: ${APP_AGENT_MAX_STEPS:8}
+    max-run-seconds: ${APP_AGENT_MAX_RUN_SECONDS:90}
+    max-output-tokens: ${APP_AGENT_MAX_OUTPUT_TOKENS:1024}
+    temperature: ${APP_AGENT_TEMPERATURE:0.2}
+    max-retries: ${APP_AGENT_MAX_RETRIES:1}
+    retry-backoff-ms: ${APP_AGENT_RETRY_BACKOFF_MS:300}
+    circuit-failure-threshold: ${APP_AGENT_CIRCUIT_FAILURE_THRESHOLD:5}
+    circuit-open-seconds: ${APP_AGENT_CIRCUIT_OPEN_SECONDS:60}
+    action-ttl-seconds: ${APP_AGENT_ACTION_TTL_SECONDS:600}
+    retention-days: ${APP_AGENT_RETENTION_DAYS:30}
+    daily-run-quota: ${APP_AGENT_DAILY_RUN_QUOTA:100}
+    daily-token-quota: ${APP_AGENT_DAILY_TOKEN_QUOTA:200000}
+    max-concurrent-runs-per-teacher: ${APP_AGENT_MAX_CONCURRENT_RUNS_PER_TEACHER:1}
+    max-concurrent-runs: ${APP_AGENT_MAX_CONCURRENT_RUNS:4}
+    run-queue-capacity: ${APP_AGENT_RUN_QUEUE_CAPACITY:20}
+    max-sse-subscribers-per-run: ${APP_AGENT_MAX_SSE_SUBSCRIBERS_PER_RUN:3}
+    sse-timeout-ms: ${APP_AGENT_SSE_TIMEOUT_MS:180000}
+    heartbeat-ms: ${APP_AGENT_HEARTBEAT_MS:15000}
+    expiry-scan-ms: ${APP_AGENT_EXPIRY_SCAN_MS:60000}
+    max-message-chars: ${APP_AGENT_MAX_MESSAGE_CHARS:4000}
+    history-recent-messages: ${APP_AGENT_HISTORY_RECENT_MESSAGES:12}
+    history-trigger-messages: ${APP_AGENT_HISTORY_TRIGGER_MESSAGES:30}
+    history-max-chars: ${APP_AGENT_HISTORY_MAX_CHARS:24000}
+    history-message-max-chars: ${APP_AGENT_HISTORY_MESSAGE_MAX_CHARS:4000}
+    summary-max-chars: ${APP_AGENT_SUMMARY_MAX_CHARS:2000}
+    summary-max-tokens: ${APP_AGENT_SUMMARY_MAX_TOKENS:512}
+    summary-max-calls-per-run: ${APP_AGENT_SUMMARY_MAX_CALLS_PER_RUN:2}
+    summary-chunk-messages: ${APP_AGENT_SUMMARY_CHUNK_MESSAGES:40}
+    summary-input-max-chars: ${APP_AGENT_SUMMARY_INPUT_MAX_CHARS:16000}
+    max-tool-calls-per-model-response: ${APP_AGENT_MAX_TOOL_CALLS_PER_MODEL_RESPONSE:8}
+    max-tool-calls-per-run: ${APP_AGENT_MAX_TOOL_CALLS_PER_RUN:24}
+    tool-result-max-chars: ${APP_AGENT_TOOL_RESULT_MAX_CHARS:12000}
+    tool-result-max-items: ${APP_AGENT_TOOL_RESULT_MAX_ITEMS:30}
+    max-guide-links: ${APP_AGENT_MAX_GUIDE_LINKS:50}
+    prompt-version: "${APP_AGENT_PROMPT_VERSION:teacher-agent-v1}"
+    summary-prompt-version: "${APP_AGENT_SUMMARY_PROMPT_VERSION:teacher-agent-summary-v1}"
+    tool-schema-version: "${APP_AGENT_TOOL_SCHEMA_VERSION:teacher-tools-v1}"
+    preview-schema-version: "${APP_AGENT_PREVIEW_SCHEMA_VERSION:agent-preview-v1}"
 
 logging:
   level:

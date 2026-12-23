@@ -107,7 +107,7 @@ describe('router/guards', () => {
     await router3.push('/admin')
     expect(router3.currentRoute.value.name).toBe('login')
     expect(router3.currentRoute.value.query.redirect).toBe('/admin/analytics')
-  }, 30000)
+  }, 60000)
 
   it('已登录访问 /login 回 redirect 或默认落地页', async () => {
     saveAuth({ token: 't-1', teacher })
@@ -123,7 +123,7 @@ describe('router/guards', () => {
     const router3 = makeRouter()
     await router3.push('/login')
     expect(router3.currentRoute.value.fullPath).toBe(DEFAULT_LANDING)
-  })
+  }, 60000)
 
   it('已登录进入业务路由：写入标题、标记路由区、缓存枚举', async () => {
     saveAuth({ token: 't-1', teacher })
@@ -149,7 +149,7 @@ describe('router/guards', () => {
     expect(enums.labelOf('lessonStatus', 'UNKNOWN')).toBe('UNKNOWN')
     expect(enums.labelOf('lessonStatus', null)).toBe('')
     expect(enums.actionLabel('LESSON_COMPLETE')).toBe('完成')
-  })
+  }, 60000)
 
   it('枚举拉取失败不阻塞进入，且下次重试', async () => {
     saveAuth({ token: 't-1', teacher })
@@ -162,5 +162,5 @@ describe('router/guards', () => {
     expect(enums.loaded).toBe(false)
     await enums.ensureLoaded()
     expect(enums.loaded).toBe(true)
-  })
+  }, 60000)
 })

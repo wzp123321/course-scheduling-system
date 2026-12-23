@@ -54,7 +54,11 @@ const tipText = computed(() => {
 const previewText = computed(() => {
   const estimate = estimateDeduction.value
   const amountText = estimate !== null ? formatYuan(estimate) : '以提交后收费单为准'
-  return `少上 ${formatMinutes(shortMinutes.value)} · 折价 ≈ ${amountText}`
+  const basisText =
+    estimate !== null
+      ? `${shortMinutes.value} ÷ ${plannedMinutes.value} × ${formatYuan(unitPriceCents.value)}`
+      : '按收费单单价快照'
+  return `少上 ${formatMinutes(shortMinutes.value)} · 折价 ≈ ${amountText}（${basisText}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。`
 })
 
 function resetForm(): void {
@@ -110,7 +114,9 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
       remark: payload.remark,
       attachmentIds: payload.attachmentIds,
     })
-    ElMessage.success(`已记部分上课：实上 ${minutesToHours(actualMinutes.value)} 小时，少上 ${minutesToHours(shortMinutes.value)} 小时`)
+    ElMessage.success(
+      `已记部分上课：实上 ${minutesToHours(actualMinutes.value)} 小时，少上 ${minutesToHours(shortMinutes.value)} 小时（折价将在次月收费单扣减）`,
+    )
     visible.value = false
     emit('success', res)
   } catch (err) {
@@ -155,7 +161,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
       实上时长需大于 0 且小于计划时长 {{ minutesToHours(plannedMinutes) }} 小时
     </div>
     <div class="cell-sub partial-hint">
-      {{ priceLoading ? '折价估算中…' : '折价按当前单价估算，以收费单快照为准' }}
+      {{ priceLoading ? '折价估算中…' : '折价为按当前单价估算，实际以收费单单价快照为准。' }}
     </div>
   </OpConfirmDialog>
 </template>

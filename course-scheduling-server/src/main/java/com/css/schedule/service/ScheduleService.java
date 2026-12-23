@@ -10,6 +10,7 @@ import com.css.common.enums.ScheduleChangeType;
 import com.css.common.enums.ScheduleConflictReason;
 import com.css.common.enums.SourceClient;
 import com.css.common.log.dto.OpMeta;
+import com.css.common.lock.TeacherWriteLock;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
@@ -87,11 +88,14 @@ public class ScheduleService {
     private final LessonStateService lessonStateService;
     private final BillingService billingService;
     private final ScheduleConflictChecker conflictChecker;
+    private final TeacherWriteLock teacherWriteLock;
+    private final SchedulePlanner schedulePlanner;
 
     public ScheduleService(SubjectService subjectService, SubjectMapper subjectMapper, SlotMapper slotMapper,
                            LessonMapper lessonMapper, CourseMapper courseMapper, StudentMapper studentMapper,
                            StudentPriceMapper studentPriceMapper, LessonStateService lessonStateService,
-                           BillingService billingService, ScheduleConflictChecker conflictChecker) {
+                           BillingService billingService, ScheduleConflictChecker conflictChecker,
+                           TeacherWriteLock teacherWriteLock, SchedulePlanner schedulePlanner) {
         this.subjectService = subjectService;
         this.subjectMapper = subjectMapper;
         this.slotMapper = slotMapper;
@@ -102,6 +106,8 @@ public class ScheduleService {
         this.lessonStateService = lessonStateService;
         this.billingService = billingService;
         this.conflictChecker = conflictChecker;
+        this.teacherWriteLock = teacherWriteLock;
+        this.schedulePlanner = schedulePlanner;
     }
 
     // ================================================================== 查询
@@ -227,8 +233,153 @@ public class ScheduleService {
         return !month.equals(cur) || !date.isBefore(today);
     }
 
+    /**
+     * 排课保存（tasks 4.1 重构）：锁内重新 plan（只读），再按原顺序对可执行项调用原写/状态步骤，
+     * 随后出账并组装顺延汇总；原 API 返回结构、部分成功语义、操作日志内容保持不变。
+     */
     @Transactional(rollbackFor = Exception.class)
     public ScheduleSaveResultVO save(Long teacherId, SourceClient source, ScheduleSaveRequest req) {
+        teacherWriteLock.lock(teacherId);
+        if (req == null || req.changes() == null) {
+            throw BizException.param("changes", "changes 不能为空");
+        }
+        Subject subject = subjectService.getEnabledOrThrow(req.subjectId());
+        YearMonth month = MonthUtil.parse(req.month());
+        LocalDate today = DateTimeUtil.today();
+        YearMonth cur = YearMonth.from(today);
+        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
+            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份只能是当月或下月");
+        }
+
+        // 锁内重算计划：以当前数据库状态做归一化/冲突/可执行项判断，再应用，避免直接写业务表。
+        SchedulePlan plan = schedulePlanner.plan(teacherId, subject.getId(), month, req.changes(), today, cur);
+
+        List<SavedChangeVO> saved = new ArrayList<>();
+        Map<String, SavedChangeVO> savedByClientId = new LinkedHashMap<>();
+        for (SchedulePlanItem item : plan.getItems()) {
+            if (!item.isExecutable()) {
+                continue;
+            }
+            SavedChangeVO sc = applyPlanItem(teacherId, source, item);
+            saved.add(sc);
+            savedByClientId.put(sc.clientId(), sc);
+        }
+        List<ScheduleConflictVO> conflicts = new ArrayList<>(plan.getConflicts());
+
+        // ---- 保存后出账/重算 ----
+        List<BillGenerateEntryVO> bills = billingService.generateForMonth(teacherId, month).bills();
+
+        // ---- 顺延汇总（保留原含义：保存前待排、本次成功补课、保存后仍待排）----
+        Long leftRaw = lessonMapper.selectCount(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .eq(Lesson::getStatus, com.css.common.enums.LessonStatus.DEFERRED_PENDING.getCode()));
+        int leftCount = leftRaw == null ? 0 : leftRaw.intValue();
+        List<DeferredSummaryItemVO> summaryItems = new ArrayList<>();
+        int placedCount = 0;
+        for (Lesson origin : plan.getDeferredBefore()) {
+            Long originId = origin.getId();
+            Course course = plan.getCourseById().get(origin.getCourseId());
+            Student student = plan.getStudentById().get(origin.getStudentId());
+            Long subjectIdOfLesson = course == null ? null : course.getSubjectId();
+            String studentName = student == null ? null : student.getName();
+            String subjectName = subjectIdOfLesson == null ? null : plan.getSubjectNameById().get(subjectIdOfLesson);
+
+            String outcome;
+            String reason = null;
+            String reasonLabel = null;
+            Long newLessonId = null;
+            LocalDate date = null;
+            Long slotId = null;
+            SchedulePlanItem placedItem = null;
+            for (SchedulePlanItem item : plan.getItems()) {
+                if (item.isExecutable() && ScheduleChangeType.DEFER_MAKEUP.getCode().equals(item.getType())
+                        && Objects.equals(item.getOriginLessonId(), originId)) {
+                    placedItem = item;
+                    break;
+                }
+            }
+            if (placedItem != null) {
+                outcome = DeferredOutcome.PLACED.getCode();
+                SavedChangeVO sc = savedByClientId.get(placedItem.getClientId());
+                // DEFER_MAKEUP 的 SavedChangeVO.lessonId 即新生成的待上课课次（newLessonId 仅调课/换学生使用）。
+                newLessonId = sc == null ? null : sc.lessonId();
+                date = placedItem.getTargetDate();
+                slotId = placedItem.getTargetSlot() == null ? null : placedItem.getTargetSlot().getId();
+                placedCount++;
+            } else {
+                ScheduleConflictVO originConflict = null;
+                for (ScheduleConflictVO conflict : conflicts) {
+                    if (Objects.equals(conflict.originLessonId(), originId)) {
+                        originConflict = conflict;
+                        break;
+                    }
+                }
+                if (originConflict != null) {
+                    outcome = DeferredOutcome.CONFLICT.getCode();
+                    reason = originConflict.reason();
+                    reasonLabel = originConflict.reasonLabel();
+                } else {
+                    outcome = DeferredOutcome.NOT_PLACED.getCode();
+                }
+            }
+            summaryItems.add(new DeferredSummaryItemVO(originId, origin.getStudentId(), studentName,
+                    subjectIdOfLesson, subjectName, origin.getBelongMonth(), outcome, reason, reasonLabel,
+                    newLessonId, date, slotId));
+        }
+        DeferredSummaryVO summary = new DeferredSummaryVO(plan.getDeferredBefore().size(), placedCount,
+                leftCount, summaryItems);
+        return new ScheduleSaveResultVO(saved, conflicts, bills, summary);
+    }
+
+    /** 应用计划中的可执行项：仅此处（锁 + plan 后）调用原业务写/状态步骤，语义与原 save 逐条一致。 */
+    private SavedChangeVO applyPlanItem(Long teacherId, SourceClient source, SchedulePlanItem item) {
+        ScheduleChangeType type = ScheduleChangeType.of(item.getType());
+        switch (type) {
+            case ADD -> {
+                Lesson created = lessonStateService.createOnSchedule(teacherId, item.getNewCourse(),
+                        item.getTargetDate(), item.getTargetSlot(), source, "排课新增");
+                return new SavedChangeVO(item.getClientId(), type.getCode(), created.getId(), null, null);
+            }
+            case MOVE -> {
+                LessonStateService.RescheduleResult result = lessonStateService.reschedule(
+                        item.getLesson(), item.getTargetDate(), item.getTargetSlot(), source, OpMeta.empty());
+                return new SavedChangeVO(item.getClientId(), type.getCode(), item.getLesson().getId(),
+                        result.newLesson().getId(), null);
+            }
+            case REMOVE -> {
+                lessonStateService.cancelUnbilled(item.getLesson(), source, new OpMeta("取消排课", null));
+                return new SavedChangeVO(item.getClientId(), type.getCode(), item.getLesson().getId(), null, null);
+            }
+            case UPDATE -> {
+                Lesson lesson = item.getLesson();
+                if (item.isStudentChanged()) {
+                    lessonStateService.cancelUnbilled(lesson, source, new OpMeta("取消排课（更换学生）", null));
+                    Lesson created = lessonStateService.createOnSchedule(teacherId, item.getNewCourse(),
+                            item.getTargetDate(), item.getTargetSlot(), source,
+                            "修改课次更换学生，自课次 " + lesson.getId());
+                    return new SavedChangeVO(item.getClientId(), type.getCode(), lesson.getId(), created.getId(), null);
+                }
+                LessonStateService.RescheduleResult result = lessonStateService.reschedule(
+                        lesson, item.getTargetDate(), item.getTargetSlot(), source, OpMeta.empty());
+                return new SavedChangeVO(item.getClientId(), type.getCode(), lesson.getId(),
+                        result.newLesson().getId(), null);
+            }
+            case DEFER_MAKEUP -> {
+                LessonStateService.MakeupResult result = lessonStateService.makeupFromDeferred(
+                        item.getOrigin(), item.getTargetDate(), item.getTargetSlot(), item.getNewCourse(),
+                        source, new OpMeta("顺延补课", null));
+                return new SavedChangeVO(item.getClientId(), type.getCode(), result.newLesson().getId(), null,
+                        item.getOriginLessonId());
+            }
+            default -> throw new IllegalStateException("未知的排课变更类型: " + item.getType());
+        }
+    }
+
+    /** 旧实现（tasks 4.1 前的保存编排）；保留仅作迁移对照，不再被任何入口调用。 */
+    @Transactional(rollbackFor = Exception.class)
+    private ScheduleSaveResultVO saveLegacy(Long teacherId, SourceClient source, ScheduleSaveRequest req) {
+        // 排课计划、写入、出账重算必须同一事务持有教师锁，避免并发排课/出账看到同一空档。
+        teacherWriteLock.lock(teacherId);
         // ---- 步骤 1：请求级校验（失败整单回滚）
         if (req == null || req.changes() == null) {
             throw BizException.param("changes", "changes 不能为空");

@@ -74,6 +74,14 @@ function handleUnauthorized(): void {
   unauthorizedHandler?.()
 }
 
+/**
+ * 供手写 fetch 的事件流（SSE）在 HTTP 401 / 建立前 code=40101 时复用同一套
+ * 清会话、节流提示与跳登录逻辑（design-detail §10.2.2）。
+ */
+export function handleUnauthorizedResponse(): void {
+  handleUnauthorized()
+}
+
 /* ------------------------------ 拦截器 ------------------------------ */
 
 instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {

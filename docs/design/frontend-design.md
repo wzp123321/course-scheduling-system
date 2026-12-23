@@ -1804,7 +1804,55 @@ export function useScheduleDraft() {
 | Q6 | 部分上课折价「≈」预览：`WorkbenchLessonVO` 不含单价字段，无法拿到折价公式所需的收费单单价快照 | 打开弹窗时调用 `getStudent(studentId)` 取当前单价估算并明确标注「≈ / 按当前单价估算，实际以收费单单价快照为准」；取不到时显示「以提交后收费单为准」 |
 | Q7 | 工作台「本月排课」是否允许操作：spec workbench 写「该视图为查看用途」，契约 §14.2 与任务要求「本月已过日期可在本月列表补点」且返回 `operable` | 按契约/任务：`operable=true` 的行展示「完成 / 部分上课 / 请假」，未来日期与暂停待排由服务端 `operable=false` 只读；如需纯查看，仅隐藏 `MonthLessonsPanel.vue` 操作列 |
 
+---
 
+## 9. 教师助手（teacher-agent-assistant，W1 前端实现）
 
+本节记录 `teacher-agent-assistant` 前端落点与实现口径，设计依据为 `openspec/changes/teacher-agent-assistant/design-detail.md` 第 6、10 章与 `design.md` D8–D10。
+
+### 9.1 文件与职责
+
+| 文件 | 职责 |
+|---|---|
+| `src/types/agent.ts` | `AgentStatusVO` / `AgentRunVO` / `AgentConversationDetailVO` / `AgentActionVO` / `AgentActionPreviewVO` / `AgentGuideLinkVO` / `AgentSseEnvelope` 等契约类型，与后端 VO 字段一一对应 |
+| `src/utils/agent.ts` | 上下文白名单 `AGENT_CONTEXT_KEYS` 与 `normalizePageContext`、`positiveIdQuery` / `monthQuery` / `dateQuery`（真实日历校验）、`validatedGuideLink`（19 个引导意图的路由/query 白名单）、`stripGuideQuery`、`agentTimeMs`（按东八区解析）、`newClientRequestId`、`agentErrorCopy` / `agentErrorPolicy`、动作/运行状态中文文案 |
+| `src/api/agent.ts` | `/api/agent/**` 普通请求封装（全部 `silentError`）；`confirmAgentAction(actionId, expectedRevision)` 只构造 `{ expectedRevision }`；`streamAgentRunEvents(runId, { lastEventId, signal, onEvent, onBytes, onOpen })` 用 `fetch` + `ReadableStream` 解析 SSE；导出 `AgentSseUnavailableError`、`AgentStreamProtocolError`、`isValidEventPayload`；HTTP 401/`40101` 复用 `handleUnauthorizedResponse()` |
+| `src/stores/agentContext.ts` | 页面上下文内存登记：owner 保护（旧页面卸载不会清掉新页面已登记的上下文）、`dismissKey` / `dismissAll`、`snapshot(area)`（过滤用户移除键、空值与非本区域 routeName；routeName 属于另一区域时整份返回 null），不落任何持久化 |
+| `src/stores/agent.ts` | 助手主 store：按区域的 status/statusPhase、抽屉 `opened`、会话列表/分页加载、当前会话、消息、动作 map（按数字 id 字符串键）、run map、SSE/轮询传输状态、待发 `pendingSend`、确认/取消阶段、通知与错误 |
+| `src/components/agent/AgentEntry.vue` | 两布局头部入口按钮；未配置/未启用时由 store 状态控制 |
+| `src/components/agent/AgentDrawer.vue` | 抽屉壳：历史会话侧列（可新开会话/切换/加载更多）、消息区、状态重试、输入区（Enter 发送 / Shift+Enter 换行、输入法组合态不触发；字数上限取 status.limits.maxMessageChars）、关闭按钮、引导跳转；空会话提供区域相关的安全示例按钮（只填入输入框，不自动发送，不触发确认/写操作；已有消息或运行中不显示） |
+| `src/components/agent/AgentMessageList.vue` | 消息列表、加载更早消息、把 `actionId` 映射到动作卡（执行型 → `AgentActionCard`，引导型 → `AgentGuideCard`）、动作按钮事件转发、加载失败重试 |
+| `src/components/agent/AgentActionCard.vue` | 预览（标题、摘要、字段 before→after、影响、提醒、课次/账单/排课结构化预览）→ 确认/取消按钮 → 终态结果（摘要、字段、对象、排课结果、冲突、已跳过收费单、顺延摘要）；`confirmPhase` / `cancelPhase` 状态机；`retryable` 仅显示“重试同一动作”；`nowMs` 可注入用于过期判断；终态展示“刷新当前页”。排课冲突占用在预览中取 `AgentOccupantVO.date`，在保存结果中取 `ConflictOccupantVO.lessonDate`（结果卡展示 `lessonDate`/`slotName`，不混用两种 VO） |
+| `src/components/agent/AgentGuideCard.vue` | 仅渲染引导摘要与白名单校验后的链接按钮，无确认/取消入口；不合法链接显示“引导链接无效”，不 emit |
+| `src/components/agent/AgentRunProgress.vue` | 运行状态、工具步骤进度、取消运行按钮（进行中）、等待确认/失败/取消文案 |
+| `src/components/agent/AgentContextBar.vue` | 已登记的页面上下文标签与移除/清空（移除仅影响本次快照，不改动原页面筛选） |
+| `src/layouts/AdminLayout.vue` / `WorkbenchLayout.vue` | 挂载 `AgentEntry` + `AgentDrawer`；`onMounted` 调 `agent.enterArea('admin'|'workbench')`，卸载时 `leaveArea` 并 `agentContext.clearAll()` |
+| `src/views/admin/*View.vue`、`src/views/workbench/WorkbenchView.vue` | 登记页面上下文（白名单、随筛选/弹窗状态更新，卸载时按 owner 清理）；监听并执行引导 `intent`/ID 参数，失败时给失效提示，消费后 `router.replace` 去掉引导 query |
+
+### 9.2 交互与安全口径
+
+1. **确认只能来自显式点击**：助手文本里的“确认”“执行”等字样只是消息正文，`sendMessage` 永远只创建 run，不解析自然语言指令直接调用确认。`AgentActionCard` 挂载不会 emit `confirm`。
+2. **确认请求体唯一字段 `expectedRevision`**：API 层用字面量构造并 `satisfies { expectedRevision: string }`；不使用 `action`、预览或表单对象展开。再次确认由 store 重新读取当前 `actionMap` 中的 revision。
+3. **阶段与互斥**：`confirmPhaseByAction` / `cancelPhaseByAction` 取值 `idle | submitting | uncertain | retryable`；确认/取消共享互斥守卫——任一处于 `submitting` 或 `uncertain` 时，两者均忽略再次触发。卡片另有本地锁（props 未变时的连续点击只 emit 一次）。
+4. **结果未知不重放写请求**：确认请求网络异常/超时（`ApiError.code === -1`）、未知错误或 `42405/42406/42407` 等需核对场景，进入 `uncertain` 并 `GET action` 对账；核对仍 `PROPOSED` 时展示显式“重试同一动作”（`retryable`），由教师重启同一 actionId + 当前 revision；服务端终态优先，迟到的 `PROPOSED` 响应不能覆盖已有终态（`upsertAction` 守卫）。
+5. **明确可重试与过期**：只有 `42408 AGENT_EXECUTION_RETRYABLE` 进入 `retryable` 并显示“重试同一动作”；`42406`/`STALE`/`EXPIRED`/`CANCELLED`/`SUPERSEDED`/`FAILED`/`SUCCEEDED`/`PARTIAL` 等终态一律不显示确认/取消入口。`expiresAt` 已过（按 `agentTimeMs` 东八区）时卡片隐藏按钮并显示“动作已过期，未写入，请重新发起预览”；store 的 `confirmAction` 同样拒绝过期提交。
+6. **发送幂等**：`sendMessage` 先做可用性、去空、字数上限、进行中 run/发送阶段检查；`pendingSend` 保存整份请求快照（含当时 context 与 clientRequestId）。只有结果未知（`-1`/未知）保留待发，`retryPendingSend` 原样复用；`42412`、明确失败与成功都清待发；`42413` 还会丢弃当前会话与订阅。`sendMessage` 返回 `true` 才允许抽屉清空输入框。
+7. **SSE 可靠性**：按连续 seq 应用；发现缺口缓存后续事件、立即 abort 当前流并按 `Last-Event-ID` 重连；无数据 45s（`AGENT_SSE_WATCHDOG_MS`，心跳的 3 倍）看门狗超时同样重连；`onBytes` 重置看门狗。非流式响应/HTTP 404/协议错误降级为 `GET run` 轮询（2s 起，最多 5s）；`PROPOSED` 动作轮询 `GET action`（2s 起，最多 4s），终态停止。任何主动停止（关闭抽屉、切区、离开页面、开始新会话）都只 abort 本地 fetch/timer，不调用服务端 cancel/confirm。
+8. **run 与 action 状态不混写**：`run.waiting_confirmation` 停止 run 传输、GET 核对并按需轮询动作；动作成功不会把 run 改写为 `COMPLETED`。`runMap` 保留历史 run 快照。
+9. **错误文案**：`agentErrorCopy(codeOrName, fallback)` 优先展示服务端 `errorMessage`/`message`，缺失时用固定中文文案；`422xx`/`40902` 业务拒绝统一附“未写入，请按最新页面状态重新发起预览”，不显示 STALE；未知码兜底“操作未确认，请稍后重试或刷新页面”。所有错误渲染为文本，不使用 `v-html`。日志只记录操作名/错误码，不记录 token、消息正文、context 原文或响应体。
+10. **引导只导航**：`validatedGuideLink` 限定 `targetArea`、`route`、固定 `intent` 与 query 键集合（正整数 ID、`YYYY-MM`、真实日期）；未知 intent、跨站 URL、额外键、可执行脚本值一律拒绝。通过后由各原页面按 `guideFullPath`/`guideRunning` 守卫执行一次：定位/打开原弹窗后立即 `router.replace` 去掉引导 query。引导从不自动提交，不代填业务参数；`LESSON_DAILY` 只滚动定位课次行；`LESSON_CORRECT` 仅在唯一合法目标可确定时打开纠错弹窗，多个可选目标时只开详情，无可纠错目标时提示失效且不打开弹窗；未挂账退款按 `refundPendingId` 逐页（size≤100）找到并校验 `PENDING` 后才打开“已转账”弹窗。`SLOT_MANAGE` 只定位到时段模板页并消费 `intent=slots`，不自动打开 `SlotFormDialog`。
+11. **隐私与降级**：页面上下文只保存在内存，不写 localStorage/sessionStorage；不采集筛选关键词/表单内容；不向 UI 暴露 baseUrl/apiKey。状态不存在、`enabled=false`、`modelConfigured=false` 或状态请求失败时抽屉不显示可用输入/确认入口，原页面所有查询与按钮不受影响；`disabledReason` 仅映射安全文案。助手在后台/工作台两个布局各自独立进入/离开区域，切换区域不跨区复用会话或动作。
+
+### 9.3 测试落点
+
+- `src/utils/__tests__/agent.spec.ts`：上下文白名单/查询参数边界/引导链接拒绝矩阵/错误码文案/时间解析。
+- `src/api/__tests__/agentApi.spec.ts`：9 个普通接口的真实 URL/query/请求体；创建 run 只带 5 个契约字段，确认请求只带 `expectedRevision`，取消/查询请求不带请求体。
+- `src/api/__tests__/agentStream.spec.ts`：SSE 请求头（Bearer、`X-Source-Client`、`Last-Event-ID`）、分块拆帧（中文字节拆分）、CRLF、多行 data、心跳、坏帧/信封失配协议错误、非 SSE 响应/网络失败/Abort 分类。
+- `src/stores/__tests__/agentContext.spec.ts`：owner 保护、移除键、区域过滤、`dismissAll`、不持久化。
+- `src/stores/__tests__/agent.spec.ts`：状态加载与不可用、发送上下文与幂等重试、`42412/42413`、SSE 序号缺口重连与缓冲回放、`waiting_confirmation` 与动作终态不串写、确认只带 revision、`submitting/uncertain/retryable` 互斥与核对、`42408/42405/42407` 处理。
+- `src/components/agent/__tests__/AgentActionCard.spec.ts`：确认不自动触发、连点一次、互斥禁用、retryable、过期、终态结果、取消；排课预览 `occupant.date` 与保存结果 `occupant.lessonDate` 分别展示；`AgentGuideCard` 只 emit 合法 `open-guide`，额外 query/未知 intent 被拒绝。
+- `src/components/agent/__tests__/AgentDrawer.examples.spec.ts`：空会话示例只填入输入框、不调用发送/确认/取消；已有消息或运行中隐藏示例。
+- `src/views/admin/slots/__tests__/SlotsView.guide.spec.ts`：`SLOT_MANAGE` 的 `intent=slots` 被消费并 `router.replace` 清除，保留无关 query，不打开时段弹窗。
+- 其余视图层引导（学生/排课/课次/账单/退费/工作台）与完整浏览器运行时验证仍未包含在单元测试内；受沙箱限制，标准 `pnpm test`/`pnpm build` 无法在此环境直接执行（esbuild 子进程被拒），验证时用本地 `.build-tmp` 预加载 shim 以进程内 TS 转译替代 esbuild；`pnpm typecheck` 为真实 `vue-tsc --noEmit`。请在可正常启动子进程的环境复跑 `pnpm test` 与 `pnpm build`，并手工走查各引导目标。
 
 

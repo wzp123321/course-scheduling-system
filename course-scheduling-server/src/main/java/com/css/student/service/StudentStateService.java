@@ -28,6 +28,7 @@ import com.css.student.mapper.StudentPriceMapper;
 import com.css.student.vo.StudentStateResultVO;
 import com.css.student.vo.WithdrawSettlementVO;
 import com.css.subject.service.SubjectService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,18 +82,21 @@ public class StudentStateService {
     @Transactional(rollbackFor = Exception.class)
     public StudentStateResultVO close(Long teacherId, SourceClient source, Long studentId,
                                       StudentStateRequest req) {
-        Student student = studentService.assertOwned(teacherId, studentId);
+        Student student = studentService.lockOwnedForUpdate(teacherId, studentId);
         String fromStatus = student.getStatus();
         assertCurrentStatus(fromStatus, StudentStatus.ACTIVE, "结课");
         StudentStateRequest request = req == null ? StudentStateRequest.empty() : req;
 
         List<Long> courseIds = activeCourseIds(teacherId, studentId);
-        courseMapper.update(null, new LambdaUpdateWrapper<Course>()
+        int closedCourses = courseMapper.update(null, new LambdaUpdateWrapper<Course>()
                 .eq(Course::getTeacherId, teacherId)
                 .eq(Course::getStudentId, studentId)
                 .eq(Course::getStatus, CourseStatus.ACTIVE.getCode())
                 .set(Course::getStatus, CourseStatus.CLOSED.getCode()));
-        updateStudentStatus(studentId, StudentStatus.CLOSED);
+        if (closedCourses != courseIds.size()) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生课程状态已变化，请刷新后重试");
+        }
+        updateStudentStatus(studentId, fromStatus, StudentStatus.CLOSED);
 
         writeStudentLog(teacherId, studentId, OperationAction.STUDENT_CLOSE,
                 fromStatus, StudentStatus.CLOSED.getCode(), request.toMeta(), source);
@@ -108,12 +112,12 @@ public class StudentStateService {
     @Transactional(rollbackFor = Exception.class)
     public StudentStateResultVO pause(Long teacherId, SourceClient source, Long studentId,
                                       StudentStateRequest req) {
-        Student student = studentService.assertOwned(teacherId, studentId);
+        Student student = studentService.lockOwnedForUpdate(teacherId, studentId);
         String fromStatus = student.getStatus();
         assertCurrentStatus(fromStatus, StudentStatus.ACTIVE, "暂停");
         StudentStateRequest request = req == null ? StudentStateRequest.empty() : req;
 
-        updateStudentStatus(studentId, StudentStatus.PAUSED);
+        updateStudentStatus(studentId, fromStatus, StudentStatus.PAUSED);
         List<Lesson> lessons = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
                 .eq(Lesson::getTeacherId, teacherId)
                 .eq(Lesson::getStudentId, studentId)
@@ -139,12 +143,12 @@ public class StudentStateService {
     @Transactional(rollbackFor = Exception.class)
     public StudentStateResultVO resume(Long teacherId, SourceClient source, Long studentId,
                                        StudentStateRequest req) {
-        Student student = studentService.assertOwned(teacherId, studentId);
+        Student student = studentService.lockOwnedForUpdate(teacherId, studentId);
         String fromStatus = student.getStatus();
         assertCurrentStatus(fromStatus, StudentStatus.PAUSED, "恢复");
         StudentStateRequest request = req == null ? StudentStateRequest.empty() : req;
 
-        updateStudentStatus(studentId, StudentStatus.ACTIVE);
+        updateStudentStatus(studentId, fromStatus, StudentStatus.ACTIVE);
         List<Lesson> lessons = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
                 .eq(Lesson::getTeacherId, teacherId)
                 .eq(Lesson::getStudentId, studentId)
@@ -171,7 +175,7 @@ public class StudentStateService {
     @Transactional(rollbackFor = Exception.class)
     public StudentStateResultVO reopen(Long teacherId, SourceClient source, Long studentId,
                                        StudentReopenRequest req) {
-        Student student = studentService.assertOwned(teacherId, studentId);
+        Student student = studentService.lockOwnedForUpdate(teacherId, studentId);
         String fromStatus = student.getStatus();
         assertCurrentStatus(fromStatus, StudentStatus.WITHDRAWN, "复课");
         validateReopenRequest(req);
@@ -192,11 +196,24 @@ public class StudentStateService {
                 price.setStudentId(studentId);
                 price.setSubjectId(item.subjectId());
                 price.setUnitPrice(item.unitPrice());
-                studentPriceMapper.insert(price);
+                try {
+                    studentPriceMapper.insert(price);
+                } catch (DuplicateKeyException ex) {
+                    int priceRows = studentPriceMapper.update(null, new LambdaUpdateWrapper<StudentPrice>()
+                            .eq(StudentPrice::getStudentId, studentId)
+                            .eq(StudentPrice::getSubjectId, item.subjectId())
+                            .set(StudentPrice::getUnitPrice, item.unitPrice()));
+                    if (priceRows != 1) {
+                        throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生收费标准已变化，请刷新后重试");
+                    }
+                }
             } else {
-                studentPriceMapper.update(null, new LambdaUpdateWrapper<StudentPrice>()
+                int priceRows = studentPriceMapper.update(null, new LambdaUpdateWrapper<StudentPrice>()
                         .eq(StudentPrice::getId, existing.getId())
                         .set(StudentPrice::getUnitPrice, item.unitPrice()));
+                if (priceRows != 1) {
+                    throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生收费标准已变化，请刷新后重试");
+                }
             }
 
             Course lastCourse = courseMapper.selectOne(new LambdaQueryWrapper<Course>()
@@ -216,7 +233,7 @@ public class StudentStateService {
             newCourseIds.add(course.getId());
         }
 
-        updateStudentStatus(studentId, StudentStatus.ACTIVE);
+        updateStudentStatus(studentId, fromStatus, StudentStatus.ACTIVE);
         OpMeta meta = req.toMeta();
         writeStudentLog(teacherId, studentId, OperationAction.STUDENT_REOPEN,
                 fromStatus, StudentStatus.ACTIVE.getCode(), meta, source);
@@ -269,10 +286,14 @@ public class StudentStateService {
                 .stream().map(Course::getId).toList();
     }
 
-    private void updateStudentStatus(Long studentId, StudentStatus status) {
-        studentMapper.update(null, new LambdaUpdateWrapper<Student>()
+    private void updateStudentStatus(Long studentId, String expectedStatus, StudentStatus status) {
+        int rows = studentMapper.update(null, new LambdaUpdateWrapper<Student>()
                 .eq(Student::getId, studentId)
+                .eq(Student::getStatus, expectedStatus)
                 .set(Student::getStatus, status.getCode()));
+        if (rows != 1) {
+            throw BizException.of(ErrorCode.STUDENT_STATUS_NOT_ALLOWED, "学生当前状态不允许该操作");
+        }
     }
 
     private void writeStudentLog(Long teacherId, Long studentId, OperationAction action,

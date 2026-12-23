@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { markBillPaid, listBills, revokeBillPaid } from '@/api/billing'
+import { getBill, markBillPaid, listBills, revokeBillPaid } from '@/api/billing'
 import { ApiError, toFieldErrorMap } from '@/api/error'
 import { cleanParams } from '@/api/request'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
@@ -9,10 +10,12 @@ import StatusTag from '@/components/StatusTag.vue'
 import StudentSelect from '@/components/StudentSelect.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
+import { useAgentContextStore } from '@/stores/agentContext'
 import type { BillListItemVO } from '@/types/billing'
 import type { OpConfirmPayload } from '@/types/common'
 import { currentMonth, formatDate, monthLabel, todayStr } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
+import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import { billSummaryText } from '@/utils/billingText'
 import BillDetailBlock from './billing/BillDetailBlock.vue'
 import BillDetailDialog from './billing/BillDetailDialog.vue'
@@ -23,6 +26,10 @@ import BillDetailDialog from './billing/BillDetailDialog.vue'
  * 按 §8-Q5 不渲染应收 / 已收 / 未收汇总卡（契约无汇总接口，按当前页计算会失真）。
  */
 const enums = useEnumsStore()
+const route = useRoute()
+const router = useRouter()
+const agentContext = useAgentContextStore()
+const CONTEXT_OWNER = 'admin-bills'
 
 const query = reactive({
   month: currentMonth() as string,
@@ -165,6 +172,134 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
     revokeState.loading = false
   }
 }
+
+// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
+watch(
+  [
+    () => query.month,
+    () => query.studentId,
+    () => detailState.visible,
+    () => detailState.billId,
+    () => paidState.visible,
+    () => paidState.bill?.id,
+    () => revokeState.visible,
+    () => revokeState.bill?.id,
+  ],
+  () => {
+    let billId: number | null = null
+    if (detailState.visible) billId = detailState.billId
+    else if (paidState.visible) billId = paidState.bill?.id ?? null
+    else if (revokeState.visible) billId = revokeState.bill?.id ?? null
+    agentContext.setPageContext(CONTEXT_OWNER, {
+      routeName: 'admin-bills',
+      month: monthQuery(query.month) ?? undefined,
+      studentId: query.studentId ?? undefined,
+      billId: billId ?? undefined,
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
+
+// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
+const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
+let guideFullPath = ''
+let guideRunning = false
+
+async function clearGuideQuery(): Promise<void> {
+  if (route.query.intent === undefined) return
+  const rest = stripGuideQuery(route.query as Record<string, unknown>, [
+    'intent',
+    'billId',
+    'studentId',
+    'month',
+  ])
+  await router.replace({ path: route.path, query: rest })
+}
+
+async function applyBillFilters(studentId: number | null, month: string | null): Promise<void> {
+  if (studentId !== null) query.studentId = studentId
+  if (month !== null) query.month = month
+  if (studentId !== null || month !== null) await search()
+}
+
+async function loadBillForGuide(id: number): Promise<BillListItemVO | null> {
+  try {
+    return await getBill(id)
+  } catch {
+    ElMessage.warning(GUIDE_INVALID)
+    return null
+  }
+}
+
+async function handleGuideIntent(): Promise<void> {
+  const intent = singleQueryValue(route.query.intent)
+  if (!intent) {
+    guideFullPath = ''
+    return
+  }
+  if (intent !== 'list' && intent !== 'mark-paid' && intent !== 'revoke-paid') return
+  const key = route.fullPath
+  if (guideRunning || key === guideFullPath) return
+  guideFullPath = key
+  guideRunning = true
+  try {
+    const rawBill = singleQueryValue(route.query.billId)
+    const rawStudent = singleQueryValue(route.query.studentId)
+    const rawMonth = singleQueryValue(route.query.month)
+    const billId = rawBill === null ? null : positiveIdQuery(rawBill)
+    const studentId = rawStudent === null ? null : positiveIdQuery(rawStudent)
+    const month = rawMonth === null ? null : monthQuery(rawMonth)
+    if (
+      (rawBill !== null && billId === null) ||
+      (rawStudent !== null && studentId === null) ||
+      (rawMonth !== null && month === null)
+    ) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    if (intent === 'list') {
+      await applyBillFilters(studentId, month)
+      if (billId !== null) {
+        const detail = await loadBillForGuide(billId)
+        if (!detail) return
+        detailState.billId = detail.id
+        detailState.visible = true
+      }
+      return
+    }
+    if (billId === null) {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    const detail = await loadBillForGuide(billId)
+    if (!detail) return
+    if (intent === 'mark-paid') {
+      if (detail.status !== 'UNPAID') {
+        ElMessage.warning(GUIDE_INVALID)
+        return
+      }
+      openPaid(detail)
+      return
+    }
+    if (detail.status !== 'PAID') {
+      ElMessage.warning(GUIDE_INVALID)
+      return
+    }
+    openRevoke(detail)
+  } finally {
+    guideRunning = false
+    await clearGuideQuery()
+  }
+}
+
+watch(
+  () => route.query,
+  () => {
+    void handleGuideIntent()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

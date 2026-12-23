@@ -1,6 +1,12 @@
 package com.css;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.css.agent.mapper.AgentActionMapper;
+import com.css.agent.mapper.AgentConversationMapper;
+import com.css.agent.mapper.AgentMessageMapper;
+import com.css.agent.mapper.AgentRunEventMapper;
+import com.css.agent.mapper.AgentRunMapper;
+import com.css.agent.mapper.AgentToolCallMapper;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
 import com.css.billing.entity.Bill;
@@ -89,8 +95,26 @@ class MapperSmokeTest extends AbstractApiTest {
     @Autowired
     private AttachmentMapper attachmentMapper;
 
+    @Autowired
+    private AgentConversationMapper agentConversationMapper;
+
+    @Autowired
+    private AgentMessageMapper agentMessageMapper;
+
+    @Autowired
+    private AgentRunMapper agentRunMapper;
+
+    @Autowired
+    private AgentRunEventMapper agentRunEventMapper;
+
+    @Autowired
+    private AgentToolCallMapper agentToolCallMapper;
+
+    @Autowired
+    private AgentActionMapper agentActionMapper;
+
     @Test
-    void allSixteenMappersAreRegisteredAsBeans() {
+    void allTwentyTwoMappersAreRegisteredAsBeans() {
         assertNotNull(subjectMapper);
         assertNotNull(teacherMapper);
         assertNotNull(studentMapper);
@@ -107,7 +131,13 @@ class MapperSmokeTest extends AbstractApiTest {
         assertNotNull(refundPendingMapper);
         assertNotNull(operationLogMapper);
         assertNotNull(attachmentMapper);
-        // 16 个 Mapper 均可执行基础查询（空表计数）
+        assertNotNull(agentConversationMapper);
+        assertNotNull(agentMessageMapper);
+        assertNotNull(agentRunMapper);
+        assertNotNull(agentRunEventMapper);
+        assertNotNull(agentToolCallMapper);
+        assertNotNull(agentActionMapper);
+        // 22 个 Mapper 均可执行基础查询（空表计数；助手六张表在独立测试库迁移后为空）
         assertEquals(0L, operationLogMapper.selectCount(null));
         assertEquals(0L, attachmentMapper.selectCount(null));
         assertEquals(0L, studentMapper.selectCount(null));
@@ -120,6 +150,12 @@ class MapperSmokeTest extends AbstractApiTest {
         assertEquals(0L, refundMapper.selectCount(null));
         assertEquals(0L, refundItemMapper.selectCount(null));
         assertEquals(0L, refundPendingMapper.selectCount(null));
+        assertEquals(0L, agentConversationMapper.selectCount(null));
+        assertEquals(0L, agentMessageMapper.selectCount(null));
+        assertEquals(0L, agentRunMapper.selectCount(null));
+        assertEquals(0L, agentRunEventMapper.selectCount(null));
+        assertEquals(0L, agentToolCallMapper.selectCount(null));
+        assertEquals(0L, agentActionMapper.selectCount(null));
     }
 
     @Test
