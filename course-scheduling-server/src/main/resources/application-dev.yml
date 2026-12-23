@@ -1,0 +1,21 @@
+# 本机开发环境：启动时显式激活，例如 --spring.profiles.active=dev
+# 这里是本地开发默认值，口令与 JWT 占位均不可用于生产。
+spring:
+  datasource:
+    url: "${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/course_scheduling?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}"
+    username: "${SPRING_DATASOURCE_USERNAME:root}"
+    password: "${SPRING_DATASOURCE_PASSWORD:123456}"
+
+app:
+  jwt:
+    secret: "${APP_JWT_SECRET:change-me-to-a-random-secret-at-least-32-bytes-long!!}"
+  upload:
+    dir: "${APP_UPLOAD_DIR:./data/uploads}"
+  agent:
+    # 本机开发默认关闭；启用时只用当前进程环境里的 APP_AGENT_*，不要提交真实密钥
+    enabled: ${APP_AGENT_ENABLED:false}
+    base-url: "${APP_AGENT_BASE_URL:}"
+    api-key: "${APP_AGENT_API_KEY:}"
+    model: "${APP_AGENT_MODEL:}"
+    # 精确规范化 URL 白名单；逗号分隔，必须包含 base-url 的规范化值
+    allowed-base-urls: "${APP_AGENT_ALLOWED_BASE_URLS:}"

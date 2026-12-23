@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AgentPropertiesBindingTest {
 
     private static final String TEST_SECRET = "sk-w1-binding-test-secret-never-log";
+
+    /** 这些连接配置属于环境专属配置，按 profile 放在 application-{dev,test,prod}.yml。 */
+    private static final Set<String> PROFILE_AGENT_CONNECTION_KEYS = Set.of(
+            "enabled", "base-url", "api-key", "model", "allowed-base-urls");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(PropertiesConfig.class);
@@ -68,13 +73,27 @@ class AgentPropertiesBindingTest {
                     continue;
                 }
                 String key = camelToKebab(field.getName());
+                if (PROFILE_AGENT_CONNECTION_KEYS.contains(key)) {
+                    continue;
+                }
                 assertTrue(yaml.contains("\n    " + key + ":"),
                         "application.yml 的 app.agent 段缺少配置键: " + key);
             }
-            assertTrue(yaml.contains("enabled: ${APP_AGENT_ENABLED:false}"));
-            assertTrue(yaml.contains("api-key: \"${APP_AGENT_API_KEY:}\""), "API 密钥只能为空占位");
+            assertFalse(yaml.contains("api-key:"), "连接密钥配置不得留在公共 application.yml");
             assertFalse(yaml.contains(TEST_SECRET));
         }
+
+        for (String profile : List.of("dev", "test", "prod")) {
+            String yaml = readResource("application-" + profile + ".yml");
+            for (String key : PROFILE_AGENT_CONNECTION_KEYS) {
+                assertTrue(yaml.contains("\n    " + key + ":"),
+                        "application-" + profile + ".yml 的 app.agent 段缺少配置键: " + key);
+            }
+            assertFalse(yaml.contains(TEST_SECRET));
+        }
+        assertTrue(readResource("application-dev.yml").contains("api-key: \"${APP_AGENT_API_KEY:}\""));
+        assertTrue(readResource("application-prod.yml").contains("api-key: \"${APP_AGENT_API_KEY:}\""));
+        assertTrue(readResource("application-test.yml").contains("api-key: \"${APP_AGENT_TEST_API_KEY:}\""));
     }
 
     @Test
@@ -186,6 +205,39 @@ class AgentPropertiesBindingTest {
                 });
     }
 
+    @Test
+    void profileYamlBindsAgentConnectionFromProfileScopedEnvironment() {
+        // dev / prod 使用 APP_AGENT_*，test 使用独立的 APP_AGENT_TEST_*
+        assertProfileBinding("dev", "APP_AGENT_");
+        assertProfileBinding("test", "APP_AGENT_TEST_");
+        assertProfileBinding("prod", "APP_AGENT_");
+    }
+
+    private void assertProfileBinding(String profile, String envPrefix) {
+        Map<String, Object> env = new LinkedHashMap<>();
+        env.put(envPrefix + "ENABLED", "true");
+        env.put(envPrefix + "BASE_URL", "https://api.example.com/v1");
+        env.put(envPrefix + "API_KEY", TEST_SECRET);
+        env.put(envPrefix + "MODEL", "fake-model");
+        env.put(envPrefix + "ALLOWED_BASE_URLS", "https://api.example.com/v1");
+
+        runner
+                .withInitializer(context -> context.getEnvironment().setActiveProfiles(profile))
+                .withInitializer(context -> context.getEnvironment().getPropertySources()
+                        .addFirst(new SystemEnvironmentPropertySource("w1-" + profile + "-env", env)))
+                .withInitializer(new ConfigDataApplicationContextInitializer())
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    AgentProperties properties = context.getBean(AgentProperties.class);
+                    assertTrue(properties.isEnabled(), profile + " profile 未读取开关");
+                    assertEquals("https://api.example.com/v1", properties.getBaseUrl(), profile);
+                    assertEquals(TEST_SECRET, properties.getApiKey(), profile);
+                    assertEquals("fake-model", properties.getModel(), profile);
+                    assertEquals(List.of("https://api.example.com/v1"), properties.getAllowedBaseUrls(), profile);
+                    assertNull(properties.modelConfigIssue(), profile);
+                });
+    }
+
     private static void assertDefaults(AgentProperties properties) {
         assertFalse(properties.isEnabled());
         assertEquals("", properties.getBaseUrl());
@@ -243,5 +295,12 @@ class AgentPropertiesBindingTest {
             }
         }
         return result.toString();
+    }
+
+    private static String readResource(String resource) throws Exception {
+        try (InputStream in = AgentPropertiesBindingTest.class.getResourceAsStream("/" + resource)) {
+            assertThat(in).as("classpath resource /%s", resource).isNotNull();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }

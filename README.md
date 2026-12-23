@@ -24,7 +24,7 @@
 - 助手只生成**预览**；涉及写操作必须由教师点击卡片上的「确认执行」，请求体只带 `expectedRevision`。模型回复中出现的“确认/执行”等文字不会触发任何写入。确认结果未知时先 `GET` 对账，不会自动重放；只有明确可重试错误才出现「重试同一动作」。
 - 引导类建议只做站内跳转与定位（学生、排课、课次、账单、退费、工作台课次），不会自动提交或代填原页面表单；跳转后保持原页面自己的校验与权限。
 - 抽屉/事件流只在本地区域内生效；关闭抽屉、切换区域或离开页面只停止本地订阅，不会取消服务端正在执行的动作。页面上下文快照只发送白名单字段（见 `docs/design/api-contract.md` §17）。
-- 助手默认关闭；需在后端开启（如 `APP_AGENT_ENABLED=true`，并配置 `APP_AGENT_BASE_URL`、`APP_AGENT_API_KEY`、`APP_AGENT_MODEL`、`APP_AGENT_ALLOWED_BASE_URLS` 等，完整清单见 `course-scheduling-server/.env.example`）。未启用或模型配置不完整时，原页面所有功能不受影响。API Key 只配置在后端环境变量中，前端不保存、不展示任何模型密钥或 baseUrl。
+- 助手默认关闭；连接配置按 profile 分开：`dev` / `prod` 使用 `APP_AGENT_ENABLED`、`APP_AGENT_BASE_URL`、`APP_AGENT_API_KEY`、`APP_AGENT_MODEL`、`APP_AGENT_ALLOWED_BASE_URLS`；`test` 使用独立的 `APP_AGENT_TEST_ENABLED`、`APP_AGENT_TEST_BASE_URL`、`APP_AGENT_TEST_API_KEY`、`APP_AGENT_TEST_MODEL`、`APP_AGENT_TEST_ALLOWED_BASE_URLS`。**同一个进程只注入当前环境对应的那一组变量**——Spring 的环境变量优先级高于 profile yml，若同一进程同时存在生产的 `APP_AGENT_*`，仍会覆盖 `test` 下的占位配置。超时、限额、提示词版本等公共参数仍在 `application.yml`，统一用不带前缀的 `APP_AGENT_*` 覆盖；完整键名见 `course-scheduling-server/.env.example`。未启用或模型配置不完整时，原页面所有功能不受影响。API Key 只配置在后端进程环境变量中，前端不保存、不展示任何模型密钥或 baseUrl。
 - 生产经 Nginx 反代时，`/api/agent/` 需对 SSE 关闭代理缓冲/缓存/压缩并设置足够长的读超时（`deploy/nginx.conf` 已提供 `proxy_buffering off`、`proxy_cache off`、`gzip off`、180s 超时；后端同时返回 `X-Accel-Buffering: no`）。Nginx 若重新压缩或缓冲事件流，助手进度可能延迟或断流。
 
 接口与字段、SSE 事件/重连、错误码、19 个引导意图映射见 `docs/design/api-contract.md` §17；前端 store/组件/交互口径与测试落点见 `docs/design/frontend-design.md` §9。前端验证命令不变：在 `course-scheduling-web/` 执行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
@@ -40,7 +40,9 @@ course-scheduling-system/
 ├─ course-scheduling-server/                         Spring Boot 单体后端
 │  ├─ src/main/java/com/css/        业务代码（auth、student、schedule、lesson、billing 等）
 │  ├─ src/main/resources/
-│  │  ├─ application.yml            本地默认配置（端口 8080、MySQL 连接、JWT、上传目录）
+│  │  ├─ application.yml            公共配置（端口、MyBatis、Flyway、助手调优默认值等）
+│  │  ├─ application-dev.yml        本机开发 profile：本机 MySQL、开发占位 JWT、上传目录
+│  │  ├─ application-prod.yml       生产 profile：只读环境变量，无默认口令 / 密钥
 │  │  └─ db/migration/              Flyway 迁移：V1__init_schema.sql、V2__seed_subject.sql
 │  ├─ src/test/                     单元 / 集成测试（application-test.yml 指向测试库）
 │  └─ pom.xml
@@ -90,21 +92,35 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 - 表结构无需手工导入：后端启动时 Flyway 自动执行 `V1__init_schema.sql`、`V2__seed_subject.sql`。
 - 首次启动要求库为空（或已由 Flyway 管理）；`baseline-on-migrate: false`，库中若存在未纳入 Flyway 的同名表会启动失败。
 - 不要改动连接信息以外的其他初始内容，尤其不要手工插入 Flyway 历史记录。
-- 如本机连接不是上述默认值，改 `course-scheduling-server/src/main/resources/application.yml` 的 `spring.datasource.*`，或按「配置覆盖」用环境变量覆盖。
+- 如本机连接不是上述默认值，改 `course-scheduling-server/src/main/resources/application-dev.yml` 的 `spring.datasource.*`，或按「配置覆盖」用环境变量覆盖。
 - 测试会自动清理并重建 `course_scheduling_test`，请勿把测试库指向真实业务库。
 
 ## 配置覆盖
 
-`course-scheduling-server/src/main/resources/application.yml` 是本地默认配置，生产或本机差异可用环境变量覆盖（Spring Boot 宽松绑定）：
+后端按 Spring Profile 区分环境，**同一份 jar，启动时用 `SPRING_PROFILES_ACTIVE` 选择**：
+
+| Profile | 配置文件 | 用途 / 数据源 | 激活方式 |
+|---|---|---|---|
+| `dev` | `src/main/resources/application-dev.yml` | 本机开发：`127.0.0.1:3306/course_scheduling`，开发占位 JWT，`./data/uploads` | 启动参数 `--spring.profiles.active=dev` 或环境变量 `SPRING_PROFILES_ACTIVE=dev` |
+| `test` | `src/test/resources/application-test.yml` | 仅自动化测试：`course_scheduling_test`，测试上下文启动时重建 | 测试类上的 `@ActiveProfiles("test")`，不要用于部署 |
+| `prod` | `src/main/resources/application-prod.yml` | 生产：所有基础配置都来自环境变量，**无默认值** | `SPRING_PROFILES_ACTIVE=prod` |
+
+公共配置（端口、MyBatis、Flyway、Jackson、教师助手调优默认值等）在 `application.yml`；环境专属的数据源、JWT 密钥、上传目录放在各自 profile 文件。未显式指定 profile 时默认使用 `dev`（本机开发），所以本机直接点运行也能启动；**生产必须显式设置 `SPRING_PROFILES_ACTIVE=prod`**，否则会回落到本机开发默认值。
+
+教师助手的**连接配置**（开关、base-url、api-key、model、allowed-base-urls）同样按 profile 拆分：`dev` / `prod` 读取 `APP_AGENT_*`，`test` 读取独立的 `APP_AGENT_TEST_*`（`application-test.yml`）；连接配置不在公共 `application.yml` 中。超时、限额、提示词/schema 版本等与 env 无关的参数仍留在公共配置。
+
+`dev` / `test` / `prod` 的差异项都可用环境变量覆盖（Spring Boot 宽松绑定）；`prod` 不提供任何默认口令或密钥，缺任一项启动即失败：
 
 | 环境变量 | 对应配置 | 默认值 / 说明 |
 |---|---|---|
 | `SERVER_PORT` | `server.port` | `8080` |
-| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | `jdbc:mysql://127.0.0.1:3306/course_scheduling?...` |
-| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | `root` |
-| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | `123456` |
-| `APP_JWT_SECRET` | `app.jwt.secret` | 仓库内为占位值，生产**必须替换**为 ≥ 32 字节的随机长密钥 |
-| `APP_UPLOAD_DIR` | `app.upload.dir` | `./data/uploads`（相对启动目录）；生产建议改为持久化绝对路径 |
+| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | dev 默认本机 `course_scheduling`；**prod 必填** |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | dev 默认 `root`；**prod 必填** |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | dev 默认 `123456`；**prod 必填** |
+| `APP_JWT_SECRET` | `app.jwt.secret` | dev 为占位值；**prod 必填**，≥ 32 字节随机长密钥 |
+| `APP_UPLOAD_DIR` | `app.upload.dir` | dev 默认 `./data/uploads`；**prod 必填**，持久化绝对路径 |
+
+本机若需要覆盖但不想设置环境变量，可新建 `course-scheduling-server/config/application-local.yml`（已被 `.gitignore` 忽略，也不会打进 jar），然后用 `--spring.profiles.active=dev,local` 启动，`local` 中的值优先于 `dev`。
 
 ## 后端：本地运行
 
@@ -114,9 +130,10 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 cd course-scheduling-server
 mvn -B test          # 运行单元 / 集成测试，连 course_scheduling_test（会清理并重建该库）
 mvn -B package       # 打包，产物 target/course-scheduling-server-1.0.0.jar
-java -jar target/course-scheduling-server-1.0.0.jar
+java -jar target/course-scheduling-server-1.0.0.jar --spring.profiles.active=dev
 ```
 
+- 未指定 profile 时默认走 `dev`（本机 MySQL 默认值）；也可以显式加 `--spring.profiles.active=dev`，或在 IDEA 里设置环境变量 `SPRING_PROFILES_ACTIVE=dev`。
 - 启动前确保 MySQL 已运行、`course_scheduling` 已创建；启动日志会显示 Flyway 迁移与 8080 端口监听。
 - 本地 `mvn -B test` 与 `mvn -B package` 均需可用的 MySQL；测试库缺失会导致测试失败。
 - `java -jar` 建议在 `course-scheduling-server/` 目录执行，默认上传目录 `./data/uploads` 将落在该目录下。
@@ -228,16 +245,17 @@ sudo systemctl reload nginx
 ```bash
 cd /opt/course-scheduling/server
 
+export SPRING_PROFILES_ACTIVE=prod
 export APP_JWT_SECRET='<替换为至少 32 字节的随机长密钥>'
 export APP_UPLOAD_DIR='/opt/course-scheduling/data/uploads'
-# 如数据库不是默认的 127.0.0.1:3306 / root / 123456，请补充：
-# export SPRING_DATASOURCE_URL='jdbc:mysql://<host>:3306/course_scheduling?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true'
-# export SPRING_DATASOURCE_USERNAME='<用户名>'
-# export SPRING_DATASOURCE_PASSWORD='<密码>'
+export SPRING_DATASOURCE_URL='jdbc:mysql://<host>:3306/course_scheduling?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true'
+export SPRING_DATASOURCE_USERNAME='<最小权限用户名>'
+export SPRING_DATASOURCE_PASSWORD='<强密码>'
 
 java -jar course-scheduling-server-1.0.0.jar
 ```
 
+- `prod` profile 不提供默认口令或密钥：上面 `SPRING_PROFILES_ACTIVE`、`APP_JWT_SECRET`、`APP_UPLOAD_DIR`、`SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` 少任意一项都会启动失败（fail fast），不会退回本机开发库或占位 JWT。教师助手默认仍关闭，启用时再按上文注入 `APP_AGENT_*`（`APP_AGENT_API_KEY` 只放服务端进程环境，不写入配置文件）。
 - 首次启动自动执行 Flyway 迁移（`V1` 建表、`V2` 写入语文学科种子）。启动前确保目标库已创建且为空 / 已由 Flyway 管理。
 - 上述为前台启动示例；生产建议由 systemd 等进程管理器托管，并保证环境变量随服务注入。
 - 后端默认监听 `8080`，应与 Nginx 配置中的反代地址一致；如需改端口，同时调整 `deploy/nginx.conf` 的 `proxy_pass`。
@@ -249,12 +267,13 @@ java -jar course-scheduling-server-1.0.0.jar
 3. 登录后携带 `Authorization: Bearer <token>` 访问 `http://<服务器地址>:8080/api/meta/enums`，返回 `{"code":0,...}` 的枚举 JSON；未登录直接访问会返回 401（匿名仅允许注册 / 登录接口）。
 4. 上传一张图片后，列表 / 详情中的 `/uploads/...` 链接应能正常显示（经 Nginx 反代到后端）。
 5. 任务 8.3 的完整验收：按上述步骤从零启动，能访问登录页并完成登录。
+6. 核对线上版本：访问 `http://<服务器地址>:8080/web/courseSchedulingWeb/about.json`，返回 `commitId`（构建时的 git HEAD）与 `date`（构建时间），与本地 `git rev-parse HEAD` 比对即可确认是否为最新代码。每次 `pnpm build` 会自动重新生成该文件（见 `course-scheduling-web/scripts/genCommitId.js`）。
 
 ### 6. 生产必改项
 
-- **JWT secret**：`application.yml` 中的 `change-me-to-a-random-secret-at-least-32-bytes-long!!` 仅为本地占位。生产必须通过 `APP_JWT_SECRET` 或修改配置替换为 ≥ 32 字节的随机密钥；更换后已签发令牌全部失效。
-- **上传目录**：默认 `./data/uploads` 相对启动目录，生产必须通过 `APP_UPLOAD_DIR` 指向持久化、可写、已备份的绝对路径。
-- **数据库连接**：`root/123456` 仅是本机开发默认值；生产应使用最小权限账号、强密码，并通过环境变量或配置覆盖。
+- **JWT secret**：`application-dev.yml` 中的 `change-me-to-a-random-secret-at-least-32-bytes-long!!` 仅为本地占位。生产必须通过 `APP_JWT_SECRET` 注入 ≥ 32 字节的随机密钥（`prod` profile 无默认值）；更换后已签发令牌全部失效。
+- **上传目录**：dev 默认 `./data/uploads` 相对启动目录；生产必须通过 `APP_UPLOAD_DIR` 指向持久化、可写、已备份的绝对路径。
+- **数据库连接**：`root/123456` 仅是本机开发默认值；生产必须通过 `SPRING_DATASOURCE_*` 注入最小权限账号和强密码，`prod` profile 不会回退到本机库。
 - 生产环境不要暴露 MySQL 端口，且不要直接使用默认端口 / 默认口令。
 
 ## 常用验证命令

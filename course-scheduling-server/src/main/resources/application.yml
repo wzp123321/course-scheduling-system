@@ -4,11 +4,15 @@ server:
 spring:
   application:
     name: course-scheduling
+  profiles:
+    # 未显式指定 profile 时默认使用 dev（本机开发）；生产必须显式设置 SPRING_PROFILES_ACTIVE=prod。
+    default: dev
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/course_scheduling?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
-    username: root
-    password: "123456"
+    # url / username / password 由环境 profile 提供：
+    #   dev  -> application-dev.yml（本机开发默认值）
+    #   test -> application-test.yml（自动化测试专用库，见 src/test/resources）
+    #   prod -> application-prod.yml（只读环境变量，缺项启动失败）
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -36,21 +40,16 @@ mybatis-plus:
 app:
   timezone: Asia/Shanghai
   jwt:
-    # 部署时必须替换为随机长密钥（≥ 32 字节）
-    secret: "change-me-to-a-random-secret-at-least-32-bytes-long!!"
+    # secret 由环境 profile 提供；生产必须通过 APP_JWT_SECRET 注入 ≥ 32 字节随机长密钥
     expire-minutes: 10080          # 7 天
   upload:
-    dir: ./data/uploads            # 本机磁盘目录（相对后端启动目录）；启动时确保存在
+    # dir 由环境 profile 提供；生产必须通过 APP_UPLOAD_DIR 指向持久化绝对路径
     max-file-size: 5242880         # 5 MB
     allowed-extensions: jpg,jpeg,png,webp,gif
   agent:
-    # 教师助手：默认关闭；密钥只在服务端通过环境变量注入，禁止提交真实密钥
-    enabled: ${APP_AGENT_ENABLED:false}
-    base-url: "${APP_AGENT_BASE_URL:}"
-    api-key: "${APP_AGENT_API_KEY:}"
-    model: "${APP_AGENT_MODEL:}"
-    # 精确规范化 URL 白名单；环境变量 APP_AGENT_ALLOWED_BASE_URLS 用逗号分隔覆盖
-    allowed-base-urls: []
+    # 教师助手：开关 / 端点 / 密钥 / 模型 / 白名单属于环境专属配置，
+    # 分别放在 application-dev.yml、application-test.yml、application-prod.yml。
+    # 这里仅保留与环境无关的超时、限额、提示词版本等公共参数（均可由 APP_AGENT_* 环境变量覆盖）。
     connect-timeout-ms: ${APP_AGENT_CONNECT_TIMEOUT_MS:5000}
     model-timeout-ms: ${APP_AGENT_MODEL_TIMEOUT_MS:30000}
     max-steps: ${APP_AGENT_MAX_STEPS:8}

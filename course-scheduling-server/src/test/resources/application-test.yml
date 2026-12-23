@@ -17,6 +17,15 @@ app:
     expire-minutes: 120
   upload:
     dir: ./target/test-uploads
+  agent:
+    # 自动化测试 / 测试环境使用独立的 APP_AGENT_TEST_*；同一进程不要同时注入生产的 APP_AGENT_*（环境变量优先级高于本文件）。
+    # 默认关闭；需要真实模型的测试必须在 @SpringBootTest(properties = ...) 中显式启用并指向隔离环境。
+    enabled: ${APP_AGENT_TEST_ENABLED:false}
+    base-url: "${APP_AGENT_TEST_BASE_URL:}"
+    api-key: "${APP_AGENT_TEST_API_KEY:}"
+    model: "${APP_AGENT_TEST_MODEL:}"
+    # 精确规范化 URL 白名单；逗号分隔，必须包含 base-url 的规范化值
+    allowed-base-urls: "${APP_AGENT_TEST_ALLOWED_BASE_URLS:}"
 
 logging:
   level:

@@ -1,5 +1,6 @@
 node_modules
 dist
+public/about.json
 .build-tmp
 coverage
 *.local
