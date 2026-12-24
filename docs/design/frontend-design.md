@@ -287,20 +287,22 @@ server {
 
 3. 验收（对应任务 8.3）：`/admin`、`/workbench` 可直接访问与刷新；`/api/**` 正确反代（登录、枚举可用）；`/uploads/**` 图片可访问；上传 5 MB 图片不被 Nginx 413 拦截。
 
-### 1.8 视觉基线（沿用原型，写入 `styles/`）
+### 1.8 视觉基线（值源 = `--el-*`）
 
-设计 token（`variables.css` / `element.css`）：
+样式值源分三层，规则固定：
 
-| Token | 值 | 用途 |
+| 层 | 文件 | 允许写什么 |
 |---|---|---|
-| 主色 | `#2b62e6`（`--el-color-primary`，实心按钮/激活菜单） | 按钮、链接、激活菜单 |
-| 侧栏底色 | `#1d2129`；菜单文字 `#a9aeb8`；组标题 `#606673`；悬停 `#2a2f3a` | AdminLayout 侧栏（宽 208px） |
-| 页面底色 / 面板 | `#f4f5f7` / `#fff` + `1px solid #e5e6eb`，圆角 6px，**无阴影** | `.panel` / `.stat` |
-| 文本 | 主 `#1d2129`、常规 `#4e5969`、次 `#86909c`、占位 `#a8abb2` | 全局 |
-| 分隔线 | `#e5e6eb`（外框）/ `#f0f1f3`（内部） | 表格、面板头脚 |
-| 语义色 | 成功 `#1a8f5a`、警告 `#a55a00`、危险 `#d03050` | 收入、折价、退费/冲突 |
-| 基础字号 / 圆角 | 13px / 4px；表格头底色 `#f7f8fa`，行 hover `#f7f9fc` | Element 覆写 |
-| 布局尺寸 | 顶栏 52px；内容区 max-width 1500px，padding 16px 20px | AdminLayout |
+| 主题定义层 | `styles/variables.css` | 唯一允许出现裸 hex 的文件：`:root` 下定义 `--el-color-primary` 及阶梯（主色 `#2b62e6`）、语义色 `--el-color-{success,warning,danger}` 及阶梯（成功 `#1a8f5a`、警告 `#a55a00`、危险 `#d03050`）、文本四档、边框三档、填充、`--el-bg-color-page`、`--el-border-radius-base: 4px`、`--el-font-size-base: 13px`；Element Plus 没有对应变量的深色侧栏壳 token `--css-sidebar-*`（底色 `#1d2129`、文字 `#a9aeb8`、组标题 `#606673`、悬停 `#2a2f3a`）与布局尺寸 token（侧栏 208px、顶栏 52px、内容区 max-width 1500px）也定义在这里 |
+| 组件主题层 | `styles/element.css` | 只在组件根选择器上赋值 `--el-*` 变量（`.el-table` 的表头底色 / 边框 / 行 hover / 字号，`.el-card` 边框，`.el-dialog` 圆角与标题字号，`.el-drawer` 内边距，`.el-descriptions` 标签底色，`.el-message-box` 圆角）；不写 `background` / `border` / `padding` 等外观属性，不写 `:deep()` 与 `!important` |
+| 布局与组件样式 | `styles/layout.css` 与各 `.vue` 的 `<style scoped>` | 只用 `var(--el-*)` / `var(--css-*)`，零裸 hex、零 `rgba()`、零渐变、零重阴影；面板圆角 6px、控件圆角不超过 `--el-border-radius-base`（4px）；不用 `:deep()` / `!important` 覆写组件内部外观，自定义高亮用独立类名（如 `.el-table .agent-guided-lesson > td.el-table__cell`）表达 |
+
+其余约定：
+
+- 图标统一用 `@element-plus/icons-vue` 的 `el-icon` 包裹，不手写 `<svg>`。
+- AI 对话消息流与输入用 `vue-element-plus-x` 的 `BubbleList` / `Bubble` / `XSender`（按需 import，不全局注册），不另造气泡与输入框；右下角悬浮入口保留悬浮位置，视觉用 `--el-color-primary` 扁平样式与主题圆角。
+- 卡片用 `el-card`（`shadow="never"`）或原型 `.panel`（白底 + `1px solid var(--el-border-color-light)` + 6px 圆角，**无阴影**）。
+- 工作台首页顶部为指标区：`el-card` + `el-statistic`（今日已点 / 总数、待办）+ `el-progress`（今日进度），失败态显示说明与「重试」按钮；不使用深色渐变背景、装饰性小标题或手写 SVG 进度环。
 
 原型通用类原样迁入 `layout.css`（类名一致，组件直接复用）：`.login-page/.login-box`、`.panel/.panel-head(.br)/.panel-title/.panel-sub/.panel-foot/.filters`、`.stats/.stat/.stat-label/.stat-value/.stat-foot`、`.op-links/.link-btn/.op-divider`、`.cell-strong/.cell-sub/.num/.muted/.push/.danger-text`、`.hint-box/.task-tip/.empty-line`、`.drawer-title/.drawer-sec/.drawer-sec-title`、`.expand/.exp-row(.total)`、`.wb-grid/.today-item/.todo-sec/.todo-item`、`.sched-bar/.sched-wrap/.sched-side/.side-panel/.side-head/.side-body/.side-tip/.pool-chip(.mk/.placed)`、`.grid-wrap/table.tgrid/.chip(.done/.part/.mk/.draggable/.conflict)/.mktag/.cx`、`.log-title/.log-desc/.log-meta`、`.bar-row` 等。图片上传缩略图卡片 84×84（原型 `<style>` 片段）。
 

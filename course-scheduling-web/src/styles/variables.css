@@ -24,10 +24,30 @@
   --el-border-radius-base: 4px;
   --el-font-size-base: 13px;
 
-  /* 语义色 */
-  --css-color-success: #1a8f5a;
-  --css-color-warning: #a55a00;
-  --css-color-danger: #d03050;
+  /* 语义色（沿用既有可读色，阶梯按 Element Plus 公式派生） */
+  --el-color-success: #1a8f5a;
+  --el-color-success-light-3: #5fb18c;
+  --el-color-success-light-5: #8dc7ad;
+  --el-color-success-light-7: #baddce;
+  --el-color-success-light-8: #d1e9de;
+  --el-color-success-light-9: #e8f4ef;
+  --el-color-success-dark-2: #157248;
+
+  --el-color-warning: #a55a00;
+  --el-color-warning-light-3: #c08c4d;
+  --el-color-warning-light-5: #d2ad80;
+  --el-color-warning-light-7: #e4ceb3;
+  --el-color-warning-light-8: #eddecc;
+  --el-color-warning-light-9: #f6efe6;
+  --el-color-warning-dark-2: #844800;
+
+  --el-color-danger: #d03050;
+  --el-color-danger-light-3: #de6e85;
+  --el-color-danger-light-5: #e898a8;
+  --el-color-danger-light-7: #f1c1cb;
+  --el-color-danger-light-8: #f6d6dc;
+  --el-color-danger-light-9: #faeaee;
+  --el-color-danger-dark-2: #a62640;
 
   /* 布局壳 */
   --css-sidebar-width: 208px;
