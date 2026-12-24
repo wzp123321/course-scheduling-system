@@ -139,6 +139,7 @@ const KNOWN_EVENTS = new Set([
   'run.started',
   'tool.started',
   'tool.completed',
+  'message.delta',
   'message.completed',
   'action.proposed',
   'guided.proposed',
@@ -186,6 +187,8 @@ export function isValidEventPayload(type: string, payload: unknown): boolean {
         isStrOrNull(payload.errorCode) &&
         Array.isArray(payload.objectIds)
       )
+    case 'message.delta':
+      return isStr(payload.delta)
     case 'message.completed':
       return (
         isNum(payload.messageId) &&

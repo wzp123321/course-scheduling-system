@@ -52,6 +52,8 @@ app:
     # 这里仅保留与环境无关的超时、限额、提示词版本等公共参数（均可由 APP_AGENT_* 环境变量覆盖）。
     connect-timeout-ms: ${APP_AGENT_CONNECT_TIMEOUT_MS:5000}
     model-timeout-ms: ${APP_AGENT_MODEL_TIMEOUT_MS:30000}
+    stream-flush-chars: ${APP_AGENT_STREAM_FLUSH_CHARS:32}
+    stream-flush-interval-ms: ${APP_AGENT_STREAM_FLUSH_INTERVAL_MS:80}
     max-steps: ${APP_AGENT_MAX_STEPS:8}
     max-run-seconds: ${APP_AGENT_MAX_RUN_SECONDS:90}
     max-output-tokens: ${APP_AGENT_MAX_OUTPUT_TOKENS:1024}

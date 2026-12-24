@@ -393,6 +393,59 @@ describe('agent store — SSE 序号缺口与等待确认', () => {
     expect(store.activeRun?.status).toBe('WAITING_CONFIRMATION')
     expect(api.cancelAgentRun).not.toHaveBeenCalled()
   })
+
+  it('message.delta 累积临时气泡，message.completed 定稿后清除且不重复', async () => {
+    store = await enterReady('admin')
+    api.createAgentRun.mockResolvedValue({ runId: 77, conversationId: 55, status: 'RUNNING', duplicate: false })
+    api.getAgentConversation.mockResolvedValue(makeConversationDetail({ runs: [makeRun()] }))
+    api.getAgentRun.mockResolvedValue(makeRunDetail(makeRun()))
+    hangingStream()
+    await store.sendMessage('本月收入是多少')
+    await flushPromises()
+    const first = api.streamAgentRunEvents.mock.calls[0][1]
+
+    await first.onEvent(env(77, 1, 'message.delta', { delta: '本月收入' }))
+    await first.onEvent(env(77, 2, 'message.delta', { delta: '为 1200 元' }))
+    expect(store.streamingText).toBe('本月收入为 1200 元')
+    expect(store.streamingRunId).toBe(77)
+    expect(store.messages).toHaveLength(0)
+
+    await first.onEvent(env(77, 3, 'message.completed', {
+      messageId: 1001,
+      role: 'ASSISTANT',
+      content: '本月收入为 1200 元',
+      meta: null,
+      createdAt: '2027-02-06 08:00:03',
+    }))
+    expect(store.streamingText).toBe('')
+    expect(store.streamingRunId).toBe(null)
+    expect(store.messages).toHaveLength(1)
+    expect(store.messages[0].content).toBe('本月收入为 1200 元')
+  })
+
+  it('流式生成中 run.failed 清除临时文本并给出错误提示', async () => {
+    store = await enterReady('admin')
+    api.createAgentRun.mockResolvedValue({ runId: 77, conversationId: 55, status: 'RUNNING', duplicate: false })
+    api.getAgentConversation.mockResolvedValue(makeConversationDetail({ runs: [makeRun()] }))
+    api.getAgentRun.mockResolvedValue(makeRunDetail(makeRun()))
+    hangingStream()
+    await store.sendMessage('本月收入是多少')
+    await flushPromises()
+    const first = api.streamAgentRunEvents.mock.calls[0][1]
+
+    await first.onEvent(env(77, 1, 'message.delta', { delta: '半截内容' }))
+    expect(store.streamingText).toBe('半截内容')
+    await first.onEvent(env(77, 2, 'run.failed', {
+      status: 'FAILED',
+      finishedAt: '2027-02-06 08:00:03',
+      errorCode: 'AGENT_MODEL_UNAVAILABLE',
+      message: '助手模型服务暂不可用，请稍后重试',
+    }))
+    expect(store.streamingText).toBe('')
+    expect(store.streamingRunId).toBe(null)
+    expect(store.messages).toHaveLength(0)
+    expect(store.notice?.kind).toBe('error')
+  })
 })
 
 describe('agent store — 确认/核对', () => {

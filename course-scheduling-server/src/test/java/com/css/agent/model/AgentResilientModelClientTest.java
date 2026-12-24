@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -95,6 +96,38 @@ class AgentResilientModelClientTest {
         assertEquals(3, delegate.calls);
     }
 
+    @Test
+    void retriesBeforeFirstDeltaAndStopsRetryingAfterDeltaEmitted() {
+        AgentProperties properties = properties();
+        properties.setMaxRetries(2);
+        MutableClock clock = new MutableClock();
+
+        StreamScriptedClient beforeFirstDelta = new StreamScriptedClient((req, onDelta) -> {
+            throw new AgentModelException(AgentModelErrorKind.SERVER_ERROR, 500);
+        }, (req, onDelta) -> {
+            onDelta.accept("流式回答");
+            return OK;
+        });
+        List<String> deltas = new ArrayList<>();
+        AgentModelResponse response = new AgentResilientModelClient(beforeFirstDelta, properties, clock)
+                .complete(request(null), deltas::add);
+        assertEquals("ok", response.content());
+        assertEquals(2, beforeFirstDelta.calls);
+        assertEquals(List.of("流式回答"), deltas);
+
+        StreamScriptedClient afterDelta = new StreamScriptedClient((req, onDelta) -> {
+            onDelta.accept("已推出的半截文本");
+            throw new AgentModelException(AgentModelErrorKind.TIMEOUT);
+        }, (req, onDelta) -> OK);
+        List<String> partial = new ArrayList<>();
+        AgentModelException error = assertThrows(AgentModelException.class,
+                () -> new AgentResilientModelClient(afterDelta, properties, clock)
+                        .complete(request(null), partial::add));
+        assertEquals(AgentModelErrorKind.TIMEOUT, error.getKind());
+        assertEquals(1, afterDelta.calls, "已向用户推出增量后禁止重试");
+        assertEquals(List.of("已推出的半截文本"), partial);
+    }
+
     private static AgentModelRequest request(Instant deadline) {
         return new AgentModelRequest("fake-model", List.of(AgentModelMessage.user("hi")),
                 List.of(), null, 64, 0.2, deadline);
@@ -125,6 +158,30 @@ class AgentResilientModelClientTest {
                 throw error;
             }
             return (AgentModelResponse) next;
+        }
+    }
+
+    private interface StreamStep {
+        AgentModelResponse run(AgentModelRequest request, Consumer<String> onDelta);
+    }
+
+    private static final class StreamScriptedClient implements AgentModelClient {
+        private final List<StreamStep> script;
+        private int calls;
+
+        private StreamScriptedClient(StreamStep... script) {
+            this.script = new ArrayList<>(List.of(script));
+        }
+
+        @Override
+        public AgentModelResponse complete(AgentModelRequest request) {
+            return complete(request, ignored -> { });
+        }
+
+        @Override
+        public AgentModelResponse complete(AgentModelRequest request, Consumer<String> onDelta) {
+            calls++;
+            return script.remove(0).run(request, onDelta);
         }
     }
 

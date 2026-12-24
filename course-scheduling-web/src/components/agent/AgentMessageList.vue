@@ -20,6 +20,7 @@ const props = defineProps<{
   cancelPhaseByAction: Record<number, ActionRequestPhase>
   hasOlder: boolean
   loadingOlder: boolean
+  streamingText?: string
   actionLoadFailures?: Record<number, string>
 }>()
 const emit = defineEmits<{
@@ -51,7 +52,7 @@ function onScroll(): void {
 }
 
 watch(
-  () => props.messages.length,
+  () => [props.messages.length, props.streamingText ?? ''] as const,
   async () => {
     if (!nearBottom.value) return
     await nextTick()
@@ -99,7 +100,13 @@ function sensitive(message: AgentMessageVO): boolean {
         </div>
       </div>
     </template>
-    <div v-else-if="orderedActions.length === 0" class="agent-empty-hint">
+    <div v-if="streamingText" class="agent-message on-left">
+      <div class="agent-bubble agent-streaming-bubble">
+        <div class="agent-message-content">{{ streamingText }}<span class="agent-streaming-caret" /></div>
+        <div class="agent-streaming-label">生成中</div>
+      </div>
+    </div>
+    <div v-else-if="messages.length === 0 && orderedActions.length === 0" class="agent-empty-hint">
       描述要查询或办理的事，例如“查一下今天有哪些课”或“把这个学生调到周五的时段”。
       助手只读取当前教师的数据；写入需要你在预览卡上确认。
     </div>
@@ -170,6 +177,26 @@ function sensitive(message: AgentMessageVO): boolean {
 .agent-message-content {
   white-space: pre-wrap;
   word-break: break-word;
+}
+.agent-streaming-bubble {
+  border: 1px solid var(--el-border-color-lighter);
+}
+.agent-streaming-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--el-color-primary);
+  animation: agent-caret-blink 1s steps(1) infinite;
+}
+@keyframes agent-caret-blink {
+  50% { opacity: 0; }
+}
+.agent-streaming-label {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
 }
 .agent-message-privacy {
   margin-top: 4px;

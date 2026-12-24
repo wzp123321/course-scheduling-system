@@ -465,6 +465,7 @@ export interface AgentRunEventPayloadMap {
     errorCode: string | null
     objectIds: number[]
   }
+  'message.delta': { delta: string }
   'message.completed': {
     messageId: number
     role: 'ASSISTANT'

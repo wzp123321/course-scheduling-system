@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
-import AgentEntry from '@/components/agent/AgentEntry.vue'
+import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
@@ -31,7 +31,6 @@ onBeforeUnmount(() => {
         <span class="wb-title">{{ pageTitle }}</span>
       </div>
       <div class="hd-right">
-        <AgentEntry area="workbench" />
         <AppSwitcher />
         <span class="hd-date">{{ todayLabel }}</span>
         <AccountMenu />
@@ -44,5 +43,6 @@ onBeforeUnmount(() => {
       </div>
     </main>
     <AgentDrawer area="workbench" />
+    <AgentLauncher />
   </div>
 </template>

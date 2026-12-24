@@ -13,6 +13,7 @@ import com.css.agent.mapper.AgentMessageMapper;
 import com.css.agent.mapper.AgentRunMapper;
 import com.css.agent.model.AgentModelClient;
 import com.css.agent.model.AgentModelException;
+import com.css.agent.model.AgentStreamAbortException;
 import com.css.agent.model.AgentModelMessage;
 import com.css.agent.model.AgentModelRequest;
 import com.css.agent.model.AgentModelResponse;
@@ -187,7 +188,18 @@ public class AgentRunLoop {
 
             AgentModelResponse response;
             try {
-                response = modelClient.complete(request);
+                response = modelClient.complete(request, delta -> publishDelta(runId, ctx, delta));
+            } catch (AgentStreamAbortException e) {
+                safeRelease(runId);
+                AgentRun aborted = runMapper.selectById(runId);
+                if (aborted != null && AgentRunStatus.RUNNING.name().equals(aborted.getStatus())) {
+                    if (Boolean.TRUE.equals(aborted.getCancelRequested())) {
+                        runFinisher.cancel(runId);
+                    } else {
+                        terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
+                    }
+                }
+                return;
             } catch (AgentModelException e) {
                 safeRelease(runId);
                 terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
@@ -335,6 +347,22 @@ public class AgentRunLoop {
             }
             // writeLocked 已在上面置 true；下一轮 explainOnly 只做一次无工具文本回答
         }
+    }
+
+    /** 流式增量安全点：检查取消/总时限后持久化并发布 message.delta，顺序与既有事件共用 seq。 */
+    private void publishDelta(Long runId, AgentRunContext ctx, String delta) {
+        if (delta == null || delta.isEmpty()) {
+            return;
+        }
+        AgentRun current = runMapper.selectById(runId);
+        if (current == null || !AgentRunStatus.RUNNING.name().equals(current.getStatus())
+                || Boolean.TRUE.equals(current.getCancelRequested())
+                || !LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
+            throw new AgentStreamAbortException();
+        }
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("delta", delta);
+        eventService.append(runId, "message.delta", payload);
     }
 
     private AgentToolContext buildToolContext(AgentRunContext ctx) {

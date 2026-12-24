@@ -14,7 +14,7 @@ import {
 } from '@element-plus/icons-vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
-import AgentEntry from '@/components/agent/AgentEntry.vue'
+import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAgentStore } from '@/stores/agent'
@@ -111,7 +111,6 @@ onBeforeUnmount(() => {
           <div class="hd-desc">{{ pageDesc }}</div>
         </div>
         <div class="hd-right">
-          <AgentEntry area="admin" />
           <AppSwitcher />
           <span class="hd-date">{{ todayLabel }}</span>
           <AccountMenu />
@@ -125,5 +124,6 @@ onBeforeUnmount(() => {
       </el-main>
     </el-container>
     <AgentDrawer area="admin" />
+    <AgentLauncher />
   </el-container>
 </template>

@@ -4,6 +4,8 @@ import com.css.agent.config.AgentProperties;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * 模型调用容错包装：仅对 TIMEOUT/RATE_LIMITED/SERVER_ERROR 在 maxRetries 内重试，
@@ -59,6 +61,51 @@ public class AgentResilientModelClient implements AgentModelClient {
                 }
                 circuitBreaker.onFailure();
                 if (!e.isRetryable() || attempt == maxRetries) {
+                    throw e;
+                }
+            }
+        }
+        throw last != null ? last : new AgentModelException(AgentModelErrorKind.SERVER_ERROR);
+    }
+
+    /**
+     * 流式容错：尚未推送任何增量前的瞬时错误可按既有规则重试；
+     * 一旦已向用户推出文本增量，本次调用不再重试（避免回答重复），熔断与成功计数不变。
+     */
+    @Override
+    public AgentModelResponse complete(AgentModelRequest request, Consumer<String> onDelta) {
+        if (onDelta == null) {
+            return complete(request);
+        }
+        AtomicBoolean deltaEmitted = new AtomicBoolean(false);
+        Consumer<String> trackedDelta = chunk -> {
+            if (chunk != null && !chunk.isEmpty()) {
+                deltaEmitted.set(true);
+            }
+            onDelta.accept(chunk);
+        };
+        AgentModelException last = null;
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            if (attempt > 0) {
+                long backoff = backoffMillis(attempt);
+                if (!waitBeforeRetry(request, backoff)) {
+                    throw new AgentModelException(AgentModelErrorKind.TIMEOUT);
+                }
+            }
+            if (!circuitBreaker.allowRequest()) {
+                throw new AgentModelException(AgentModelErrorKind.CIRCUIT_OPEN);
+            }
+            try {
+                AgentModelResponse response = delegate.complete(request, trackedDelta);
+                circuitBreaker.onSuccess();
+                return response;
+            } catch (AgentModelException e) {
+                last = e;
+                if (e.getKind() == AgentModelErrorKind.CIRCUIT_OPEN) {
+                    throw e;
+                }
+                circuitBreaker.onFailure();
+                if (deltaEmitted.get() || !e.isRetryable() || attempt == maxRetries) {
                     throw e;
                 }
             }

@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,6 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
@@ -127,6 +129,9 @@ class AgentRuntimeApiTest extends AbstractApiTest {
     @BeforeEach
     void setUp() {
         reset(modelClient);
+        // 接口 default 流式重载在 Mockito mock 上不会自动执行，模拟真实实现委托非流式 stub
+        doAnswer(inv -> modelClient.complete(inv.getArgument(0)))
+                .when(modelClient).complete(any(), any());
         reset(toolExecutor);
         for (long id : new long[]{TEACHER_A, TEACHER_B}) {
             jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2测试教师', '')",
@@ -214,6 +219,34 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         JsonNode completed = objectMapper.readTree(events.get(2).getPayloadJson());
         assertEquals(guided.path("actionId").asLong(), completed.path("actionId").asLong());
         assertTrue(completed.path("finalMessageId").isNull());
+    }
+
+    @Test
+    void streamingDeltasArePersistedWithContinuousSeqAndCompletedFinalizesOnce() throws Exception {
+        long teacherId = TEACHER_A;
+        AgentConversation conversation = insertConversation(teacherId, "admin");
+        AgentRun run = insertRun(conversation.getId(), teacherId, "RUNNING");
+        doAnswer(invocation -> {
+            Consumer<String> onDelta = invocation.getArgument(1);
+            onDelta.accept("本月收入");
+            onDelta.accept("为 1200 元");
+            return new AgentModelResponse("本月收入为 1200 元", List.of(), "stop", null);
+        }).when(modelClient).complete(any(), any());
+
+        assertTrue(capacityLimiter.tryReserve());
+        runWorker.run(run.getId());
+
+        List<AgentRunEvent> events = eventMapper.selectAfter(run.getId(), 0);
+        assertEquals(List.of("run.started", "message.delta", "message.delta", "message.completed", "run.completed"),
+                events.stream().map(AgentRunEvent::getEventType).toList());
+        for (int i = 0; i < events.size(); i++) {
+            assertEquals(i + 1, events.get(i).getSeq(), "流式增量与既有事件共用连续 seq");
+        }
+        assertEquals("本月收入", objectMapper.readTree(events.get(1).getPayloadJson()).path("delta").asText());
+        assertEquals("为 1200 元", objectMapper.readTree(events.get(2).getPayloadJson()).path("delta").asText());
+        assertEquals("本月收入为 1200 元",
+                objectMapper.readTree(events.get(3).getPayloadJson()).path("content").asText());
+        assertEquals("COMPLETED", runMapper.selectById(run.getId()).getStatus());
     }
 
     @Test

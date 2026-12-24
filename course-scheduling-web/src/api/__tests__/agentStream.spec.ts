@@ -155,6 +155,26 @@ describe('streamAgentRunEvents（SSE 客户端）', () => {
     expect(isValidEventPayload('run.waiting_confirmation', { status: 'WAITING_CONFIRMATION', finishedAt: 'x', actionId: 5 })).toBe(true)
   })
 
+  it('message.delta 只接受字符串 delta，且可按 seq 连续消费', async () => {
+    expect(isValidEventPayload('message.delta', { delta: '本月收入' })).toBe(true)
+    expect(isValidEventPayload('message.delta', { delta: 123 })).toBe(false)
+    expect(isValidEventPayload('message.delta', {})).toBe(false)
+
+    const delta = {
+      runId: 7,
+      seq: 1,
+      type: 'message.delta',
+      createdAt: '2027-02-06 09:00:01',
+      payload: { delta: '本月收入' },
+    }
+    fetchMock.mockResolvedValueOnce(sseResponse([frame(delta)]))
+    const got: AgentSseEnvelope[] = []
+    await streamAgentRunEvents(7, { onEvent: (e) => void got.push(e) })
+    expect(got).toHaveLength(1)
+    expect(got[0].type).toBe('message.delta')
+    expect(got[0].payload.delta).toBe('本月收入')
+  })
+
   it('非 SSE 响应（HTML/JSON 错误）→ AgentSseUnavailableError（带 status/code），不能当事件流读', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,

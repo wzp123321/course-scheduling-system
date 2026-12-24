@@ -108,6 +108,9 @@ export const useAgentStore = defineStore('agent', () => {
   const runSeqByRunId = ref<Record<number, number>>({})
   const runPendingByRunId = ref<Record<number, Record<number, AgentSseEnvelope>>>({})
   const toolProgress = ref<Record<number, AgentToolProgress>>({})
+  /** 流式回答的临时文本（不进入 messages，message.completed 定稿后清除） */
+  const streamingText = ref('')
+  const streamingRunId = ref<number | null>(null)
 
   const confirmPhaseByAction = ref<Record<number, ActionRequestPhase>>({})
   const cancelPhaseByAction = ref<Record<number, ActionRequestPhase>>({})
@@ -219,7 +222,13 @@ export const useAgentStore = defineStore('agent', () => {
     cancelRunPending.value = false
   }
 
+  function clearStreaming(): void {
+    streamingText.value = ''
+    streamingRunId.value = null
+  }
+
   function resetConversationDisplay(): void {
+    clearStreaming()
     conversation.value = null
     currentConversationId.value = null
     messages.value = []
@@ -567,6 +576,7 @@ export const useAgentStore = defineStore('agent', () => {
   /* ------------------------------ 发送 ------------------------------ */
 
   async function sendMessage(text: string): Promise<boolean> {
+    clearStreaming()
     const a = area.value
     if (!a || !statusUsable.value) return false
     const message = text.trim()
@@ -676,6 +686,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   async function attachRun(runId: number, knownStatus?: AgentRunStatus): Promise<void> {
     stopRunTransport()
+    if (activeRunId.value !== runId) clearStreaming()
     const gen = ++runGeneration
     activeRunId.value = runId
     const known = runMap.value[runId]
@@ -966,7 +977,19 @@ export const useAgentStore = defineStore('agent', () => {
         }
         break
       }
+      case 'message.delta': {
+        if (activeRunId.value !== env.runId) break
+        const chunk = typeof p.delta === 'string' ? p.delta : ''
+        if (!chunk) break
+        if (streamingRunId.value !== env.runId) {
+          streamingRunId.value = env.runId
+          streamingText.value = ''
+        }
+        streamingText.value += chunk
+        break
+      }
       case 'message.completed': {
+        clearStreaming()
         const id = Number(p.messageId)
         const existed = messages.value.some((m) => m.id === id)
         upsertMessage({
@@ -988,6 +1011,7 @@ export const useAgentStore = defineStore('agent', () => {
         break
       }
       case 'run.waiting_confirmation': {
+        clearStreaming()
         patchActiveRun({ status: 'WAITING_CONFIRMATION', finishedAt: String(p.finishedAt) })
         stopRunTransport()
         void hydrateWaitingRun(env.runId)
@@ -996,6 +1020,7 @@ export const useAgentStore = defineStore('agent', () => {
         break
       }
       case 'run.completed': {
+        clearStreaming()
         patchActiveRun({
           status: 'COMPLETED',
           finishedAt: String(p.finishedAt),
@@ -1010,6 +1035,7 @@ export const useAgentStore = defineStore('agent', () => {
         break
       }
       case 'run.failed': {
+        clearStreaming()
         patchActiveRun({
           status: 'FAILED',
           finishedAt: String(p.finishedAt),
@@ -1022,6 +1048,7 @@ export const useAgentStore = defineStore('agent', () => {
         break
       }
       case 'run.cancelled': {
+        clearStreaming()
         patchActiveRun({ status: 'CANCELLED', finishedAt: String(p.finishedAt) })
         stopRunTransport()
         void refreshCurrentConversation()
@@ -1380,6 +1407,8 @@ export const useAgentStore = defineStore('agent', () => {
     runSeqByRunId,
     runPendingByRunId,
     toolProgress,
+    streamingText,
+    streamingRunId,
     confirmPhaseByAction,
     cancelPhaseByAction,
     sendPhase,

@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -142,6 +143,9 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
     @BeforeEach
     void setUp() {
         reset(modelClient);
+        // 接口 default 流式重载在 Mockito mock 上不会自动执行，模拟真实实现委托非流式 stub
+        doAnswer(inv -> modelClient.complete(inv.getArgument(0)))
+                .when(modelClient).complete(any(), any());
         jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) "
                 + "VALUES (?, ?, 'x', 'W3链路测试教师', '')", TEACHER, PHONE);
         cleanData();

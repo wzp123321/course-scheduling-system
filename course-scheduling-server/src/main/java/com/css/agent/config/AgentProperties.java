@@ -61,6 +61,14 @@ public class AgentProperties {
     @Min(1)
     private int modelTimeoutMs = 30000;
 
+    /** 流式文本增量聚合字符阈值，先到者触发推送。 */
+    @Min(1)
+    private int streamFlushChars = 32;
+
+    /** 流式文本增量聚合时间间隔（毫秒），先到者触发推送。 */
+    @Min(1)
+    private int streamFlushIntervalMs = 80;
+
     /** 每 run 模型调用步数上限。 */
     @Min(1)
     private int maxSteps = 8;
