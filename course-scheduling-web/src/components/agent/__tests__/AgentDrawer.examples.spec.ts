@@ -1,7 +1,41 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+
+const senderSpies = vi.hoisted(() => ({
+  getModelValue: vi.fn(),
+  setText: vi.fn(),
+  clear: vi.fn(),
+  focus: vi.fn(),
+}))
+
+vi.mock('vue-element-plus-x', async () => {
+  const { defineComponent: define, h: render, reactive } = await import('vue')
+  const XSender = define({
+    name: 'XSender',
+    props: {
+      placeholder: String,
+      maxLength: Number,
+      submitType: String,
+      loading: Boolean,
+      disabled: Boolean,
+    },
+    emits: ['submit'],
+    setup(_, { expose }) {
+      const senderState = reactive({ isEmpty: true, textLength: 0, tipShow: false })
+      expose({ ...senderSpies, senderState })
+      return () => render('div', { class: 'x-sender-stub' })
+    },
+  })
+  const Dummy = define({
+    name: 'BubbleStub',
+    setup() {
+      return () => render('div')
+    },
+  })
+  return { XSender, BubbleList: Dummy, Bubble: Dummy }
+})
 
 const fakeAgent = vi.hoisted(() => ({
   opened: true,
@@ -30,6 +64,7 @@ const fakeAgent = vi.hoisted(() => ({
   cancelRunPending: false,
   maxMessageChars: 4000,
   loadStatus: vi.fn(),
+  openDrawer: vi.fn(),
   closeDrawer: vi.fn(),
   startNewConversation: vi.fn(),
   sendMessage: vi.fn(async () => true),
@@ -72,18 +107,10 @@ const ElButtonStub = defineComponent({
   },
 })
 
-const ElInputStub = defineComponent({
-  name: 'ElInput',
-  props: { modelValue: { type: String, default: '' }, placeholder: String, disabled: Boolean },
-  emits: ['update:modelValue'],
-  setup(props) {
-    return () =>
-      h('textarea', {
-        class: 'el-input-stub',
-        value: props.modelValue,
-        placeholder: props.placeholder,
-        disabled: props.disabled,
-      })
+const ElIconStub = defineComponent({
+  name: 'ElIcon',
+  setup(_, { slots }) {
+    return () => h('span', { class: 'el-icon-stub' }, slots.default?.())
   },
 })
 
@@ -98,7 +125,7 @@ async function mountDrawer() {
     props: { area: 'admin' },
     global: {
       plugins: [router],
-      components: { ElDrawer: ElDrawerStub, ElButton: ElButtonStub, ElInput: ElInputStub },
+      components: { ElDrawer: ElDrawerStub, ElButton: ElButtonStub, ElIcon: ElIconStub },
       stubs: { AgentMessageList: true, AgentRunProgress: true, AgentContextBar: true },
     },
   })
@@ -126,6 +153,13 @@ beforeEach(() => {
   fakeAgent.inputError = null
   fakeAgent.notice = null
   fakeAgent.sendMessage.mockClear()
+  fakeAgent.openDrawer.mockClear()
+  fakeAgent.closeDrawer.mockClear()
+  senderSpies.getModelValue.mockReset()
+  senderSpies.getModelValue.mockReturnValue({ text: '', html: '' })
+  senderSpies.setText.mockReset()
+  senderSpies.clear.mockReset()
+  senderSpies.focus.mockReset()
 })
 
 describe('AgentDrawer 空会话示例', () => {
@@ -142,7 +176,8 @@ describe('AgentDrawer 空会话示例', () => {
 
     await buttons[0].trigger('click')
     await nextTick()
-    expect(wrapper.findComponent(ElInputStub).props('modelValue')).toBe('查看本月课次进度如何？')
+    expect(senderSpies.setText).toHaveBeenCalledWith('查看本月课次进度如何？')
+    expect(senderSpies.focus).toHaveBeenCalled()
     expect(fakeAgent.sendMessage).not.toHaveBeenCalled()
     expect(fakeAgent.confirmAction).not.toHaveBeenCalled()
     expect(fakeAgent.cancelAction).not.toHaveBeenCalled()
@@ -159,6 +194,37 @@ describe('AgentDrawer 空会话示例', () => {
     fakeAgent.activeRun = { status: 'RUNNING' }
     const running = await mountDrawer()
     expect(running.find('.agent-example-btn').exists()).toBe(false)
+    running.unmount()
+  })
+})
+
+describe('AgentDrawer XSender 发送', () => {
+  it('submit 时按输入内容调用 sendMessage，成功后清空输入', async () => {
+    senderSpies.getModelValue.mockReturnValue({ text: '  查看今天的课表  ', html: '' })
+    const wrapper = await mountDrawer()
+    await nextTick()
+    wrapper.findComponent({ name: 'XSender' }).vm.$emit('submit')
+    await flushPromises()
+    expect(fakeAgent.sendMessage).toHaveBeenCalledWith('查看今天的课表')
+    expect(senderSpies.clear).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('输入为空或不可发送时不调用 sendMessage', async () => {
+    const empty = await mountDrawer()
+    await nextTick()
+    empty.findComponent({ name: 'XSender' }).vm.$emit('submit')
+    await flushPromises()
+    expect(fakeAgent.sendMessage).not.toHaveBeenCalled()
+    empty.unmount()
+
+    senderSpies.getModelValue.mockReturnValue({ text: '有内容', html: '' })
+    fakeAgent.activeRun = { status: 'RUNNING' }
+    const running = await mountDrawer()
+    await nextTick()
+    running.findComponent({ name: 'XSender' }).vm.$emit('submit')
+    await flushPromises()
+    expect(fakeAgent.sendMessage).not.toHaveBeenCalled()
     running.unmount()
   })
 })

@@ -75,7 +75,7 @@ const items = computed(() => {
   align-items: center;
   gap: 2px;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: var(--el-border-radius-base);
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary-dark-2);
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed } from 'vue'
+import { Bubble, BubbleList } from 'vue-element-plus-x'
 import type {
   ActionRequestPhase,
   AgentActionVO,
@@ -33,8 +34,14 @@ const emit = defineEmits<{
   (e: 'reload-page'): void
 }>()
 
-const scroller = ref<HTMLElement | null>(null)
-const nearBottom = ref(true)
+type AgentBubbleItem = {
+  id: string | number
+  itemType: 'user' | 'assistant' | 'result' | 'streaming'
+  placement: 'start' | 'end'
+  content: string
+  privacy?: boolean
+  privacyNotice?: string
+}
 
 const orderedActions = computed(() =>
   Object.values(props.actionMap).sort((a, b) => a.id - b.id),
@@ -43,22 +50,6 @@ const failedActionIds = computed(() =>
   Object.keys(props.actionLoadFailures ?? {})
     .map((key) => Number(key))
     .filter((id) => !props.actionMap[id]),
-)
-
-function onScroll(): void {
-  const el = scroller.value
-  if (!el) return
-  nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-}
-
-watch(
-  () => [props.messages.length, props.streamingText ?? ''] as const,
-  async () => {
-    if (!nearBottom.value) return
-    await nextTick()
-    const el = scroller.value
-    if (el) el.scrollTop = el.scrollHeight
-  },
 )
 
 function safeNotice(message: AgentMessageVO): string {
@@ -72,41 +63,83 @@ function sensitive(message: AgentMessageVO): boolean {
   const meta = message.meta
   return !!meta && typeof meta === 'object' && (meta as Record<string, unknown>).sentSensitiveData === true
 }
+
+const items = computed<AgentBubbleItem[]>(() => {
+  const out: AgentBubbleItem[] = props.messages.map((message) => {
+    if (message.role === 'USER') {
+      return { id: message.id, itemType: 'user', placement: 'end', content: message.content }
+    }
+    if (message.role === 'ACTION_RESULT') {
+      return { id: message.id, itemType: 'result', placement: 'start', content: message.content }
+    }
+    const item: AgentBubbleItem = {
+      id: message.id,
+      itemType: 'assistant',
+      placement: 'start',
+      content: message.content,
+    }
+    if (sensitive(message)) {
+      item.privacy = true
+      item.privacyNotice = safeNotice(message)
+    }
+    return item
+  })
+  if (props.streamingText) {
+    out.push({
+      id: 'streaming',
+      itemType: 'streaming',
+      placement: 'start',
+      content: props.streamingText,
+    })
+  }
+  return out
+})
+
+function loadOlder(): void {
+  if (!props.hasOlder || props.loadingOlder) return
+  emit('load-older')
+}
 </script>
 
 <template>
-  <div ref="scroller" class="agent-message-list" @scroll="onScroll">
+  <div class="agent-message-list">
+    <!-- 非虚拟模式（:virtual="false"）下 BubbleList 不触发 loadMoreTop，加载更早消息用显式按钮 -->
     <div v-if="hasOlder" class="agent-load-older">
-      <el-button size="small" text :loading="loadingOlder" @click="emit('load-older')">加载更早消息</el-button>
+      <el-button size="small" text :loading="loadingOlder" @click="loadOlder">加载更早消息</el-button>
     </div>
 
-    <template v-if="messages.length > 0">
-      <div
-        v-for="message in messages"
-        :key="message.id"
-        class="agent-message"
-        :class="[`role-${String(message.role).toLowerCase()}`, message.role === 'USER' ? 'on-right' : 'on-left']"
-      >
-        <div v-if="message.role === 'ACTION_RESULT'" class="agent-message-result">
+    <BubbleList
+      v-if="items.length > 0"
+      class="agent-bubble-list"
+      :list="items"
+      item-key="id"
+      :virtual="false"
+      :auto-scroll="true"
+      max-height="100%"
+    >
+      <template #item="{ item }">
+        <div v-if="item.itemType === 'result'" class="agent-message-result">
           <span class="agent-message-result-tag">办理结果</span>
-          <span class="agent-message-content">{{ message.content }}</span>
+          <span class="agent-message-content">{{ item.content }}</span>
         </div>
-        <div v-else class="agent-bubble">
-          <div class="agent-message-content">{{ message.content }}</div>
-          <div v-if="sensitive(message)" class="agent-message-privacy">
-            相关文本会交给模型处理
-            <div v-if="safeNotice(message)" class="agent-message-privacy-notice">{{ safeNotice(message) }}</div>
-          </div>
+        <div v-else class="agent-bubble-row" :class="`is-${item.placement}`">
+          <Bubble :placement="item.placement" :content="item.content" max-width="100%">
+            <template v-if="item.itemType === 'streaming'" #content>
+              <span class="agent-message-content">{{ item.content }}<span class="agent-streaming-caret" /></span>
+            </template>
+            <template v-if="item.itemType === 'streaming' || item.privacy" #footer>
+              <div v-if="item.itemType === 'streaming'" class="agent-streaming-label">生成中</div>
+              <div v-if="item.privacy" class="agent-message-privacy">
+                相关文本会交给模型处理
+                <div v-if="item.privacyNotice" class="agent-message-privacy-notice">{{ item.privacyNotice }}</div>
+              </div>
+            </template>
+          </Bubble>
         </div>
-      </div>
-    </template>
-    <div v-if="streamingText" class="agent-message on-left">
-      <div class="agent-bubble agent-streaming-bubble">
-        <div class="agent-message-content">{{ streamingText }}<span class="agent-streaming-caret" /></div>
-        <div class="agent-streaming-label">生成中</div>
-      </div>
-    </div>
-    <div v-else-if="messages.length === 0 && orderedActions.length === 0" class="agent-empty-hint">
+      </template>
+    </BubbleList>
+
+    <div v-if="items.length === 0 && orderedActions.length === 0" class="agent-empty-hint">
       描述要查询或办理的事，例如“查一下今天有哪些课”或“把这个学生调到周五的时段”。
       助手只读取当前教师的数据；写入需要你在预览卡上确认。
     </div>
@@ -142,44 +175,37 @@ function sensitive(message: AgentMessageVO): boolean {
 
 <style scoped>
 .agent-message-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
+  flex: 1 1 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+.agent-message-list .agent-bubble-list {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
 }
 .agent-load-older {
-  text-align: center;
-  margin-bottom: 6px;
-}
-.agent-message {
+  flex: none;
   display: flex;
-  margin-bottom: 10px;
+  justify-content: center;
+  padding-bottom: 8px;
 }
-.agent-message.on-right {
+/* BubbleList 自定义项容器默认居中，按 placement 重新左右对齐 */
+.agent-bubble-row {
+  display: flex;
+  width: 100%;
+}
+.agent-bubble-row.is-end {
   justify-content: flex-end;
 }
-.agent-message.on-left {
+.agent-bubble-row.is-start {
   justify-content: flex-start;
-}
-.agent-bubble {
-  max-width: 88%;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-  line-height: 1.65;
-}
-.role-user .agent-bubble {
-  background: var(--el-color-primary);
-  color: #fff;
 }
 .agent-message-content {
   white-space: pre-wrap;
   word-break: break-word;
-}
-.agent-streaming-bubble {
-  border: 1px solid var(--el-border-color-lighter);
 }
 .agent-streaming-caret {
   display: inline-block;
@@ -201,7 +227,7 @@ function sensitive(message: AgentMessageVO): boolean {
 .agent-message-privacy {
   margin-top: 4px;
   font-size: 11.5px;
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-message-privacy-notice {
   white-space: pre-wrap;
@@ -243,7 +269,7 @@ function sensitive(message: AgentMessageVO): boolean {
   border: 1px dashed var(--el-border-color);
   border-radius: 6px;
   margin-bottom: 8px;
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
   font-size: 12px;
 }
 </style>

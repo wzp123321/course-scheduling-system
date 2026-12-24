@@ -69,7 +69,7 @@ function onOpen(link: AgentGuideLinkVO): void {
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--el-bg-color);
   margin-bottom: 10px;
   font-size: 12.5px;
   line-height: 1.7;
@@ -88,7 +88,7 @@ function onOpen(link: AgentGuideLinkVO): void {
 .agent-card-status {
   flex: none;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--el-border-radius-base);
   font-size: 11.5px;
   background: var(--el-fill-color);
   color: var(--el-text-color-regular);
@@ -107,7 +107,7 @@ function onOpen(link: AgentGuideLinkVO): void {
   padding-left: 18px;
 }
 .agent-guide-warnings {
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-guide-label {
   color: var(--el-text-color-secondary);
@@ -124,7 +124,7 @@ function onOpen(link: AgentGuideLinkVO): void {
 }
 .agent-guide-error {
   margin: 6px 0 0;
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
 }
 .agent-guide-hint {
   margin: 6px 0 0;

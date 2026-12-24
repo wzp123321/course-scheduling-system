@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { Clock, Close, Plus } from '@element-plus/icons-vue'
+import { XSender } from 'vue-element-plus-x'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
 import type { AgentArea, AgentGuideLinkVO, AgentPageContextKey } from '@/types/agent'
@@ -10,18 +12,22 @@ import AgentMessageList from './AgentMessageList.vue'
 import AgentRunProgress from './AgentRunProgress.vue'
 
 /**
- * 右下角悬浮助手面板。
- * 关闭面板/切换历史只影响本地显示，不会取消服务端动作；确认只能来自动作卡按钮。
+ * 右侧助手抽屉。
+ * 关闭抽屉/切换历史只影响本地显示，不会取消服务端动作；确认只能来自动作卡按钮。
  */
 const props = defineProps<{ area: AgentArea }>()
 const agent = useAgentStore()
 const ctxStore = useAgentContextStore()
 const router = useRouter()
 
-const inputText = ref('')
+const senderRef = ref<InstanceType<typeof XSender> | null>(null)
 const showHistory = ref(false)
 const showInfo = ref(false)
-const composing = ref(false)
+
+const opened = computed({
+  get: () => agent.opened,
+  set: (value: boolean) => (value ? agent.openDrawer() : agent.closeDrawer()),
+})
 
 const status = computed(() => agent.statusByArea[props.area] ?? null)
 const phase = computed(() => agent.statusPhaseByArea[props.area] ?? 'idle')
@@ -69,7 +75,7 @@ const emptyExamples = computed(() => {
 watch(
   () => agent.area,
   () => {
-    inputText.value = ''
+    senderRef.value?.clear()
   },
 )
 
@@ -79,41 +85,28 @@ function retryStatus(): void {
 
 async function submit(): Promise<void> {
   if (!canSend.value) return
-  const text = inputText.value
+  const text = senderRef.value?.getModelValue().text?.trim() ?? ''
+  if (!text) return
   const ok = await agent.sendMessage(text)
-  if (ok) inputText.value = ''
+  if (ok) senderRef.value?.clear()
 }
 
 async function retrySend(): Promise<void> {
   if (agent.sendPhase !== 'uncertain') return
   const ok = await agent.retryPendingSend()
-  if (ok) inputText.value = ''
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Enter' || event.shiftKey) return
-  if (composing.value || event.isComposing) return
-  event.preventDefault()
-  void submit()
-}
-
-function onCompositionStart(): void {
-  composing.value = true
-}
-
-function onCompositionEnd(): void {
-  composing.value = false
+  if (ok) senderRef.value?.clear()
 }
 
 function pickExample(text: string): void {
   if (!canSend.value) return
-  inputText.value = text
+  senderRef.value?.setText(text)
+  senderRef.value?.focus('last')
 }
 
 function onNewConversation(): void {
   showHistory.value = false
   agent.startNewConversation()
-  inputText.value = ''
+  senderRef.value?.clear()
 }
 
 async function onSelectConversation(id: number): Promise<void> {
@@ -145,21 +138,24 @@ function onReloadPage(): void {
 </script>
 
 <template>
-  <transition name="agent-pop">
-    <section v-if="agent.opened" class="agent-panel" role="dialog" aria-label="教师助手" :data-agent-area="area">
+  <el-drawer
+    v-model="opened"
+    direction="rtl"
+    :size="420"
+    :with-header="false"
+    :modal="false"
+    modal-penetrable
+    :lock-scroll="false"
+    append-to-body
+    class="agent-drawer"
+    :style="{ '--el-drawer-padding-primary': '0px', maxWidth: 'calc(100vw - 16px)' }"
+    role="dialog"
+    aria-label="教师助手"
+    :data-agent-area="area"
+  >
+    <div class="agent-shell">
       <header class="agent-head">
         <div class="agent-head-brand">
-          <span class="agent-head-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M6.5 5.5h11a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-5.2l-3.5 2.5a.6.6 0 0 1-.95-.48V17.5H6.5A2.5 2.5 0 0 1 4 15V8a2.5 2.5 0 0 1 2.5-2.5Z"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              />
-              <path d="m15.2 8.6.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4Z" fill="currentColor" />
-            </svg>
-          </span>
           <span class="agent-head-title">教师助手</span>
           <span
             class="agent-head-dot"
@@ -176,10 +172,7 @@ function onReloadPage(): void {
             :disabled="!usable"
             @click="showHistory = !showHistory"
           >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.6" />
-              <path d="M10 6v4.2l2.8 1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
+            <el-icon><Clock /></el-icon>
           </el-button>
           <el-button
             class="agent-icon-btn"
@@ -189,14 +182,10 @@ function onReloadPage(): void {
             :disabled="agent.sendPhase === 'submitting'"
             @click="onNewConversation"
           >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-            </svg>
+            <el-icon><Plus /></el-icon>
           </el-button>
           <el-button class="agent-icon-btn" size="small" text title="关闭" @click="agent.closeDrawer()">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-            </svg>
+            <el-icon><Close /></el-icon>
           </el-button>
         </div>
       </header>
@@ -251,17 +240,6 @@ function onReloadPage(): void {
           </div>
 
           <div v-if="agent.messages.length === 0 && !running" class="agent-welcome">
-            <div class="agent-welcome-mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <path
-                  d="M8.5 7.5h15a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7.2l-4.6 3.4a.8.8 0 0 1-1.27-.64V22.5H8.5a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linejoin="round"
-                />
-                <path d="m19.8 11.3.72 1.98 1.98.72-1.98.72-.72 1.98-.72-1.98-1.98-.72 1.98-.72.72-1.98Z" fill="currentColor" />
-              </svg>
-            </div>
             <h2 class="agent-welcome-title">有什么可以帮你？</h2>
             <p class="agent-welcome-sub">查询课表、账单与收入，或办理常见业务</p>
           </div>
@@ -332,36 +310,19 @@ function onReloadPage(): void {
           </el-button>
         </div>
 
-        <div class="agent-composer" :title="sendHint">
-          <el-input
-            v-model="inputText"
-            class="agent-input"
-            type="textarea"
-            :rows="2"
-            resize="none"
-            placeholder="描述要查询或办理的事…"
-            :disabled="agent.sendPhase === 'submitting' || running"
-            @keydown="onKeydown"
-            @compositionstart="onCompositionStart"
-            @compositionend="onCompositionEnd"
-          />
-          <el-button
-            class="agent-send-btn"
-            type="primary"
-            size="small"
-            :loading="agent.sendPhase === 'submitting'"
-            :disabled="!canSend || !inputText.trim()"
-            :aria-label="agent.sendPhase === 'submitting' ? '发送中' : '发送'"
-            @click="submit"
-          >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </el-button>
-        </div>
+        <XSender
+          ref="senderRef"
+          class="agent-sender"
+          placeholder="描述要查询或办理的事…"
+          :max-length="agent.maxMessageChars"
+          submit-type="enter"
+          :disabled="!canSend"
+          :title="sendHint"
+          @submit="submit"
+        />
 
         <div class="agent-footer-meta">
-          <span class="agent-char-count">{{ inputText.length }}/{{ agent.maxMessageChars }}</span>
+          <span class="agent-char-count">{{ senderRef?.senderState?.textLength ?? 0 }}/{{ agent.maxMessageChars }}</span>
           <button type="button" class="agent-info-toggle" @click="showInfo = !showInfo">
             {{ showInfo ? '收起说明' : '使用说明' }}
           </button>
@@ -384,25 +345,16 @@ function onReloadPage(): void {
           </details>
         </div>
       </footer>
-    </section>
-  </transition>
+    </div>
+  </el-drawer>
 </template>
 
 <style scoped>
-.agent-panel {
-  position: fixed;
-  right: 28px;
-  bottom: 96px;
-  z-index: 2000;
-  width: min(420px, calc(100vw - 32px));
-  height: min(620px, calc(100vh - 136px));
+.agent-shell {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid rgba(24, 39, 75, 0.08);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(24, 39, 75, 0.18), 0 4px 14px rgba(24, 39, 75, 0.06);
+  min-height: 0;
 }
 .agent-head {
   flex: none;
@@ -411,7 +363,7 @@ function onReloadPage(): void {
   align-items: center;
   justify-content: space-between;
   padding: 0 12px 0 16px;
-  background: linear-gradient(100deg, #f5f8ff 0%, #faf9ff 100%);
+  background: var(--el-bg-color);
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .agent-head-brand {
@@ -419,23 +371,9 @@ function onReloadPage(): void {
   align-items: center;
   gap: 8px;
 }
-.agent-head-mark {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  background: linear-gradient(140deg, #3b7bff, #6b56e8);
-  color: #fff;
-}
-.agent-head-mark svg {
-  width: 18px;
-  height: 18px;
-}
 .agent-head-title {
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--el-text-color-primary);
 }
@@ -446,11 +384,10 @@ function onReloadPage(): void {
   background: var(--el-color-info-light-5);
 }
 .agent-head-dot.ready {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+  background: var(--el-color-success);
 }
 .agent-head-dot.error {
-  background: var(--css-color-danger);
+  background: var(--el-color-danger);
 }
 .agent-head-actions {
   display: flex;
@@ -461,15 +398,12 @@ function onReloadPage(): void {
   width: 30px;
   height: 30px;
   padding: 0;
+  font-size: 17px;
   color: var(--el-text-color-regular);
-}
-.agent-icon-btn svg {
-  width: 17px;
-  height: 17px;
 }
 .agent-icon-btn:hover:not(:disabled) {
   color: var(--el-color-primary);
-  background: rgba(43, 98, 230, 0.08);
+  background: var(--el-color-primary-light-9);
 }
 .agent-body {
   flex: 1;
@@ -500,25 +434,10 @@ function onReloadPage(): void {
   padding: 34px 20px 8px;
   text-align: center;
 }
-.agent-welcome-mark {
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 16px;
-  background: linear-gradient(140deg, rgba(59, 123, 255, 0.12), rgba(107, 86, 232, 0.14));
-  color: var(--el-color-primary);
-}
-.agent-welcome-mark svg {
-  width: 26px;
-  height: 26px;
-}
 .agent-welcome-title {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--el-text-color-primary);
 }
 .agent-welcome-sub {
@@ -538,8 +457,8 @@ function onReloadPage(): void {
   width: 100%;
   text-align: left;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-bg-color);
   padding: 9px 12px;
   margin-bottom: 8px;
   cursor: pointer;
@@ -584,12 +503,12 @@ function onReloadPage(): void {
   line-height: 1.5;
 }
 .agent-notice[data-kind='warning'] {
-  background: #fff6e8;
-  color: var(--css-color-warning);
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning);
 }
 .agent-notice[data-kind='error'] {
-  background: #fdeff2;
-  color: var(--css-color-danger);
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
 }
 .agent-notice-close {
   border: 0;
@@ -616,7 +535,7 @@ function onReloadPage(): void {
   text-align: left;
   padding: 8px 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: var(--el-border-radius-base);
   background: var(--el-fill-color-light);
   color: var(--el-text-color-regular);
   font-size: 12.5px;
@@ -637,44 +556,7 @@ function onReloadPage(): void {
   flex: none;
   padding: 8px 14px 12px;
   border-top: 1px solid var(--el-border-color-lighter);
-  background: #fff;
-}
-.agent-composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 6px 6px 6px 8px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 14px;
-  background: var(--el-fill-color-blank);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-.agent-composer:focus-within {
-  border-color: var(--el-color-primary-light-5);
-  box-shadow: 0 0 0 3px rgba(43, 98, 230, 0.08);
-}
-.agent-input {
-  flex: 1;
-  min-width: 0;
-}
-.agent-input :deep(.el-textarea__inner) {
-  padding: 5px 0;
-  border: 0;
-  box-shadow: none !important;
-  background: transparent;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.agent-send-btn {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 10px;
-}
-.agent-send-btn svg {
-  width: 17px;
-  height: 17px;
+  background: var(--el-bg-color);
 }
 .agent-footer-meta {
   display: flex;
@@ -698,7 +580,7 @@ function onReloadPage(): void {
 }
 .agent-input-error {
   margin: 4px 2px;
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
   font-size: 12px;
 }
 .agent-pending-send {
@@ -708,7 +590,7 @@ function onReloadPage(): void {
   gap: 8px;
   margin: 4px 2px;
   font-size: 12px;
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-pending-text {
   overflow: hidden;
@@ -736,22 +618,5 @@ function onReloadPage(): void {
 }
 .agent-tool-title {
   color: var(--el-text-color-regular);
-}
-.agent-pop-enter-active,
-.agent-pop-leave-active {
-  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.agent-pop-enter-from,
-.agent-pop-leave-to {
-  opacity: 0;
-  transform: translateY(14px) scale(0.98);
-}
-@media (max-width: 640px) {
-  .agent-panel {
-    right: 16px;
-    bottom: 80px;
-    width: calc(100vw - 32px);
-    height: min(620px, calc(100vh - 108px));
-  }
 }
 </style>

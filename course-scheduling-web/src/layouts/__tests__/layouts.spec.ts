@@ -74,8 +74,35 @@ const AppSwitcher = defineComponent({
     return () => h('div', { class: 'app-switcher' })
   },
 })
+const ElDrawer = defineComponent({
+  name: 'ElDrawer',
+  props: { modelValue: Boolean },
+  emits: ['update:modelValue'],
+  setup(props, { slots }) {
+    return () => (props.modelValue ? h('div', { class: 'el-drawer' }, slots.default?.()) : null)
+  },
+})
+const ElBadge = defineComponent({
+  name: 'ElBadge',
+  props: { isDot: Boolean },
+  setup(_, { slots }) {
+    return () => h('span', { class: 'el-badge' }, slots.default?.())
+  },
+})
 
-const sharedComponents = { ElContainer, ElAside, ElHeader, ElMain, ElMenu, ElMenuItem, ElIcon, ElButton, AppSwitcher }
+const sharedComponents = {
+  ElContainer,
+  ElAside,
+  ElHeader,
+  ElMain,
+  ElMenu,
+  ElMenuItem,
+  ElIcon,
+  ElButton,
+  ElDrawer,
+  ElBadge,
+  AppSwitcher,
+}
 
 const teacher: TeacherVO = {
   id: 1,

@@ -65,6 +65,12 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       include: ["src/**/__tests__/**/*.spec.ts"],
+      // vue-element-plus-x 的 ESM 产物逐组件 import .css，Node 直接加载会报 Unknown file extension，交由 Vite 转换
+      server: {
+        deps: {
+          inline: ["vue-element-plus-x"],
+        },
+      },
     },
   };
 });

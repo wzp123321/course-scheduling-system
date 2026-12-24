@@ -351,7 +351,7 @@ function beforeText(value: string | null): string {
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--el-bg-color);
   margin-bottom: 10px;
   font-size: 12.5px;
   line-height: 1.7;
@@ -370,21 +370,21 @@ function beforeText(value: string | null): string {
 .agent-card-status {
   flex: none;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--el-border-radius-base);
   font-size: 11.5px;
   background: var(--el-fill-color);
   color: var(--el-text-color-regular);
 }
 .agent-card-status[data-status='SUCCEEDED'],
 .agent-card-status[data-status='PARTIAL'] {
-  color: var(--css-color-success);
-  background: #eaf7ef;
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
 }
 .agent-card-status[data-status='FAILED'],
 .agent-card-status[data-status='STALE'],
 .agent-card-status[data-status='EXPIRED'] {
-  color: var(--css-color-danger);
-  background: #fdeff2;
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
 }
 .agent-card-summary {
   margin-top: 4px;
@@ -420,20 +420,20 @@ function beforeText(value: string | null): string {
   padding-left: 18px;
 }
 .agent-warnings {
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-item-state.ok {
-  color: var(--css-color-success);
+  color: var(--el-color-success);
 }
 .agent-item-state.fail {
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
 }
 .agent-affected-months {
   margin-top: 4px;
   color: var(--el-text-color-secondary);
 }
 .agent-default-date {
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-bill-items {
   width: 100%;
@@ -454,11 +454,11 @@ function beforeText(value: string | null): string {
   gap: 8px;
 }
 .agent-verifying {
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-card-expired {
   margin-top: 8px;
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-card-note,
 .agent-card-terminal {
@@ -470,7 +470,7 @@ function beforeText(value: string | null): string {
   font-weight: 500;
 }
 .agent-terminal-error {
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
 }
 .agent-result {
   margin-top: 6px;

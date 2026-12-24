@@ -80,7 +80,7 @@ const errorText = computed(() => {
   color: var(--el-text-color-primary);
 }
 .agent-run-stopping {
-  color: var(--css-color-warning);
+  color: var(--el-color-warning);
 }
 .agent-tool-list {
   list-style: none;
@@ -95,14 +95,14 @@ const errorText = computed(() => {
   color: var(--el-text-color-regular);
 }
 .agent-tool-state.ok {
-  color: var(--css-color-success);
+  color: var(--el-color-success);
 }
 .agent-tool-state.fail {
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
 }
 .agent-run-error {
   margin: 6px 0 0;
-  color: var(--css-color-danger);
+  color: var(--el-color-danger);
 }
 .agent-run-waiting {
   margin: 6px 0 0;
