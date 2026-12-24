@@ -104,19 +104,19 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
 }
 .mini-track {
   width: 72px;
   height: 5px;
   border-radius: 3px;
-  background: #f2f3f5;
+  background: var(--el-fill-color);
   overflow: hidden;
 }
 .mini-track i {
   display: block;
   height: 100%;
-  background: #2b62e6;
+  background: var(--el-color-primary);
   transition: width 0.3s ease;
 }
 .timeline-body {
@@ -132,8 +132,12 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   transition: background 0.15s, border-color 0.15s;
 }
 .tl-item:hover {
-  background: #f7f9fc;
-  border-color: #e5e6eb;
+  background: var(--el-fill-color-light);
+  border-color: var(--el-border-color-light);
+}
+/* 助手 daily 引导定位的高亮行（不改变任何操作按钮/权限） */
+.tl-item.agent-guided-lesson {
+  background: var(--el-color-warning-light-9);
 }
 .tl-rail {
   position: relative;
@@ -149,27 +153,27 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #2b62e6;
-  box-shadow: 0 0 0 3px #eaeffd;
+  background: var(--el-color-primary);
+  box-shadow: 0 0 0 3px var(--el-color-primary-light-9);
 }
 .tl-item.done .tl-dot {
-  background: #1a8f5a;
-  box-shadow: 0 0 0 3px #e6f6ee;
+  background: var(--el-color-success);
+  box-shadow: 0 0 0 3px var(--el-color-success-light-9);
 }
 .tl-item.partial .tl-dot {
-  background: #d46b08;
-  box-shadow: 0 0 0 3px #fff3e4;
+  background: var(--el-color-warning);
+  box-shadow: 0 0 0 3px var(--el-color-warning-light-9);
 }
 .tl-item.muted .tl-dot {
-  background: #c9cdd4;
-  box-shadow: 0 0 0 3px #f2f3f5;
+  background: var(--el-color-info-light-5);
+  box-shadow: 0 0 0 3px var(--el-fill-color);
 }
 .tl-line {
   position: absolute;
   top: 20px;
   bottom: -14px;
   width: 1px;
-  background: #e5e6eb;
+  background: var(--el-border-color-light);
 }
 .tl-item:last-child .tl-line {
   display: none;
@@ -179,14 +183,14 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   flex-shrink: 0;
   font-size: 15px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   line-height: 1.2;
 }
 .tl-time small {
   display: block;
   font-size: 11px;
   font-weight: 400;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   margin-top: 2px;
 }
 .tl-main {
@@ -201,19 +205,19 @@ function readOnlyText(l: WorkbenchLessonVO): string {
 }
 .tl-title strong {
   font-size: 14px;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-weight: 600;
 }
 .tl-subject {
   font-size: 12px;
-  color: #4e5969;
-  background: #f2f3f5;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color);
   padding: 1px 6px;
   border-radius: 3px;
 }
 .tl-meta {
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   margin-top: 3px;
 }
 .tl-ops {

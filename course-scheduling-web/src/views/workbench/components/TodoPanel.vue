@@ -69,8 +69,8 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
 .todo-total {
   margin-left: auto;
   font-size: 12px;
-  color: #86909c;
-  background: #f2f3f5;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color);
   padding: 1px 8px;
   border-radius: 10px;
 }
@@ -84,33 +84,33 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #d5e0fa;
+  border: 1px solid var(--el-color-primary-light-8);
   border-radius: 6px;
-  background: linear-gradient(90deg, #f2f6ff, #f8faff);
+  background: var(--el-color-primary-light-9);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s, transform 0.15s;
 }
 .missed-banner:hover {
-  border-color: #8fb0f7;
+  border-color: var(--el-color-primary-light-5);
   transform: translateY(-1px);
 }
 .missed-label {
   display: block;
   font-size: 12px;
-  color: #4e5969;
+  color: var(--el-text-color-regular);
 }
 .missed-banner strong {
   display: block;
   font-size: 22px;
-  color: #2b62e6;
+  color: var(--el-color-primary);
   line-height: 1.3;
   margin-top: 2px;
 }
 .missed-banner small {
   font-size: 12px;
   font-weight: 400;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   margin-left: 2px;
 }
 .missed-link {
@@ -118,7 +118,7 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
   align-items: center;
   gap: 4px;
   font-size: 12.5px;
-  color: #2b62e6;
+  color: var(--el-color-primary);
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
@@ -129,17 +129,17 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
   justify-content: space-between;
   font-size: 13px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   margin: 14px 0 4px;
 }
 .todo-count {
   font-size: 12px;
   font-weight: 400;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
 }
 .todo-row {
   padding: 10px 0;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .todo-row:last-child {
   border-bottom: none;
@@ -153,16 +153,16 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
   font-size: 13px;
 }
 .todo-name {
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-weight: 500;
 }
 .todo-amount {
-  color: #d03050;
+  color: var(--el-color-danger);
   font-weight: 600;
 }
 .todo-meta {
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   margin-top: 2px;
 }
 .todo-op {

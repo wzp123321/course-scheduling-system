@@ -34,7 +34,7 @@ import TodoPanel from './components/TodoPanel.vue'
 import { toActionTarget } from './workbenchLogic'
 
 /**
- * 教师场景工作台：问候与今日进度 Hero + 今日课表时间轴 + 待办聚焦 + 本月排课/漏点切换。
+ * 教师场景工作台：指标区 + 今日课表时间轴 + 待办聚焦 + 本月排课/漏点切换。
  * 全部数据来自 workbench 接口；operable 一律以服务端响应为准。
  */
 const router = useRouter()
@@ -45,7 +45,8 @@ const agentContext = useAgentContextStore()
 const CONTEXT_OWNER = 'workbench-home'
 
 const overview = ref<WorkbenchOverviewVO | null>(null)
-const overviewLoading = ref(false)
+const overviewLoading = ref(true)
+const overviewError = ref(false)
 const monthData = ref<WorkbenchMonthLessonsVO | null>(null)
 const monthLoading = ref(false)
 const missedData = ref<WorkbenchMissedLessonsVO | null>(null)
@@ -77,6 +78,7 @@ const stats = computed(() => overview.value?.stats ?? null)
 const todayLessons = computed(() => overview.value?.todayLessons ?? [])
 const pendingCount = computed<string | number>(() => stats.value?.monthPendingCount ?? '—')
 const todoCount = computed<string | number>(() => stats.value?.todoCount ?? '—')
+const todoCountNumber = computed(() => Number(todoCount.value) || 0)
 const missedCount = computed(() => stats.value?.missedCount ?? 0)
 const todayDone = computed(
   () => todayLessons.value.filter((l) => l.status === 'COMPLETED' || l.status === 'PARTIAL').length,
@@ -84,9 +86,6 @@ const todayDone = computed(
 const todayProgress = computed(() =>
   todayLessons.value.length ? Math.round((todayDone.value / todayLessons.value.length) * 100) : 0,
 )
-/** 圆环周长 2πr（r=38） */
-const RING_LENGTH = 2 * Math.PI * 38
-const ringOffset = computed(() => RING_LENGTH * (1 - todayProgress.value / 100))
 
 const greeting = computed(() => {
   const hour = new Date().getHours()
@@ -128,8 +127,10 @@ async function loadOverview(): Promise<void> {
   overviewLoading.value = true
   try {
     overview.value = await getWorkbenchOverview()
+    overviewError.value = false
   } catch {
-    // 错误提示由请求层统一弹出；保留空态可重试
+    // 错误提示由请求层统一弹出；标记失败态以展示重试入口
+    overviewError.value = true
   } finally {
     overviewLoading.value = false
   }
@@ -336,58 +337,35 @@ watch(
 
 <template>
   <div class="wb-page">
-    <!-- 场景化问候 + 今日进度 -->
-    <section class="wb-hero">
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <div class="hero-eyebrow">
-            <span class="eyebrow-dot" />
-            {{ heroDate }} · 教学工作台
+    <!-- 工作台指标区 -->
+    <section class="wb-metrics">
+      <el-card shadow="never" class="wb-metric-card">
+        <div class="wb-metric-head">
+          <div>
+            <h1 class="wb-greeting">{{ greeting }}，{{ auth.displayName || '老师' }}</h1>
+            <p v-if="!overviewError" class="wb-greeting-sub">{{ heroDate }} · {{ heroSub }}</p>
           </div>
-          <h1 class="hero-title">{{ greeting }}，{{ auth.displayName || '老师' }}</h1>
-          <p class="hero-sub">{{ heroSub }}</p>
-          <div class="hero-actions">
-            <button type="button" class="hero-btn primary" @click="scrollToToday">
-              <el-icon><Tickets /></el-icon> 处理今日课程 <el-icon><ArrowRight /></el-icon>
-            </button>
-            <button type="button" class="hero-btn" @click="router.push('/admin/schedule')">
-              <el-icon><Calendar /></el-icon> 排课
-            </button>
-            <button type="button" class="hero-btn" @click="goMissed">
-              <el-icon><DataAnalysis /></el-icon> 上月漏点 {{ missedCount }}
-            </button>
+          <div class="wb-metric-actions">
+            <el-button type="primary" :icon="Tickets" @click="scrollToToday">处理今日课程</el-button>
+            <el-button :icon="Calendar" @click="router.push('/admin/schedule')">排课</el-button>
+            <el-button :icon="DataAnalysis" @click="goMissed">上月漏点（{{ missedCount }}）</el-button>
           </div>
         </div>
-        <div class="hero-progress" v-loading="overviewLoading">
-          <div class="ring-wrap">
-            <svg class="progress-ring" viewBox="0 0 96 96" aria-hidden="true">
-              <circle class="ring-track" cx="48" cy="48" r="38" />
-              <circle
-                class="ring-value"
-                cx="48"
-                cy="48"
-                r="38"
-                :stroke-dasharray="RING_LENGTH"
-                :stroke-dashoffset="ringOffset"
-              />
-            </svg>
-            <div class="ring-center">
-              <strong>{{ todayProgress }}%</strong>
-              <span>今日已点</span>
-            </div>
-          </div>
-          <div class="hero-metrics">
-            <div class="hero-metric">
-              <span>今日 / 已点</span>
-              <b>{{ todayDone }} <i>/ {{ todayLessons.length }}</i></b>
-            </div>
-            <div class="hero-metric">
-              <span>待办</span>
-              <b>{{ todoCount }} <i>笔</i></b>
-            </div>
+
+        <div v-if="overviewError" class="wb-metric-error">
+          <span>工作台数据加载失败，今日进度与待办暂不可用</span>
+          <el-button size="small" text type="primary" :loading="overviewLoading" @click="loadOverview">重试</el-button>
+        </div>
+        <div v-else class="wb-metric-row" v-loading="overviewLoading">
+          <el-statistic title="今日已点 / 总数" :value="todayDone" :suffix="`/ ${todayLessons.length}`" />
+          <el-statistic title="待办" :value="todoCountNumber" suffix="笔" />
+          <div class="wb-metric-progress">
+            <span class="wb-metric-label">今日进度</span>
+            <el-progress :percentage="todayProgress" :stroke-width="8" :show-text="false" />
+            <span class="wb-metric-value num">{{ todayProgress }}%</span>
           </div>
         </div>
-      </div>
+      </el-card>
     </section>
 
     <!-- 今日课表时间轴 + 待办聚焦 -->
@@ -531,173 +509,75 @@ watch(
   gap: 16px;
   overflow-y: auto;
 }
-.wb-hero,
+.wb-metrics,
 .wb-main-grid,
 .wb-lower {
   flex-shrink: 0;
 }
 
-/* 场景化 Hero：深墨蓝 + 细网格 + 蓝色光晕，克制不花哨 */
-.wb-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 8px;
-  padding: 24px 28px;
-  background: radial-gradient(circle at 82% 20%, rgba(56, 116, 255, 0.32), transparent 46%),
-    linear-gradient(120deg, #101a2d 0%, #152544 58%, #1b3157 100%);
-  color: #fff;
+/* 工作台指标区：卡片 + 指标行 + 进度条 */
+.wb-metric-card {
+  --el-card-padding: 16px;
 }
-.wb-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 28px 28px;
-  pointer-events: none;
-}
-.hero-inner {
-  position: relative;
+.wb-metric-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-}
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: #a8bce0;
-  letter-spacing: 0.04em;
-}
-.eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
-}
-.hero-title {
-  margin: 8px 0 6px;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-}
-.hero-sub {
-  margin: 0;
-  font-size: 13px;
-  color: #b9c8e3;
-}
-.hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.hero-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e6eefb;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.15s;
-}
-.hero-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.32);
-  transform: translateY(-1px);
-}
-.hero-btn.primary {
-  background: #2b62e6;
-  border-color: #2b62e6;
-  color: #fff;
-  font-weight: 500;
-}
-.hero-btn.primary:hover {
-  background: #3b71f0;
-}
-.hero-progress {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-shrink: 0;
-  position: relative;
-}
-.ring-wrap {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  flex-shrink: 0;
-}
-.progress-ring {
-  width: 96px;
-  height: 96px;
-  transform: rotate(-90deg);
-}
-.ring-track {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.12);
-  stroke-width: 7;
-}
-.ring-value {
-  fill: none;
-  stroke: #4ade80;
-  stroke-width: 7;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.4s ease;
-}
-.ring-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-}
-.ring-center strong {
-  display: block;
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-.ring-center span {
-  font-size: 11px;
-  color: #a8bce0;
-}
-.hero-metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-left: 18px;
-  border-left: 1px solid rgba(255, 255, 255, 0.14);
-}
-.hero-metric span {
-  display: block;
-  font-size: 11px;
-  color: #a8bce0;
-}
-.hero-metric b {
-  display: block;
+.wb-greeting {
+  margin: 0;
   font-size: 18px;
-  font-variant-numeric: tabular-nums;
-  margin-top: 2px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
 }
-.hero-metric i {
+.wb-greeting-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+.wb-metric-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-metric-actions .el-button + .el-button {
+  margin-left: 0;
+}
+.wb-metric-row {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.wb-metric-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+  flex: 1;
+}
+.wb-metric-label {
   font-size: 12px;
-  font-style: normal;
-  font-weight: 400;
-  color: #a8bce0;
+  color: var(--el-text-color-secondary);
+}
+.wb-metric-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+.wb-metric-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--el-color-danger);
 }
 
 .wb-main-grid {
@@ -710,8 +590,8 @@ watch(
   min-width: 0;
 }
 .focus-card {
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
   padding: 14px 16px;
 }
@@ -721,14 +601,14 @@ watch(
   justify-content: space-between;
   font-size: 13px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   margin-bottom: 12px;
 }
 .focus-count {
   font-size: 12px;
   font-weight: 500;
-  color: #86909c;
-  background: #f2f3f5;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color);
   padding: 1px 8px;
   border-radius: 10px;
 }
@@ -742,16 +622,16 @@ watch(
   align-items: center;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
-  background: #fafbfc;
+  background: var(--el-fill-color-lighter);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 .focus-tile:hover {
-  border-color: #b9cdfb;
-  background: #f4f8ff;
+  border-color: var(--el-color-primary-light-7);
+  background: var(--el-color-primary-light-9);
   transform: translateY(-1px);
 }
 .tile-icon {
@@ -764,12 +644,12 @@ watch(
   flex-shrink: 0;
 }
 .tile-icon.blue {
-  background: #eaeffd;
-  color: #2b62e6;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
 }
 .tile-icon.amber {
-  background: #fff4e2;
-  color: #b25e09;
+  background: var(--el-color-warning-light-8);
+  color: var(--el-color-warning);
 }
 .tile-body {
   min-width: 0;
@@ -778,23 +658,23 @@ watch(
   display: block;
   font-size: 20px;
   line-height: 1.2;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
 }
 .tile-body small {
   display: block;
   font-size: 11px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   margin-top: 2px;
 }
 .tile-arrow {
   margin-left: auto;
-  color: #a8abb2;
+  color: var(--el-text-color-placeholder);
   font-size: 12px;
 }
 
 .wb-lower {
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -804,14 +684,14 @@ watch(
   justify-content: space-between;
   gap: 20px;
   padding: 12px 16px;
-  border-bottom: 1px solid #e5e6eb;
+  border-bottom: 1px solid var(--el-border-color-light);
   flex-wrap: wrap;
 }
 .lower-tabs {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #f2f3f5;
+  background: var(--el-fill-color);
   padding: 3px;
   border-radius: 6px;
 }
@@ -821,21 +701,21 @@ watch(
   padding: 0 14px;
   height: 30px;
   border-radius: 4px;
-  color: #4e5969;
+  color: var(--el-text-color-regular);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 .lower-tabs button.active {
-  background: #fff;
-  color: #2b62e6;
-  box-shadow: 0 1px 2px rgba(29, 33, 41, 0.08);
+  background: var(--el-bg-color);
+  color: var(--el-color-primary);
+  box-shadow: var(--el-box-shadow-lighter);
 }
 .tab-badge {
   margin-left: 6px;
   font-size: 11px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-weight: 400;
 }
 .rhythm {
@@ -845,7 +725,7 @@ watch(
 }
 .rhythm-label {
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   padding-bottom: 2px;
 }
 .rhythm-bars {
@@ -867,16 +747,11 @@ watch(
   width: 12px;
   min-height: 4px;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #6b91ee, #2b62e6);
+  background: var(--el-color-primary-light-3);
   transition: height 0.3s ease;
 }
 .rhythm-col small {
   font-size: 10px;
-  color: #a8abb2;
-}
-/* 助手 daily 引导定位的高亮行（不改变任何操作按钮/权限） */
-:deep(.agent-guided-lesson) {
-  background: var(--el-color-warning-light-9, #fdf6ec) !important;
-  box-shadow: inset 3px 0 0 var(--el-color-warning, #e6a23c);
+  color: var(--el-text-color-placeholder);
 }
 </style>
