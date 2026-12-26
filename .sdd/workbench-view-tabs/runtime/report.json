@@ -1,0 +1,461 @@
+{
+  "base": "http://localhost:19399/",
+  "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "checks": [
+    {
+      "item": "1.默认今日/首次请求/角标/唯一主操作",
+      "pass": true,
+      "evidence": {
+        "overview": 1,
+        "month": 0,
+        "missed": 0,
+        "tabs": [
+          "今日 2",
+          "本月排课 —",
+          "上月漏点 24"
+        ],
+        "active": "今日 2",
+        "stats": [
+          "今日已点/总数2/4",
+          "待办5笔"
+        ],
+        "progress": "50%",
+        "todayRows": 4,
+        "todoRows": 3,
+        "primary": [
+          "处理今日课程"
+        ],
+        "errors": []
+      }
+    },
+    {
+      "item": "2a.切到本月排课（lazy内容替换+角标+首次请求）",
+      "pass": true,
+      "evidence": {
+        "active": "本月排课 24",
+        "tabs": [
+          "今日 2",
+          "本月排课 24",
+          "上月漏点 24"
+        ],
+        "metrics": 0,
+        "todayPanel": 0,
+        "todoPanel": 0,
+        "subjectBar": 1,
+        "monthCalls": 1,
+        "overviewCalls": 1
+      }
+    },
+    {
+      "item": "2b.切到上月漏点（lazy内容替换+角标+首次请求）",
+      "pass": true,
+      "evidence": {
+        "active": "上月漏点 24",
+        "tabs": [
+          "今日 2",
+          "本月排课 24",
+          "上月漏点 24"
+        ],
+        "metrics": 0,
+        "missedTip": 1,
+        "missedCalls": 1,
+        "overviewCalls": 1
+      }
+    },
+    {
+      "item": "2c.今日↔月度来回切换不重复请求",
+      "pass": true,
+      "evidence": {
+        "overview": 1,
+        "month": 1,
+        "missed": 1,
+        "backTodayMetrics": 1,
+        "backMonthBar": 1,
+        "errors": []
+      }
+    },
+    {
+      "item": "3.待办前3条+还有N项展开/收起",
+      "pass": true,
+      "evidence": {
+        "defaultRows": 3,
+        "defaultMore": "还有 2 项",
+        "expandedRows": 5,
+        "expandedMore": "收起",
+        "collapsedRows": 3,
+        "missedBadge": "上月漏点 24"
+      }
+    },
+    {
+      "item": "4.助手引导-本月课次",
+      "pass": true,
+      "evidence": {
+        "active": "本月排课 24",
+        "guidedRows": 1,
+        "guidedRowText": "2026-12-19 \t 10:00-11:00 \t 月度学生18 \t 语文 \t 待上课 \t 完成 | 部分上课 | 请假",
+        "viewport": {
+          "found": true,
+          "top": 735,
+          "bottom": 778,
+          "vh": 900,
+          "inViewport": true
+        },
+        "scrollTop": 0,
+        "tabContentScrollTop": 377,
+        "scrollContainerScrolled": true,
+        "scrollCallCount": 2,
+        "rAFRetryWithSizedRow": true,
+        "scrollCalls": [
+          {
+            "tag": "TR",
+            "cls": "el-table__row agent-guided-lesson",
+            "lessonId": null,
+            "args": "[{\"behavior\":\"smooth\",\"block\":\"center\"}]",
+            "rowRect": {
+              "w": 0,
+              "h": 0
+            },
+            "contentScrollHeight": 744,
+            "contentClientHeight": 744,
+            "bodyWrapperHeight": 17
+          },
+          {
+            "tag": "TR",
+            "cls": "el-table__row agent-guided-lesson",
+            "lessonId": null,
+            "args": "[{\"behavior\":\"smooth\",\"block\":\"center\"}]",
+            "rowRect": {
+              "w": 720,
+              "h": 42
+            },
+            "contentScrollHeight": 1121,
+            "contentClientHeight": 744,
+            "bodyWrapperHeight": 1020
+          }
+        ],
+        "overviewCalls": 1,
+        "monthCalls": 1,
+        "missedCalls": 0,
+        "dialogs": 0,
+        "url": "/workbench",
+        "errors": []
+      }
+    },
+    {
+      "item": "4.助手引导-上月漏点",
+      "pass": true,
+      "evidence": {
+        "active": "上月漏点 24",
+        "guidedRows": 1,
+        "guidedRowText": "2026-11-19 \t 10:00-11:00 \t 漏点学生18 \t 语文 \t 待上课 \t 完成 | 部分上课 | 请假",
+        "viewport": {
+          "found": true,
+          "top": 566,
+          "bottom": 608,
+          "vh": 900,
+          "inViewport": true
+        },
+        "scrollTop": 0,
+        "tabContentScrollTop": 376,
+        "scrollContainerScrolled": true,
+        "scrollCallCount": 2,
+        "rAFRetryWithSizedRow": true,
+        "scrollCalls": [
+          {
+            "tag": "TR",
+            "cls": "el-table__row agent-guided-lesson",
+            "lessonId": null,
+            "args": "[{\"behavior\":\"smooth\",\"block\":\"center\"}]",
+            "rowRect": {
+              "w": 0,
+              "h": 0
+            },
+            "contentScrollHeight": 744,
+            "contentClientHeight": 744,
+            "bodyWrapperHeight": 17
+          },
+          {
+            "tag": "TR",
+            "cls": "el-table__row agent-guided-lesson",
+            "lessonId": null,
+            "args": "[{\"behavior\":\"smooth\",\"block\":\"center\"}]",
+            "rowRect": {
+              "w": 720,
+              "h": 42
+            },
+            "contentScrollHeight": 1258,
+            "contentClientHeight": 744,
+            "bodyWrapperHeight": 1158
+          }
+        ],
+        "overviewCalls": 1,
+        "monthCalls": 0,
+        "missedCalls": 1,
+        "dialogs": 0,
+        "url": "/workbench",
+        "errors": []
+      }
+    },
+    {
+      "item": "5a.loading态不塌陷",
+      "pass": true,
+      "evidence": {
+        "loadingMasks": 3,
+        "elCard": 1,
+        "elStatistic": 2,
+        "todayPanel": 1,
+        "todoPanel": 1,
+        "errors": []
+      }
+    },
+    {
+      "item": "5b.empty态三视图空态文案",
+      "pass": true,
+      "evidence": {
+        "tabs": [
+          "今日 0",
+          "本月排课 —",
+          "上月漏点 0"
+        ],
+        "statValues": [
+          "今日已点/总数0/0",
+          "待办0笔"
+        ],
+        "todayEmpty": true,
+        "todoEmpty": true,
+        "monthEmpty": true,
+        "missedEmpty": true,
+        "errors": []
+      }
+    },
+    {
+      "item": "5c.error态非0/重试入口可用/错误不显示为0",
+      "pass": true,
+      "evidence": {
+        "todayError": [
+          "工作台数据加载失败，今日进度与待办暂不可用\n重试"
+        ],
+        "todayStatistic": 0,
+        "monthError": [
+          "本月排课加载失败，请稍后重试\n重试"
+        ],
+        "missedError": [
+          "上月漏点加载失败，请稍后重试\n重试"
+        ],
+        "afterRetry": {
+          "active": "上月漏点 24",
+          "errors": [],
+          "missedCalls": 2
+        }
+      }
+    },
+    {
+      "item": "5d.edge态长名/多条operable/月度0",
+      "pass": true,
+      "evidence": {
+        "todayRows": 6,
+        "tabsToday": [
+          "今日 6",
+          "本月排课 —",
+          "上月漏点 24"
+        ],
+        "tabsMonth": [
+          "今日 6",
+          "本月排课 0",
+          "上月漏点 24"
+        ],
+        "docScrollWidth": 390,
+        "innerWidth": 390,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.1440×900-本月排课无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440,
+        "pageScrollWidth": 1382,
+        "pageClientWidth": 1382,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.1440×900-上月漏点无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440,
+        "pageScrollWidth": 1382,
+        "pageClientWidth": 1382,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.1440×900-今日无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 1440,
+        "innerWidth": 1440,
+        "pageScrollWidth": 1382,
+        "pageClientWidth": 1382,
+        "headerScrollWidth": 1440,
+        "headerClientWidth": 1440,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.390×844-本月排课无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 390,
+        "innerWidth": 390,
+        "pageScrollWidth": 332,
+        "pageClientWidth": 332,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.390×844-上月漏点无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 390,
+        "innerWidth": 390,
+        "pageScrollWidth": 332,
+        "pageClientWidth": 332,
+        "errors": []
+      }
+    },
+    {
+      "item": "6.390×844-今日无横向溢出/无报错",
+      "pass": true,
+      "evidence": {
+        "docScrollWidth": 390,
+        "innerWidth": 390,
+        "pageScrollWidth": 332,
+        "pageClientWidth": 332,
+        "headerScrollWidth": 435,
+        "headerClientWidth": 390,
+        "errors": []
+      }
+    },
+    {
+      "item": "6b.390顶栏内容未被裁切",
+      "pass": false,
+      "evidence": {
+        "headerScrollWidth": 435,
+        "headerClientWidth": 390,
+        "note": ".wb-shell overflow:hidden 裁掉顶栏右侧 45px，属应用壳响应式问题"
+      }
+    },
+    {
+      "item": "7.视觉验收源码+DOM逐项核对",
+      "pass": true,
+      "evidence": {
+        "source": {
+          "无渐变": true,
+          "无eyebrow/装饰小标题": true,
+          "无手写SVG": true,
+          "无裸色值": true,
+          "无手写tab": true,
+          "无柱状图": true,
+          "指标卡el-card+el-statistic+el-progress": true,
+          "图标来自@element-plus/icons-vue": true,
+          "无:deep()": true,
+          "无覆盖el-*外观的颜色/字号/圆角": true,
+          "五态源码分支齐全": true
+        },
+        "runtime": {
+          "el-tabs语义(3项)": true,
+          "el-card指标卡": true,
+          "el-statistic": true,
+          "el-progress": true,
+          "Element图标svg": true,
+          "无业务手写svg": true,
+          "主操作唯一": true,
+          "无console/pageerror": true
+        },
+        "rawHex": [],
+        "rawPxFont": [
+          "font-size: 18px",
+          "font-size: 13px",
+          "font-size: 12px",
+          "font-size: 13px",
+          "font-size: 13px",
+          "font-size: 12px",
+          "font-size: 15px",
+          "font-size: 11px",
+          "font-size: 14px",
+          "font-size: 12px",
+          "font-size: 12px",
+          "font-size: 12px",
+          "font-size: 12px",
+          "font-size: 12px",
+          "font-size: 22px",
+          "font-size: 12px",
+          "font-size: 13px",
+          "font-size: 12px",
+          "font-size: 13px",
+          "font-size: 12px"
+        ],
+        "svgInPage": 3,
+        "elIconSvg": 3
+      }
+    }
+  ],
+  "screenshots": [
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\01-today-populated-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\02-month-populated-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\03-missed-populated-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\04-todo-expanded-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\05-guide-month-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\06-guide-missed-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\07-state-loading-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\08-state-empty-today-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\10-state-error-today-1440.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\11-state-edge-390.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\13-responsive-1440-month.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\14-responsive-1440-missed.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\12-responsive-1440-today.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\13-responsive-390-month.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\14-responsive-390-missed.png",
+    "d:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs\\runtime\\12-responsive-390-today.png"
+  ],
+  "conclusion": "通过（引导滚动定位阻断已解除）；仅剩 1 项非工作台范围的应用壳顶栏裁切问题",
+  "summary": {
+    "total": 19,
+    "passed": 18,
+    "failed": 1,
+    "failedItems": [
+      "6b.390顶栏内容未被裁切"
+    ],
+    "blockers": [],
+    "knownNonWorkbenchIssues": [
+      "6b.390顶栏内容未被裁切：headerScrollWidth 435 > headerClientWidth 390，.wb-shell overflow:hidden 裁掉顶栏右侧45px；docScrollWidth=390 无横向溢出"
+    ],
+    "guideFixVerified": {
+      "month2018": {
+        "inViewport": true,
+        "top": 735,
+        "bottom": 778,
+        "tabContentScrollTop": 377,
+        "scrollCalls": 2,
+        "guidedRows": 1,
+        "overview": 1,
+        "dialogs": 0,
+        "url": "/workbench"
+      },
+      "missed3018": {
+        "inViewport": true,
+        "top": 566,
+        "bottom": 608,
+        "tabContentScrollTop": 376,
+        "scrollCalls": 2,
+        "guidedRows": 1,
+        "overview": 1,
+        "dialogs": 0,
+        "url": "/workbench"
+      }
+    }
+  }
+}

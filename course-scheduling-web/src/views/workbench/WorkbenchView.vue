@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowRight, Calendar, Collection, DataAnalysis, Tickets } from '@element-plus/icons-vue'
+import { Calendar, Tickets } from '@element-plus/icons-vue'
 import { transferRefundPending } from '@/api/billing'
 import { ApiError } from '@/api/error'
 import { cleanParams } from '@/api/request'
@@ -34,9 +34,11 @@ import TodoPanel from './components/TodoPanel.vue'
 import { toActionTarget } from './workbenchLogic'
 
 /**
- * 教师场景工作台：指标区 + 今日课表时间轴 + 待办聚焦 + 本月排课/漏点切换。
+ * 教师场景工作台：今日 / 本月排课 / 上月漏点三视图菜单切换。
  * 全部数据来自 workbench 接口；operable 一律以服务端响应为准。
  */
+type ViewKey = 'today' | 'month' | 'missed'
+
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -49,11 +51,13 @@ const overviewLoading = ref(true)
 const overviewError = ref(false)
 const monthData = ref<WorkbenchMonthLessonsVO | null>(null)
 const monthLoading = ref(false)
+const monthError = ref(false)
 const missedData = ref<WorkbenchMissedLessonsVO | null>(null)
 const missedLoading = ref(false)
+const missedError = ref(false)
 const monthSubjectId = ref(0)
-const activeTab = ref<'month' | 'missed'>('month')
-const tabsPanelRef = ref<HTMLElement | null>(null)
+const activeView = ref<ViewKey>('today')
+const loadedViews = ref<Set<ViewKey>>(new Set())
 const todayPanelRef = ref<HTMLElement | null>(null)
 
 const completeState = reactive<{ visible: boolean; target: LessonActionTarget | null }>({
@@ -86,6 +90,11 @@ const todayDone = computed(
 const todayProgress = computed(() =>
   todayLessons.value.length ? Math.round((todayDone.value / todayLessons.value.length) * 100) : 0,
 )
+const todayOperableCount = computed(() => todayLessons.value.filter((l) => l.operable).length)
+const monthTotalBadge = computed<string | number>(() => monthData.value?.total ?? '—')
+const missedTotalBadge = computed<string | number>(
+  () => missedData.value?.total ?? stats.value?.missedCount ?? 0,
+)
 
 const greeting = computed(() => {
   const hour = new Date().getHours()
@@ -103,36 +112,33 @@ const heroSub = computed(() => {
   if (!total) return `今天没有排课${pending ? `，本月还有 ${pending} 节待补点` : '，可以安排下一阶段课程'}`
   return `今天 ${total} 节课，已点 ${todayDone.value} 节${pending ? ` · 本月 ${pending} 节待补点` : ''}`
 })
-const missedTabLabel = computed(() => `上月漏点（${missedData.value?.total ?? 0}）`)
 const transferHint = computed(() => {
   const t = transferState.todo
   if (!t) return ''
   return `${t.studentName} · ${t.subjectName} · ${monthLabel(t.sourceMonth)} 折价 ${formatYuan(t.amount)}`
 })
 
-/** 本月节奏：按自然周分桶统计课次数，用于工作台底部迷你柱状图 */
-const rhythmBars = computed(() => {
-  const buckets = [0, 0, 0, 0, 0, 0]
-  for (const l of monthData.value?.lessons ?? []) {
-    const day = Number(l.lessonDate?.slice(8, 10))
-    if (!day) continue
-    const idx = Math.min(Math.ceil(day / 7) - 1, buckets.length - 1)
-    buckets[idx] += 1
-  }
-  const max = Math.max(1, ...buckets)
-  return buckets.map((count, i) => ({ label: `${i + 1}周`, count, pct: Math.round((count / max) * 100) }))
-})
+let overviewPromise: Promise<void> | null = null
 
 async function loadOverview(): Promise<void> {
+  if (overviewPromise) return overviewPromise
   overviewLoading.value = true
+  const task = (async (): Promise<void> => {
+    try {
+      overview.value = await getWorkbenchOverview()
+      overviewError.value = false
+    } catch {
+      // 错误提示由请求层统一弹出；标记失败态以展示重试入口
+      overviewError.value = true
+    } finally {
+      overviewLoading.value = false
+    }
+  })()
+  overviewPromise = task
   try {
-    overview.value = await getWorkbenchOverview()
-    overviewError.value = false
-  } catch {
-    // 错误提示由请求层统一弹出；标记失败态以展示重试入口
-    overviewError.value = true
+    return await task
   } finally {
-    overviewLoading.value = false
+    if (overviewPromise === task) overviewPromise = null
   }
 }
 
@@ -146,8 +152,11 @@ async function loadMonthLessons(): Promise<void> {
         includeDead: false,
       }),
     )
+    monthError.value = false
+    loadedViews.value = new Set(loadedViews.value).add('month')
   } catch {
-    // 保留上次数据 / 空态
+    // 失败态展示错误说明与重试入口，不以空态或 0 冒充
+    monthError.value = true
   } finally {
     monthLoading.value = false
   }
@@ -157,15 +166,21 @@ async function loadMissedLessons(): Promise<void> {
   missedLoading.value = true
   try {
     missedData.value = await getWorkbenchMissedLessons()
+    missedError.value = false
+    loadedViews.value = new Set(loadedViews.value).add('missed')
   } catch {
-    // 保留上次数据 / 空态
+    // 失败态展示错误说明与重试入口，不以空态或 0 冒充
+    missedError.value = true
   } finally {
     missedLoading.value = false
   }
 }
 
 async function refreshAll(): Promise<void> {
-  await Promise.allSettled([loadOverview(), loadMonthLessons(), loadMissedLessons()])
+  const jobs: Promise<void>[] = [loadOverview()]
+  if (loadedViews.value.has('month')) jobs.push(loadMonthLessons())
+  if (loadedViews.value.has('missed')) jobs.push(loadMissedLessons())
+  await Promise.allSettled(jobs)
 }
 
 function openComplete(l: WorkbenchLessonVO): void {
@@ -197,13 +212,12 @@ async function onSubjectChange(id: number): Promise<void> {
   await loadMonthLessons()
 }
 
-async function goMissed(): Promise<void> {
-  activeTab.value = 'missed'
-  await nextTick()
-  tabsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function goMissed(): void {
+  activeView.value = 'missed'
 }
 
 async function scrollToToday(): Promise<void> {
+  if (activeView.value !== 'today') activeView.value = 'today'
   await nextTick()
   todayPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -229,8 +243,12 @@ async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
 
 onMounted(async () => {
   await subjectsStore.loadEnabled()
-  await loadOverview()
-  await Promise.all([loadMonthLessons(), loadMissedLessons()])
+  if (!overview.value) await loadOverview()
+})
+
+watch(activeView, (view) => {
+  if (view === 'month' && !loadedViews.value.has('month')) void loadMonthLessons()
+  if (view === 'missed' && !loadedViews.value.has('missed')) void loadMissedLessons()
 })
 
 // ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
@@ -259,8 +277,18 @@ onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
 
 // ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
 const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
+const GUIDE_SCROLL_MAX_FRAMES = 20
 let guideFullPath = ''
 let guideRunning = false
+let guideScrollRafId: number | null = null
+
+function cancelGuideScrollRetry(): void {
+  if (guideScrollRafId !== null) {
+    cancelAnimationFrame(guideScrollRafId)
+    guideScrollRafId = null
+  }
+}
+onBeforeUnmount(cancelGuideScrollRetry)
 
 async function clearGuideQuery(): Promise<void> {
   if (route.query.intent === undefined) return
@@ -270,7 +298,12 @@ async function clearGuideQuery(): Promise<void> {
 
 async function ensureWorkbenchDataLoaded(): Promise<void> {
   if (!overview.value) await loadOverview()
-  await Promise.all([loadMonthLessons(), loadMissedLessons()])
+}
+
+function previousMonth(month: string): string {
+  const [year, m] = month.split('-').map(Number)
+  if (!year || !m) return ''
+  return m === 1 ? `${year - 1}-12` : `${year}-${String(m - 1).padStart(2, '0')}`
 }
 
 async function handleGuideIntent(): Promise<void> {
@@ -305,6 +338,18 @@ async function handleGuideIntent(): Promise<void> {
     }
     await ensureWorkbenchDataLoaded()
     const inToday = todayLessons.value.some((l) => l.lessonId === lessonId)
+    const targetMonth = (detail.lessonDate ?? date ?? '').slice(0, 7)
+    const currentMonth = overview.value?.month ?? ''
+    if (!inToday && targetMonth === currentMonth && !loadedViews.value.has('month')) {
+      await loadMonthLessons()
+    } else if (
+      !inToday &&
+      currentMonth &&
+      targetMonth === previousMonth(currentMonth) &&
+      !loadedViews.value.has('missed')
+    ) {
+      await loadMissedLessons()
+    }
     const inMonth = (monthData.value?.lessons ?? []).some((l) => l.lessonId === lessonId)
     const inMissed = (missedData.value?.lessons ?? []).some((l) => l.lessonId === lessonId)
     if (!inToday && !inMonth && !inMissed) {
@@ -312,14 +357,33 @@ async function handleGuideIntent(): Promise<void> {
       return
     }
     guidedLessonId.value = lessonId
-    if (!inToday && !inMonth && inMissed) activeTab.value = 'missed'
+    const nextView: ViewKey = inToday ? 'today' : inMonth ? 'month' : 'missed'
+    activeView.value = nextView
     await nextTick()
-    const sel = `.agent-guided-lesson[data-lesson-id="${lessonId}"]`
-    const row =
-      (todayPanelRef.value?.querySelector(sel) as HTMLElement | null) ??
-      (tabsPanelRef.value?.querySelector(sel) as HTMLElement | null) ??
-      (document.querySelector(sel) as HTMLElement | null)
+    const sel =
+      nextView === 'today'
+        ? `.agent-guided-lesson[data-lesson-id="${lessonId}"]`
+        : '.agent-guided-lesson'
+    const root = nextView === 'today' ? todayPanelRef.value : document
+    const row = root?.querySelector(sel) as HTMLElement | null
     row?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    // el-tabs lazy + el-table 布局可能晚于单次 nextTick，等目标行有实际尺寸后再滚动一次
+    cancelGuideScrollRetry()
+    if (row) {
+      let frames = 0
+      const retryScroll = (): void => {
+        guideScrollRafId = null
+        if (!row.isConnected) return
+        if (row.getBoundingClientRect().height > 0) {
+          row.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+          return
+        }
+        if (++frames < GUIDE_SCROLL_MAX_FRAMES) {
+          guideScrollRafId = requestAnimationFrame(retryScroll)
+        }
+      }
+      guideScrollRafId = requestAnimationFrame(retryScroll)
+    }
   } finally {
     guideRunning = false
     await clearGuideQuery()
@@ -337,139 +401,112 @@ watch(
 
 <template>
   <div class="wb-page">
-    <!-- 工作台指标区 -->
-    <section class="wb-metrics">
-      <el-card shadow="never" class="wb-metric-card">
-        <div class="wb-metric-head">
-          <div>
-            <h1 class="wb-greeting">{{ greeting }}，{{ auth.displayName || '老师' }}</h1>
-            <p v-if="!overviewError" class="wb-greeting-sub">{{ heroDate }} · {{ heroSub }}</p>
-          </div>
-          <div class="wb-metric-actions">
-            <el-button type="primary" :icon="Tickets" @click="scrollToToday">处理今日课程</el-button>
-            <el-button :icon="Calendar" @click="router.push('/admin/schedule')">排课</el-button>
-            <el-button :icon="DataAnalysis" @click="goMissed">上月漏点（{{ missedCount }}）</el-button>
-          </div>
-        </div>
+    <el-tabs v-model="activeView" class="wb-view-tabs" lazy>
+      <el-tab-pane name="today">
+        <template #label>今日 <span class="num">{{ todayOperableCount }}</span></template>
+        <template v-if="activeView === 'today'">
+          <!-- 工作台指标区 -->
+          <section class="wb-metrics">
+            <el-card shadow="never" class="wb-metric-card">
+              <div class="wb-metric-head">
+                <div>
+                  <h1 class="wb-greeting">{{ greeting }}，{{ auth.displayName || '老师' }}</h1>
+                  <p v-if="!overviewError" class="wb-greeting-sub">{{ heroDate }} · {{ heroSub }}</p>
+                </div>
+                <div class="wb-metric-actions">
+                  <el-button type="primary" :icon="Tickets" @click="scrollToToday">处理今日课程</el-button>
+                  <el-button :icon="Calendar" @click="router.push('/admin/schedule')">排课</el-button>
+                </div>
+              </div>
 
-        <div v-if="overviewError" class="wb-metric-error">
-          <span>工作台数据加载失败，今日进度与待办暂不可用</span>
-          <el-button size="small" text type="primary" :loading="overviewLoading" @click="loadOverview">重试</el-button>
-        </div>
-        <div v-else class="wb-metric-row" v-loading="overviewLoading">
-          <el-statistic title="今日已点 / 总数" :value="todayDone" :suffix="`/ ${todayLessons.length}`" />
-          <el-statistic title="待办" :value="todoCountNumber" suffix="笔" />
-          <div class="wb-metric-progress">
-            <span class="wb-metric-label">今日进度</span>
-            <el-progress :percentage="todayProgress" :stroke-width="8" :show-text="false" />
-            <span class="wb-metric-value num">{{ todayProgress }}%</span>
-          </div>
-        </div>
-      </el-card>
-    </section>
+              <div v-if="overviewError" class="wb-view-error">
+                <span>工作台数据加载失败，今日进度与待办暂不可用</span>
+                <el-button size="small" text type="primary" :loading="overviewLoading" @click="loadOverview">
+                  重试
+                </el-button>
+              </div>
+              <div v-else class="wb-metric-row" v-loading="overviewLoading">
+                <el-statistic title="今日已点 / 总数" :value="todayDone" :suffix="`/ ${todayLessons.length}`" />
+                <el-statistic title="待办" :value="todoCountNumber" suffix="笔" />
+                <div class="wb-metric-progress">
+                  <span class="wb-metric-label">今日进度</span>
+                  <el-progress :percentage="todayProgress" :stroke-width="8" :show-text="false" />
+                  <span class="wb-metric-value num">{{ todayProgress }}%</span>
+                </div>
+              </div>
+            </el-card>
+          </section>
 
-    <!-- 今日课表时间轴 + 待办聚焦 -->
-    <div ref="todayPanelRef" class="wb-grid wb-main-grid">
-      <TodayLessonsPanel
-        :lessons="todayLessons"
-        :date="overview?.date"
-        :loading="overviewLoading"
-        :guided-lesson-id="guidedLessonId"
-        @complete="openComplete"
-        @partial="openPartial"
-        @leave="openLeave"
-      />
-      <div class="wb-side-stack">
-        <section class="focus-card">
-          <div class="focus-head">
-            <span>待处理聚焦</span>
-            <span class="focus-count num">{{ missedCount + (Number(todoCount) || 0) }}</span>
-          </div>
-          <div class="focus-tiles">
-            <button type="button" class="focus-tile" @click="goMissed">
-              <span class="tile-icon blue"><el-icon><Calendar /></el-icon></span>
-              <span class="tile-body">
-                <b class="num">{{ missedCount }}</b>
-                <small>上月漏点（节）</small>
-              </span>
-              <el-icon class="tile-arrow"><ArrowRight /></el-icon>
-            </button>
-            <button type="button" class="focus-tile" @click="router.push('/admin/refunds')">
-              <span class="tile-icon amber"><el-icon><Collection /></el-icon></span>
-              <span class="tile-body">
-                <b class="num">{{ todoCount }}</b>
-                <small>待办退款（笔）</small>
-              </span>
-              <el-icon class="tile-arrow"><ArrowRight /></el-icon>
-            </button>
-          </div>
-        </section>
-        <TodoPanel
-          :todos="overview?.todos ?? []"
-          :missed-count="missedCount"
-          :missed-month="missedData?.month"
-          :loading="overviewLoading"
-          @open-missed="goMissed"
-          @transfer="openTransfer"
-        />
-      </div>
-    </div>
-
-    <!-- 本月排课 / 上月漏点 + 本月节奏 -->
-    <section ref="tabsPanelRef" class="wb-lower">
-      <div class="lower-head">
-        <div class="lower-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === 'month'"
-            :class="{ active: activeTab === 'month' }"
-            @click="activeTab = 'month'"
-          >
-            本月排课 <span class="tab-badge num">{{ monthData?.total ?? 0 }}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === 'missed'"
-            :class="{ active: activeTab === 'missed' }"
-            @click="activeTab = 'missed'"
-          >
-            {{ missedTabLabel }}
-          </button>
-        </div>
-        <div class="rhythm" title="本月各周课次数">
-          <span class="rhythm-label">本月节奏 · {{ monthLabel(monthData?.month) }}</span>
-          <div class="rhythm-bars">
-            <div v-for="bar in rhythmBars" :key="bar.label" class="rhythm-col" :title="`${bar.label}：${bar.count} 节`">
-              <span class="rhythm-bar" :style="{ height: Math.max(4, bar.pct) + '%' }" />
-              <small>{{ bar.label }}</small>
+          <!-- 今日课表时间轴 + 待处理侧栏 -->
+          <div ref="todayPanelRef" class="wb-grid wb-main-grid">
+            <TodayLessonsPanel
+              :lessons="todayLessons"
+              :date="overview?.date"
+              :loading="overviewLoading"
+              :guided-lesson-id="guidedLessonId"
+              @complete="openComplete"
+              @partial="openPartial"
+              @leave="openLeave"
+            />
+            <div class="wb-side-stack">
+              <TodoPanel
+                :todos="overview?.todos ?? []"
+                :missed-count="missedCount"
+                :missed-month="missedData?.month"
+                :loading="overviewLoading"
+                @open-missed="goMissed"
+                @transfer="openTransfer"
+              />
             </div>
           </div>
-        </div>
-      </div>
-      <MonthLessonsPanel
-        v-if="activeTab === 'month'"
-        :data="monthData"
-        :subjects="subjectsStore.enabled"
-        :subject-id="monthSubjectId"
-        :loading="monthLoading"
-        :guided-lesson-id="guidedLessonId"
-        @update:subject-id="onSubjectChange"
-        @complete="openComplete"
-        @partial="openPartial"
-        @leave="openLeave"
-      />
-      <MissedLessonsPanel
-        v-else
-        :data="missedData"
-        :loading="missedLoading"
-        :guided-lesson-id="guidedLessonId"
-        @complete="openComplete"
-        @partial="openPartial"
-        @leave="openLeave"
-      />
-    </section>
+        </template>
+      </el-tab-pane>
+
+      <el-tab-pane name="month">
+        <template #label>本月排课 <span class="num">{{ monthTotalBadge }}</span></template>
+        <template v-if="activeView === 'month'">
+          <div v-if="monthError" class="wb-view-error">
+            <span>本月排课加载失败，请稍后重试</span>
+            <el-button size="small" text type="primary" :loading="monthLoading" @click="loadMonthLessons">
+              重试
+            </el-button>
+          </div>
+          <MonthLessonsPanel
+            v-else
+            :data="monthData"
+            :subjects="subjectsStore.enabled"
+            :subject-id="monthSubjectId"
+            :loading="monthLoading"
+            :guided-lesson-id="guidedLessonId"
+            @update:subject-id="onSubjectChange"
+            @complete="openComplete"
+            @partial="openPartial"
+            @leave="openLeave"
+          />
+        </template>
+      </el-tab-pane>
+
+      <el-tab-pane name="missed">
+        <template #label>上月漏点 <span class="num">{{ missedTotalBadge }}</span></template>
+        <template v-if="activeView === 'missed'">
+          <div v-if="missedError" class="wb-view-error">
+            <span>上月漏点加载失败，请稍后重试</span>
+            <el-button size="small" text type="primary" :loading="missedLoading" @click="loadMissedLessons">
+              重试
+            </el-button>
+          </div>
+          <MissedLessonsPanel
+            v-else
+            :data="missedData"
+            :loading="missedLoading"
+            :guided-lesson-id="guidedLessonId"
+            @complete="openComplete"
+            @partial="openPartial"
+            @leave="openLeave"
+          />
+        </template>
+      </el-tab-pane>
+    </el-tabs>
 
     <CompleteLessonDialog
       v-model="completeState.visible"
@@ -509,9 +546,12 @@ watch(
   gap: 16px;
   overflow-y: auto;
 }
+.wb-view-tabs {
+  flex: 1;
+  min-height: 0;
+}
 .wb-metrics,
-.wb-main-grid,
-.wb-lower {
+.wb-main-grid {
   flex-shrink: 0;
 }
 
@@ -570,7 +610,7 @@ watch(
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
-.wb-metric-error {
+.wb-view-error {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -581,177 +621,12 @@ watch(
 }
 
 .wb-main-grid {
-  margin-top: 0;
+  margin-top: 16px;
 }
 .wb-side-stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-.focus-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 14px 16px;
-}
-.focus-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-  margin-bottom: 12px;
-}
-.focus-count {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color);
-  padding: 1px 8px;
-  border-radius: 10px;
-}
-.focus-tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.focus-tile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
-}
-.focus-tile:hover {
-  border-color: var(--el-color-primary-light-7);
-  background: var(--el-color-primary-light-9);
-  transform: translateY(-1px);
-}
-.tile-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.tile-icon.blue {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-}
-.tile-icon.amber {
-  background: var(--el-color-warning-light-8);
-  color: var(--el-color-warning);
-}
-.tile-body {
-  min-width: 0;
-}
-.tile-body b {
-  display: block;
-  font-size: 20px;
-  line-height: 1.2;
-  color: var(--el-text-color-primary);
-}
-.tile-body small {
-  display: block;
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
-  margin-top: 2px;
-}
-.tile-arrow {
-  margin-left: auto;
-  color: var(--el-text-color-placeholder);
-  font-size: 12px;
-}
-
-.wb-lower {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.lower-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--el-border-color-light);
-  flex-wrap: wrap;
-}
-.lower-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--el-fill-color);
-  padding: 3px;
-  border-radius: 6px;
-}
-.lower-tabs button {
-  border: none;
-  background: transparent;
-  padding: 0 14px;
-  height: 30px;
-  border-radius: 4px;
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-.lower-tabs button.active {
-  background: var(--el-bg-color);
-  color: var(--el-color-primary);
-  box-shadow: var(--el-box-shadow-lighter);
-}
-.tab-badge {
-  margin-left: 6px;
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
-  font-weight: 400;
-}
-.rhythm {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-}
-.rhythm-label {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  padding-bottom: 2px;
-}
-.rhythm-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 38px;
-}
-.rhythm-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  height: 100%;
-}
-.rhythm-bar {
-  display: block;
-  width: 12px;
-  min-height: 4px;
-  border-radius: 2px 2px 0 0;
-  background: var(--el-color-primary-light-3);
-  transition: height 0.3s ease;
-}
-.rhythm-col small {
-  font-size: 10px;
-  color: var(--el-text-color-placeholder);
 }
 </style>

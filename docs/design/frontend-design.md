@@ -153,7 +153,7 @@ course-scheduling-web/
       │     ├─ BillDetailDialog.vue
       │     └─ RefundDetailDialog.vue
       └─ workbench/
-         ├─ WorkbenchView.vue           # 工作台页（/workbench）
+         ├─ WorkbenchView.vue           # 工作台页（/workbench，顶部三视图菜单切换）
          └─ components/
             ├─ TodayLessonsPanel.vue
             ├─ TodoPanel.vue
@@ -302,7 +302,7 @@ server {
 - 图标统一用 `@element-plus/icons-vue` 的 `el-icon` 包裹，不手写 `<svg>`。
 - AI 对话消息流与输入用 `vue-element-plus-x` 的 `BubbleList` / `Bubble` / `XSender`（按需 import，不全局注册），不另造气泡与输入框；右下角悬浮入口保留悬浮位置，视觉用 `--el-color-primary` 扁平样式与主题圆角。
 - 卡片用 `el-card`（`shadow="never"`）或原型 `.panel`（白底 + `1px solid var(--el-border-color-light)` + 6px 圆角，**无阴影**）。
-- 工作台首页顶部为指标区：`el-card` + `el-statistic`（今日已点 / 总数、待办）+ `el-progress`（今日进度），失败态显示说明与「重试」按钮；不使用深色渐变背景、装饰性小标题或手写 SVG 进度环。
+- 工作台首页以 `el-tabs` 视图菜单切换「今日」「本月排课」「上月漏点」，默认进入「今日」，同一时刻仅呈现当前视图内容；指标区仅在「今日」视图内，用 `el-card` + `el-statistic`（今日已点 / 总数、待办）+ `el-progress`（今日进度）呈现，失败态显示说明与「重试」按钮；不使用深色渐变背景、装饰性小标题或手写 SVG 进度环，不新增页面级标题区。
 
 原型通用类原样迁入 `layout.css`（类名一致，组件直接复用）：`.login-page/.login-box`、`.panel/.panel-head(.br)/.panel-title/.panel-sub/.panel-foot/.filters`、`.stats/.stat/.stat-label/.stat-value/.stat-foot`、`.op-links/.link-btn/.op-divider`、`.cell-strong/.cell-sub/.num/.muted/.push/.danger-text`、`.hint-box/.task-tip/.empty-line`、`.drawer-title/.drawer-sec/.drawer-sec-title`、`.expand/.exp-row(.total)`、`.wb-grid/.today-item/.todo-sec/.todo-item`、`.sched-bar/.sched-wrap/.sched-side/.side-panel/.side-head/.side-body/.side-tip/.pool-chip(.mk/.placed)`、`.grid-wrap/table.tgrid/.chip(.done/.part/.mk/.draggable/.conflict)/.mktag/.cx`、`.log-title/.log-desc/.log-meta`、`.bar-row` 等。图片上传缩略图卡片 84×84（原型 `<style>` 片段）。
 
@@ -1611,66 +1611,56 @@ export function useScheduleDraft() {
 
 #### 4.9.1 页面状态与数据加载（`WorkbenchView.vue`）
 
-- 状态：`overview = ref<WorkbenchOverviewVO | null>(null)`、`overviewLoading`；`monthData = ref<WorkbenchMonthLessonsVO | null>(null)`、`monthLoading`；`missedData = ref<WorkbenchMissedLessonsVO | null>(null)`、`missedLoading`；`monthSubjectId = ref<number>(0)`（`0` = 全部学科）；`activeTab = ref<'month' | 'missed'>('month')`；弹窗状态：`completeState = reactive({ visible: false, target: null as LessonActionTarget | null })`、`partialState = reactive({ visible: false, target: null as LessonActionTarget | null })`、`leaveState = reactive({ visible: false, target: null as LessonActionTarget | null, loading: false })`、`transferState = reactive({ visible: false, todo: null as RefundPendingVO | null, loading: false })`。
+- 视图状态：`type ViewKey = 'today' | 'month' | 'missed'`；`activeView = ref<ViewKey>('today')`（默认「今日」）；`loadedViews = ref<Set<ViewKey>>(new Set())` 记录已加载视图；`todayPanelRef` 用于今日课表滚动定位。
+- 数据状态：`overview = ref<WorkbenchOverviewVO | null>(null)` + `overviewLoading` / `overviewError`；`monthData = ref<WorkbenchMonthLessonsVO | null>(null)` + `monthLoading` / `monthError`；`missedData = ref<WorkbenchMissedLessonsVO | null>(null)` + `missedLoading` / `missedError`；`monthSubjectId = ref(0)`（`0` = 全部学科）。
+- 派生量：`todayLessons = overview.todayLessons ?? []`；`todayDone` / `todayProgress`（`COMPLETED` 或 `PARTIAL` 计完成，进度百分比四舍五入）；`todayOperableCount`（今日 `operable` 课次数，作为「今日」标签角标）；`monthTotalBadge = monthData?.total ?? '—'`；`missedTotalBadge = missedData?.total ?? stats?.missedCount ?? 0`；`todoCountNumber` / `missedCount`；`greeting`、`heroDate`、`heroSub`（今日问候与进度摘要）。
+- 弹窗状态：`completeState`、`partialState`、`leaveState`（均 `{ visible, target: LessonActionTarget | null }`）；`transferState`（`{ visible, todo: RefundPendingVO | null, loading }`）。
 - 加载函数：
-  - `loadOverview()` → `getWorkbenchOverview()`（#45，不传 `date/month`，由服务端按东八区今天默认）→ `overview`；
-  - `loadMonthLessons()` → `getWorkbenchMonthLessons(cleanParams({ month: overview.value?.month, subjectId: monthSubjectId.value || undefined, includeDead: false }))`（#46）→ `monthData`；
-  - `loadMissedLessons()` → `getWorkbenchMissedLessons()`（#47，默认服务端当前月上一自然月）→ `missedData`；
-  - `refreshAll()` = `Promise.allSettled([loadOverview(), loadMonthLessons(), loadMissedLessons()])`。
-- `onMounted`：`await subjectsStore.loadEnabled()`（学科切换选项来自学科字典，不写死）；`await loadOverview()` → `await Promise.all([loadMonthLessons(), loadMissedLessons()])`。
-- 任何课次操作成功或待办处理后 → `refreshAll()`（待办处理后至少 `loadOverview()`；课次操作后三条都刷新：今日课表、本月排课、上月漏点、指标随之更新）。
+  - `loadOverview()` → `getWorkbenchOverview()`（#45，不传 `date/month`，服务端按东八区今天默认）→ `overview`；失败置 `overviewError`。
+  - `loadMonthLessons()` → `getWorkbenchMonthLessons(cleanParams({ month: overview.value?.month, subjectId: monthSubjectId.value || undefined, includeDead: false }))`（#46）→ `monthData`；成功将 `'month'` 记入 `loadedViews`，失败置 `monthError`。
+  - `loadMissedLessons()` → `getWorkbenchMissedLessons()`（#47，默认服务端当前月上一自然月）→ `missedData`；成功将 `'missed'` 记入 `loadedViews`，失败置 `missedError`。
+- `onMounted`：`await subjectsStore.loadEnabled()`（学科选项来自字典）→ `await loadOverview()`；不预拉月度与漏点。
+- `watch(activeView)`：首次切到 `'month'` 且未加载时 `loadMonthLessons()`；首次切到 `'missed'` 且未加载时 `loadMissedLessons()`（助手引导补加载同样写入 `loadedViews`，不重复请求）。
+- `refreshAll()`：始终 `loadOverview()`，仅在 `loadedViews` 含 `'month'` / `'missed'` 时追加对应加载，以 `Promise.allSettled` 并发执行；课次办理成功/失效或转账成功后调用，刷新概览、已加载视图与角标。
+- 助手引导 `handleGuideIntent()`：校验 `intent=daily`、`lessonId/date` 并 `getLesson` 核验存在性；按目标课次所属月份补齐 `month-lessons` 或 `missed-lessons`，判断 `inToday / inMonth / inMissed`，设置 `activeView` 为对应视图并 `nextTick` 后按 `.agent-guided-lesson[data-lesson-id="..."]` 滚动定位（今日视图限 `todayPanelRef` 内）；不在可查范围时 `ElMessage.info` 提示，不切换视图、不自动打开办理弹窗，最后清除引导查询参数。
 
 #### 4.9.2 区块结构（`WorkbenchView.vue` 模板）
 
-1. **顶部三项指标**（`.stats` 三列，仅今日相关，**不展示**月度汇总指标，spec workbench）：
-   | `StatCard` | 值 / 单位 | foot（设计拟稿文案） |
-   |---|---|---|
-   | 今日课程数 | `overview.stats.todayLessonCount` 节 | `{overview.date} 今天要上的课` |
-   | 本月待点完成数 | `overview.stats.monthPendingCount` 节 | `本月已过日期、仍为待上课` |
-   | 待办数 | `overview.stats.todoCount` 笔 | `未挂账退款待处理` |
-   （`stats.missedCount` 不作为指标卡，只作为「上月漏点」入口的数量角标。）
-2. **中部两栏** `.wb-grid`（左 1.45fr / 右 1fr）：
-   - 左：`<TodayLessonsPanel :lessons="overview?.todayLessons ?? []" :date="overview?.date" :loading="overviewLoading" @complete="openComplete" @partial="openPartial" @leave="openLeave" />`（今日课表）。
-   - 右：`<TodoPanel :todos="overview?.todos ?? []" :missed-count="overview?.stats.missedCount ?? 0" :missed-month="missedData?.month" :loading="overviewLoading" @open-missed="goMissed" @transfer="openTransfer" />`（待办）。
-3. **下部课表面板**（`.panel`，`ref="tabsPanelRef"`）：`<el-tabs v-model="activeTab">`
-   - Tab `month`：label「本月排课」→ `<MonthLessonsPanel :data="monthData" :subjects="subjectsStore.enabled" :subject-id="monthSubjectId" :loading="monthLoading" @update:subject-id="onSubjectChange" @complete="openComplete" @partial="openPartial" @leave="openLeave" />`；
-   - Tab `missed`：label「上月漏点（{missedData?.total ?? 0} 节）」→ `<MissedLessonsPanel :data="missedData" :loading="missedLoading" @complete="openComplete" @partial="openPartial" @leave="openLeave" />`。
-4. **共享弹窗**（挂在页面根部）：
-   - `<CompleteLessonDialog v-model="completeState.visible" :lesson="completeState.target" @success="onActionSuccess" />`；
-   - `<PartialLessonDialog v-model="partialState.visible" :lesson="partialState.target" @success="onActionSuccess" />`；
-   - `<OpConfirmDialog>`（请假，`leaveState`）：title「确认请假」，okText「确认请假」，hint：`{studentName} · {lessonDate} {slotName} {slotStart}-{slotEnd}：原课次置「请假」留痕，并挂一条顺延待补；下月排课时把顺延课拖入月历格子、保存确认后补上。已收费不重复收。`；`@confirm` → `leaveLesson(lessonId, { remark, attachmentIds })`（#28）→ 成功 `ElMessage.success('已请假：原课次留痕，已挂顺延待补')` → 关闭 → `refreshAll()`；`42201/42202` 请求层提示后关闭并 `refreshAll()`（设计拟稿）；
-   - `<OpConfirmDialog>`（未挂账退款已转账，`transferState`）：同 §4.8.2 面板 A 文案；`@confirm` → `transferRefundPending(id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)` → 关闭 → `refreshAll()`。
-- `goMissed()`：`activeTab.value = 'missed'` → `nextTick` → `tabsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })`（上月漏点从待办入口一键跳转，设计拟稿）。
-- 开弹窗处理器（三个列表组件 emit 的 `lesson` 均为 `WorkbenchLessonVO`，先经 `toActionTarget` 转换）：
-  - `openComplete(l)` → `completeState = { visible: true, target: toActionTarget(l) }`；
-  - `openPartial(l)` → `partialState = { visible: true, target: toActionTarget(l) }`；
-  - `openLeave(l)` → `leaveState = { visible: true, target: toActionTarget(l), loading: false }`；
-  - `openTransfer(todo)` → `transferState = { visible: true, todo, loading: false }`。
-- `onSubjectChange(id: number)`：`monthSubjectId.value = id` → `loadMonthLessons()`。
-- `onActionSuccess(_action: LessonActionVO)`：`refreshAll()`（课次从待办/漏点/今日列表消失或置为已完成/部分/请假）。
-- `toActionTarget(l: WorkbenchLessonVO): LessonActionTarget`：`{ lessonId: l.lessonId, studentId: l.studentId, studentName: l.studentName, subjectId: l.subjectId, subjectName: l.subjectName, lessonDate: l.lessonDate, slotName: l.slotName, slotStart: l.slotStart, slotEnd: l.slotEnd, plannedMinutes: l.plannedMinutes }`。
+- 根 `.wb-page` 内 `<el-tabs v-model="activeView" class="wb-view-tabs" lazy>` 三视图（Element Plus 标签页语义，同一时刻仅渲染当前视图内容）：
+  1. `today`「今日」：标签 `#label` 角标 `todayOperableCount`；内容含指标区、今日课表时间轴与待办侧栏：
+     - 指标区 `.wb-metrics > .wb-metric-card`（`el-card shadow="never"`，仅归「今日」，不跨视图固定显示）：`.wb-metric-head` 显示 `{greeting}，{auth.displayName || '老师'}`、副文案 `{heroDate} · {heroSub}` 与快捷按钮「处理今日课程」（`type="primary"`，`scrollToToday` 切回今日并滚到 `todayPanelRef`）、「排课」（`router.push('/admin/schedule')`）；`overviewError` 时展示 `.wb-view-error`「工作台数据加载失败，今日进度与待办暂不可用」+「重试」；否则 `.wb-metric-row`（`v-loading="overviewLoading"`）用 `el-statistic`「今日已点 / 总数」`todayDone / ${todayLessons.length}`、`el-statistic`「待办」`todoCountNumber` 笔与 `el-progress`（`todayProgress`，`:show-text="false"`）+ 百分比文本呈现今日进度；不使用渐变 Hero、网格底纹、eyebrow 或手写 SVG 进度环。
+     - 主网格 `.wb-grid.wb-main-grid`：`ref="todayPanelRef"`；左 `<TodayLessonsPanel :lessons="todayLessons" :date="overview?.date" :loading="overviewLoading" :guided-lesson-id="guidedLessonId" @complete/@partial/@leave>`；右 `.wb-side-stack` 内 `<TodoPanel :todos="overview?.todos ?? []" :missed-count="missedCount" :missed-month="missedData?.month" :loading="overviewLoading" @open-missed="goMissed" @transfer="openTransfer" />`。
+  2. `month`「本月排课」：标签角标 `monthTotalBadge`；`monthError` 时 `.wb-view-error`「本月排课加载失败，请稍后重试」+「重试」，否则 `<MonthLessonsPanel :data="monthData" :subjects="subjectsStore.enabled" :subject-id="monthSubjectId" :loading="monthLoading" :guided-lesson-id="guidedLessonId" @update:subject-id="onSubjectChange" @complete/@partial/@leave>`。
+  3. `missed`「上月漏点」：标签角标 `missedTotalBadge`；`missedError` 时 `.wb-view-error`「上月漏点加载失败，请稍后重试」+「重试」，否则 `<MissedLessonsPanel :data="missedData" :loading="missedLoading" :guided-lesson-id="guidedLessonId" @complete/@partial/@leave>`。
+- 页面不含 `.focus-card` 双磁贴、`.rhythm` 柱状图、`activeTab` / `tabsPanelRef` 与月度下部页签；「上月漏点」入口由视图菜单承担，`goMissed()` 仅 `activeView.value = 'missed'`（不做 `scrollIntoView`）。
+- 共享弹窗（挂在页面根部，不随视图切换卸载）：
+  - `<CompleteLessonDialog v-model="completeState.visible" :lesson="completeState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
+  - `<PartialLessonDialog v-model="partialState.visible" :lesson="partialState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
+  - `<LeaveLessonDialog v-model="leaveState.visible" :lesson="leaveState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
+  - `<OpConfirmDialog v-model="transferState.visible" title="未挂账退款 · 已转账" ok-text="确认已转账" :hint="transferHint" :loading="transferState.loading" @confirm="onTransferConfirm" />`；`transferHint` 为 `{studentName} · {subjectName} · {monthLabel(sourceMonth)} 折价 {formatYuan(amount)}`；`@confirm` → `transferRefundPending(todo.id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)` → 关闭 → `refreshAll()`；`42205` 关闭并 `refreshAll()`。
+- 事件处理器：`openComplete / openPartial / openLeave` 均先经 `toActionTarget(l: WorkbenchLessonVO): LessonActionTarget` 转换再置对应弹窗状态；`openTransfer(todo)` 置 `transferState`；`onSubjectChange(id)` 更新 `monthSubjectId` 并 `loadMonthLessons()`；`onActionChanged()` 调用 `refreshAll()`。
 
-#### 4.9.3 `TodayLessonsPanel.vue`（今日课表）
+#### 4.9.3 `TodayLessonsPanel.vue`（今日课表时间轴）
 
-- Props `{ lessons: WorkbenchLessonVO[]; date?: string; loading: boolean }`；emits `complete(lesson)`、`partial(lesson)`、`leave(lesson)`。
-- 头部 `.panel-head.br`：title「今日课表」，sub「{shortDate(date)} {weekdayLabel(date)} · 课后手动点完成 / 部分上课 / 请假」。
-- 列表（原型 `.today-item`）：每节一行：`.today-time` `{slotStart}-{slotEnd}`；`.today-main`：`.today-name` `{studentName} · {subjectName}` +（`isMakeup` → `<el-tag size="small" type="warning" effect="plain">顺延</el-tag>`），`.today-sub` `计划 {formatMinutes(plannedMinutes)}`（`pausedPending` 追加 `· 暂停待排`）；`<StatusTag kind="lesson" :code="l.status" :label="l.statusLabel" :paused="l.pausedPending" />`；操作区：
-  - `l.operable === true` → `完成` | `部分上课` | `请假`（link 按钮 + `.op-divider`），分别 emit 对应事件；
-  - `l.operable === false` → `.muted`：`l.pausedPending ? '暂停待排不可操作' : (l.status === 'PENDING' ? '不可操作' : '—')`（设计拟稿；已完成的今日课次显示 `—`）。
-- 空态「今天没有课」；`v-loading="loading"`。
-- 数据来源：`overview.todayLessons`（契约 §14.1：今日全部学科有日期活课次，含暂停待排，按 `slotStart ASC, id ASC`）。前端仅依据服务端 `operable` 控制按钮，**不自行计算日期范围**（未来日期/上月/暂停待排由服务端判定为 `false` → 只读）。
+- Props `{ lessons: WorkbenchLessonVO[]; date?: string; loading: boolean; guidedLessonId?: number | null }`；emits `complete(lesson)`、`partial(lesson)`、`leave(lesson)`。
+- 头部 `.panel-head.br.timeline-head`：title「今日课表」，sub `{shortDate(date)} {weekdayLabel(date)} · 逐节点完成`（无 `date` 时「今天 · 逐节点完成」）；右上角 `.timeline-progress` 显示 `{doneCount}/{lessons.length} 已完成` 与 `donePct` 迷你进度条（`.mini-track`），`doneCount` 统计 `COMPLETED` / `PARTIAL`。
+- 时间轴列表 `.timeline-body`：每节 `.tl-item`（`dotClass` 按 `COMPLETED`→`done`、`PARTIAL`→`partial`、`LEAVE`/`pausedPending`→`muted`、其余→`pending` 着色；`guidedLessonId === l.lessonId` 时加 `.agent-guided-lesson` 高亮，附 `data-lesson-id`），含 `.tl-rail`（`.tl-dot` + `.tl-line`）、`.tl-time`（`slotStart` 上 + `slotEnd` 小字）、`.tl-main`（`.tl-title` 学生 / 学科 + `isMakeup` 时「顺延」`el-tag`、`.tl-meta` 计划时长且仅 `pausedPending` 时追加 `· 暂停待排`）、`<StatusTag kind="lesson" :code="l.status" :label="l.statusLabel" :paused="l.pausedPending" />`、`.tl-ops`：
+  - `l.operable` → `完成` | `部分上课` | `请假`（link 按钮 + `.op-divider`），分别 emit 对应事件；
+  - 否则 `.muted` 只读文案 `readOnlyText(l)`：`pausedPending` →「暂停待排」，其余 `PENDING` →「未到操作范围」，其他状态 →「已处理」。
+- 空态「今天没有课，可以安排备课或排课」；`v-loading="loading"`；无 `el-collapse` 折叠。
+- 数据来源：`overview.todayLessons`（契约 §14.1：今日全部学科有日期活课次，含暂停待排，按 `slotStart ASC, id ASC`）；仅依据服务端 `operable` 控制按钮，**不自行计算日期范围**（未来日期/上月/暂停待排由服务端判定为 `false` → 只读）。
 
-#### 4.9.4 `TodoPanel.vue`（待办）
+#### 4.9.4 `TodoPanel.vue`（待办清单）
 
 - Props `{ todos: RefundPendingVO[]; missedCount: number; missedMonth?: string; loading: boolean }`；emits `open-missed()`、`transfer(todo)`。
-- 区块 1「上月漏点」入口（`.todo-sec`）：`.todo-title`「上月漏点」+ `.todo-count` `{missedCount} 节`；一行 `.todo-item`：文案 `{monthLabel(missedMonth ?? prevMonth(currentMonth()))} 待上课未点状态的课次` + `查看并补点` link 按钮（emit `open-missed`；`missedCount === 0` 时按钮仍可点，跳到空态页签，文案「查看」）。
-- 区块 2「未挂账退款」（`.todo-sec`）：`.todo-title`「未挂账退款」+ `.todo-count` `{todos.length} 笔待处理`；每个 `todo`（`.todo-item`）：
-  - `.todo-line`：左 `{studentName} · {subjectName}`，右 `.num` `{formatYuan(amount)}`；
-  - `.todo-meta`：`来源 {monthLabel(sourceMonth)} · {sourceLessonDate ?? '—'} · 少上 {formatMinutes(shortMinutes)} / 计划 {formatMinutes(plannedMinutes)}`；
-  - `.todo-ops`：`已转账`（link `type="primary"` size small，emit `transfer(todo)`）。
-  - 空态：`暂无待处理的未挂账退款`。
-- 待处理条目跨月一直显示（契约 §11.1 `status=PENDING` 不过滤月份），处理后由 `refreshAll()` 从 `overview.todos` 消失（spec workbench）。
-- `v-loading="loading"`。
+- 头部 `.panel-head.br`：title「待办清单」，sub「漏点补点与未挂账退款」，右侧 `.todo-total` 总数 `{todos.length + missedCount}`。
+- 区块 1「上月漏点」入口 `.missed-banner`（整块按钮，点击 emit `open-missed` → `goMissed` 切到 `missed` 视图）：左侧 `{monthLabel(missedMonth ?? prevMonth(currentMonth()))} · 上月漏点` + `{missedCount} 节待补点`，右侧 `去补点`（`missedCount === 0` 时「查看」）+ `ArrowRight` 图标。
+- 区块 2「未挂账退款」：`.todo-sec-title`「未挂账退款」+ `{todos.length} 笔`；`VISIBLE_LIMIT = 3`、`expanded = ref(false)`、`visibleTodos = expanded ? todos : todos.slice(0, 3)`、`hiddenCount = Math.max(0, todos.length - 3)`；默认展示前 3 条，`.todo-row`：
+  - `.todo-row-top`：左 `{studentName} · {subjectName}`，右 `.todo-amount` `{formatYuan(amount)}`；
+  - `.todo-meta`：`{monthLabel(sourceMonth)} · {sourceLessonDate ?? '—'} · 少上 {formatMinutes(shortMinutes)}`；
+  - `已转账`（link `type="primary"`，emit `transfer(todo)`）。
+  - `hiddenCount > 0` 时 `.todo-more` 提供「还有 {hiddenCount} 项」/「收起」按钮切换 `expanded`；空态「暂无待处理的未挂账退款」。
+- 待处理条目跨月一直显示（契约 §11.1 `status=PENDING` 不过滤月份），处理后由 `refreshAll()` 从 `overview.todos` 消失并刷新角标（spec workbench）；`v-loading="loading"`。
 
 #### 4.9.5 `MonthLessonsPanel.vue`（本月排课，查看 + 本月已过日期补点）
 
@@ -1718,9 +1708,9 @@ export function useScheduleDraft() {
 
 #### 4.9.9 工作台加载 / 空态 / 错误态与接口
 
-- 首次进入：`overviewLoading` 覆盖指标卡 + 今日课表 + 待办（`v-loading`）；月表与漏点各自 loading；`overview === null` 时指标显示 `—`。
-- 空态：今日课表「今天没有课」；待办「暂无待处理的未挂账退款」「上月没有漏点的课次」；本月排课「本月暂无排课」；上月漏点「上月没有漏点的课次」。
-- 错误：`GET /api/workbench/*` 失败由请求层提示，保留空态可重试（重新进入或操作后刷新），设计拟稿：页面顶部不额外做全局错误条。
+- 首次进入与按需加载：`onMounted` 仅 `subjectsStore.loadEnabled()` + `loadOverview()`，`overviewLoading` 覆盖指标行 + 今日课表 + 待办（`v-loading`），`overview === null` 时指标待办笔数显示 `—`；`month-lessons` / `missed-lessons` 首次切到对应视图时按需加载，`loadedViews` 记录已加载视图防重复请求，`monthLoading` / `missedLoading` 仅覆盖各自视图；`refreshAll()` 仅重载 overview + 已加载视图并同步角标。
+- 空态：今日课表「今天没有课，可以安排备课或排课」；待办「暂无待处理的未挂账退款」；本月排课「本月暂无排课」；上月漏点「上月没有漏点的课次」。
+- 错误：`GET /api/workbench/*` 失败由请求层提示，并在对应视图内展示错误说明与「重试」按钮：`overviewError` → 指标区「工作台数据加载失败，今日进度与待办暂不可用」；`monthError` →「本月排课加载失败，请稍后重试」；`missedError` →「上月漏点加载失败，请稍后重试」；catch 分支置错误态并保留错误说明，不以 0 或空态冒充失败结果，点击「重试」重新拉取。
 - 接口汇总：`workbench.getWorkbenchOverview`（#45）、`workbench.getWorkbenchMonthLessons`（#46）、`workbench.getWorkbenchMissedLessons`（#47）、`lesson.completeLesson`（#26）、`lesson.partialLesson`（#27）、`lesson.leaveLesson`（#28）、`billing.transferRefundPending`（#42）、`student.getStudent`（#10，部分上课折价估算）、`subject.listSubjects({ enabledOnly:true })`（#7，经 `subjectsStore.loadEnabled`）。
 
 ---

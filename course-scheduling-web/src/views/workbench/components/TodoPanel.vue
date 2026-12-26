@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 import type { RefundPendingVO } from '@/types/billing'
 import { currentMonth, monthLabel, prevMonth } from '@/utils/date'
@@ -18,6 +18,14 @@ const emit = defineEmits<{
   (e: 'open-missed'): void
   (e: 'transfer', todo: RefundPendingVO): void
 }>()
+
+const VISIBLE_LIMIT = 3
+const expanded = ref(false)
+
+const visibleTodos = computed(() =>
+  expanded.value ? props.todos : props.todos.slice(0, VISIBLE_LIMIT)
+)
+const hiddenCount = computed(() => Math.max(0, props.todos.length - VISIBLE_LIMIT))
 
 const missedLabel = computed(() => monthLabel(props.missedMonth ?? prevMonth(currentMonth())))
 const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去补点'))
@@ -46,17 +54,24 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
         <span class="todo-count num">{{ todos.length }} 笔</span>
       </div>
       <template v-if="todos.length > 0">
-        <div v-for="todo in todos" :key="todo.id" class="todo-row">
-          <div class="todo-row-top">
-            <span class="todo-name">{{ todo.studentName }} · {{ todo.subjectName }}</span>
-            <span class="todo-amount num">{{ formatYuan(todo.amount) }}</span>
+        <div class="todo-list">
+          <div v-for="todo in visibleTodos" :key="todo.id" class="todo-row">
+            <div class="todo-row-top">
+              <span class="todo-name">{{ todo.studentName }} · {{ todo.subjectName }}</span>
+              <span class="todo-amount num">{{ formatYuan(todo.amount) }}</span>
+            </div>
+            <div class="todo-meta">
+              {{ monthLabel(todo.sourceMonth) }} · {{ todo.sourceLessonDate ?? '—' }} · 少上
+              {{ formatMinutes(todo.shortMinutes) }}
+            </div>
+            <el-button link type="primary" class="link-btn todo-op" @click="emit('transfer', todo)">
+              已转账
+            </el-button>
           </div>
-          <div class="todo-meta">
-            {{ monthLabel(todo.sourceMonth) }} · {{ todo.sourceLessonDate ?? '—' }} · 少上
-            {{ formatMinutes(todo.shortMinutes) }}
-          </div>
-          <el-button link type="primary" class="link-btn todo-op" @click="emit('transfer', todo)">
-            已转账
+        </div>
+        <div v-if="hiddenCount > 0" class="todo-more">
+          <el-button link type="primary" @click="expanded = !expanded">
+            {{ expanded ? '收起' : `还有 ${hiddenCount} 项` }}
           </el-button>
         </div>
       </template>
@@ -167,5 +182,8 @@ const missedLinkText = computed(() => (props.missedCount === 0 ? '查看' : '去
 }
 .todo-op {
   margin-top: 4px;
+}
+.todo-more {
+  padding-top: 4px;
 }
 </style>
