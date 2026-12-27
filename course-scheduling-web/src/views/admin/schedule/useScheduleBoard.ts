@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useEnumsStore } from '@/stores/enums'
 import { isTimeOverlap } from '@/utils/time'
 import { shortDate } from '@/utils/date'
 import type { useScheduleDraft } from '@/composables/useScheduleDraft'
@@ -110,6 +111,7 @@ export function buildBoard(
   grid: ScheduleGridVO,
   draft: DraftApi,
   currentSubjectId: number | null,
+  pendingLabel: string,
 ): { days: BoardDayView[]; placements: Record<number, DeferredPlacement> } {
   const slotMap = new Map<number, SlotVO>(grid.slots.map((s) => [s.id, s]))
   const studentMap = new Map<number, ScheduleStudentVO>(grid.students.map((s) => [s.id, s]))
@@ -194,7 +196,7 @@ export function buildBoard(
               subjectId: grid.subject.id,
               subjectName: grid.subject.name,
               status: 'PENDING',
-              statusLabel: '待上课',
+              statusLabel: pendingLabel,
               pausedPending: false,
               isMakeup: false,
               billId: null,
@@ -213,7 +215,7 @@ export function buildBoard(
               subjectId: currentSubjectId ?? card.subjectId,
               subjectName: grid.subject.name,
               status: 'PENDING',
-              statusLabel: '待上课',
+              statusLabel: pendingLabel,
               pausedPending: false,
               isMakeup: true,
               billId: null,
@@ -269,10 +271,15 @@ export function buildBoard(
 
 /** 拖拽编排与即时校验（frontend-design §4.6.7 事件矩阵） */
 export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: BoardInput) {
+  const enums = useEnumsStore()
   const dragPayload = ref<DragPayload | null>(null)
   const dragOverKey = ref('')
 
-  const board = computed(() => (grid.value ? buildBoard(grid.value, draft, subjectId.value) : { days: [], placements: {} }))
+  const board = computed(() =>
+    grid.value
+      ? buildBoard(grid.value, draft, subjectId.value, enums.labelOf('lessonStatus', 'PENDING'))
+      : { days: [], placements: {} },
+  )
   const days = computed(() => board.value.days)
   const placements = computed(() => board.value.placements)
   const dragging = computed(() => dragPayload.value !== null)

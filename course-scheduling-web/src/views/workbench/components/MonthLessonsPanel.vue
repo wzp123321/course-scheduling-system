@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import StatusTag from '@/components/StatusTag.vue'
+import { useEnumsStore } from '@/stores/enums'
 import type { WorkbenchLessonVO, WorkbenchMonthLessonsVO } from '@/types/workbench'
 import { formatSlotRange } from '@/utils/time'
 
@@ -17,10 +18,11 @@ const emit = defineEmits<{
   (e: 'leave', lesson: WorkbenchLessonVO): void
 }>()
 
+const enums = useEnumsStore()
 const lessons = computed<WorkbenchLessonVO[]>(() => props.data?.lessons ?? [])
 
 function readOnlyText(l: WorkbenchLessonVO): string {
-  if (l.pausedPending) return '暂停待排'
+  if (l.pausedPending) return enums.labelOf('lessonStatus', 'PAUSED_PENDING')
   return l.status === 'PENDING' ? '未到上课日' : '—'
 }
 
