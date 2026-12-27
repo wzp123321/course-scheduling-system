@@ -141,7 +141,7 @@ function onReloadPage(): void {
   <el-drawer
     v-model="opened"
     direction="rtl"
-    :size="420"
+    :size="600"
     :with-header="false"
     :modal="false"
     modal-penetrable
