@@ -616,12 +616,38 @@ watch(
   min-height: 0;
 }
 @media (max-width: 1100px) {
+  .wb-page {
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+  }
   .wb-main-grid {
+    flex: 0 0 auto;
     flex-direction: column;
+    align-items: stretch;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
   }
   .wb-main-grid > :first-child,
   .wb-side-stack {
-    flex: 1 1 0;
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .wb-side-stack > * {
+    flex: 0 0 auto;
+  }
+  .wb-main-grid :deep(.timeline-card),
+  .wb-main-grid :deep(.todo-card),
+  .wb-main-grid :deep(.timeline-body),
+  .wb-main-grid :deep(.todo-body) {
+    height: auto;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .wb-lower {
+    flex: 0 0 auto;
+    height: 400px;
   }
 }
 .wb-lower {
