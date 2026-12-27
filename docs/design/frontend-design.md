@@ -663,10 +663,11 @@ export interface RefundPendingTransferReq { remark?: string; attachmentIds?: num
 export interface WorkbenchLessonVO { lessonId: number; studentId: number; studentName: string; subjectId: number; subjectName: string; lessonDate: string; slotName: string; slotStart: string; slotEnd: string; plannedMinutes: number; actualMinutes: number | null; shortMinutes: number; status: string; statusLabel: string; pausedPending: boolean; isMakeup: boolean; billId: number | null; operable: boolean }
 export interface WorkbenchStatsVO { todayLessonCount: number; monthPendingCount: number; todoCount: number; missedCount: number }
 export interface WorkbenchOverviewVO { date: string; month: string; stats: WorkbenchStatsVO; todayLessons: WorkbenchLessonVO[]; todos: RefundPendingVO[] }
-export interface WorkbenchMonthLessonsVO { month: string; subjectId: number | null; total: number; lessons: WorkbenchLessonVO[] }
-export interface WorkbenchMissedLessonsVO { month: string; total: number; lessons: WorkbenchLessonVO[] }
+export interface WorkbenchMonthLessonsVO { month: string; subjectId: number | null; total: number; lessons: WorkbenchLessonVO[]; page: number; size: number; weeklyCounts: number[] }
+export interface WorkbenchMissedLessonsVO { month: string; total: number; lessons: WorkbenchLessonVO[]; page: number; size: number }
 export interface WorkbenchQuery { date?: string; month?: string }
-export interface WorkbenchMonthQuery { month?: string; subjectId?: number; includeDead?: boolean }
+export interface WorkbenchMonthQuery { month?: string; subjectId?: number; includeDead?: boolean; page?: number; size?: number }
+export interface WorkbenchMissedQuery { month?: string; page?: number; size?: number }
 ```
 
 `types/index.ts` 统一 `export * from './common'` 等。
@@ -723,7 +724,7 @@ export interface WorkbenchMonthQuery { month?: string; subjectId?: number; inclu
 | 44 | `dashboard.getDashboardStats(month: string): P<DashboardStatsVO>` | GET `/api/dashboard/stats` | `month` 必填 |
 | 45 | `workbench.getWorkbenchOverview(query?: WorkbenchQuery): P<WorkbenchOverviewVO>` | GET `/api/workbench/overview` | |
 | 46 | `workbench.getWorkbenchMonthLessons(query?: WorkbenchMonthQuery): P<WorkbenchMonthLessonsVO>` | GET `/api/workbench/month-lessons` | |
-| 47 | `workbench.getWorkbenchMissedLessons(query?: { month?: string }): P<WorkbenchMissedLessonsVO>` | GET `/api/workbench/missed-lessons` | |
+| 47 | `workbench.getWorkbenchMissedLessons(query?: WorkbenchMissedQuery): P<WorkbenchMissedLessonsVO>` | GET `/api/workbench/missed-lessons` | 支持 `page`/`size` |
 
 ### 3.6 通用组件与分页表格封装（`components/`）
 
@@ -1618,7 +1619,8 @@ export function useScheduleDraft() {
   - `loadMissedLessons()` → `getWorkbenchMissedLessons()`（#47，默认服务端当前月上一自然月）→ `missedData`；
   - `refreshAll()` = `Promise.allSettled([loadOverview(), loadMonthLessons(), loadMissedLessons()])`。
 - `onMounted`：`await subjectsStore.loadEnabled()`（学科切换选项来自学科字典，不写死）；`await loadOverview()` → `await Promise.all([loadMonthLessons(), loadMissedLessons()])`。
-- 任何课次操作成功或待办处理后 → `refreshAll()`（待办处理后至少 `loadOverview()`；课次操作后三条都刷新：今日课表、本月排课、上月漏点、指标随之更新）。
+- 任何课次操作成功或待办处理后 → `refreshAll()`（先 `await loadOverview()`，再并行刷新月度与漏点，避免读取旧月份）。
+- 当前实现口径（工作台一屏布局重构）：`.wb-page` 外壳固定一屏不滚，今日课表 / 待办 / 月度列表各自内滚；月度与漏点由后端分页（`page` 默认 1、`size` 默认 20），`month-lessons` 附整月 `weeklyCounts`（5 周桶）驱动节奏柱图；漏点入口仅保留指标区按钮与下部 Tab；助手 `daily` 引导通过 `findLessonPage` 自动翻页后高亮定位。
 
 #### 4.9.2 区块结构（`WorkbenchView.vue` 模板）
 

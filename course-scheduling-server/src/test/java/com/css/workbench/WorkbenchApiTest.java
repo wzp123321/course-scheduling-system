@@ -13,6 +13,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -298,6 +302,78 @@ class WorkbenchApiTest extends WorkbenchTestSupport {
         assertEquals(40002, jsonOf(getResult(teacherId, "/api/workbench/month-lessons", "month", "2026-13"))
                 .path("code").asInt());
         assertEquals(40002, jsonOf(getResult(teacherId, "/api/workbench/missed-lessons", "month", "abc"))
+                .path("code").asInt());
+    }
+
+    @Test
+    void monthAndMissedLessonsPaginateAndWeeklyCountsCoverMonthEnd() throws Exception {
+        Teacher a = createTeacher("分页教师");
+        long chinese = subject("语文").getId();
+        var studentA = createStudent("分页学生");
+        var aChinese = createCourse(a.getId(), studentA.getId(), chinese);
+        YearMonth prev = DateTimeUtil.currentMonth().minusMonths(1);
+        // 周桶需覆盖 29–31 日，取最近的 31 天大月
+        while (prev.lengthOfMonth() < 31) {
+            prev = prev.minusMonths(1);
+        }
+        String monthText = MonthUtil.format(prev);
+        int[] days = {1, 8, 15, 22, 29, 30, 31};
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < days.length; i++) {
+            Lesson lesson = createLesson(a.getId(), aChinese.getId(), "PENDING",
+                    prev.atDay(days[i]), false, LocalTime.of(9 + i, 0), monthText);
+            ids.add(lesson.getId());
+        }
+
+        JsonNode p1 = dataOf(getResult(a.getId(), "/api/workbench/month-lessons",
+                "month", monthText, "page", "1", "size", "3"));
+        assertEquals(7, p1.path("total").asInt());
+        assertEquals(1, p1.path("page").asInt());
+        assertEquals(3, p1.path("size").asInt());
+        assertEquals(3, p1.path("lessons").size());
+        assertEquals(ids.get(0), p1.path("lessons").get(0).path("lessonId").asLong());
+
+        JsonNode p2 = dataOf(getResult(a.getId(), "/api/workbench/month-lessons",
+                "month", monthText, "page", "2", "size", "3"));
+        JsonNode p3 = dataOf(getResult(a.getId(), "/api/workbench/month-lessons",
+                "month", monthText, "page", "3", "size", "3"));
+        assertEquals(3, p2.path("lessons").size());
+        assertEquals(1, p3.path("lessons").size());
+        assertEquals(ids.get(6), p3.path("lessons").get(0).path("lessonId").asLong());
+        Set<Long> seen = new HashSet<>();
+        for (JsonNode page : List.of(p1, p2, p3)) {
+            JsonNode weekly = page.path("weeklyCounts");
+            assertEquals(5, weekly.size(), "按 (day-1)/7 分 5 桶，覆盖 29-31 日");
+            assertEquals(1, weekly.get(0).asInt());
+            assertEquals(1, weekly.get(1).asInt());
+            assertEquals(1, weekly.get(2).asInt());
+            assertEquals(1, weekly.get(3).asInt());
+            assertEquals(3, weekly.get(4).asInt());
+            assertEquals(7, page.path("total").asInt(), "翻页不改变总数与周统计");
+            for (JsonNode lesson : page.path("lessons")) {
+                assertTrue(seen.add(lesson.path("lessonId").asLong()), "跨页无重复");
+            }
+        }
+        assertEquals(7, seen.size(), "跨页无遗漏");
+        JsonNode beyond = dataOf(getResult(a.getId(), "/api/workbench/month-lessons",
+                "month", monthText, "page", "9", "size", "3"));
+        assertEquals(0, beyond.path("lessons").size());
+        assertEquals(7, beyond.path("total").asInt());
+
+        JsonNode m1 = dataOf(getResult(a.getId(), "/api/workbench/missed-lessons",
+                "month", monthText, "page", "1", "size", "3"));
+        JsonNode m3 = dataOf(getResult(a.getId(), "/api/workbench/missed-lessons",
+                "month", monthText, "page", "3", "size", "3"));
+        assertEquals(7, m1.path("total").asInt());
+        assertEquals(3, m1.path("lessons").size());
+        assertEquals(1, m3.path("lessons").size());
+        assertEquals(ids.get(6), m3.path("lessons").get(0).path("lessonId").asLong());
+
+        assertEquals(40001, jsonOf(getResult(a.getId(), "/api/workbench/month-lessons", "page", "0"))
+                .path("code").asInt());
+        assertEquals(40001, jsonOf(getResult(a.getId(), "/api/workbench/month-lessons", "size", "101"))
+                .path("code").asInt());
+        assertEquals(40001, jsonOf(getResult(a.getId(), "/api/workbench/missed-lessons", "size", "0"))
                 .path("code").asInt());
     }
 

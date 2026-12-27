@@ -552,14 +552,16 @@ public class DashboardService {
 ```java
 public class WorkbenchService {
     public WorkbenchOverviewVO overview(Long teacherId, LocalDate date, YearMonth month);     // date/month 可空，默认服务端今天/当月
-    public WorkbenchLessonListVO monthLessons(Long teacherId, YearMonth month, Long subjectId, boolean includeDead);
-    public WorkbenchMissedVO missedLessons(Long teacherId, YearMonth month);                  // month 可空，默认上月
+    public WorkbenchLessonListVO monthLessons(Long teacherId, YearMonth month, Long subjectId, boolean includeDead); // 全量，供助手工具
+    public WorkbenchLessonListVO monthLessonsPage(Long teacherId, YearMonth month, Long subjectId, boolean includeDead, int page, int size); // 分页 + weeklyCounts
+    public WorkbenchMissedVO missedLessons(Long teacherId, YearMonth month);                  // 全量，供助手工具
+    public WorkbenchMissedVO missedLessonsPage(Long teacherId, YearMonth month, int page, int size); // 分页
     private boolean isOperable(Lesson lesson, LocalDate serverToday, YearMonth month);         // §4.3 规则（PENDING+非暂停+当月≤今天 或 上月）
 }
 ```
 - `overview`：默认值 `date = DateTimeUtil.today()`、`month = YearMonth.from(date)`；`todayLessons` = `lesson_date = date` 且 `status IN DATED_ACTIVE`（全部学科，含 `pausedPending`），按 `slot_start ASC, id ASC`；`todos` = `refund_pending(teacher_id, status=PENDING)` 按 `id DESC`；`stats` 四项口径严格按 `api-contract.md §14.1`（`todayLessonCount=todayLessons.size()`、`monthPendingCount` = 当月且 `lesson_date ≤ date` 且 `PENDING` 且 `paused_pending=0`、`todoCount=todos.size()`、`missedCount` = `month.minusMonths(1)` 内 `PENDING` 且 `paused_pending=0`）。`WorkbenchLessonVO.operable = isOperable(lesson, serverToday, YearMonth.from(serverToday))`。
-- `monthLessons`：默认 `month = 当前月`；条件 `teacher_id + lesson_date BETWEEN 月初 AND 月末`，`subjectId` 可选（JOIN `course.status/subject`），`includeDead=false` 时 `status IN DATED_ACTIVE`，`true` 时不限状态；排序 `lesson_date ASC, slot_start ASC, id ASC`。
-- `missedLessons`：默认 `month = 当前月上一月`；若 `month >= 当前月` 返回空列表；条件 `lesson_date` 在 `month` 内、`status=PENDING`、`paused_pending=0`，排序 `lesson_date ASC, slot_start ASC, id ASC`。
+- `monthLessons` / `monthLessonsPage`：默认 `month = 当前月`；条件 `teacher_id + lesson_date BETWEEN 月初 AND 月末`，`subjectId` 可选（JOIN `course.status/subject`），`includeDead=false` 时 `status IN DATED_ACTIVE`，`true` 时不限状态；排序 `lesson_date ASC, slot_start ASC, id ASC`。`monthLessonsPage` 校验 `page>=1`、`1<=size<=100`，在排序后做 `subList` 切片，`total` 为切片前条数，`weeklyCounts` 按 `(day-1)/7` 统计 5 个周桶；原 `monthLessons` 保留全量供助手 `monthly_lesson_summary` 使用。
+- `missedLessons` / `missedLessonsPage`：默认 `month = 当前月上一月`；若 `month >= 当前月` 返回空列表；条件 `lesson_date` 在 `month` 内、`status=PENDING`、`paused_pending=0`，排序 `lesson_date ASC, slot_start ASC, id ASC`。分页方法校验与切片规则同上，原方法保留全量供助手 `missed_lessons` 使用。
 
 ---
 

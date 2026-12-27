@@ -1058,16 +1058,19 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `month` | `YYYY-MM` | 否 | 默认服务端当月 |
 | `subjectId` | long | 否 | 不传 = 全部学科；传则仅该学科 |
 | `includeDead` | boolean | 否 | 默认 `false`：仅有日期活记录（`PENDING`/`COMPLETED`/`PARTIAL`）；`true` 额外包含有日期的留痕记录（`RESCHEDULED`、`LEAVE`、`DEFERRED_SCHEDULED`、`CANCELLED`） |
+| `page` | int | 否 | 从 1 起，默认 `1`；`<1` 返回 `40001` |
+| `size` | int | 否 | 1–100，默认 `20`；越界返回 `40001` |
 
-- 范围：`lessonDate` 在 `month` 内（`DEFERRED_PENDING` 无日期，不出现在本列表）；排序 `lessonDate ASC, slotStart ASC, id ASC`。
-- 响应 `data`：`{ "month": "2027-01", "subjectId": null, "total": 14, "lessons": [WorkbenchLessonVO] }`
+- 范围：`lessonDate` 在 `month` 内（`DEFERRED_PENDING` 无日期，不出现在本列表）；排序 `lessonDate ASC, slotStart ASC, id ASC`，排序后切片，`total` 为筛选后整月总条数。
+- 响应 `data`：`{ "month": "2027-01", "subjectId": null, "total": 14, "lessons": [WorkbenchLessonVO], "page": 1, "size": 20, "weeklyCounts": [3, 4, 2, 3, 2] }`
+- `weeklyCounts`：按 `(day-1)/7` 将整月课次分入 5 个周桶（1–7、8–14、15–21、22–28、29–31 日），基于切片前整月结果统计，不受翻页影响。
 - 说明：本视图为查看 + 本月内日期 ≤ 今天的待上课课次可点操作（`operable=true` 的项复用 §7.3.1–§7.3.3 接口）；未来日期只读。
 
 ### 14.3 `GET /api/workbench/missed-lessons` 工作台上月漏点
 
-- Query：`month`（`YYYY-MM`，可选；默认服务端当前月上一自然月）。
-- 规则：`month` 必须早于服务端当前月，否则返回空列表（`total=0`）；返回 `month` 内 `lessonDate` 落在该月、`status=PENDING`、`pausedPending=false` 的课次，排序 `lessonDate ASC, slotStart ASC, id ASC`。
-- 响应 `data`：`{ "month": "2026-12", "total": 2, "lessons": [WorkbenchLessonVO] }`
+- Query：`month`（`YYYY-MM`，可选；默认服务端当前月上一自然月）、`page`（从 1 起，默认 `1`）、`size`（1–100，默认 `20`）；分页参数非法返回 `40001`。
+- 规则：`month` 必须早于服务端当前月，否则返回空列表（`total=0`）；返回 `month` 内 `lessonDate` 落在该月、`status=PENDING`、`pausedPending=false` 的课次，排序 `lessonDate ASC, slotStart ASC, id ASC`，排序后切片，`total` 为筛选后总条数。
+- 响应 `data`：`{ "month": "2026-12", "total": 2, "lessons": [WorkbenchLessonVO], "page": 1, "size": 20 }`
 - 说明：漏点课次通过 §7.3.1–§7.3.3 补点完成/部分上课/请假（服务端按日期规则放行上月 `PENDING`），补点后不再出现在本列表；这些课次不出现在今日课表与本月排课（除非查询其上月）。
 
 ---

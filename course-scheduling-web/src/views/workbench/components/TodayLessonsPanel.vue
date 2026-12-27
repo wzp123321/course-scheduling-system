@@ -96,8 +96,15 @@ function readOnlyText(l: WorkbenchLessonVO): string {
 </template>
 
 <style scoped>
+.timeline-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .timeline-head {
   justify-content: space-between;
+  flex-shrink: 0;
 }
 .timeline-progress {
   display: flex;
@@ -120,6 +127,9 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   transition: width 0.3s ease;
 }
 .timeline-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 6px 16px 12px;
 }
 .tl-item {

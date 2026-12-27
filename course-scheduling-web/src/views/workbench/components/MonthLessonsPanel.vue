@@ -1,31 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import StatusTag from '@/components/StatusTag.vue'
-import type { SubjectVO } from '@/types/subject'
 import type { WorkbenchLessonVO, WorkbenchMonthLessonsVO } from '@/types/workbench'
 import { formatSlotRange } from '@/utils/time'
 
 /** 本月排课：查看 + 本月已过日期（operable=true）补点，未来日期只读。 */
 const props = defineProps<{
   data: WorkbenchMonthLessonsVO | null
-  subjects: SubjectVO[]
-  subjectId: number
   loading: boolean
   guidedLessonId?: number | null
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:subjectId', id: number): void
   (e: 'complete', lesson: WorkbenchLessonVO): void
   (e: 'partial', lesson: WorkbenchLessonVO): void
   (e: 'leave', lesson: WorkbenchLessonVO): void
 }>()
 
 const lessons = computed<WorkbenchLessonVO[]>(() => props.data?.lessons ?? [])
-
-function onSubjectChange(value: number | string): void {
-  emit('update:subjectId', Number(value))
-}
 
 function readOnlyText(l: WorkbenchLessonVO): string {
   if (l.pausedPending) return '暂停待排'
@@ -39,17 +31,12 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 
 <template>
   <div class="wb-tab-body">
-    <div class="subject-bar">
-      <el-radio-group :model-value="subjectId" class="subject-switch" @update:model-value="onSubjectChange">
-        <el-radio-button :value="0">全部学科</el-radio-button>
-        <el-radio-button v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</el-radio-button>
-      </el-radio-group>
-    </div>
     <el-table
       :data="lessons"
       v-loading="loading"
       empty-text="本月暂无排课"
       row-key="lessonId"
+      height="100%"
       :row-class-name="rowClassName"
     >
       <el-table-column label="日期" min-width="104">
@@ -92,11 +79,10 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 
 <style scoped>
 .wb-tab-body {
-  padding: 0 16px 12px;
-}
-.subject-bar {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px;
   display: flex;
-  justify-content: flex-end;
-  padding: 10px 0;
+  flex-direction: column;
 }
 </style>

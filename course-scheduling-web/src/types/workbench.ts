@@ -50,19 +50,24 @@ export interface WorkbenchOverviewVO {
   todos: RefundPendingVO[]
 }
 
-/** #46 GET /api/workbench/month-lessons */
+/** #46 GET /api/workbench/month-lessons（lessons 为当前页，weeklyCounts 为整月 5 个周桶） */
 export interface WorkbenchMonthLessonsVO {
   month: string
   subjectId: number | null
   total: number
   lessons: WorkbenchLessonVO[]
+  page: number
+  size: number
+  weeklyCounts: number[]
 }
 
-/** #47 GET /api/workbench/missed-lessons */
+/** #47 GET /api/workbench/missed-lessons（lessons 为当前页） */
 export interface WorkbenchMissedLessonsVO {
   month: string
   total: number
   lessons: WorkbenchLessonVO[]
+  page: number
+  size: number
 }
 
 /* ------------------------------ 查询参数 ------------------------------ */
@@ -80,9 +85,17 @@ export interface WorkbenchMonthQuery {
   subjectId?: number
   /** 默认 false：仅有日期活记录 */
   includeDead?: boolean
+  /** 从 1 起，默认 1 */
+  page?: number
+  /** 1–100，默认 20 */
+  size?: number
 }
 
 export interface WorkbenchMissedQuery {
   /** 默认服务端当前月的上一自然月 */
   month?: string
+  /** 从 1 起，默认 1 */
+  page?: number
+  /** 1–100，默认 20 */
+  size?: number
 }

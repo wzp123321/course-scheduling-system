@@ -50,14 +50,19 @@ public class WorkbenchController {
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "month", required = false) String month,
             @RequestParam(name = "subjectId", required = false) Long subjectId,
-            @RequestParam(name = "includeDead", required = false, defaultValue = "false") boolean includeDead) {
-        return ApiResponse.ok(workbenchService.monthLessons(teacher.id(), parseMonth(month), subjectId, includeDead));
+            @RequestParam(name = "includeDead", required = false, defaultValue = "false") boolean includeDead,
+            @RequestParam(name = "page", required = false, defaultValue = "1") int page,
+            @RequestParam(name = "size", required = false, defaultValue = "20") int size) {
+        return ApiResponse.ok(workbenchService.monthLessonsPage(
+                teacher.id(), parseMonth(month), subjectId, includeDead, page, size));
     }
 
     @GetMapping("/missed-lessons")
     public ApiResponse<WorkbenchMissedVO> missedLessons(@CurrentTeacher LoginTeacher teacher,
-                                                        @RequestParam(name = "month", required = false) String month) {
-        return ApiResponse.ok(workbenchService.missedLessons(teacher.id(), parseMonth(month)));
+                                                        @RequestParam(name = "month", required = false) String month,
+                                                        @RequestParam(name = "page", required = false, defaultValue = "1") int page,
+                                                        @RequestParam(name = "size", required = false, defaultValue = "20") int size) {
+        return ApiResponse.ok(workbenchService.missedLessonsPage(teacher.id(), parseMonth(month), page, size));
     }
 
     /** 空串按未提供处理；格式非法抛 40002。默认服务端今天由 service 决定。 */
