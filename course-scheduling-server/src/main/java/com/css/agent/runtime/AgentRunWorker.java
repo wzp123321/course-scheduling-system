@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 
 /**
  * 运行 worker：组装内存上下文，调用运行循环，任何异常都收尾为 FAILED；最后关闭 SSE 并释放容量许可。
@@ -68,14 +69,21 @@ public class AgentRunWorker {
                     .eq(AgentMessage::getRunId, runId)
                     .eq(AgentMessage::getRole, "USER")
                     .last("LIMIT 1"));
+            // 先解析页面上下文并统计当前用户轮次（计数异常返回 null → 记为 0，写 meta 时 turnIndex 写 null，不阻断本轮运行），再按新签名加载澄清候选。
+            AgentPageContext pageContext = parseContext(run.getContextJson());
+            Long userMessageId = userMessage == null ? null : userMessage.getId();
+            Integer countedUserTurns = clarificationLoader.countUserTurnsOrNull(
+                    run.getConversationId(), run.getTeacherId(), userMessageId);
+            int userTurnIndex = countedUserTurns == null ? 0 : countedUserTurns;
             AgentClarificationContext clarification = clarificationLoader.loadBefore(
-                    run.getConversationId(), run.getTeacherId(), userMessage == null ? null : userMessage.getId());
+                    run.getConversationId(), run.getTeacherId(),
+                    userMessage == null ? null : userMessage.getContent(), pageContext, userMessageId);
             LocalDateTime startedAt = run.getStartedAt() == null ? LocalDateTime.now(clock) : run.getStartedAt();
             AgentRunContext ctx = AgentRunContext.builder()
                     .runId(run.getId())
                     .conversationId(run.getConversationId())
                     .teacherId(run.getTeacherId())
-                    .userMessageId(userMessage == null ? null : userMessage.getId())
+                    .userMessageId(userMessageId)
                     .area(AgentArea.fromCode(run.getArea()))
                     .today(LocalDate.now(clock))
                     .deadline(startedAt.plusSeconds(properties.getMaxRunSeconds()))
@@ -85,7 +93,10 @@ public class AgentRunWorker {
                     .sensitiveDataSent(false)
                     .summaryCalls(0)
                     .activeCandidates(clarification.candidates())
-                    .pageContext(parseContext(run.getContextJson()))
+                    .pageContext(pageContext)
+                    .routeExpansions(0)
+                    .userTurnIndex(userTurnIndex)
+                    .routeEntries(new ArrayList<>())
                     .build();
             runLoop.execute(ctx);
         } catch (Throwable error) {

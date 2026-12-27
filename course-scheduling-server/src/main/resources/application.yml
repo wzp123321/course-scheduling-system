@@ -88,6 +88,10 @@ app:
     tool-result-max-chars: ${APP_AGENT_TOOL_RESULT_MAX_CHARS:12000}
     tool-result-max-items: ${APP_AGENT_TOOL_RESULT_MAX_ITEMS:30}
     max-guide-links: ${APP_AGENT_MAX_GUIDE_LINKS:50}
+    tool-routing-mode: ${APP_AGENT_TOOL_ROUTING_MODE:selective}
+    tool-route-max-expansions: ${APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS:2}
+    clarification-ttl-seconds: ${APP_AGENT_CLARIFICATION_TTL_SECONDS:600}
+    clarification-max-turns: ${APP_AGENT_CLARIFICATION_MAX_TURNS:1}
     prompt-version: "${APP_AGENT_PROMPT_VERSION:teacher-agent-v1}"
     summary-prompt-version: "${APP_AGENT_SUMMARY_PROMPT_VERSION:teacher-agent-summary-v1}"
     tool-schema-version: "${APP_AGENT_TOOL_SCHEMA_VERSION:teacher-tools-v1}"

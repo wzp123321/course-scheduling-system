@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 工具调用执行器（design-detail §2.2）：
@@ -64,6 +65,12 @@ public class AgentToolCallExecutor {
             return ToolOutcome.failure(ToolErrorCode.UNKNOWN_TOOL, "未知工具: " + safeToolName(call.toolName()));
         }
         AgentTool tool = found.get();
+        // 未下发工具守卫（design-detail §4.3 / D10）：在查表之后、审计与任何校验/执行之前拒绝；
+        // allowedToolNames 为 null 时保持既有行为。路由只收窄可用工具，不替代区域/类型/候选校验。
+        Set<String> allowedToolNames = ctx.getAllowedToolNames();
+        if (allowedToolNames != null && !allowedToolNames.contains(tool.name())) {
+            return ToolOutcome.failure(ToolErrorCode.TOOL_NOT_ALLOWED, "该工具本轮未下发");
+        }
         AgentToolCall auditRow = auditService.begin(ctx, call, tool);
         AgentToolEventPublisher publisher = eventPublisher.getIfAvailable();
         publishStarted(publisher, auditRow, tool, ctx);

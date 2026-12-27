@@ -32,6 +32,9 @@ public class AgentRun {
 
     private String contextJson;
 
+    /** 模型调用实际下发的工具路由记录 JSON（累计，仅工具名/分组/阶段/原因码，无原文）。 */
+    private String toolRouteJson;
+
     private String model;
 
     private String promptVersion;

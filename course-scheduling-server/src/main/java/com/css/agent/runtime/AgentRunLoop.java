@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.agent.action.AgentActionService;
 import com.css.agent.config.AgentProperties;
+import com.css.agent.context.AgentClarificationMetaCodec;
 import com.css.agent.entity.AgentAction;
 import com.css.agent.entity.AgentConversation;
 import com.css.agent.entity.AgentMessage;
@@ -21,13 +22,14 @@ import com.css.agent.model.AgentModelToolCall;
 import com.css.agent.model.AgentModelToolSpec;
 import com.css.agent.model.AgentModelUsage;
 import com.css.agent.model.AgentTokenEstimator;
-import com.css.agent.policy.AgentArea;
 import com.css.agent.policy.AgentPrivacyMetaPolicy;
 import com.css.agent.service.AgentQuotaService;
 import com.css.agent.tool.AgentTool;
 import com.css.agent.tool.AgentToolCallExecutor;
 import com.css.agent.tool.AgentToolContext;
 import com.css.agent.tool.AgentToolRegistry;
+import com.css.agent.tool.AgentToolRouteDecision;
+import com.css.agent.tool.AgentToolRouteSelector;
 import com.css.agent.tool.ClarifyCandidate;
 import com.css.agent.tool.ClarifyCandidateBlock;
 import com.css.agent.tool.ToolCall;
@@ -53,6 +55,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * 运行循环：服务端历史/摘要/未终态动作 → 模型 → 只读工具结果回送 → 继续；
@@ -82,6 +86,8 @@ public class AgentRunLoop {
     private final AgentRunTerminalizer terminalizer;
     private final AgentPrivacyMetaPolicy privacyMetaPolicy;
     private final ObjectMapper objectMapper;
+    private final AgentToolRouteSelector routeSelector;
+    private final AgentToolRouteJournal routeJournal = new AgentToolRouteJournal();
     private final Clock clock;
 
     public AgentRunLoop(AgentProperties properties, AgentModelClient modelClient, AgentQuotaService quotaService,
@@ -91,7 +97,7 @@ public class AgentRunLoop {
                         AgentActionService actionService, AgentPromptBuilder promptBuilder,
                         AgentConversationSummarizer summarizer, AgentRunFinisher runFinisher,
                         AgentRunTerminalizer terminalizer, AgentPrivacyMetaPolicy privacyMetaPolicy,
-                        ObjectMapper objectMapper, Clock agentClock) {
+                        ObjectMapper objectMapper, AgentToolRouteSelector routeSelector, Clock agentClock) {
         this.properties = properties;
         this.modelClient = modelClient;
         this.quotaService = quotaService;
@@ -108,6 +114,7 @@ public class AgentRunLoop {
         this.terminalizer = terminalizer;
         this.privacyMetaPolicy = privacyMetaPolicy;
         this.objectMapper = objectMapper;
+        this.routeSelector = routeSelector;
         this.clock = agentClock;
     }
 
@@ -150,6 +157,10 @@ public class AgentRunLoop {
                 ctx.getConversationId(), LocalDateTime.now(clock));
         List<AgentModelMessage> messages = new ArrayList<>(promptBuilder.build(ctx, conversation,
                 orderedRecent, openActions, ctx.getPageContext()));
+        // 工具路由以当前触发的 USER 消息为准（不是历史消息）；查不到时按空消息处理。
+        AgentMessage currentUserMessage = ctx.getUserMessageId() == null ? null
+                : messageMapper.selectById(ctx.getUserMessageId());
+        String userMessageContent = currentUserMessage == null ? null : currentUserMessage.getContent();
 
         while (true) {
             AgentRun before = runMapper.selectById(runId);
@@ -170,7 +181,11 @@ public class AgentRunLoop {
             }
 
             boolean explainOnly = ctx.isWriteLocked();
-            List<AgentModelToolSpec> tools = explainOnly ? List.of() : buildTools(ctx.getArea());
+            int callStep = ctx.getStep() + 1;
+            AgentToolRouteDecision decision = resolveRouteDecision(ctx, callStep, explainOnly, userMessageContent);
+            ctx.setToolRouteDecision(decision);
+            routeJournal.append(ctx, decision);
+            List<AgentModelToolSpec> tools = explainOnly ? List.of() : buildToolSpecs(decision.toolNames());
             String toolChoice = explainOnly ? "none" : "auto";
             AgentModelRequest request = new AgentModelRequest(properties.getModel(), List.copyOf(messages),
                     tools, toolChoice, properties.getMaxOutputTokens(), properties.getTemperature(),
@@ -181,6 +196,7 @@ public class AgentRunLoop {
                 reservation = quotaService.reserveModelCall(ctx.getTeacherId(), runId,
                         estimatedPrompt, properties.getMaxOutputTokens());
             } catch (BizException e) {
+                persistRouteOnEarlyExit(runId, ctx);
                 ErrorCode code = e.getErrorCode() == null ? ErrorCode.AGENT_QUOTA_EXCEEDED : e.getErrorCode();
                 terminalizer.fail(runId, code, e.getMessage());
                 return;
@@ -191,6 +207,7 @@ public class AgentRunLoop {
                 response = modelClient.complete(request, delta -> publishDelta(runId, ctx, delta));
             } catch (AgentStreamAbortException e) {
                 safeRelease(runId);
+                persistRouteOnEarlyExit(runId, ctx);
                 AgentRun aborted = runMapper.selectById(runId);
                 if (aborted != null && AgentRunStatus.RUNNING.name().equals(aborted.getStatus())) {
                     if (Boolean.TRUE.equals(aborted.getCancelRequested())) {
@@ -202,16 +219,19 @@ public class AgentRunLoop {
                 return;
             } catch (AgentModelException e) {
                 safeRelease(runId);
+                persistRouteOnEarlyExit(runId, ctx);
                 terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
                 return;
             } catch (RuntimeException e) {
                 safeRelease(runId);
                 log.warn("模型调用异常 runId={} exception={}", runId, e.getClass().getSimpleName());
+                persistRouteOnEarlyExit(runId, ctx);
                 terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
                 return;
             }
             if (response == null) {
                 safeRelease(runId);
+                persistRouteOnEarlyExit(runId, ctx);
                 terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
                 return;
             }
@@ -220,10 +240,12 @@ public class AgentRunLoop {
             try {
                 quotaService.settleModelCall(runId, reservation, usage);
             } catch (BizException e) {
+                persistRouteOnEarlyExit(runId, ctx);
                 terminalizer.fail(runId, e.getErrorCode() == null ? ErrorCode.INTERNAL_ERROR : e.getErrorCode(),
                         e.getMessage());
                 return;
             } catch (RuntimeException e) {
+                persistRouteOnEarlyExit(runId, ctx);
                 terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手运行用量结算失败");
                 return;
             }
@@ -231,6 +253,7 @@ public class AgentRunLoop {
             runMapper.update(null, new LambdaUpdateWrapper<AgentRun>()
                     .eq(AgentRun::getId, runId)
                     .set(AgentRun::getStepCount, ctx.getStep())
+                    .set(AgentRun::getToolRouteJson, routeJournal.currentJson(ctx))
                     .set(AgentRun::getUpdatedAt, LocalDateTime.now(clock)));
 
             AgentRun after = runMapper.selectById(runId);
@@ -251,6 +274,11 @@ public class AgentRunLoop {
                 if (!hasText) {
                     terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
                     return;
+                }
+                // 触发 A：拒答/能力不足线索 + 新分组 → 补发一次并继续；不重置步数/配额/时限检查。
+                if (!explainOnly && maybeExpandAfterText(ctx, userMessageContent, response.content())) {
+                    messages.add(AgentModelMessage.assistant(response.content(), List.of()));
+                    continue;
                 }
                 completeText(ctx, response.content());
                 return;
@@ -343,6 +371,10 @@ public class AgentRunLoop {
                 messages.add(toolMessage(executedCalls.get(i), outcomes.get(i)));
             }
             if (!writeFailed) {
+                // 触发 B：本轮只读工具全部成功且结果命中未覆盖业务域 → 补发一次后继续使用新工具集。
+                if (!ctx.isWriteLocked() && isReadOnlySuccess(executedCalls, outcomes)) {
+                    maybeExpandAfterReadResults(ctx, userMessageContent, outcomes);
+                }
                 continue;
             }
             // writeLocked 已在上面置 true；下一轮 explainOnly 只做一次无工具文本回答
@@ -366,6 +398,8 @@ public class AgentRunLoop {
     }
 
     private AgentToolContext buildToolContext(AgentRunContext ctx) {
+        AgentToolRouteDecision decision = ctx.getToolRouteDecision();
+        Set<String> allowedToolNames = decision == null ? null : Set.copyOf(decision.toolNames());
         return AgentToolContext.builder()
                 .runId(ctx.getRunId())
                 .conversationId(ctx.getConversationId())
@@ -376,13 +410,132 @@ public class AgentRunLoop {
                 .step(ctx.getStep())
                 .pageContext(ctx.getPageContext())
                 .activeCandidates(ctx.getActiveCandidates())
+                .allowedToolNames(allowedToolNames)
                 .build();
     }
 
+    /**
+     * 当次模型调用路由决策：writeLocked → 无工具解释；首步用选择器 initial；后续复用当前决策
+     * （补发已替换 ctx.toolRouteDecision）；复用时按当前调用步数刷新 step 以保持日志口径。
+     */
+    private AgentToolRouteDecision resolveRouteDecision(AgentRunContext ctx, int callStep, boolean explainOnly,
+                                                        String userMessageContent) {
+        if (explainOnly) {
+            return routeSelector.explainOnly(callStep);
+        }
+        AgentToolRouteDecision cached = ctx.getToolRouteDecision();
+        if (cached == null) {
+            return routeSelector.initial(ctx.getArea(), ctx.getPageContext(), userMessageContent, callStep);
+        }
+        if (cached.step() == callStep) {
+            return cached;
+        }
+        return new AgentToolRouteDecision(callStep, cached.stage(), cached.mode(), cached.groups(),
+                cached.toolNames(), cached.reason());
+    }
+
+    /**
+     * 补发前置预算（§4.4）：下一步仍满足循环头的步数上限、运行时限（未过 deadline）与运行级工具调用预算。
+     * 取消请求由循环头校验；任一不满足时不评估补发（不递增 routeExpansions、不追加消息、不改写决策）。
+     */
+    private boolean withinExpansionBudget(AgentRunContext ctx) {
+        if (ctx.getStep() >= properties.getMaxSteps()) {
+            return false;
+        }
+        if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
+            return false;
+        }
+        return ctx.getToolCalls() < properties.getMaxToolCallsPerRun();
+    }
+
+    /** 触发 A：模型无工具调用且文本含拒答线索时尝试补发；仅在 selective、未 writeLocked、预算允许下生效。 */
+    private boolean maybeExpandAfterText(AgentRunContext ctx, String userMessageContent, String assistantText) {
+        if (!withinExpansionBudget(ctx) || ctx.isWriteLocked()) {
+            return false;
+        }
+        AgentToolRouteDecision current = ctx.getToolRouteDecision();
+        if (current == null) {
+            return false;
+        }
+        int nextStep = ctx.getStep() + 1;
+        Optional<AgentToolRouteDecision> expanded = routeSelector.expandAfterText(current, nextStep,
+                ctx.getRouteExpansions(), ctx.getArea(), ctx.getPageContext(), userMessageContent, assistantText);
+        if (expanded.isEmpty()) {
+            return false;
+        }
+        ctx.setToolRouteDecision(expanded.get());
+        ctx.setRouteExpansions(ctx.getRouteExpansions() + 1);
+        return true;
+    }
+
+    /** 触发 B：本轮只读工具结果命中未覆盖业务域时尝试补发；仅在 selective、未 writeLocked、预算允许下生效。 */
+    private boolean maybeExpandAfterReadResults(AgentRunContext ctx, String userMessageContent,
+                                                List<ToolOutcome> outcomes) {
+        if (!withinExpansionBudget(ctx) || ctx.isWriteLocked()) {
+            return false;
+        }
+        AgentToolRouteDecision current = ctx.getToolRouteDecision();
+        if (current == null) {
+            return false;
+        }
+        int nextStep = ctx.getStep() + 1;
+        Optional<AgentToolRouteDecision> expanded = routeSelector.expandAfterReadResults(current, nextStep,
+                ctx.getRouteExpansions(), ctx.getArea(), ctx.getPageContext(), userMessageContent, outcomes);
+        if (expanded.isEmpty()) {
+            return false;
+        }
+        ctx.setToolRouteDecision(expanded.get());
+        ctx.setRouteExpansions(ctx.getRouteExpansions() + 1);
+        return true;
+    }
+
+    /** 本轮已执行调用非空、全部为 READ_ONLY 且无失败结果。 */
+    private boolean isReadOnlySuccess(List<AgentModelToolCall> executedCalls, List<ToolOutcome> outcomes) {
+        if (executedCalls == null || executedCalls.isEmpty() || outcomes == null || outcomes.isEmpty()) {
+            return false;
+        }
+        for (AgentModelToolCall call : executedCalls) {
+            AgentTool tool = toolRegistry.find(call.name()).orElse(null);
+            if (tool == null || tool.type() != ToolType.READ_ONLY) {
+                return false;
+            }
+        }
+        for (ToolOutcome outcome : outcomes) {
+            if (outcome == null || !outcome.ok()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 已产生决策但未走到 stepCount 合并更新就早退时，仅补写 tool_route_json；
+     * 写库失败只告警（只记 runId 与异常类型），不影响 run 状态与错误码。
+     */
+    private void persistRouteOnEarlyExit(Long runId, AgentRunContext ctx) {
+        if (runId == null || ctx == null || ctx.getToolRouteDecision() == null) {
+            return;
+        }
+        try {
+            runMapper.update(null, new LambdaUpdateWrapper<AgentRun>()
+                    .eq(AgentRun::getId, runId)
+                    .set(AgentRun::getToolRouteJson, routeJournal.currentJson(ctx)));
+        } catch (RuntimeException e) {
+            log.warn("工具路由记录补写失败 runId={} exception={}", runId, e.getClass().getSimpleName());
+        }
+    }
+
     @SuppressWarnings("unchecked")
-    private List<AgentModelToolSpec> buildTools(AgentArea area) {
+    private List<AgentModelToolSpec> buildToolSpecs(List<String> toolNames) {
         List<AgentModelToolSpec> specs = new ArrayList<>();
-        for (AgentTool tool : toolRegistry.forArea(area)) {
+        if (toolNames == null) {
+            return specs;
+        }
+        for (String name : toolNames) {
+            AgentTool tool = toolRegistry.find(name).orElse(null);
+            if (tool == null) {
+                continue;
+            }
             Map<String, Object> parameters = tool.inputSchema() == null ? Map.of()
                     : objectMapper.convertValue(tool.inputSchema(), Map.class);
             specs.add(new AgentModelToolSpec(tool.name(), tool.description(), parameters));
@@ -441,6 +594,10 @@ public class AgentRunLoop {
             ObjectNode block = meta.putObject("clarification");
             block.put("sourceTool", clarify.sourceTool());
             block.put("queryFingerprint", clarify.queryFingerprint());
+            // 澄清候选生命周期字段（§5.1）：写入当前东八区时间、触发轮次与话题分组；0/异常时 turnIndex 写 null。
+            Integer turnIndex = ctx.getUserTurnIndex() > 0 ? ctx.getUserTurnIndex() : null;
+            String topicGroup = AgentClarificationMetaCodec.topicGroupOf(clarify, toolRegistry);
+            AgentClarificationMetaCodec.writeLifecycle(block, LocalDateTime.now(clock), turnIndex, topicGroup);
             ArrayNode candidates = block.putArray("candidates");
             for (ClarifyCandidate candidate : clarify.candidates()) {
                 ObjectNode c = candidates.addObject();

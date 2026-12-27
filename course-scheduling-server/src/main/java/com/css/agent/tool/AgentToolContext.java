@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 工具执行上下文：教师身份与区域只来自服务端（JWT / 会话），绝不从模型参数读取。
@@ -34,4 +35,6 @@ public class AgentToolContext {
     private AgentPageContext pageContext;
     /** 上一条助手消息中的有效澄清候选；可为 null。 */
     private List<ClarifyCandidate> activeCandidates;
+    /** 当前模型调用实际下发的工具名集合；null 表示不启用未下发工具守卫（兼容旧调用/单测）。 */
+    private Set<String> allowedToolNames;
 }
