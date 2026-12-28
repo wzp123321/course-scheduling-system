@@ -73,10 +73,6 @@ function errorName(err: unknown): string {
     : ''
 }
 
-function storageKey(teacherId: number, area: AgentArea): string {
-  return `css.agent.view.${teacherId}.${area}`
-}
-
 export const useAgentStore = defineStore('agent', () => {
   /* ------------------------------ state ------------------------------ */
 
@@ -259,36 +255,6 @@ export const useAgentStore = defineStore('agent', () => {
     notice.value = null
   }
 
-  function readSavedConversationId(a: AgentArea): number | null {
-    try {
-      if (typeof window === 'undefined' || !window.sessionStorage) return null
-      const raw = window.sessionStorage.getItem(storageKey(boundTeacherId, a))
-      if (!raw) return null
-      const id = Number(raw)
-      return Number.isInteger(id) && id > 0 ? id : null
-    } catch {
-      return null
-    }
-  }
-
-  function saveConversationId(a: AgentArea, id: number): void {
-    try {
-      if (typeof window === 'undefined' || !window.sessionStorage) return
-      window.sessionStorage.setItem(storageKey(boundTeacherId, a), String(id))
-    } catch {
-      // 存储不可用时忽略：仅影响刷新后的会话恢复
-    }
-  }
-
-  function removeSavedConversationId(a: AgentArea): void {
-    try {
-      if (typeof window === 'undefined' || !window.sessionStorage) return
-      window.sessionStorage.removeItem(storageKey(boundTeacherId, a))
-    } catch {
-      // ignore
-    }
-  }
-
   function markAreaDisabled(a: AgentArea): void {
     const existing = statusByArea.value[a]
     statusByArea.value = {
@@ -384,6 +350,8 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   function openDrawer(): void {
+    // 每次打开都进入新对话；只解除本地显示/订阅，不取消任何服务端 run/action
+    startNewConversation()
     opened.value = true
     const a = area.value
     if (!a) return
@@ -399,15 +367,10 @@ export const useAgentStore = defineStore('agent', () => {
     if (conversationList.value.length === 0 && conversationTotal.value === 0) {
       await loadConversationList(1)
     }
-    if (area.value !== a) return
-    if (currentConversationId.value === null) {
-      const saved = readSavedConversationId(a)
-      if (saved !== null) await selectConversation(saved)
-    }
   }
 
   function closeDrawer(): void {
-    // 关闭抽屉只隐藏：绝不取消 run/action，也不清当前会话选择
+    // 关闭抽屉只隐藏：绝不取消 run/action
     opened.value = false
   }
 
@@ -440,7 +403,6 @@ export const useAgentStore = defineStore('agent', () => {
       const detail = await agentApi.getAgentConversation(id)
       if (my !== conversationSeq || area.value !== a || currentConversationId.value !== id) return
       applyConversationDetail(detail, true)
-      saveConversationId(a, id)
       const runs = detail.runs ?? []
       const running = runs.find((r) => r.status === 'RUNNING')
       if (running) {
@@ -461,13 +423,11 @@ export const useAgentStore = defineStore('agent', () => {
         return
       }
       if (isApiError(err) && err.code === 40401) {
-        removeSavedConversationId(a)
         resetConversationDisplay()
         setNotice('warning', agentErrorCopy(40401))
         return
       }
       if (isApiError(err) && err.code === 42413) {
-        removeSavedConversationId(a)
         resetConversationDisplay()
         setNotice('warning', agentErrorCopy(42413))
         void loadConversationList(1)
@@ -544,11 +504,9 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   function dropCurrentConversation(): void {
-    const a = area.value
     stopRunTransport()
     stopAllActionPolling()
     conversationSeq++
-    if (a) removeSavedConversationId(a)
     resetConversationDisplay()
   }
 
@@ -673,6 +631,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   /** 新会话：只解除当前会话显示/订阅，不取消任何服务端 run 或动作 */
   function startNewConversation(): void {
+    conversationSeq++
     stopRunTransport()
     stopAllActionPolling()
     resetConversationDisplay()

@@ -182,32 +182,33 @@ export const AGENT_GUIDE_ROUTES: Record<GuideIntent, GuideIntentRoute> = {
   LESSON_DAILY: { targetArea: 'workbench', path: '/workbench', fixedQuery: { intent: 'daily' }, requiredQuery: ['lessonId'], optionalQuery: ['date'] },
 }
 
-/** 动作状态中文标签（仅展示，不参与业务判断） */
-export function actionStatusLabel(status: string): string {
-  const map: Record<string, string> = {
-    PROPOSED: '待确认',
-    SUCCEEDED: '已成功',
-    PARTIAL: '部分成功',
-    FAILED: '办理失败',
-    STALE: '预览已失效',
-    CANCELLED: '已取消',
-    EXPIRED: '已过期',
-    SUPERSEDED: '已被新动作替代',
-    GUIDE_ONLY: '仅引导',
-  }
-  return map[status] ?? status
+/** 助手展示状态字典（仅展示，不参与业务判断；后端 ActionStatus / AgentRunStatus 的中文映射） */
+export const ACTION_STATUS_LABELS: Record<string, string> = {
+  PROPOSED: '待确认',
+  SUCCEEDED: '已成功',
+  PARTIAL: '部分成功',
+  FAILED: '办理失败',
+  STALE: '预览已失效',
+  CANCELLED: '已取消',
+  EXPIRED: '已过期',
+  SUPERSEDED: '已被新动作替代',
+  GUIDE_ONLY: '仅引导',
 }
 
-/** 运行状态中文标签 */
+export const RUN_STATUS_LABELS: Record<string, string> = {
+  RUNNING: '正在处理',
+  WAITING_CONFIRMATION: '已生成操作预览，等待确认',
+  COMPLETED: '已完成',
+  FAILED: '处理失败',
+  CANCELLED: '已取消',
+}
+
+export function actionStatusLabel(status: string): string {
+  return ACTION_STATUS_LABELS[status] ?? status
+}
+
 export function runStatusLabel(status: string | null | undefined): string {
-  const map: Record<string, string> = {
-    RUNNING: '正在处理',
-    WAITING_CONFIRMATION: '已生成操作预览，等待确认',
-    COMPLETED: '已完成',
-    FAILED: '处理失败',
-    CANCELLED: '已取消',
-  }
-  return map[status ?? ''] ?? status ?? ''
+  return RUN_STATUS_LABELS[status ?? ''] ?? status ?? ''
 }
 
 /** 终态动作的固定说明（不含服务端结果时使用） */

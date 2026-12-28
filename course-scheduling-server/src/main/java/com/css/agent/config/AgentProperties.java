@@ -1,7 +1,9 @@
 package com.css.agent.config;
 
+import com.css.agent.tool.AgentToolRouteMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -205,6 +207,24 @@ public class AgentProperties {
     /** 引导卡最多链接数。 */
     @Min(0)
     private int maxGuideLinks = 50;
+
+    /** 工具路由模式；默认 selective 按需下发，full 恢复 v1 全量下发（等价验证/故障回退）。 */
+    private AgentToolRouteMode toolRoutingMode = AgentToolRouteMode.SELECTIVE;
+
+    /** 每次运行最多补发次数；0 关闭补发，上限 2 与 EXPANSION_1/2 阶段枚举一致。 */
+    @Min(0)
+    @Max(2)
+    private int toolRouteMaxExpansions = 2;
+
+    /** 澄清候选有效期（秒）；超过后候选失效。 */
+    @Min(1)
+    @Max(86400)
+    private int clarificationTtlSeconds = 600;
+
+    /** 澄清候选可沿用的最大轮次差；1 表示仅紧邻下一轮，0 表示禁用候选复用。 */
+    @Min(0)
+    @Max(20)
+    private int clarificationMaxTurns = 1;
 
     /** 系统提示版本，写入 run。 */
     @NotBlank

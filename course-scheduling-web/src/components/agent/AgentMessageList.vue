@@ -9,10 +9,12 @@ import type {
 } from '@/types/agent'
 import AgentActionCard from './AgentActionCard.vue'
 import AgentGuideCard from './AgentGuideCard.vue'
+import AgentRichContent from './AgentRichContent.vue'
 
 /**
  * 消息时间线 + 操作卡区（design-detail §10.5.3）。
- * 所有消息正文仅做纯文本插值；模型文字里的“确认/已办理”不会生成按钮或 API 调用。
+ * 助手正文由 AgentRichContent 解析为组件；用户输入与办理结果仍为纯文本。
+ * 模型文字里的“确认/已办理”不会生成按钮或 API 调用。
  */
 const props = defineProps<{
   messages: AgentMessageVO[]
@@ -124,8 +126,12 @@ function loadOlder(): void {
         </div>
         <div v-else class="agent-bubble-row" :class="`is-${item.placement}`">
           <Bubble :placement="item.placement" :content="item.content" max-width="100%">
-            <template v-if="item.itemType === 'streaming'" #content>
-              <span class="agent-message-content">{{ item.content }}<span class="agent-streaming-caret" /></span>
+            <template v-if="item.itemType === 'assistant' || item.itemType === 'streaming'" #content>
+              <AgentRichContent
+                :content="item.content"
+                :streaming="item.itemType === 'streaming'"
+                :caret="item.itemType === 'streaming'"
+              />
             </template>
             <template v-if="item.itemType === 'streaming' || item.privacy" #footer>
               <div v-if="item.itemType === 'streaming'" class="agent-streaming-label">生成中</div>
@@ -203,21 +209,15 @@ function loadOlder(): void {
 .agent-bubble-row.is-start {
   justify-content: flex-start;
 }
+/* 助手气泡占满可用宽度，确保内部 el-table 有确定宽度，避免列挤压或内容溢出 */
+.agent-bubble-row.is-start :deep(.elx-bubble__content-wrapper),
+.agent-bubble-row.is-start :deep(.elx-bubble__content) {
+  width: 100%;
+  max-width: 100%;
+}
 .agent-message-content {
   white-space: pre-wrap;
   word-break: break-word;
-}
-.agent-streaming-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -2px;
-  background: var(--el-color-primary);
-  animation: agent-caret-blink 1s steps(1) infinite;
-}
-@keyframes agent-caret-blink {
-  50% { opacity: 0; }
 }
 .agent-streaming-label {
   margin-top: 4px;

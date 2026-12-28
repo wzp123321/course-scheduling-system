@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useEnumsStore } from '@/stores/enums'
 
 const elMessage = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }))
 vi.mock('element-plus', () => ({ ElMessage: elMessage }))
@@ -32,6 +34,8 @@ function dragEvent() {
 const emptyCellChip = (chips: BoardChip[]) => chips[0]
 
 beforeEach(() => {
+  setActivePinia(createPinia())
+  useEnumsStore().dict.lessonStatus = [{ code: 'PENDING', label: '待上课' }]
   localStorage.clear()
   for (const fn of Object.values(elMessage)) fn.mockClear()
 })

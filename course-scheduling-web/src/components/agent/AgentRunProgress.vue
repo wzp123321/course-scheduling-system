@@ -26,86 +26,87 @@ const errorText = computed(() => {
 </script>
 
 <template>
-  <div v-if="run" class="agent-run-progress" :data-run-status="run.status">
-    <div class="agent-run-head">
-      <span class="agent-run-status">{{ runStatusLabel(run.status) }}</span>
-      <span v-if="stopping" class="agent-run-stopping">正在停止…</span>
-      <el-button
-        v-if="canCancel"
-        class="agent-cancel-run-btn"
-        size="small"
-        text
-        type="danger"
-        :loading="cancelPending"
-        @click="emit('cancel-run', run.id)"
-      >
-        停止运行
-      </el-button>
-    </div>
+  <el-card
+    v-if="run"
+    class="agent-run-progress"
+    shadow="never"
+    :data-run-status="run.status"
+  >
+    <template #header>
+      <div class="agent-run-head">
+        <el-tag size="small" effect="plain">{{ runStatusLabel(run.status) }}</el-tag>
+        <span v-if="stopping" class="agent-run-stopping">正在停止…</span>
+        <el-button
+          v-if="canCancel"
+          class="agent-cancel-run-btn"
+          size="small"
+          text
+          type="danger"
+          :loading="cancelPending"
+          @click="emit('cancel-run', run.id)"
+        >
+          停止运行
+        </el-button>
+      </div>
+    </template>
 
-    <ul v-if="toolProgress.length > 0 && run.status === 'RUNNING'" class="agent-tool-list">
-      <li v-for="tool in toolProgress" :key="tool.toolCallId" class="agent-tool-item">
-        <span class="agent-tool-name">{{ tool.toolName }}</span>
-        <span v-if="tool.status === 'RUNNING'" class="agent-tool-state">处理中…</span>
-        <span v-else-if="tool.status === 'SUCCEEDED'" class="agent-tool-state ok">
-          完成{{ tool.durationMs !== undefined ? ` · ${tool.durationMs}ms` : '' }}
-        </span>
-        <span v-else class="agent-tool-state fail">失败</span>
-      </li>
-    </ul>
+    <el-table
+      v-if="toolProgress.length > 0 && run.status === 'RUNNING'"
+      :data="toolProgress"
+      border
+      size="small"
+      class="agent-tool-table"
+    >
+      <el-table-column prop="toolName" label="工具" min-width="120" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag size="small" effect="plain" :type="row.status === 'SUCCEEDED' ? 'success' : row.status === 'FAILED' ? 'danger' : 'info'">
+            <template v-if="row.status === 'RUNNING'">处理中…</template>
+            <template v-else-if="row.status === 'SUCCEEDED'">
+              完成{{ row.durationMs !== undefined ? ` · ${row.durationMs}ms` : '' }}
+            </template>
+            <template v-else>失败</template>
+          </el-tag>
+        </template>
+      </el-table-column>
+    </el-table>
 
-    <p v-if="run.status === 'FAILED'" class="agent-run-error">{{ errorText }}</p>
-    <p v-if="run.status === 'WAITING_CONFIRMATION'" class="agent-run-waiting">
-      操作预览已生成，请在上方动作卡中确认或取消。
-    </p>
-  </div>
+    <el-alert v-if="run.status === 'FAILED'" class="agent-run-error" type="error" :closable="false" :title="errorText" />
+    <el-alert
+      v-if="run.status === 'WAITING_CONFIRMATION'"
+      class="agent-run-waiting"
+      type="info"
+      :closable="false"
+      title="操作预览已生成，请在上方动作卡中确认或取消。"
+    />
+  </el-card>
 </template>
 
 <style scoped>
 .agent-run-progress {
   margin: 8px 12px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
   font-size: 12px;
+}
+.agent-run-progress :deep(.el-card__header) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.agent-run-progress :deep(.el-card__body) {
+  padding: 8px 10px;
 }
 .agent-run-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.agent-run-status {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
 .agent-run-stopping {
   color: var(--el-color-warning);
 }
-.agent-tool-list {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
+.agent-tool-table {
+  width: 100%;
 }
-.agent-tool-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  line-height: 1.8;
-  color: var(--el-text-color-regular);
-}
-.agent-tool-state.ok {
-  color: var(--el-color-success);
-}
-.agent-tool-state.fail {
-  color: var(--el-color-danger);
-}
-.agent-run-error {
-  margin: 6px 0 0;
-  color: var(--el-color-danger);
-}
+.agent-run-error,
 .agent-run-waiting {
-  margin: 6px 0 0;
-  color: var(--el-text-color-regular);
+  margin-top: 6px;
 }
 </style>

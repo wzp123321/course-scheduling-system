@@ -3,9 +3,9 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
 const BACKEND = "http://127.0.0.1:8080";
-const BASE_PATH = "/web/courseSchedulingWeb/";
+const BASE_PATH = "/web/";
 
-// 生产构建部署到 /web/courseSchedulingWeb 子路径；开发保持根路径
+// 生产构建部署到 Nginx html/web 子路径；开发保持根路径
 export default defineConfig(({ mode }) => {
   const isProd = mode === "production";
 

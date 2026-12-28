@@ -191,7 +191,8 @@ class AgentSchemaMigrationTest extends AbstractApiTest {
     private void assertColumn(String table, String column, String nullable, String type, String defaultValue) {
         Map<String, Object> actual = column(table, column);
         assertEquals(nullable, actual.get("nullable"), table + "." + column + " 可空性不符");
-        assertEquals(type, String.valueOf(actual.get("col_type")).toLowerCase(Locale.ROOT),
+        assertEquals(type.toLowerCase(Locale.ROOT),
+                normalizeType(type, String.valueOf(actual.get("col_type"))),
                 table + "." + column + " 类型不符");
         if (defaultValue == null) {
             assertNull(actual.get("col_default"), table + "." + column + " 默认值应为 NULL");
@@ -199,6 +200,18 @@ class AgentSchemaMigrationTest extends AbstractApiTest {
             assertEquals(defaultValue, String.valueOf(actual.get("col_default")),
                     table + "." + column + " 默认值不符");
         }
+    }
+
+    /**
+     * MySQL 5.7 的 information_schema.columns.column_type 对整数类型带显示宽度（bigint(20)、int(11)），
+     * MySQL 8.0 不带；期望值未显式写宽度时去掉实际的整数显示宽度再比较，tinyint(1) 等保留精确匹配。
+     */
+    private static String normalizeType(String expectedType, String actualType) {
+        String actualLower = actualType.toLowerCase(Locale.ROOT);
+        if (expectedType.contains("(")) {
+            return actualLower;
+        }
+        return actualLower.replaceFirst("^(tinyint|smallint|mediumint|int|bigint)\\(\\d+\\)$", "$1");
     }
 
     private Map<String, List<String>> indexColumns(String table) {

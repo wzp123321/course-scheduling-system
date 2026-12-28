@@ -25,13 +25,15 @@
 - 引导类建议只做站内跳转与定位（学生、排课、课次、账单、退费、工作台课次），不会自动提交或代填原页面表单；跳转后保持原页面自己的校验与权限。
 - 抽屉/事件流只在本地区域内生效；关闭抽屉、切换区域或离开页面只停止本地订阅，不会取消服务端正在执行的动作。页面上下文快照只发送白名单字段（见 `docs/design/api-contract.md` §17）。
 - 助手默认关闭；连接配置按 profile 分开：`dev` / `prod` 使用 `APP_AGENT_ENABLED`、`APP_AGENT_BASE_URL`、`APP_AGENT_API_KEY`、`APP_AGENT_MODEL`、`APP_AGENT_ALLOWED_BASE_URLS`；`test` 使用独立的 `APP_AGENT_TEST_ENABLED`、`APP_AGENT_TEST_BASE_URL`、`APP_AGENT_TEST_API_KEY`、`APP_AGENT_TEST_MODEL`、`APP_AGENT_TEST_ALLOWED_BASE_URLS`。**同一个进程只注入当前环境对应的那一组变量**——Spring 的环境变量优先级高于 profile yml，若同一进程同时存在生产的 `APP_AGENT_*`，仍会覆盖 `test` 下的占位配置。超时、限额、提示词版本等公共参数仍在 `application.yml`，统一用不带前缀的 `APP_AGENT_*` 覆盖；完整键名见 `course-scheduling-server/.env.example`。未启用或模型配置不完整时，原页面所有功能不受影响。API Key 只配置在后端进程环境变量中，前端不保存、不展示任何模型密钥或 baseUrl。
+- 工具按需下发（v2）：每轮模型请求只带按区域/页面/意图选出的工具子集，跨领域或拒答后可二阶段补发（上限 `APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS`，默认 2）；模型若调用未下发工具直接返回 `TOOL_NOT_ALLOWED`。每次模型调用的阶段与工具清单写入 `agent_run.tool_route_json`（Flyway V4 新增可空列）。设置 `APP_AGENT_TOOL_ROUTING_MODE=full` 可一键回退为 v1 全量下发。
+- 澄清候选生命周期（v2）：带候选的助手消息在 `meta_json.clarification` 写入 `createdAt`/`turnIndex`/`topicGroup`；超过 `APP_AGENT_CLARIFICATION_TTL_SECONDS`（默认 600）、轮次间隔超过 `APP_AGENT_CLARIFICATION_MAX_TURNS`（默认 1）或切换话题后候选自动失效，失效候选不再注入提示，也不再拦截后续写操作引用（旧格式缺生命周期字段的消息按失效处理）。
 - 生产经 Nginx 反代时，`/api/agent/` 需对 SSE 关闭代理缓冲/缓存/压缩并设置足够长的读超时（`deploy/nginx.conf` 已提供 `proxy_buffering off`、`proxy_cache off`、`gzip off`、180s 超时；后端同时返回 `X-Accel-Buffering: no`）。Nginx 若重新压缩或缓冲事件流，助手进度可能延迟或断流。
 
 接口与字段、SSE 事件/重连、错误码、19 个引导意图映射见 `docs/design/api-contract.md` §17；前端 store/组件/交互口径与测试落点见 `docs/design/frontend-design.md` §9。前端验证命令不变：在 `course-scheduling-web/` 执行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
 
 ### 真实模型评估（可选，手动运行）
 
-`tasks.md` 6.3 的真实模型评估脚手架在 [`scripts/agent-eval/`](scripts/agent-eval/README.md)：固定中文金标清单（8 类、18 条）、轮询式脚本与报告说明。无模型环境可先执行 `node scripts/agent-eval/run-agent-eval.mjs --dry-run` 离线校验清单；真实运行需要已启用模型的后端和隔离教师 JWT（`AGENT_EVAL_BASE_URL`、`AGENT_EVAL_TOKEN`）。默认安全模式只产生预览、不确认；只有 `AGENT_EVAL_ALLOW_WRITES=1` 才可能在 `confirm_execution` 用例调用确认并修改隔离环境的真实数据。评估报告只写入本地的 `scripts/agent-eval/reports/`（已忽略），不属于 `mvn test`/`pnpm test` 的前置，仓库不包含真实模型评估通过结论，`--dry-run` 通过也不代表评估通过。
+`tasks.md` 6.3 的真实模型评估脚手架在 [`scripts/agent-eval/`](scripts/agent-eval/README.md)：固定中文金标清单（9 类、23 条，含 `tool_routing` 3 条与候选生命周期多轮用例）、轮询式脚本与报告说明。无模型环境可先执行 `node scripts/agent-eval/run-agent-eval.mjs --dry-run` 离线校验清单；真实运行需要已启用模型的后端和隔离教师 JWT（`AGENT_EVAL_BASE_URL`、`AGENT_EVAL_TOKEN`）。默认安全模式只产生预览、不确认；只有 `AGENT_EVAL_ALLOW_WRITES=1` 才可能在 `confirm_execution` 用例调用确认并修改隔离环境的真实数据。评估报告只写入本地的 `scripts/agent-eval/reports/`（已忽略），不属于 `mvn test`/`pnpm test` 的前置，仓库不包含真实模型评估通过结论，`--dry-run` 通过也不代表评估通过。
 
 ## 目录结构
 

@@ -1,6 +1,7 @@
 package com.css.agent;
 
 import com.css.agent.config.AgentProperties;
+import com.css.agent.tool.AgentToolRouteMode;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -140,6 +141,10 @@ class AgentPropertiesBindingTest {
         env.put("APP_AGENT_TOOL_RESULT_MAX_CHARS", "3000");
         env.put("APP_AGENT_TOOL_RESULT_MAX_ITEMS", "7");
         env.put("APP_AGENT_MAX_GUIDE_LINKS", "7");
+        env.put("APP_AGENT_TOOL_ROUTING_MODE", "full");
+        env.put("APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS", "1");
+        env.put("APP_AGENT_CLARIFICATION_TTL_SECONDS", "120");
+        env.put("APP_AGENT_CLARIFICATION_MAX_TURNS", "3");
         env.put("APP_AGENT_PROMPT_VERSION", "teacher-agent-test-v2");
         env.put("APP_AGENT_SUMMARY_PROMPT_VERSION", "teacher-agent-summary-test-v2");
         env.put("APP_AGENT_TOOL_SCHEMA_VERSION", "teacher-tools-test-v2");
@@ -193,6 +198,10 @@ class AgentPropertiesBindingTest {
                     assertEquals(3000, properties.getToolResultMaxChars());
                     assertEquals(7, properties.getToolResultMaxItems());
                     assertEquals(7, properties.getMaxGuideLinks());
+                    assertEquals(AgentToolRouteMode.FULL, properties.getToolRoutingMode());
+                    assertEquals(1, properties.getToolRouteMaxExpansions());
+                    assertEquals(120, properties.getClarificationTtlSeconds());
+                    assertEquals(3, properties.getClarificationMaxTurns());
                     assertEquals("teacher-agent-test-v2", properties.getPromptVersion());
                     assertEquals("teacher-agent-summary-test-v2", properties.getSummaryPromptVersion());
                     assertEquals("teacher-tools-test-v2", properties.getToolSchemaVersion());
@@ -202,6 +211,59 @@ class AgentPropertiesBindingTest {
                     assertTrue(properties.isModelConfigured());
                     assertFalse(properties.toString().contains(TEST_SECRET), "toString 不得包含 API 密钥");
                     assertFalse(properties.toString().contains("apiKey"), "toString 不应输出密钥字段");
+                });
+    }
+
+    @Test
+    void routingAndClarificationDefaultsBindWhenNoPropertiesAreSupplied() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            AgentProperties properties = context.getBean(AgentProperties.class);
+            assertEquals(AgentToolRouteMode.SELECTIVE, properties.getToolRoutingMode());
+            assertEquals(2, properties.getToolRouteMaxExpansions());
+            assertEquals(600, properties.getClarificationTtlSeconds());
+            assertEquals(1, properties.getClarificationMaxTurns());
+        });
+    }
+
+    @Test
+    void routingModeBindsFullAndSelectiveCaseInsensitive() {
+        for (String value : List.of("full", "FULL", "Full")) {
+            runner.withPropertyValues("app.agent.tool-routing-mode=" + value).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertEquals(AgentToolRouteMode.FULL, context.getBean(AgentProperties.class).getToolRoutingMode(), value);
+            });
+        }
+        for (String value : List.of("selective", "SELECTIVE", "Selective")) {
+            runner.withPropertyValues("app.agent.tool-routing-mode=" + value).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertEquals(AgentToolRouteMode.SELECTIVE, context.getBean(AgentProperties.class).getToolRoutingMode(),
+                        value);
+            });
+        }
+    }
+
+    @Test
+    void invalidRoutingModeFailsBinding() {
+        runner.withPropertyValues("app.agent.tool-routing-mode=unknown-mode").run(context ->
+                assertThat(context).hasFailed());
+    }
+
+    @Test
+    void relaxedKebabKeysBindRoutingAndClarificationProperties() {
+        // 与 application.yml 中的 kebab-case 键名一致，验证宽松绑定与取值生效
+        runner.withPropertyValues(
+                        "app.agent.tool-routing-mode=full",
+                        "app.agent.tool-route-max-expansions=1",
+                        "app.agent.clarification-ttl-seconds=900",
+                        "app.agent.clarification-max-turns=3")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    AgentProperties properties = context.getBean(AgentProperties.class);
+                    assertEquals(AgentToolRouteMode.FULL, properties.getToolRoutingMode());
+                    assertEquals(1, properties.getToolRouteMaxExpansions());
+                    assertEquals(900, properties.getClarificationTtlSeconds());
+                    assertEquals(3, properties.getClarificationMaxTurns());
                 });
     }
 
@@ -279,6 +341,10 @@ class AgentPropertiesBindingTest {
         assertEquals(12000, properties.getToolResultMaxChars());
         assertEquals(30, properties.getToolResultMaxItems());
         assertEquals(50, properties.getMaxGuideLinks());
+        assertEquals(AgentToolRouteMode.SELECTIVE, properties.getToolRoutingMode());
+        assertEquals(2, properties.getToolRouteMaxExpansions());
+        assertEquals(600, properties.getClarificationTtlSeconds());
+        assertEquals(1, properties.getClarificationMaxTurns());
         assertEquals("teacher-agent-v1", properties.getPromptVersion());
         assertEquals("teacher-agent-summary-v1", properties.getSummaryPromptVersion());
         assertEquals("teacher-tools-v1", properties.getToolSchemaVersion());

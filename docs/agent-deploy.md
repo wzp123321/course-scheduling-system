@@ -27,6 +27,19 @@
 
 Spring Boot 不会自动读取 `.env` 文件。`.env.example` 只用于列出键名和空占位；真实值需由进程管理器或容器注入，例如 systemd `EnvironmentFile=`、Docker `--env-file`，或启动脚本中 `export`。根与后端 `.gitignore` 已忽略 `.env`、`.env.*`、`application-*.local.yml`、`application-local.yml`，且保留 `.env.example`。
 
+## 工具路由与澄清候选配置（可选）
+
+以下 4 项均有默认值，通常无需显式配置；越界值或非法路由模式会在启动时校验失败（fail-fast）。
+
+| 环境变量 | 对应配置 | 默认值 | 取值/校验 | 作用 |
+|---|---|---|---|---|
+| `APP_AGENT_TOOL_ROUTING_MODE` | `app.agent.tool-routing-mode` | `selective` | `selective` / `full`（大小写不敏感）；其他值启动绑定失败 | `selective` 按需下发工具（基础只读集 + 分组扩展 + 写意图门控，最多补发）；`full` 恢复 v1 全量下发，用于上线等价验证与故障回退 |
+| `APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS` | `app.agent.tool-route-max-expansions` | `2` | 整数 `0..2`，越界启动校验失败 | 每次运行二阶段补发次数上限；`0` 关闭补发 |
+| `APP_AGENT_CLARIFICATION_TTL_SECONDS` | `app.agent.clarification-ttl-seconds` | `600` | 整数 `1..86400`，越界启动校验失败 | 澄清候选有效期（秒）；超期后候选失效，不再注入提示、不拦截新动作 |
+| `APP_AGENT_CLARIFICATION_MAX_TURNS` | `app.agent.clarification-max-turns` | `1` | 整数 `0..20`，越界启动校验失败 | 候选可沿用的最大轮次差；`1` 表示仅紧邻下一轮，`0` 表示禁用候选复用 |
+
+> 路由模式只切换工具下发，不改变澄清候选生命周期：`full` 模式下候选的 TTL/轮次/话题失效判定照常生效。
+
 ## 生产启动示例
 
 ```bash
@@ -49,7 +62,7 @@ export APP_AGENT_ALLOWED_BASE_URLS='<与 BASE_URL 相同的规范化值>'
 java -jar course-scheduling-server-1.0.0.jar
 ```
 
-Flyway 迁移在后端启动时自动执行；首次启动前确保目标库已创建且为空或已由 Flyway 管理。
+Flyway 迁移在后端启动时自动执行；首次启动前确保目标库已创建且为空或已由 Flyway 管理。本次升级包含 V4 迁移（`agent_run` 仅新增可空列 `tool_route_json TEXT NULL DEFAULT NULL`），随应用启动自动执行、无需手工步骤；升级前的旧运行该列为 `null`，旧版本应用不读取该列，结构向后兼容。
 
 ## 验证是否生效
 
@@ -73,4 +86,4 @@ curl -s http://127.0.0.1:8080/api/agent/status?area=admin \
 
 1. **测试环境隔离**：`test` profile 使用独立的 `APP_AGENT_TEST_ENABLED` / `APP_AGENT_TEST_BASE_URL` / `APP_AGENT_TEST_API_KEY` / `APP_AGENT_TEST_MODEL` / `APP_AGENT_TEST_ALLOWED_BASE_URLS`。Spring 环境变量优先级高于 profile yml，同一进程不要同时注入生产的 `APP_AGENT_*`，否则会覆盖 `test` 的占位配置。
 2. **Nginx SSE**：助手事件流走 `GET /api/agent/runs/{runId}/events`。`deploy/nginx.conf` 已对 `^~ /api/agent/` 关闭 `proxy_buffering`、`proxy_cache`、`gzip`，设置 180s 读超时并透传 `X-Accel-Buffering: no`；调整反代时保留这段配置，否则进度可能延迟或断流。
-3. **回滚**：把 `APP_AGENT_ENABLED` 设回 `false` 并重启即可关闭助手，已有业务数据与表结构无需删除。
+3. **回滚**：把 `APP_AGENT_ENABLED` 设回 `false` 并重启即可关闭助手，已有业务数据与表结构无需删除。若仅需回退工具路由行为，把 `APP_AGENT_TOOL_ROUTING_MODE` 设为 `full` 并重启即恢复 v1 全量下发，无需回滚数据库列。

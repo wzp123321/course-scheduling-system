@@ -203,6 +203,24 @@ describe('agent store — 区域/状态/抽屉', () => {
     await store.sendMessage('你好')
     expect(api.createAgentRun).not.toHaveBeenCalled()
   })
+
+  it('每次 openDrawer 都进入新对话，不恢复上次会话，也不取消服务端动作', async () => {
+    store = await enterReady('admin')
+    api.getAgentConversation.mockResolvedValue(makeConversationDetail())
+    await store.selectConversation(55)
+    expect(store.currentConversationId).toBe(55)
+    api.getAgentConversation.mockClear()
+
+    store.closeDrawer()
+    store.openDrawer()
+    await flushPromises()
+    expect(store.opened).toBe(true)
+    expect(store.currentConversationId).toBeNull()
+    expect(store.messages).toEqual([])
+    expect(api.getAgentConversation).not.toHaveBeenCalled()
+    expect(api.cancelAgentRun).not.toHaveBeenCalled()
+    expect(api.cancelAgentAction).not.toHaveBeenCalled()
+  })
 })
 
 describe('agent store — 发送与幂等重试', () => {

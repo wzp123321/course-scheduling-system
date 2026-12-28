@@ -66,7 +66,15 @@ class ActionLockedTimeIntegrationTest extends AbstractApiTest {
     private static final long TEACHER = 980011L;
     private static final String PHONE = "13800098011";
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    private static final LocalDateTime T0 = LocalDateTime.of(2026, 12, 23, 23, 59, 30);
+    // 外层预检中的懒过期（AgentActionService.getOwned）读的是系统时钟而非可注入 Clock，
+    // 因此 T0 必须晚于真实当前时间：取至少 2 分钟后的下一个 23:59:30，确保确认线程到达动作锁前不会被真实时间提前过期。
+    private static final LocalDateTime T0 = nextFutureLateEvening();
+
+    private static LocalDateTime nextFutureLateEvening() {
+        LocalDateTime now = LocalDateTime.now(ZONE);
+        LocalDateTime candidate = now.toLocalDate().atTime(23, 59, 30);
+        return candidate.isBefore(now.plusMinutes(2)) ? candidate.plusDays(1) : candidate;
+    }
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -194,7 +202,8 @@ class ActionLockedTimeIntegrationTest extends AbstractApiTest {
             }
             Thread.sleep(20);
         }
-        throw new AssertionError("确认线程未进入等待动作锁的状态");
+        throw new AssertionError("确认线程未进入等待动作锁的状态 state=" + thread.getState()
+                + " alive=" + thread.isAlive());
     }
 
     private StudentDetailVO createStudent(String name) {

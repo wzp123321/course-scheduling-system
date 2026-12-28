@@ -10,6 +10,7 @@ import com.css.common.enums.LessonStatusView;
 import com.css.common.enums.RefundPendingStatus;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
+import com.css.common.web.BizException;
 import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonListQuery;
 import com.css.lesson.mapper.LessonListRow;
@@ -112,6 +113,23 @@ public class WorkbenchService {
      */
     public WorkbenchLessonListVO monthLessons(Long teacherId, YearMonth month, Long subjectId, boolean includeDead) {
         YearMonth targetMonth = month == null ? DateTimeUtil.currentMonth() : month;
+        List<WorkbenchLessonVO> lessons = monthLessonVOs(teacherId, targetMonth, subjectId, includeDead);
+        return new WorkbenchLessonListVO(MonthUtil.format(targetMonth), subjectId, lessons.size(), lessons);
+    }
+
+    /** 工作台本月排课分页：排序后切片，weeklyCounts 基于整月结果统计，不受翻页影响。 */
+    public WorkbenchLessonListVO monthLessonsPage(Long teacherId, YearMonth month, Long subjectId,
+                                                  boolean includeDead, int page, int size) {
+        validatePage(page, size);
+        YearMonth targetMonth = month == null ? DateTimeUtil.currentMonth() : month;
+        List<WorkbenchLessonVO> lessons = monthLessonVOs(teacherId, targetMonth, subjectId, includeDead);
+        return new WorkbenchLessonListVO(MonthUtil.format(targetMonth), subjectId, lessons.size(),
+                pageSlice(lessons, page, size), page, size,
+                WorkbenchLessonListVO.weeklyCountsOf(lessons));
+    }
+
+    private List<WorkbenchLessonVO> monthLessonVOs(Long teacherId, YearMonth targetMonth,
+                                                   Long subjectId, boolean includeDead) {
         LessonListQuery query = baseQuery(teacherId);
         query.setMonthStart(targetMonth.atDay(1));
         query.setMonthEnd(targetMonth.atEndOfMonth());
@@ -122,7 +140,7 @@ public class WorkbenchService {
         }
         List<WorkbenchLessonVO> lessons = toLessonVOs(selectRows(query), DateTimeUtil.today(), DateTimeUtil.currentMonth());
         lessons.sort(LESSON_ORDER);
-        return new WorkbenchLessonListVO(MonthUtil.format(targetMonth), subjectId, lessons.size(), lessons);
+        return lessons;
     }
 
     // ------------------------------------------------------------------ 14.3 上月漏点
@@ -139,6 +157,36 @@ public class WorkbenchService {
         }
         List<WorkbenchLessonVO> lessons = missedLessonVOs(teacherId, targetMonth, currentMonth);
         return new WorkbenchMissedVO(MonthUtil.format(targetMonth), lessons.size(), lessons);
+    }
+
+    /** 上月漏点分页：排序后切片，total 为筛选后总条数。 */
+    public WorkbenchMissedVO missedLessonsPage(Long teacherId, YearMonth month, int page, int size) {
+        validatePage(page, size);
+        YearMonth currentMonth = DateTimeUtil.currentMonth();
+        YearMonth targetMonth = month == null ? currentMonth.minusMonths(1) : month;
+        if (!targetMonth.isBefore(currentMonth)) {
+            return new WorkbenchMissedVO(MonthUtil.format(targetMonth), 0, List.of(), page, size);
+        }
+        List<WorkbenchLessonVO> lessons = missedLessonVOs(teacherId, targetMonth, currentMonth);
+        return new WorkbenchMissedVO(MonthUtil.format(targetMonth), lessons.size(),
+                pageSlice(lessons, page, size), page, size);
+    }
+
+    private static void validatePage(int page, int size) {
+        if (page < 1) {
+            throw BizException.param("page", "页码必须大于等于 1");
+        }
+        if (size < 1 || size > 100) {
+            throw BizException.param("size", "每页条数必须在 1 到 100 之间");
+        }
+    }
+
+    private static List<WorkbenchLessonVO> pageSlice(List<WorkbenchLessonVO> lessons, int page, int size) {
+        int start = (page - 1) * size;
+        if (lessons.isEmpty() || start >= lessons.size()) {
+            return List.of();
+        }
+        return List.copyOf(lessons.subList(start, Math.min(start + size, lessons.size())));
     }
 
     // ------------------------------------------------------------------ 内部

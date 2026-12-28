@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import StatusTag from '@/components/StatusTag.vue'
+import { useEnumsStore } from '@/stores/enums'
 import type { WorkbenchLessonVO } from '@/types/workbench'
 import { shortDate, weekdayLabel } from '@/utils/date'
 import { formatMinutes } from '@/utils/duration'
@@ -18,6 +19,8 @@ const emit = defineEmits<{
   (e: 'partial', lesson: WorkbenchLessonVO): void
   (e: 'leave', lesson: WorkbenchLessonVO): void
 }>()
+
+const enums = useEnumsStore()
 
 const subText = computed(() => {
   const date = props.date
@@ -38,7 +41,7 @@ function dotClass(l: WorkbenchLessonVO): string {
 }
 
 function readOnlyText(l: WorkbenchLessonVO): string {
-  if (l.pausedPending) return '暂停待排'
+  if (l.pausedPending) return enums.labelOf('lessonStatus', 'PAUSED_PENDING')
   return l.status === 'PENDING' ? '未到操作范围' : '已处理'
 }
 </script>
@@ -96,8 +99,15 @@ function readOnlyText(l: WorkbenchLessonVO): string {
 </template>
 
 <style scoped>
+.timeline-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .timeline-head {
   justify-content: space-between;
+  flex-shrink: 0;
 }
 .timeline-progress {
   display: flex;
@@ -120,6 +130,9 @@ function readOnlyText(l: WorkbenchLessonVO): string {
   transition: width 0.3s ease;
 }
 .timeline-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 6px 16px 12px;
 }
 .tl-item {

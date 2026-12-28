@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { ElTableColumnStub, ElTableStub } from './epTableStubs'
 
 vi.mock('vue-element-plus-x', async () => {
   const { defineComponent: define, h: render } = await import('vue')
@@ -40,20 +41,6 @@ vi.mock('vue-element-plus-x', async () => {
 
 import AgentMessageList from '../AgentMessageList.vue'
 
-const ElButtonStub = defineComponent({
-  name: 'ElButton',
-  props: { size: String, text: Boolean, type: String, loading: Boolean },
-  emits: ['click'],
-  setup(props, { slots, emit }) {
-    return () =>
-      h(
-        'button',
-        { class: 'el-button-stub', disabled: props.loading, onClick: () => !props.loading && emit('click') },
-        slots.default?.(),
-      )
-  },
-})
-
 const message = (id: number, role: string, content: string, meta: Record<string, unknown> | null = null) => ({
   id,
   conversationId: 1,
@@ -77,7 +64,11 @@ function mountList(props: Record<string, unknown>) {
       ...props,
     },
     global: {
-      components: { ElButton: ElButtonStub },
+      plugins: [ElementPlus],
+      components: {
+        'el-table': ElTableStub,
+        'el-table-column': ElTableColumnStub,
+      },
       stubs: { AgentActionCard: true, AgentGuideCard: true },
     },
   })
@@ -115,9 +106,22 @@ describe('AgentMessageList 气泡映射', () => {
       streamingText: '正在查询',
     })
     expect(wrapper.findAll('.bubble-stub')).toHaveLength(2)
-    expect(wrapper.find('.agent-streaming-caret').exists()).toBe(true)
+    expect(wrapper.find('.agent-rich-caret').exists()).toBe(true)
     expect(wrapper.find('.agent-streaming-label').text()).toBe('生成中')
     expect(wrapper.text()).toContain('正在查询')
+    wrapper.unmount()
+  })
+
+  it('助手回复的 Markdown 表格由 el-table 组件渲染，不出现原始竖线文本', () => {
+    const table = '| 学生 | 课次 |\n| --- | --- |\n| 张伟 | 4 |\n| 李雷 | 2 |'
+    const wrapper = mountList({
+      messages: [message(2, 'ASSISTANT', table)],
+    })
+    expect(wrapper.find('.agent-rich-table').exists()).toBe(true)
+    const rows = wrapper.findAll('.agent-rich-table .el-table__row').map((r) => r.text()).join(' ')
+    expect(rows).toContain('张伟')
+    expect(rows).toContain('李雷')
+    expect(wrapper.text()).not.toContain('| --- |')
     wrapper.unmount()
   })
 })
@@ -125,14 +129,14 @@ describe('AgentMessageList 气泡映射', () => {
 describe('AgentMessageList 加载更早与空态', () => {
   it('有更早消息时显示按钮并触发 load-older，加载中不重复触发', async () => {
     const wrapper = mountList({ hasOlder: true, loadingOlder: false })
-    const button = wrapper.find('.agent-load-older .el-button-stub')
+    const button = wrapper.find('.agent-load-older .el-button')
     expect(button.exists()).toBe(true)
     await button.trigger('click')
     expect(wrapper.emitted('load-older')).toHaveLength(1)
     wrapper.unmount()
 
     const loading = mountList({ hasOlder: true, loadingOlder: true })
-    await loading.find('.agent-load-older .el-button-stub').trigger('click')
+    await loading.find('.agent-load-older .el-button').trigger('click')
     expect(loading.emitted('load-older')).toBeUndefined()
     loading.unmount()
   })

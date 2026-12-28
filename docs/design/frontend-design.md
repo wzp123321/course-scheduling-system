@@ -12,17 +12,17 @@
 
 ### 1.1 技术基线
 
-| 项 | 取值 | 说明 |
-|---|---|---|
-| 运行时 / 包管理 | Node v22 / pnpm 10 | 锁文件 `pnpm-lock.yaml` |
-| 框架 | Vue 3.5.x（`<script setup lang="ts">`） | 组合式 API |
-| 语言 / 类型检查 | TypeScript 5.7.x / vue-tsc 2.2.x | `strict: true` |
-| 构建 | Vite 6.x + `@vitejs/plugin-vue` 5.x | dev 端口 5173 |
-| UI | Element Plus 2.9.x + `@element-plus/icons-vue` 2.3.x | 中文 locale `zh-cn`；图标按需 import |
-| 状态 / 路由 | Pinia 3.x / vue-router 4.5.x | history 模式 |
-| HTTP | axios 1.7.x | 见 §3.1 选型理由 |
-| 单测 | Vitest 3.x + jsdom | 仅 composable / 工具单测（任务 6.10） |
-| 样式 | 原生 CSS（不引入 sass） | 设计 token 对齐原型（§1.8） |
+| 项              | 取值                                                 | 说明                                  |
+| --------------- | ---------------------------------------------------- | ------------------------------------- |
+| 运行时 / 包管理 | Node v22 / pnpm 10                                   | 锁文件 `pnpm-lock.yaml`               |
+| 框架            | Vue 3.5.x（`<script setup lang="ts">`）              | 组合式 API                            |
+| 语言 / 类型检查 | TypeScript 5.7.x / vue-tsc 2.2.x                     | `strict: true`                        |
+| 构建            | Vite 6.x + `@vitejs/plugin-vue` 5.x                  | dev 端口 5173                         |
+| UI              | Element Plus 2.9.x + `@element-plus/icons-vue` 2.3.x | 中文 locale `zh-cn`；图标按需 import  |
+| 状态 / 路由     | Pinia 3.x / vue-router 4.5.x                         | history 模式                          |
+| HTTP            | axios 1.7.x                                          | 见 §3.1 选型理由                      |
+| 单测            | Vitest 3.x + jsdom                                   | 仅 composable / 工具单测（任务 6.10） |
+| 样式            | 原生 CSS（不引入 sass）                              | 设计 token 对齐原型（§1.8）           |
 
 ### 1.2 目录结构（`course-scheduling-web/`）
 
@@ -165,29 +165,29 @@ course-scheduling-web/
 
 ```ts
 // course-scheduling-web/vite.config.ts
-import { fileURLToPath, URL } from 'node:url'
-import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath, URL } from "node:url";
+import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vitest/config";
 
-const BACKEND = 'http://127.0.0.1:8080'
+const BACKEND = "http://127.0.0.1:8080";
 
 export default defineConfig({
   plugins: [vue()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
-    port: 5173,                 // 设计拟稿
+    port: 5173, // 设计拟稿
     strictPort: true,
     proxy: {
-      '/api': { target: BACKEND, changeOrigin: true },
-      '/uploads': { target: BACKEND, changeOrigin: true },
+      "/api": { target: BACKEND, changeOrigin: true },
+      "/uploads": { target: BACKEND, changeOrigin: true },
     },
   },
-  build: { outDir: 'dist', sourcemap: false },
+  build: { outDir: "dist", sourcemap: false },
   test: {
-    environment: 'jsdom',       // 提供 localStorage
-    include: ['src/**/__tests__/**/*.spec.ts'],
+    environment: "jsdom", // 提供 localStorage
+    include: ["src/**/__tests__/**/*.spec.ts"],
   },
-})
+});
 ```
 
 - 前端只请求同源相对路径 `/api/**`、`/uploads/**`：开发期由 Vite 代理到 `http://127.0.0.1:8080`，生产期由 Nginx 反代（§1.7）；**不**在代码里配置后端绝对地址。
@@ -241,12 +241,12 @@ export default defineConfig({
 
 ### 1.6 `.env` 约定
 
-| 文件 | 内容 | 说明 |
-|---|---|---|
-| `.env.example`（入库） | `VITE_API_BASE=/api` | 模板 |
-| `.env.development`（入库） | `VITE_API_BASE=/api` | 走 Vite 代理 |
-| `.env.production`（入库） | `VITE_API_BASE=/api` | 走 Nginx 反代 |
-| `.env.local`（`.gitignore`） | 个人覆盖 | 不入库 |
+| 文件                         | 内容                 | 说明          |
+| ---------------------------- | -------------------- | ------------- |
+| `.env.example`（入库）       | `VITE_API_BASE=/api` | 模板          |
+| `.env.development`（入库）   | `VITE_API_BASE=/api` | 走 Vite 代理  |
+| `.env.production`（入库）    | `VITE_API_BASE=/api` | 走 Nginx 反代 |
+| `.env.local`（`.gitignore`） | 个人覆盖             | 不入库        |
 
 - 仅 `VITE_` 前缀变量会暴露到浏览器，禁止放密钥；契约无跨域需求，API 基址统一 `/api`。`request.ts` 以 `import.meta.env.VITE_API_BASE || '/api'` 作为 axios `baseURL`，各 api 模块写资源路径（如 `/auth/login`、`/students/${id}`）。
 
@@ -291,11 +291,11 @@ server {
 
 样式值源分三层，规则固定：
 
-| 层 | 文件 | 允许写什么 |
-|---|---|---|
-| 主题定义层 | `styles/variables.css` | 唯一允许出现裸 hex 的文件：`:root` 下定义 `--el-color-primary` 及阶梯（主色 `#2b62e6`）、语义色 `--el-color-{success,warning,danger}` 及阶梯（成功 `#1a8f5a`、警告 `#a55a00`、危险 `#d03050`）、文本四档、边框三档、填充、`--el-bg-color-page`、`--el-border-radius-base: 4px`、`--el-font-size-base: 13px`；Element Plus 没有对应变量的深色侧栏壳 token `--css-sidebar-*`（底色 `#1d2129`、文字 `#a9aeb8`、组标题 `#606673`、悬停 `#2a2f3a`）与布局尺寸 token（侧栏 208px、顶栏 52px、内容区 max-width 1500px）也定义在这里 |
-| 组件主题层 | `styles/element.css` | 只在组件根选择器上赋值 `--el-*` 变量（`.el-table` 的表头底色 / 边框 / 行 hover / 字号，`.el-card` 边框，`.el-dialog` 圆角与标题字号，`.el-drawer` 内边距，`.el-descriptions` 标签底色，`.el-message-box` 圆角）；不写 `background` / `border` / `padding` 等外观属性，不写 `:deep()` 与 `!important` |
-| 布局与组件样式 | `styles/layout.css` 与各 `.vue` 的 `<style scoped>` | 只用 `var(--el-*)` / `var(--css-*)`，零裸 hex、零 `rgba()`、零渐变、零重阴影；面板圆角 6px、控件圆角不超过 `--el-border-radius-base`（4px）；不用 `:deep()` / `!important` 覆写组件内部外观，自定义高亮用独立类名（如 `.el-table .agent-guided-lesson > td.el-table__cell`）表达 |
+| 层             | 文件                                                | 允许写什么                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 主题定义层     | `styles/variables.css`                              | 唯一允许出现裸 hex 的文件：`:root` 下定义 `--el-color-primary` 及阶梯（主色 `#2b62e6`）、语义色 `--el-color-{success,warning,danger}` 及阶梯（成功 `#1a8f5a`、警告 `#a55a00`、危险 `#d03050`）、文本四档、边框三档、填充、`--el-bg-color-page`、`--el-border-radius-base: 4px`、`--el-font-size-base: 13px`；Element Plus 没有对应变量的深色侧栏壳 token `--css-sidebar-*`（底色 `#1d2129`、文字 `#a9aeb8`、组标题 `#606673`、悬停 `#2a2f3a`）与布局尺寸 token（侧栏 208px、顶栏 52px、内容区 max-width 1500px）也定义在这里 |
+| 组件主题层     | `styles/element.css`                                | 只在组件根选择器上赋值 `--el-*` 变量（`.el-table` 的表头底色 / 边框 / 行 hover / 字号，`.el-card` 边框，`.el-dialog` 圆角与标题字号，`.el-drawer` 内边距，`.el-descriptions` 标签底色，`.el-message-box` 圆角）；不写 `background` / `border` / `padding` 等外观属性，不写 `:deep()` 与 `!important`                                                                                                                                                                                                                         |
+| 布局与组件样式 | `styles/layout.css` 与各 `.vue` 的 `<style scoped>` | 只用 `var(--el-*)` / `var(--css-*)`，零裸 hex、零 `rgba()`、零渐变、零重阴影；面板圆角 6px、控件圆角不超过 `--el-border-radius-base`（4px）；不用 `:deep()` / `!important` 覆写组件内部外观，自定义高亮用独立类名（如 `.el-table .agent-guided-lesson > td.el-table__cell`）表达                                                                                                                                                                                                                                             |
 
 其余约定：
 
@@ -312,22 +312,22 @@ server {
 
 ### 2.1 路由表（`router/routes.ts`，全部组件 `() => import(...)` 异步加载）
 
-| 路径 | name | 组件 | meta | 布局 | 说明 |
-|---|---|---|---|---|---|
-| `/` | — | redirect | — | — | `redirect: '/admin/analytics'`（设计拟稿：登录后默认落地页） |
-| `/login` | `login` | `views/auth/LoginView.vue` | `{ public: true, area: 'auth', title: '登录' }` | 无布局 | 登录/注册同页，`?mode=register` 切注册；`?redirect=` 回跳 |
-| `/admin` | `admin` | `layouts/AdminLayout.vue` | `{ area: 'admin' }` | 自身 | `redirect: '/admin/analytics'`；子路由见下 |
-| `/admin/analytics` | `admin-dashboard` | `views/admin/DashboardView.vue` | `{ title: '统计看板', desc: '按月汇总课次进度与实收' }` | AdminLayout | 看板四项指标 |
-| `/admin/students` | `admin-students` | `views/admin/StudentsView.vue` | `{ title: '学生管理', desc: '单价按「学生 + 学科」记录；暂停 / 结课 / 退课在档案上操作，每次变更留痕' }` | AdminLayout | 学生档案、收费标准、状态操作 |
-| `/admin/schedule` | `admin-schedule` | `views/admin/ScheduleView.vue` | `{ title: '排课管理', desc: '按学科整月排课；拖入月历格子即排课，保存时统一校验冲突并同步收费单' }` | AdminLayout | 月历拖拽排课 |
-| `/admin/lessons` | `admin-lessons` | `views/admin/LessonsView.vue` | `{ title: '课次管理', desc: '按时间查看全部学科课次；纠错仅限已完成、部分上课与请假之间互改；支持补录课后记录' }` | AdminLayout | 列表/详情/纠错/补录 |
-| `/admin/slots` | `admin-slots` | `views/admin/SlotsView.vue` | `{ title: '时段模板', desc: '月历列头使用的时段；修改只影响以后排课，已排课次保留当时的时间快照' }` | AdminLayout | 时段增删改/排序 |
-| `/admin/bills` | `admin-bills` | `views/admin/BillsView.vue` | `{ title: '收费单', desc: '每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价' }` | AdminLayout | 收费单列表/明细/已收/撤销 |
-| `/admin/refunds` | `admin-refunds` | `views/admin/RefundsView.vue` | `{ title: '退费单', desc: '退课整退结算生成；未挂账的少上折价线下转账后在此处理' }` | AdminLayout | 上半：未挂账退款；下半：退费单 |
-| `/admin/subjects` | `admin-subjects` | `views/admin/SubjectsView.vue` | `{ title: '学科管理', desc: '学科由系统统一开通，当前仅语文；暂不支持在此增删改' }` | AdminLayout | 只读列表 |
-| `/workbench` | `workbench` | `layouts/WorkbenchLayout.vue` | `{ area: 'workbench' }` | 自身 | 工作台壳；子路由 `index` |
-| `/workbench`（子 `''`） | `workbench-home` | `views/workbench/WorkbenchView.vue` | `{ title: '今日工作台', desc: '今天要上的课与本月待办' }` | WorkbenchLayout | 今日课表/本月排课/上月漏点/待办 |
-| `/:pathMatch(.*)*` | `not-found` | redirect | — | — | `redirect: '/'`（由守卫再分流登录页） |
+| 路径                    | name              | 组件                                | meta                                                                                                              | 布局            | 说明                                                         |
+| ----------------------- | ----------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------ |
+| `/`                     | —                 | redirect                            | —                                                                                                                 | —               | `redirect: '/admin/analytics'`（设计拟稿：登录后默认落地页） |
+| `/login`                | `login`           | `views/auth/LoginView.vue`          | `{ public: true, area: 'auth', title: '登录' }`                                                                   | 无布局          | 登录/注册同页，`?mode=register` 切注册；`?redirect=` 回跳    |
+| `/admin`                | `admin`           | `layouts/AdminLayout.vue`           | `{ area: 'admin' }`                                                                                               | 自身            | `redirect: '/admin/analytics'`；子路由见下                   |
+| `/admin/analytics`      | `admin-dashboard` | `views/admin/DashboardView.vue`     | `{ title: '统计看板', desc: '按月汇总课次进度与实收' }`                                                           | AdminLayout     | 看板四项指标                                                 |
+| `/admin/students`       | `admin-students`  | `views/admin/StudentsView.vue`      | `{ title: '学生管理', desc: '单价按「学生 + 学科」记录；暂停 / 结课 / 退课在档案上操作，每次变更留痕' }`          | AdminLayout     | 学生档案、收费标准、状态操作                                 |
+| `/admin/schedule`       | `admin-schedule`  | `views/admin/ScheduleView.vue`      | `{ title: '排课管理', desc: '按学科整月排课；拖入月历格子即排课，保存时统一校验冲突并同步收费单' }`               | AdminLayout     | 月历拖拽排课                                                 |
+| `/admin/lessons`        | `admin-lessons`   | `views/admin/LessonsView.vue`       | `{ title: '课次管理', desc: '按时间查看全部学科课次；纠错仅限已完成、部分上课与请假之间互改；支持补录课后记录' }` | AdminLayout     | 列表/详情/纠错/补录                                          |
+| `/admin/slots`          | `admin-slots`     | `views/admin/SlotsView.vue`         | `{ title: '时段模板', desc: '月历列头使用的时段；修改只影响以后排课，已排课次保留当时的时间快照' }`               | AdminLayout     | 时段增删改/排序                                              |
+| `/admin/bills`          | `admin-bills`     | `views/admin/BillsView.vue`         | `{ title: '收费单', desc: '每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价' }`            | AdminLayout     | 收费单列表/明细/已收/撤销                                    |
+| `/admin/refunds`        | `admin-refunds`   | `views/admin/RefundsView.vue`       | `{ title: '退费单', desc: '退课整退结算生成；未挂账的少上折价线下转账后在此处理' }`                               | AdminLayout     | 上半：未挂账退款；下半：退费单                               |
+| `/admin/subjects`       | `admin-subjects`  | `views/admin/SubjectsView.vue`      | `{ title: '学科管理', desc: '学科由系统统一开通，当前仅语文；暂不支持在此增删改' }`                               | AdminLayout     | 只读列表                                                     |
+| `/workbench`            | `workbench`       | `layouts/WorkbenchLayout.vue`       | `{ area: 'workbench' }`                                                                                           | 自身            | 工作台壳；子路由 `index`                                     |
+| `/workbench`（子 `''`） | `workbench-home`  | `views/workbench/WorkbenchView.vue` | `{ title: '今日工作台', desc: '今天要上的课与本月待办' }`                                                         | WorkbenchLayout | 今日课表/本月排课/上月漏点/待办                              |
+| `/:pathMatch(.*)*`      | `not-found`       | redirect                            | —                                                                                                                 | —               | `redirect: '/'`（由守卫再分流登录页）                        |
 
 - 路由 `meta.title` 在 `router.afterEach` 中写入 `document.title = \`${to.meta.title ?? ''} · 课时管理\``。
 - `AdminLayout` 内部页面标题/副标题取 `route.meta.title / route.meta.desc`（原型顶栏样式 `.hd-title/.hd-desc`）。
@@ -336,18 +336,24 @@ server {
 
 ```ts
 // 伪代码：router.beforeEach(async (to) => { ... })
-setClientArea(to.path.startsWith('/workbench') ? 'workbench' : 'admin')   // 任何请求发出前先标记路由区
-const auth = useAuthStore()
+setClientArea(to.path.startsWith("/workbench") ? "workbench" : "admin"); // 任何请求发出前先标记路由区
+const auth = useAuthStore();
 if (to.meta.public) {
-  if (auth.isLoggedIn) return safeRedirect(to.query.redirect)            // 已登录访问 /login → 回 redirect 或 /admin/analytics
-  return true
+  if (auth.isLoggedIn) return safeRedirect(to.query.redirect); // 已登录访问 /login → 回 redirect 或 /admin/analytics
+  return true;
 }
 if (!auth.isLoggedIn) {
-  return { name: 'login', query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
+  return {
+    name: "login",
+    query: to.fullPath && to.fullPath !== "/" ? { redirect: to.fullPath } : {},
+  };
 }
 // 已登录进入业务路由：确保画像已加载 + 枚举字典已缓存（均失败不阻塞进入，请求层统一报错）
-await Promise.allSettled([auth.ensureTeacher(), useEnumsStore().ensureLoaded()])
-return true
+await Promise.allSettled([
+  auth.ensureTeacher(),
+  useEnumsStore().ensureLoaded(),
+]);
+return true;
 ```
 
 - `safeRedirect(raw)`：仅接受以 `/` 开头且不以 `//` 开头、且不是 `/login` 的站内路径，否则返回 `/admin/analytics`（设计拟稿：登录后默认落地页）。
@@ -362,13 +368,13 @@ return true
   - 右侧 `<el-container direction="vertical">`：`<el-header class="header" height="52px">` 左 `.hd-title`/`.hd-desc`（来自 `route.meta`），右 `.hd-date`（`todayCnLabel()`，如「2027年1月5日 周二」）+ `<AccountMenu />`；`<el-main class="main">` → `.page`（max-width 1500px）→ `<router-view />`。
 - 菜单分组数据 `MENU_GROUPS`（**以原型实际菜单为准**；与任务描述的差异见 §8-Q3）：
 
-| 分组 | 菜单项（label → 跳转 `to`，图标） |
-|---|---|
-| 工作台 | 今日工作台 → `/workbench`（`Odometer`，跨布局 `router.push`） |
-| 教务 | 学生管理 → `/admin/students`（`User`）；排课管理 → `/admin/schedule`（`Calendar`）；课次管理 → `/admin/lessons`（`Tickets`）；时段模板 → `/admin/slots`（`Clock`） |
-| 账务 | 收费单 → `/admin/bills`（`Wallet`）；退费单 → `/admin/refunds`（`RefreshLeft`） |
-| 数据 | 统计看板 → `/admin/analytics`（`DataAnalysis`） |
-| 设置 | 学科管理 → `/admin/subjects`（`Collection`） |
+| 分组   | 菜单项（label → 跳转 `to`，图标）                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 工作台 | 今日工作台 → `/workbench`（`Odometer`，跨布局 `router.push`）                                                                                                      |
+| 教务   | 学生管理 → `/admin/students`（`User`）；排课管理 → `/admin/schedule`（`Calendar`）；课次管理 → `/admin/lessons`（`Tickets`）；时段模板 → `/admin/slots`（`Clock`） |
+| 账务   | 收费单 → `/admin/bills`（`Wallet`）；退费单 → `/admin/refunds`（`RefreshLeft`）                                                                                    |
+| 数据   | 统计看板 → `/admin/analytics`（`DataAnalysis`）                                                                                                                    |
+| 设置   | 学科管理 → `/admin/subjects`（`Collection`）                                                                                                                       |
 
 - `onSelect(path: string)`：`router.push(path)`；菜单 `index` 即路径。图标从 `@element-plus/icons-vue` 显式 import。
 
@@ -416,31 +422,31 @@ getSourceClient(): 'web-admin' | 'web-workbench'      // 'workbench' → 'web-wo
 
 **请求拦截器**：
 
-| 规则 | 实现 |
-|---|---|
+| 规则                            | 实现                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `Authorization: Bearer <token>` | `getToken()` 非空且 `config.meta?.skipAuth !== true` 时写入（注册/登录传 `meta: { skipAuth: true }`） |
-| `X-Source-Client` | 所有请求都写入 `getSourceClient()`（契约 §1.5 要求全部写方法必带，GET 带上无害） |
-| JSON / multipart | 普通对象由 axios 自动 `application/json`；`FormData` 时删除 `Content-Type` 让浏览器生成 boundary |
-| Query 清洗 | `cleanParams(obj)` 去掉 `undefined / null / ''`，`params` 仅传有效条件 |
+| `X-Source-Client`               | 所有请求都写入 `getSourceClient()`（契约 §1.5 要求全部写方法必带，GET 带上无害）                      |
+| JSON / multipart                | 普通对象由 axios 自动 `application/json`；`FormData` 时删除 `Content-Type` 让浏览器生成 boundary      |
+| Query 清洗                      | `cleanParams(obj)` 去掉 `undefined / null / ''`，`params` 仅传有效条件                                |
 
 **响应拦截器（HTTP 200 分支）**：
 
-| 条件 | 行为 |
-|---|---|
-| body 为 `{code: 0, ...}` | `return body.data`（解包） |
-| `code === 40101` | 调 `handleUnauthorized()`（清 token、跳登录、只提示一次），`reject(ApiError)` |
-| `code === 40001` | `ElMessage.error(message)`（`meta.silentError` 时跳过）；`reject(new ApiError(40001, message, body.data))`，调用方用 `toFieldErrorMap(err)` 回填表单字段错误 |
-| 其他 `code !== 0` | `ElMessage.error(message)`（`meta.silentError` 时跳过）；`reject(new ApiError(code, message, body.data))` |
-| body 不是统一包装体（如 Spring 默认 404） | `ElMessage.error('请求失败，请稍后重试')`；`reject(new ApiError(-1, ...))` |
+| 条件                                      | 行为                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| body 为 `{code: 0, ...}`                  | `return body.data`（解包）                                                                                                                                   |
+| `code === 40101`                          | 调 `handleUnauthorized()`（清 token、跳登录、只提示一次），`reject(ApiError)`                                                                                |
+| `code === 40001`                          | `ElMessage.error(message)`（`meta.silentError` 时跳过）；`reject(new ApiError(40001, message, body.data))`，调用方用 `toFieldErrorMap(err)` 回填表单字段错误 |
+| 其他 `code !== 0`                         | `ElMessage.error(message)`（`meta.silentError` 时跳过）；`reject(new ApiError(code, message, body.data))`                                                    |
+| body 不是统一包装体（如 Spring 默认 404） | `ElMessage.error('请求失败，请稍后重试')`；`reject(new ApiError(-1, ...))`                                                                                   |
 
 **响应错误拦截器（HTTP 非 2xx / 网络错误）**：
 
-| 条件 | 行为 |
-|---|---|
+| 条件                             | 行为                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
 | `error.response?.status === 401` | `handleUnauthorized()`；`reject(ApiError(40101, '登录已失效，请重新登录', null, 401))` |
-| `error.code === 'ECONNABORTED'` | `ElMessage.error('请求超时，请稍后重试')`（`silentError` 跳过）；reject |
-| 无响应（网络断开） | `ElMessage.error('网络异常，请检查网络后重试')`；reject |
-| 其他 HTTP 状态 | `ElMessage.error(\`请求失败（HTTP ${status}）\`)`；reject |
+| `error.code === 'ECONNABORTED'`  | `ElMessage.error('请求超时，请稍后重试')`（`silentError` 跳过）；reject                |
+| 无响应（网络断开）               | `ElMessage.error('网络异常，请检查网络后重试')`；reject                                |
+| 其他 HTTP 状态                   | `ElMessage.error(\`请求失败（HTTP ${status}）\`)`；reject                              |
 
 - `handleUnauthorized()`：`clearAuthStorage()` → 调注入的 `unauthorizedHandler`（清 Pinia auth + 跳 `/login?redirect=当前路径`）；模块级 `unauthorizedNotified` 标记保证并发 401 只提示一次（跳转登录页后由 `resetUnauthorizedNotified()` 重置，或 500ms 节流，设计拟稿）。
 - 页面约定：业务错误提示已由请求层统一弹出，**页面不再重复 `ElMessage.error`**；仅需 `try/catch/finally` 处理 `loading` 复位、`40001` 字段回填与状态码分支（如 40103 原密码错误）。
@@ -448,39 +454,99 @@ getSourceClient(): 'web-admin' | 'web-workbench'      // 'workbench' → 'web-wo
 
 ```ts
 // api/file.ts
-export function uploadImage(file: File, onProgress?: (percent: number) => void): Promise<UploadResultVO> {
-  const form = new FormData()
-  form.append('file', file)
-  return request.post<UploadResultVO>('/files/upload', form, {
+export function uploadImage(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<UploadResultVO> {
+  const form = new FormData();
+  form.append("file", file);
+  return request.post<UploadResultVO>("/files/upload", form, {
     timeout: 60000,
-    onUploadProgress: (e) => { if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100)) },
-  })
+    onUploadProgress: (e) => {
+      if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100));
+    },
+  });
 }
 ```
 
 ### 3.2 `stores/auth.ts`
 
 ```ts
-export const useAuthStore = defineStore('auth', () => {
-  const token = ref(loadAuth()?.token ?? '')
-  const teacher = ref<TeacherVO | null>(loadAuth()?.teacher ?? null)
+export const useAuthStore = defineStore("auth", () => {
+  const token = ref(loadAuth()?.token ?? "");
+  const teacher = ref<TeacherVO | null>(loadAuth()?.teacher ?? null);
 
-  const isLoggedIn = computed(() => !!token.value)
-  const profileCompleted = computed(() => teacher.value?.profileCompleted ?? false)
-  const displayName = computed(() => teacher.value?.name?.trim() || maskPhone(teacher.value?.phone) || '老师')  // maskPhone: 138****8000
-  const avatarChar = computed(() => (teacher.value?.name?.trim() || '师').slice(0, 1))
+  const isLoggedIn = computed(() => !!token.value);
+  const profileCompleted = computed(
+    () => teacher.value?.profileCompleted ?? false,
+  );
+  const displayName = computed(
+    () =>
+      teacher.value?.name?.trim() || maskPhone(teacher.value?.phone) || "老师",
+  ); // maskPhone: 138****8000
+  const avatarChar = computed(() =>
+    (teacher.value?.name?.trim() || "师").slice(0, 1),
+  );
 
-  function setAuth(r: LoginResultVO) { token.value = r.token; teacher.value = r.teacher; saveAuth({ token: r.token, teacher: r.teacher }) }
-  function setTeacher(t: TeacherVO) { teacher.value = t; if (token.value) saveAuth({ token: token.value, teacher: t }) }
-  function clearAuth() { token.value = ''; teacher.value = null; clearAuthStorage() }
-  async function login(req: LoginReq) { const r = await loginApi(req); setAuth(r); return r }
-  async function register(req: RegisterReq) { const r = await registerApi(req); setAuth(r); return r }
-  async function ensureTeacher(force = false) { if (!force && teacher.value) return teacher.value; const t = await getMe(); setTeacher(t); return t }
-  async function fetchMe() { return ensureTeacher(true) }        // App.vue onMounted 且已登录时调用（非阻塞）
-  async function updateProfile(req: UpdateProfileReq) { const t = await updateProfileApi(req); setTeacher(t); return t }
-  function logout() { clearAuth() }
-  return { token, teacher, isLoggedIn, profileCompleted, displayName, avatarChar, setAuth, setTeacher, clearAuth, login, register, ensureTeacher, fetchMe, updateProfile, logout }
-})
+  function setAuth(r: LoginResultVO) {
+    token.value = r.token;
+    teacher.value = r.teacher;
+    saveAuth({ token: r.token, teacher: r.teacher });
+  }
+  function setTeacher(t: TeacherVO) {
+    teacher.value = t;
+    if (token.value) saveAuth({ token: token.value, teacher: t });
+  }
+  function clearAuth() {
+    token.value = "";
+    teacher.value = null;
+    clearAuthStorage();
+  }
+  async function login(req: LoginReq) {
+    const r = await loginApi(req);
+    setAuth(r);
+    return r;
+  }
+  async function register(req: RegisterReq) {
+    const r = await registerApi(req);
+    setAuth(r);
+    return r;
+  }
+  async function ensureTeacher(force = false) {
+    if (!force && teacher.value) return teacher.value;
+    const t = await getMe();
+    setTeacher(t);
+    return t;
+  }
+  async function fetchMe() {
+    return ensureTeacher(true);
+  } // App.vue onMounted 且已登录时调用（非阻塞）
+  async function updateProfile(req: UpdateProfileReq) {
+    const t = await updateProfileApi(req);
+    setTeacher(t);
+    return t;
+  }
+  function logout() {
+    clearAuth();
+  }
+  return {
+    token,
+    teacher,
+    isLoggedIn,
+    profileCompleted,
+    displayName,
+    avatarChar,
+    setAuth,
+    setTeacher,
+    clearAuth,
+    login,
+    register,
+    ensureTeacher,
+    fetchMe,
+    updateProfile,
+    logout,
+  };
+});
 ```
 
 - 持久化：`setAuth / setTeacher` 写 `localStorage['css.auth']`；`clearAuth` 移除；刷新后由本地恢复 token 与 teacher，再由 `fetchMe()` 校准（401 自动走统一处理）。
@@ -489,8 +555,26 @@ export const useAuthStore = defineStore('auth', () => {
 
 ```ts
 // stores/enums.ts —— 契约 §3.1：GET /api/meta/enums，前端不复制枚举定义
-export const ENUM_NAMES = ['lessonStatus','studentStatus','courseStatus','billStatus','billItemType','refundStatus','refundPendingStatus','originType','deductionState','sourceClient','objectType','operationAction','gender','scheduleChangeType','scheduleConflictReason','billGenerateAction','deferredOutcome'] as const
-export type EnumName = (typeof ENUM_NAMES)[number]
+export const ENUM_NAMES = [
+  "lessonStatus",
+  "studentStatus",
+  "courseStatus",
+  "billStatus",
+  "billItemType",
+  "refundStatus",
+  "refundPendingStatus",
+  "originType",
+  "deductionState",
+  "sourceClient",
+  "objectType",
+  "operationAction",
+  "gender",
+  "scheduleChangeType",
+  "scheduleConflictReason",
+  "billGenerateAction",
+  "deferredOutcome",
+] as const;
+export type EnumName = (typeof ENUM_NAMES)[number];
 
 // state: dict: Partial<Record<EnumName, EnumItem[]>>, loaded: boolean, loadingPromise: Promise<void> | null
 // getters:
@@ -523,24 +607,63 @@ export type EnumName = (typeof ENUM_NAMES)[number]
 `types/common.ts`（完整）：
 
 ```ts
-export interface ApiResponse<T> { code: number; message: string; data: T }
-export interface PageResult<T> { list: T[]; total: number; page: number; size: number }
-export interface PageQuery { page?: number; size?: number }
-export interface FieldError { field: string; message: string }
-export interface AttachmentVO { id: number; url: string }
-export interface UploadResultVO { id: number; url: string; originalName: string; sizeBytes: number }
-export interface EnumItem { code: string; label: string; objectType?: string; derived?: boolean }
-export type EnumDict = Record<string, EnumItem[]>
-export interface OperationLogVO {
-  id: number; objectType: string; objectTypeLabel: string; objectId: number
-  action: string; actionLabel: string
-  fromStatus: string | null; fromStatusLabel: string | null
-  toStatus: string | null; toStatusLabel: string | null
-  remark: string; extra: Record<string, unknown> | null
-  attachments: AttachmentVO[]; actorId: number; actorName: string
-  sourceClient: string; sourceClientLabel: string; createdAt: string
+export interface ApiResponse<T> {
+  code: number;
+  message: string;
+  data: T;
 }
-export type Option = { label: string; value: string }
+export interface PageResult<T> {
+  list: T[];
+  total: number;
+  page: number;
+  size: number;
+}
+export interface PageQuery {
+  page?: number;
+  size?: number;
+}
+export interface FieldError {
+  field: string;
+  message: string;
+}
+export interface AttachmentVO {
+  id: number;
+  url: string;
+}
+export interface UploadResultVO {
+  id: number;
+  url: string;
+  originalName: string;
+  sizeBytes: number;
+}
+export interface EnumItem {
+  code: string;
+  label: string;
+  objectType?: string;
+  derived?: boolean;
+}
+export type EnumDict = Record<string, EnumItem[]>;
+export interface OperationLogVO {
+  id: number;
+  objectType: string;
+  objectTypeLabel: string;
+  objectId: number;
+  action: string;
+  actionLabel: string;
+  fromStatus: string | null;
+  fromStatusLabel: string | null;
+  toStatus: string | null;
+  toStatusLabel: string | null;
+  remark: string;
+  extra: Record<string, unknown> | null;
+  attachments: AttachmentVO[];
+  actorId: number;
+  actorName: string;
+  sourceClient: string;
+  sourceClientLabel: string;
+  createdAt: string;
+}
+export type Option = { label: string; value: string };
 ```
 
 `types/teacher.ts`：`TeacherVO { id; phone; name; city; profileCompleted: boolean; lastLoginAt: string | null; createdAt }`；`LoginResultVO { token: string; teacher: TeacherVO }`；`LoginReq { phone; password }`；`RegisterReq { phone; password; name?; city? }`；`UpdateProfileReq { name; city }`；`ChangePasswordReq { oldPassword; newPassword }`。
@@ -552,107 +675,526 @@ export type Option = { label: string; value: string }
 `types/student.ts`：
 
 ```ts
-export type StudentStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'WITHDRAWN'
-export interface StudentPriceVO { subjectId: number; subjectName: string; unitPrice: number }   // 分
+export type StudentStatus = "ACTIVE" | "PAUSED" | "CLOSED" | "WITHDRAWN";
+export interface StudentPriceVO {
+  subjectId: number;
+  subjectName: string;
+  unitPrice: number;
+} // 分
 export interface StudentListItemVO {
-  id: number; name: string; gender: string; genderLabel: string; grade: string
-  status: StudentStatus; statusLabel: string
-  parentName: string; parentPhone: string; school: string; address: string; remark: string
-  prices: StudentPriceVO[]; createdAt: string; updatedAt: string
+  id: number;
+  name: string;
+  gender: string;
+  genderLabel: string;
+  grade: string;
+  status: StudentStatus;
+  statusLabel: string;
+  parentName: string;
+  parentPhone: string;
+  school: string;
+  address: string;
+  remark: string;
+  prices: StudentPriceVO[];
+  createdAt: string;
+  updatedAt: string;
 }
-export interface StudentCourseVO { id: number; subjectId: number; subjectName: string; status: string; statusLabel: string; round: number; createdAt: string }
-export interface StudentSummaryVO { taughtCount: number; completedCount: number; partialCount: number; pendingCount: number; pausedPendingCount: number; deferredPendingCount: number; liveLessonCount: number }
-export interface StudentDetailVO extends StudentListItemVO { courses: StudentCourseVO[]; summary: StudentSummaryVO }
-export interface StudentListQuery extends PageQuery { keyword?: string; grade?: string; status?: StudentStatus }
-export interface StudentPriceInput { subjectId: number; unitPrice: number }                    // 1..9999900 分
-export interface StudentCreateReq { name: string; gender?: string; grade: string; address?: string; parentName?: string; parentPhone?: string; school?: string; remark?: string; prices: StudentPriceInput[] }
-export type StudentUpdateReq = Omit<StudentCreateReq, 'prices'>
-export interface StudentPriceUpdateReq { unitPrice: number }
-export interface StudentStateReq { remark?: string; attachmentIds?: number[] }
-export interface StudentReopenReq extends StudentStateReq { prices: StudentPriceInput[] }
+export interface StudentCourseVO {
+  id: number;
+  subjectId: number;
+  subjectName: string;
+  status: string;
+  statusLabel: string;
+  round: number;
+  createdAt: string;
+}
+export interface StudentSummaryVO {
+  taughtCount: number;
+  completedCount: number;
+  partialCount: number;
+  pendingCount: number;
+  pausedPendingCount: number;
+  deferredPendingCount: number;
+  liveLessonCount: number;
+}
+export interface StudentDetailVO extends StudentListItemVO {
+  courses: StudentCourseVO[];
+  summary: StudentSummaryVO;
+}
+export interface StudentListQuery extends PageQuery {
+  keyword?: string;
+  grade?: string;
+  status?: StudentStatus;
+}
+export interface StudentPriceInput {
+  subjectId: number;
+  unitPrice: number;
+} // 1..9999900 分
+export interface StudentCreateReq {
+  name: string;
+  gender?: string;
+  grade: string;
+  address?: string;
+  parentName?: string;
+  parentPhone?: string;
+  school?: string;
+  remark?: string;
+  prices: StudentPriceInput[];
+}
+export type StudentUpdateReq = Omit<StudentCreateReq, "prices">;
+export interface StudentPriceUpdateReq {
+  unitPrice: number;
+}
+export interface StudentStateReq {
+  remark?: string;
+  attachmentIds?: number[];
+}
+export interface StudentReopenReq extends StudentStateReq {
+  prices: StudentPriceInput[];
+}
 export interface WithdrawSettlementVO {
-  refunds: Array<{ refundId: number; billId: number; billMonth: string; totalAmount: number }>
-  cancelledBillIds: number[]
-  recalculatedBills: Array<{ billId: number; month: string; oldTotalAmount: number; newTotalAmount: number; items: BillItemVO[] }>
-  voidedLessonCount: number
-  offlineCollectLessons: Array<{ lessonId: number; lessonDate: string; subjectId: number; subjectName: string; unitPrice: number }>
-  refundPendingIds: number[]
+  refunds: Array<{
+    refundId: number;
+    billId: number;
+    billMonth: string;
+    totalAmount: number;
+  }>;
+  cancelledBillIds: number[];
+  recalculatedBills: Array<{
+    billId: number;
+    month: string;
+    oldTotalAmount: number;
+    newTotalAmount: number;
+    items: BillItemVO[];
+  }>;
+  voidedLessonCount: number;
+  offlineCollectLessons: Array<{
+    lessonId: number;
+    lessonDate: string;
+    subjectId: number;
+    subjectName: string;
+    unitPrice: number;
+  }>;
+  refundPendingIds: number[];
 }
-export interface StudentStateResultVO { studentId: number; fromStatus: string; fromStatusLabel: string; toStatus: string; toStatusLabel: string; courseIds: number[]; affectedLessonCount: number; settlement: WithdrawSettlementVO | null }
+export interface StudentStateResultVO {
+  studentId: number;
+  fromStatus: string;
+  fromStatusLabel: string;
+  toStatus: string;
+  toStatusLabel: string;
+  courseIds: number[];
+  affectedLessonCount: number;
+  settlement: WithdrawSettlementVO | null;
+}
 ```
 
 `types/lesson.ts`：
 
 ```ts
-export type LessonStatus = 'PENDING' | 'COMPLETED' | 'PARTIAL' | 'DEFERRED_PENDING' | 'DEFERRED_SCHEDULED' | 'RESCHEDULED' | 'LEAVE' | 'CANCELLED'
+export type LessonStatus =
+  | "PENDING"
+  | "COMPLETED"
+  | "PARTIAL"
+  | "DEFERRED_PENDING"
+  | "DEFERRED_SCHEDULED"
+  | "RESCHEDULED"
+  | "LEAVE"
+  | "CANCELLED";
 export interface LessonListItemVO {
-  id: number; studentId: number; studentName: string; subjectId: number; subjectName: string; courseId: number
-  lessonDate: string | null; slotId: number | null; slotName: string; slotStart: string; slotEnd: string
-  plannedMinutes: number; actualMinutes: number | null; shortMinutes: number; deductionState: string | null; deductionAmount: number
-  status: LessonStatus; statusLabel: string; pausedPending: boolean
-  originType: string; originTypeLabel: string; isMakeup: boolean; originLessonId: number | null; originLessonDate: string | null
-  billId: number | null; billMonth: string | null; remark: string; hasNote: boolean; createdAt: string; updatedAt: string
+  id: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  courseId: number;
+  lessonDate: string | null;
+  slotId: number | null;
+  slotName: string;
+  slotStart: string;
+  slotEnd: string;
+  plannedMinutes: number;
+  actualMinutes: number | null;
+  shortMinutes: number;
+  deductionState: string | null;
+  deductionAmount: number;
+  status: LessonStatus;
+  statusLabel: string;
+  pausedPending: boolean;
+  originType: string;
+  originTypeLabel: string;
+  isMakeup: boolean;
+  originLessonId: number | null;
+  originLessonDate: string | null;
+  billId: number | null;
+  billMonth: string | null;
+  remark: string;
+  hasNote: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
-export interface LessonNoteVO { lessonId: number; content: string; homework: string; feedback: string; createdAt: string; updatedAt: string }
-export interface LessonDetailVO extends LessonListItemVO { note: LessonNoteVO | null; operationLogs: OperationLogVO[] }
-export interface LessonActionVO { lesson: LessonDetailVO; deferredLessonId: number | null; cancelledDeferredLessonId: number | null }
-export interface LessonNoteInput { content?: string; homework?: string; feedback?: string }
-export interface LessonListQuery extends PageQuery { month?: string; startDate?: string; endDate?: string; studentId?: number; keyword?: string; subjectId?: number; status?: LessonStatus | 'PAUSED_PENDING'; includeDead?: boolean }
-export interface LessonCompleteReq { remark?: string; attachmentIds?: number[]; note?: LessonNoteInput }
-export interface LessonPartialReq extends LessonCompleteReq { actualMinutes: number }
-export interface LessonLeaveReq { remark?: string; attachmentIds?: number[] }
-export interface LessonCorrectReq { targetStatus: 'LEAVE' | 'COMPLETED' | 'PARTIAL'; actualMinutes?: number; remark?: string; attachmentIds?: number[]; note?: LessonNoteInput }
-export type LessonNoteReq = LessonNoteInput
+export interface LessonNoteVO {
+  lessonId: number;
+  content: string;
+  homework: string;
+  feedback: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface LessonDetailVO extends LessonListItemVO {
+  note: LessonNoteVO | null;
+  operationLogs: OperationLogVO[];
+}
+export interface LessonActionVO {
+  lesson: LessonDetailVO;
+  deferredLessonId: number | null;
+  cancelledDeferredLessonId: number | null;
+}
+export interface LessonNoteInput {
+  content?: string;
+  homework?: string;
+  feedback?: string;
+}
+export interface LessonListQuery extends PageQuery {
+  month?: string;
+  startDate?: string;
+  endDate?: string;
+  studentId?: number;
+  keyword?: string;
+  subjectId?: number;
+  status?: LessonStatus | "PAUSED_PENDING";
+  includeDead?: boolean;
+}
+export interface LessonCompleteReq {
+  remark?: string;
+  attachmentIds?: number[];
+  note?: LessonNoteInput;
+}
+export interface LessonPartialReq extends LessonCompleteReq {
+  actualMinutes: number;
+}
+export interface LessonLeaveReq {
+  remark?: string;
+  attachmentIds?: number[];
+}
+export interface LessonCorrectReq {
+  targetStatus: "LEAVE" | "COMPLETED" | "PARTIAL";
+  actualMinutes?: number;
+  remark?: string;
+  attachmentIds?: number[];
+  note?: LessonNoteInput;
+}
+export type LessonNoteReq = LessonNoteInput;
 // 弹窗通用目标（WorkbenchLessonVO / LessonListItemVO / LessonDetailVO 均可映射）
-export interface LessonActionTarget { lessonId: number; studentId: number; studentName: string; subjectId: number; subjectName: string; lessonDate: string | null; slotName: string; slotStart: string; slotEnd: string; plannedMinutes: number }
+export interface LessonActionTarget {
+  lessonId: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  lessonDate: string | null;
+  slotName: string;
+  slotStart: string;
+  slotEnd: string;
+  plannedMinutes: number;
+}
 ```
 
 `types/schedule.ts`：
 
 ```ts
-export interface GridLessonVO { id: number; studentId: number; studentName: string; subjectId: number; subjectName: string; status: string; statusLabel: string; pausedPending: boolean; originType: string; isMakeup: boolean; billId: number | null; slotStart: string; slotEnd: string }
-export interface ScheduleCellVO { slotId: number; lesson: GridLessonVO | null }
-export interface ScheduleDayVO { date: string; day: number; weekday: number; weekdayLabel: string; editable: boolean; cells: ScheduleCellVO[] }
-export interface DeferredCardVO { originLessonId: number; studentId: number; studentName: string; subjectId: number; subjectName: string; sourceMonth: string; plannedMinutes: number; slotName: string; createdAt: string }
-export interface ScheduleGridVO { month: string; today: string; editable: boolean; editableFromDate: string | null; editableToDate: string | null; subject: { id: number; name: string }; slots: SlotVO[]; days: ScheduleDayVO[]; students: Array<{ id: number; name: string; grade: string; unitPrice: number }>; deferred: DeferredCardVO[]; deferredTotal: number }
+export interface GridLessonVO {
+  id: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  status: string;
+  statusLabel: string;
+  pausedPending: boolean;
+  originType: string;
+  isMakeup: boolean;
+  billId: number | null;
+  slotStart: string;
+  slotEnd: string;
+}
+export interface ScheduleCellVO {
+  slotId: number;
+  lesson: GridLessonVO | null;
+}
+export interface ScheduleDayVO {
+  date: string;
+  day: number;
+  weekday: number;
+  weekdayLabel: string;
+  editable: boolean;
+  cells: ScheduleCellVO[];
+}
+export interface DeferredCardVO {
+  originLessonId: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  sourceMonth: string;
+  plannedMinutes: number;
+  slotName: string;
+  createdAt: string;
+}
+export interface ScheduleGridVO {
+  month: string;
+  today: string;
+  editable: boolean;
+  editableFromDate: string | null;
+  editableToDate: string | null;
+  subject: { id: number; name: string };
+  slots: SlotVO[];
+  days: ScheduleDayVO[];
+  students: Array<{
+    id: number;
+    name: string;
+    grade: string;
+    unitPrice: number;
+  }>;
+  deferred: DeferredCardVO[];
+  deferredTotal: number;
+}
 
-export interface ScheduleChangeBase { clientId: string }
-export interface ScheduleAddChange extends ScheduleChangeBase { type: 'ADD'; studentId: number; date: string; slotId: number }
-export interface ScheduleMoveChange extends ScheduleChangeBase { type: 'MOVE'; lessonId: number; toDate: string; toSlotId: number }
-export interface ScheduleRemoveChange extends ScheduleChangeBase { type: 'REMOVE'; lessonId: number }
-export interface ScheduleUpdateChange extends ScheduleChangeBase { type: 'UPDATE'; lessonId: number; studentId?: number; date?: string; slotId?: number }
-export interface ScheduleDeferMakeupChange extends ScheduleChangeBase { type: 'DEFER_MAKEUP'; originLessonId: number; date: string; slotId: number }
-export type ScheduleChange = ScheduleAddChange | ScheduleMoveChange | ScheduleRemoveChange | ScheduleUpdateChange | ScheduleDeferMakeupChange
-export type DraftChange = ScheduleAddChange | ScheduleMoveChange | ScheduleRemoveChange | ScheduleDeferMakeupChange   // 排课页草稿仅用 4 类
+export interface ScheduleChangeBase {
+  clientId: string;
+}
+export interface ScheduleAddChange extends ScheduleChangeBase {
+  type: "ADD";
+  studentId: number;
+  date: string;
+  slotId: number;
+}
+export interface ScheduleMoveChange extends ScheduleChangeBase {
+  type: "MOVE";
+  lessonId: number;
+  toDate: string;
+  toSlotId: number;
+}
+export interface ScheduleRemoveChange extends ScheduleChangeBase {
+  type: "REMOVE";
+  lessonId: number;
+}
+export interface ScheduleUpdateChange extends ScheduleChangeBase {
+  type: "UPDATE";
+  lessonId: number;
+  studentId?: number;
+  date?: string;
+  slotId?: number;
+}
+export interface ScheduleDeferMakeupChange extends ScheduleChangeBase {
+  type: "DEFER_MAKEUP";
+  originLessonId: number;
+  date: string;
+  slotId: number;
+}
+export type ScheduleChange =
+  | ScheduleAddChange
+  | ScheduleMoveChange
+  | ScheduleRemoveChange
+  | ScheduleUpdateChange
+  | ScheduleDeferMakeupChange;
+export type DraftChange =
+  | ScheduleAddChange
+  | ScheduleMoveChange
+  | ScheduleRemoveChange
+  | ScheduleDeferMakeupChange; // 排课页草稿仅用 4 类
 
-export interface ScheduleSaveReq { subjectId: number; month: string; changes: ScheduleChange[] }
-export interface SavedChangeVO { clientId: string; type: string; lessonId: number | null; newLessonId: number | null; originLessonId: number | null }
-export interface ConflictOccupantVO { studentId: number; studentName: string; lessonId: number; lessonDate: string; slotId: number; slotName: string; slotStart: string; slotEnd: string }
-export interface ScheduleConflictVO { clientId: string; type: string; lessonId: number | null; originLessonId: number | null; date: string | null; slotId: number | null; studentId: number | null; reason: string; reasonLabel: string; occupant: ConflictOccupantVO | null }
-export interface ScheduleBillResultVO { billId: number; studentId: number; studentName: string; month: string; action: 'CREATED' | 'UPDATED' | 'REVIVED' | 'SKIPPED_PAID' | string; actionLabel: string; totalAmount: number; status: string }
-export interface DeferredSummaryItemVO { originLessonId: number; studentId: number; studentName: string; subjectId: number; subjectName: string; sourceMonth: string; outcome: 'PLACED' | 'CONFLICT' | 'NOT_PLACED'; reason: string | null; reasonLabel: string | null; newLessonId: number | null; date: string | null; slotId: number | null }
-export interface DeferredSummaryVO { totalCount: number; placedCount: number; leftCount: number; items: DeferredSummaryItemVO[] }
-export interface ScheduleSaveResultVO { saved: SavedChangeVO[]; conflicts: ScheduleConflictVO[]; bills: ScheduleBillResultVO[]; deferredSummary: DeferredSummaryVO }
+export interface ScheduleSaveReq {
+  subjectId: number;
+  month: string;
+  changes: ScheduleChange[];
+}
+export interface SavedChangeVO {
+  clientId: string;
+  type: string;
+  lessonId: number | null;
+  newLessonId: number | null;
+  originLessonId: number | null;
+}
+export interface ConflictOccupantVO {
+  studentId: number;
+  studentName: string;
+  lessonId: number;
+  lessonDate: string;
+  slotId: number;
+  slotName: string;
+  slotStart: string;
+  slotEnd: string;
+}
+export interface ScheduleConflictVO {
+  clientId: string;
+  type: string;
+  lessonId: number | null;
+  originLessonId: number | null;
+  date: string | null;
+  slotId: number | null;
+  studentId: number | null;
+  reason: string;
+  reasonLabel: string;
+  occupant: ConflictOccupantVO | null;
+}
+export interface ScheduleBillResultVO {
+  billId: number;
+  studentId: number;
+  studentName: string;
+  month: string;
+  action: "CREATED" | "UPDATED" | "REVIVED" | "SKIPPED_PAID" | string;
+  actionLabel: string;
+  totalAmount: number;
+  status: string;
+}
+export interface DeferredSummaryItemVO {
+  originLessonId: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  sourceMonth: string;
+  outcome: "PLACED" | "CONFLICT" | "NOT_PLACED";
+  reason: string | null;
+  reasonLabel: string | null;
+  newLessonId: number | null;
+  date: string | null;
+  slotId: number | null;
+}
+export interface DeferredSummaryVO {
+  totalCount: number;
+  placedCount: number;
+  leftCount: number;
+  items: DeferredSummaryItemVO[];
+}
+export interface ScheduleSaveResultVO {
+  saved: SavedChangeVO[];
+  conflicts: ScheduleConflictVO[];
+  bills: ScheduleBillResultVO[];
+  deferredSummary: DeferredSummaryVO;
+}
 ```
 
 `types/billing.ts`：
 
 ```ts
-export interface BillItemVO { id: number; subjectId: number; subjectName: string; itemType: 'NORMAL' | 'PRIOR_MONTH'; itemTypeLabel: string; sourceMonth: string; lessonCount: number; unitPrice: number; subtotal: number }
-export interface BillDeductionVO { id: number; lessonId: number; subjectId: number; subjectName: string; sourceMonth: string; sourceLessonDate: string | null; shortMinutes: number; plannedMinutes: number; deductionAmount: number }
-export interface BillListItemVO { id: number; month: string; studentId: number; studentName: string; totalAmount: number; status: string; statusLabel: string; paidDate: string | null; remark: string; items: BillItemVO[]; deductionTotal: number; deductions: BillDeductionVO[]; createdAt: string; updatedAt: string }
-export interface BillDetailVO extends BillListItemVO { operationLogs: OperationLogVO[] }
-export interface BillListQuery extends PageQuery { month?: string; studentId?: number; status?: string; keyword?: string }
-export interface BillMarkPaidReq { paidDate: string; remark?: string; attachmentIds?: number[] }
-export interface BillRevokePaidReq { remark?: string; attachmentIds?: number[] }
-export interface RefundItemVO { id: number; subjectId: number; subjectName: string; lessonCount: number; unitPrice: number; subtotal: number }
-export interface RefundListItemVO { id: number; studentId: number; studentName: string; billId: number; billMonth: string; totalAmount: number; status: string; statusLabel: string; refundDate: string | null; remark: string; items: RefundItemVO[]; createdAt: string; updatedAt: string }
-export interface RefundDetailVO extends RefundListItemVO { operationLogs: OperationLogVO[] }
-export interface RefundListQuery extends PageQuery { status?: string; studentId?: number }
-export interface RefundMarkRefundedReq { refundDate: string; remark?: string; attachmentIds?: number[] }
-export interface RefundPendingVO { id: number; studentId: number; studentName: string; sourceLessonId: number; sourceMonth: string; sourceLessonDate: string | null; subjectId: number; subjectName: string; shortMinutes: number; plannedMinutes: number; amount: number; status: string; statusLabel: string; processedAt: string | null; remark: string; createdAt: string }
-export interface RefundPendingListQuery extends PageQuery { status?: string; studentId?: number }
-export interface RefundPendingTransferReq { remark?: string; attachmentIds?: number[] }
+export interface BillItemVO {
+  id: number;
+  subjectId: number;
+  subjectName: string;
+  itemType: "NORMAL" | "PRIOR_MONTH";
+  itemTypeLabel: string;
+  sourceMonth: string;
+  lessonCount: number;
+  unitPrice: number;
+  subtotal: number;
+}
+export interface BillDeductionVO {
+  id: number;
+  lessonId: number;
+  subjectId: number;
+  subjectName: string;
+  sourceMonth: string;
+  sourceLessonDate: string | null;
+  shortMinutes: number;
+  plannedMinutes: number;
+  deductionAmount: number;
+}
+export interface BillListItemVO {
+  id: number;
+  month: string;
+  studentId: number;
+  studentName: string;
+  totalAmount: number;
+  status: string;
+  statusLabel: string;
+  paidDate: string | null;
+  remark: string;
+  items: BillItemVO[];
+  deductionTotal: number;
+  deductions: BillDeductionVO[];
+  createdAt: string;
+  updatedAt: string;
+}
+export interface BillDetailVO extends BillListItemVO {
+  operationLogs: OperationLogVO[];
+}
+export interface BillListQuery extends PageQuery {
+  month?: string;
+  studentId?: number;
+  status?: string;
+  keyword?: string;
+}
+export interface BillMarkPaidReq {
+  paidDate: string;
+  remark?: string;
+  attachmentIds?: number[];
+}
+export interface BillRevokePaidReq {
+  remark?: string;
+  attachmentIds?: number[];
+}
+export interface RefundItemVO {
+  id: number;
+  subjectId: number;
+  subjectName: string;
+  lessonCount: number;
+  unitPrice: number;
+  subtotal: number;
+}
+export interface RefundListItemVO {
+  id: number;
+  studentId: number;
+  studentName: string;
+  billId: number;
+  billMonth: string;
+  totalAmount: number;
+  status: string;
+  statusLabel: string;
+  refundDate: string | null;
+  remark: string;
+  items: RefundItemVO[];
+  createdAt: string;
+  updatedAt: string;
+}
+export interface RefundDetailVO extends RefundListItemVO {
+  operationLogs: OperationLogVO[];
+}
+export interface RefundListQuery extends PageQuery {
+  status?: string;
+  studentId?: number;
+}
+export interface RefundMarkRefundedReq {
+  refundDate: string;
+  remark?: string;
+  attachmentIds?: number[];
+}
+export interface RefundPendingVO {
+  id: number;
+  studentId: number;
+  studentName: string;
+  sourceLessonId: number;
+  sourceMonth: string;
+  sourceLessonDate: string | null;
+  subjectId: number;
+  subjectName: string;
+  shortMinutes: number;
+  plannedMinutes: number;
+  amount: number;
+  status: string;
+  statusLabel: string;
+  processedAt: string | null;
+  remark: string;
+  createdAt: string;
+}
+export interface RefundPendingListQuery extends PageQuery {
+  status?: string;
+  studentId?: number;
+}
+export interface RefundPendingTransferReq {
+  remark?: string;
+  attachmentIds?: number[];
+}
 ```
 
 `types/dashboard.ts`：`DashboardStatsVO { month: string; scheduledLessonCount: number; completedLessonCount: number; actualIncome: number; activeStudentCount: number }`。
@@ -660,13 +1202,71 @@ export interface RefundPendingTransferReq { remark?: string; attachmentIds?: num
 `types/workbench.ts`：
 
 ```ts
-export interface WorkbenchLessonVO { lessonId: number; studentId: number; studentName: string; subjectId: number; subjectName: string; lessonDate: string; slotName: string; slotStart: string; slotEnd: string; plannedMinutes: number; actualMinutes: number | null; shortMinutes: number; status: string; statusLabel: string; pausedPending: boolean; isMakeup: boolean; billId: number | null; operable: boolean }
-export interface WorkbenchStatsVO { todayLessonCount: number; monthPendingCount: number; todoCount: number; missedCount: number }
-export interface WorkbenchOverviewVO { date: string; month: string; stats: WorkbenchStatsVO; todayLessons: WorkbenchLessonVO[]; todos: RefundPendingVO[] }
-export interface WorkbenchMonthLessonsVO { month: string; subjectId: number | null; total: number; lessons: WorkbenchLessonVO[] }
-export interface WorkbenchMissedLessonsVO { month: string; total: number; lessons: WorkbenchLessonVO[] }
-export interface WorkbenchQuery { date?: string; month?: string }
-export interface WorkbenchMonthQuery { month?: string; subjectId?: number; includeDead?: boolean }
+export interface WorkbenchLessonVO {
+  lessonId: number;
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  lessonDate: string;
+  slotName: string;
+  slotStart: string;
+  slotEnd: string;
+  plannedMinutes: number;
+  actualMinutes: number | null;
+  shortMinutes: number;
+  status: string;
+  statusLabel: string;
+  pausedPending: boolean;
+  isMakeup: boolean;
+  billId: number | null;
+  operable: boolean;
+}
+export interface WorkbenchStatsVO {
+  todayLessonCount: number;
+  monthPendingCount: number;
+  todoCount: number;
+  missedCount: number;
+}
+export interface WorkbenchOverviewVO {
+  date: string;
+  month: string;
+  stats: WorkbenchStatsVO;
+  todayLessons: WorkbenchLessonVO[];
+  todos: RefundPendingVO[];
+}
+export interface WorkbenchMonthLessonsVO {
+  month: string;
+  subjectId: number | null;
+  total: number;
+  lessons: WorkbenchLessonVO[];
+  page: number;
+  size: number;
+  weeklyCounts: number[];
+}
+export interface WorkbenchMissedLessonsVO {
+  month: string;
+  total: number;
+  lessons: WorkbenchLessonVO[];
+  page: number;
+  size: number;
+}
+export interface WorkbenchQuery {
+  date?: string;
+  month?: string;
+}
+export interface WorkbenchMonthQuery {
+  month?: string;
+  subjectId?: number;
+  includeDead?: boolean;
+  page?: number;
+  size?: number;
+}
+export interface WorkbenchMissedQuery {
+  month?: string;
+  page?: number;
+  size?: number;
+}
 ```
 
 `types/index.ts` 统一 `export * from './common'` 等。
@@ -675,55 +1275,55 @@ export interface WorkbenchMonthQuery { month?: string; subjectId?: number; inclu
 
 约定：函数名即导出名；路径以 axios `baseURL=/api` 为基准；返回值均为**解包后的 `data`**；`P` = Promise。`cleanParams` 清洗可选 query。
 
-| # | 模块 / 函数签名 | Method + Path（契约） | 说明 |
-|---|---|---|---|
-| 1 | `auth.register(req: RegisterReq): P<LoginResultVO>` | POST `/api/auth/register` | `meta.skipAuth` |
-| 2 | `auth.login(req: LoginReq): P<LoginResultVO>` | POST `/api/auth/login` | `meta.skipAuth` |
-| 3 | `auth.getMe(): P<TeacherVO>` | GET `/api/teachers/me` | |
-| 4 | `auth.updateProfile(req: UpdateProfileReq): P<TeacherVO>` | PUT `/api/teachers/me` | 画像引导 |
-| 5 | `auth.changePassword(req: ChangePasswordReq): P<null>` | PUT `/api/teachers/me/password` | |
-| 6 | `meta.getEnums(): P<EnumDict>` | GET `/api/meta/enums` | 枚举字典 |
-| 7 | `subject.listSubjects(params?: { enabledOnly?: boolean }): P<SubjectVO[]>` | GET `/api/subjects` | `enabledOnly` 仅传 `true` |
-| 8 | `student.listStudents(query: StudentListQuery): P<PageResult<StudentListItemVO>>` | GET `/api/students` | |
-| 9 | `student.createStudent(req: StudentCreateReq): P<StudentDetailVO>` | POST `/api/students` | |
-| 10 | `student.getStudent(id: number): P<StudentDetailVO>` | GET `/api/students/{id}` | |
-| 11 | `student.updateStudent(id: number, req: StudentUpdateReq): P<StudentDetailVO>` | PUT `/api/students/{id}` | |
-| 12 | `student.updateStudentPrice(id: number, subjectId: number, req: StudentPriceUpdateReq): P<StudentPriceVO>` | PUT `/api/students/{id}/prices/{subjectId}` | |
-| 13 | `student.closeStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>` | POST `/api/students/{id}/close` | |
-| 14 | `student.pauseStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>` | POST `/api/students/{id}/pause` | |
-| 15 | `student.resumeStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>` | POST `/api/students/{id}/resume` | |
-| 16 | `student.withdrawStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>` | POST `/api/students/{id}/withdraw` | 返回 settlements |
-| 17 | `student.reopenStudent(id: number, req: StudentReopenReq): P<StudentStateResultVO>` | POST `/api/students/{id}/reopen` | |
-| 18 | `student.listStudentOperationLogs(id: number, query: { objectType?: string } & PageQuery): P<PageResult<OperationLogVO>>` | GET `/api/students/{id}/operation-logs` | |
-| 19 | `slot.listSlots(): P<SlotVO[]>` | GET `/api/slots` | |
-| 20 | `slot.createSlot(req: SlotSaveReq): P<SlotVO>` | POST `/api/slots` | |
-| 21 | `slot.updateSlot(id: number, req: SlotSaveReq): P<SlotVO>` | PUT `/api/slots/{id}` | |
-| 22 | `slot.deleteSlot(id: number): P<null>` | DELETE `/api/slots/{id}` | |
-| 23 | `slot.sortSlots(req: SlotSortReq): P<SlotVO[]>` | PUT `/api/slots/sort` | `slotIds` 全量排列 |
-| 24 | `lesson.listLessons(query: LessonListQuery): P<PageResult<LessonListItemVO>>` | GET `/api/lessons` | |
-| 25 | `lesson.getLesson(id: number): P<LessonDetailVO>` | GET `/api/lessons/{id}` | 含 note、operationLogs |
-| 26 | `lesson.completeLesson(id: number, req: LessonCompleteReq): P<LessonActionVO>` | POST `/api/lessons/{id}/complete` | |
-| 27 | `lesson.partialLesson(id: number, req: LessonPartialReq): P<LessonActionVO>` | POST `/api/lessons/{id}/partial` | |
-| 28 | `lesson.leaveLesson(id: number, req: LessonLeaveReq): P<LessonActionVO>` | POST `/api/lessons/{id}/leave` | |
-| 29 | `lesson.correctLesson(id: number, req: LessonCorrectReq): P<LessonActionVO>` | POST `/api/lessons/{id}/correct` | 后台纠错 |
-| 30 | `lesson.createLessonNote(id: number, req: LessonNoteReq): P<LessonNoteVO>` | POST `/api/lessons/{id}/note` | 补录 |
-| 31 | `lesson.updateLessonNote(id: number, req: LessonNoteReq): P<LessonNoteVO>` | PUT `/api/lessons/{id}/note` | 修改已有 |
-| 32 | `schedule.getScheduleGrid(query: { subjectId: number; month: string }): P<ScheduleGridVO>` | GET `/api/schedule` | |
-| 33 | `schedule.saveSchedule(req: ScheduleSaveReq): P<ScheduleSaveResultVO>` | POST `/api/schedule/save` | |
-| 34 | `billing.listBills(query: BillListQuery): P<PageResult<BillListItemVO>>` | GET `/api/bills` | |
-| 35 | `billing.getBill(id: number): P<BillDetailVO>` | GET `/api/bills/{id}` | |
-| 36 | `billing.markBillPaid(id: number, req: BillMarkPaidReq): P<BillDetailVO>` | POST `/api/bills/{id}/mark-paid` | |
-| 37 | `billing.revokeBillPaid(id: number, req: BillRevokePaidReq): P<BillDetailVO>` | POST `/api/bills/{id}/revoke-paid` | |
-| 38 | `billing.listRefunds(query: RefundListQuery): P<PageResult<RefundListItemVO>>` | GET `/api/refunds` | |
-| 39 | `billing.getRefund(id: number): P<RefundDetailVO>` | GET `/api/refunds/{id}` | |
-| 40 | `billing.markRefundRefunded(id: number, req: RefundMarkRefundedReq): P<RefundDetailVO>` | POST `/api/refunds/{id}/mark-refunded` | |
-| 41 | `billing.listRefundPendings(query: RefundPendingListQuery): P<PageResult<RefundPendingVO>>` | GET `/api/refund-pendings` | |
-| 42 | `billing.transferRefundPending(id: number, req: RefundPendingTransferReq): P<RefundPendingVO>` | POST `/api/refund-pendings/{id}/transfer` | |
-| 43 | `file.uploadImage(file: File, onProgress?): P<UploadResultVO>` | POST `/api/files/upload` | multipart，见 §3.1 |
-| 44 | `dashboard.getDashboardStats(month: string): P<DashboardStatsVO>` | GET `/api/dashboard/stats` | `month` 必填 |
-| 45 | `workbench.getWorkbenchOverview(query?: WorkbenchQuery): P<WorkbenchOverviewVO>` | GET `/api/workbench/overview` | |
-| 46 | `workbench.getWorkbenchMonthLessons(query?: WorkbenchMonthQuery): P<WorkbenchMonthLessonsVO>` | GET `/api/workbench/month-lessons` | |
-| 47 | `workbench.getWorkbenchMissedLessons(query?: { month?: string }): P<WorkbenchMissedLessonsVO>` | GET `/api/workbench/missed-lessons` | |
+| #   | 模块 / 函数签名                                                                                                           | Method + Path（契约）                       | 说明                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------- |
+| 1   | `auth.register(req: RegisterReq): P<LoginResultVO>`                                                                       | POST `/api/auth/register`                   | `meta.skipAuth`           |
+| 2   | `auth.login(req: LoginReq): P<LoginResultVO>`                                                                             | POST `/api/auth/login`                      | `meta.skipAuth`           |
+| 3   | `auth.getMe(): P<TeacherVO>`                                                                                              | GET `/api/teachers/me`                      |                           |
+| 4   | `auth.updateProfile(req: UpdateProfileReq): P<TeacherVO>`                                                                 | PUT `/api/teachers/me`                      | 画像引导                  |
+| 5   | `auth.changePassword(req: ChangePasswordReq): P<null>`                                                                    | PUT `/api/teachers/me/password`             |                           |
+| 6   | `meta.getEnums(): P<EnumDict>`                                                                                            | GET `/api/meta/enums`                       | 枚举字典                  |
+| 7   | `subject.listSubjects(params?: { enabledOnly?: boolean }): P<SubjectVO[]>`                                                | GET `/api/subjects`                         | `enabledOnly` 仅传 `true` |
+| 8   | `student.listStudents(query: StudentListQuery): P<PageResult<StudentListItemVO>>`                                         | GET `/api/students`                         |                           |
+| 9   | `student.createStudent(req: StudentCreateReq): P<StudentDetailVO>`                                                        | POST `/api/students`                        |                           |
+| 10  | `student.getStudent(id: number): P<StudentDetailVO>`                                                                      | GET `/api/students/{id}`                    |                           |
+| 11  | `student.updateStudent(id: number, req: StudentUpdateReq): P<StudentDetailVO>`                                            | PUT `/api/students/{id}`                    |                           |
+| 12  | `student.updateStudentPrice(id: number, subjectId: number, req: StudentPriceUpdateReq): P<StudentPriceVO>`                | PUT `/api/students/{id}/prices/{subjectId}` |                           |
+| 13  | `student.closeStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>`                                         | POST `/api/students/{id}/close`             |                           |
+| 14  | `student.pauseStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>`                                         | POST `/api/students/{id}/pause`             |                           |
+| 15  | `student.resumeStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>`                                        | POST `/api/students/{id}/resume`            |                           |
+| 16  | `student.withdrawStudent(id: number, req: StudentStateReq): P<StudentStateResultVO>`                                      | POST `/api/students/{id}/withdraw`          | 返回 settlements          |
+| 17  | `student.reopenStudent(id: number, req: StudentReopenReq): P<StudentStateResultVO>`                                       | POST `/api/students/{id}/reopen`            |                           |
+| 18  | `student.listStudentOperationLogs(id: number, query: { objectType?: string } & PageQuery): P<PageResult<OperationLogVO>>` | GET `/api/students/{id}/operation-logs`     |                           |
+| 19  | `slot.listSlots(): P<SlotVO[]>`                                                                                           | GET `/api/slots`                            |                           |
+| 20  | `slot.createSlot(req: SlotSaveReq): P<SlotVO>`                                                                            | POST `/api/slots`                           |                           |
+| 21  | `slot.updateSlot(id: number, req: SlotSaveReq): P<SlotVO>`                                                                | PUT `/api/slots/{id}`                       |                           |
+| 22  | `slot.deleteSlot(id: number): P<null>`                                                                                    | DELETE `/api/slots/{id}`                    |                           |
+| 23  | `slot.sortSlots(req: SlotSortReq): P<SlotVO[]>`                                                                           | PUT `/api/slots/sort`                       | `slotIds` 全量排列        |
+| 24  | `lesson.listLessons(query: LessonListQuery): P<PageResult<LessonListItemVO>>`                                             | GET `/api/lessons`                          |                           |
+| 25  | `lesson.getLesson(id: number): P<LessonDetailVO>`                                                                         | GET `/api/lessons/{id}`                     | 含 note、operationLogs    |
+| 26  | `lesson.completeLesson(id: number, req: LessonCompleteReq): P<LessonActionVO>`                                            | POST `/api/lessons/{id}/complete`           |                           |
+| 27  | `lesson.partialLesson(id: number, req: LessonPartialReq): P<LessonActionVO>`                                              | POST `/api/lessons/{id}/partial`            |                           |
+| 28  | `lesson.leaveLesson(id: number, req: LessonLeaveReq): P<LessonActionVO>`                                                  | POST `/api/lessons/{id}/leave`              |                           |
+| 29  | `lesson.correctLesson(id: number, req: LessonCorrectReq): P<LessonActionVO>`                                              | POST `/api/lessons/{id}/correct`            | 后台纠错                  |
+| 30  | `lesson.createLessonNote(id: number, req: LessonNoteReq): P<LessonNoteVO>`                                                | POST `/api/lessons/{id}/note`               | 补录                      |
+| 31  | `lesson.updateLessonNote(id: number, req: LessonNoteReq): P<LessonNoteVO>`                                                | PUT `/api/lessons/{id}/note`                | 修改已有                  |
+| 32  | `schedule.getScheduleGrid(query: { subjectId: number; month: string }): P<ScheduleGridVO>`                                | GET `/api/schedule`                         |                           |
+| 33  | `schedule.saveSchedule(req: ScheduleSaveReq): P<ScheduleSaveResultVO>`                                                    | POST `/api/schedule/save`                   |                           |
+| 34  | `billing.listBills(query: BillListQuery): P<PageResult<BillListItemVO>>`                                                  | GET `/api/bills`                            |                           |
+| 35  | `billing.getBill(id: number): P<BillDetailVO>`                                                                            | GET `/api/bills/{id}`                       |                           |
+| 36  | `billing.markBillPaid(id: number, req: BillMarkPaidReq): P<BillDetailVO>`                                                 | POST `/api/bills/{id}/mark-paid`            |                           |
+| 37  | `billing.revokeBillPaid(id: number, req: BillRevokePaidReq): P<BillDetailVO>`                                             | POST `/api/bills/{id}/revoke-paid`          |                           |
+| 38  | `billing.listRefunds(query: RefundListQuery): P<PageResult<RefundListItemVO>>`                                            | GET `/api/refunds`                          |                           |
+| 39  | `billing.getRefund(id: number): P<RefundDetailVO>`                                                                        | GET `/api/refunds/{id}`                     |                           |
+| 40  | `billing.markRefundRefunded(id: number, req: RefundMarkRefundedReq): P<RefundDetailVO>`                                   | POST `/api/refunds/{id}/mark-refunded`      |                           |
+| 41  | `billing.listRefundPendings(query: RefundPendingListQuery): P<PageResult<RefundPendingVO>>`                               | GET `/api/refund-pendings`                  |                           |
+| 42  | `billing.transferRefundPending(id: number, req: RefundPendingTransferReq): P<RefundPendingVO>`                            | POST `/api/refund-pendings/{id}/transfer`   |                           |
+| 43  | `file.uploadImage(file: File, onProgress?): P<UploadResultVO>`                                                            | POST `/api/files/upload`                    | multipart，见 §3.1        |
+| 44  | `dashboard.getDashboardStats(month: string): P<DashboardStatsVO>`                                                         | GET `/api/dashboard/stats`                  | `month` 必填              |
+| 45  | `workbench.getWorkbenchOverview(query?: WorkbenchQuery): P<WorkbenchOverviewVO>`                                          | GET `/api/workbench/overview`               |                           |
+| 46  | `workbench.getWorkbenchMonthLessons(query?: WorkbenchMonthQuery): P<WorkbenchMonthLessonsVO>`                             | GET `/api/workbench/month-lessons`          |                           |
+| 47  | `workbench.getWorkbenchMissedLessons(query?: WorkbenchMissedQuery): P<WorkbenchMissedLessonsVO>`                          | GET `/api/workbench/missed-lessons`         | 支持 `page`/`size`        |
 
 ### 3.6 通用组件与分页表格封装（`components/`）
 
@@ -733,19 +1333,19 @@ export interface WorkbenchMonthQuery { month?: string; subjectId?: number; inclu
 
 - Props：
 
-| Prop | 类型 | 默认 | 说明 |
-|---|---|---|---|
-| `modelValue` | `boolean` | — | `v-model` 显示 |
-| `title` | `string` | — | 标题（如 `学生 · 退课`） |
-| `hint` | `string` | `''` | 顶部 `.task-tip` 提示文案（对象、影响说明） |
-| `okText` | `string` | `'确认'` | 主按钮文案 |
-| `cancelText` | `string` | `'取消'` | |
-| `danger` | `boolean` | `false` | 主按钮 `type="danger"` |
-| `width` | `string` | `'460px'` | |
-| `remarkMaxlength` | `number` | `500` | 契约 `remark ≤500` |
-| `maxImages` | `number` | `3` | 契约 `attachmentIds ≤3` |
-| `requireRemark` | `boolean` | `false` | 为 `true` 时备注必填（设计拟稿能力，默认选填） |
-| `loading` | `boolean` | `false` | 提交中：主按钮 loading、禁用取消与关闭（`:close-on-click-modal="!loading"`、`:show-close="!loading"`） |
+| Prop              | 类型      | 默认      | 说明                                                                                                   |
+| ----------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `modelValue`      | `boolean` | —         | `v-model` 显示                                                                                         |
+| `title`           | `string`  | —         | 标题（如 `学生 · 退课`）                                                                               |
+| `hint`            | `string`  | `''`      | 顶部 `.task-tip` 提示文案（对象、影响说明）                                                            |
+| `okText`          | `string`  | `'确认'`  | 主按钮文案                                                                                             |
+| `cancelText`      | `string`  | `'取消'`  |                                                                                                        |
+| `danger`          | `boolean` | `false`   | 主按钮 `type="danger"`                                                                                 |
+| `width`           | `string`  | `'460px'` |                                                                                                        |
+| `remarkMaxlength` | `number`  | `500`     | 契约 `remark ≤500`                                                                                     |
+| `maxImages`       | `number`  | `3`       | 契约 `attachmentIds ≤3`                                                                                |
+| `requireRemark`   | `boolean` | `false`   | 为 `true` 时备注必填（设计拟稿能力，默认选填）                                                         |
+| `loading`         | `boolean` | `false`   | 提交中：主按钮 loading、禁用取消与关闭（`:close-on-click-modal="!loading"`、`:show-close="!loading"`） |
 
 - Slots：`#default="{ remark, attachments }"` —— 扩展字段区（渲染在备注之前；如收款日期、到账日期、复课单价表）；`#hint` 可覆盖提示区。
 - Emits：`update:modelValue`；`confirm(payload: OpConfirmPayload)`，`OpConfirmPayload = { remark: string; attachments: UploadResultVO[]; attachmentIds: number[] }`（`remark` 已 trim，`attachmentIds = attachments.map(a => a.id)`）。
@@ -767,15 +1367,15 @@ export interface WorkbenchMonthQuery { month?: string; subjectId?: number; inclu
 - `StatusKind = 'lesson' | 'student' | 'course' | 'bill' | 'refund' | 'refundPending' | 'deduction' | 'billItemType'`；kind → 枚举名映射：`lesson→lessonStatus`、`student→studentStatus`、`course→courseStatus`、`bill→billStatus`、`refund→refundStatus`、`refundPending→refundPendingStatus`、`deduction→deductionState`、`billItemType→billItemType`。文案：`label` 非空用 `label`；否则 `enums.labelOf(enumName, key)`；再否则 `key`。
 - `el-tag type` 映射（对齐原型配色）：
 
-| kind | code → type |
-|---|---|
-| lesson | `PENDING`→`primary`；`COMPLETED`→`success`；`PARTIAL`→`warning`；`DEFERRED_PENDING`→`warning`；`PAUSED_PENDING`→`warning`；`DEFERRED_SCHEDULED`/`RESCHEDULED`/`LEAVE`/`CANCELLED`→`info` |
-| student / course | `ACTIVE`→`success`；`PAUSED`→`warning`；`CLOSED`→`info`；`WITHDRAWN`→`danger` |
-| bill | `UNPAID`→`warning`；`PAID`→`success`；`CANCELLED`→`info` |
-| refund | `PENDING_REFUND`→`warning`；`REFUNDED`→`success` |
-| refundPending | `PENDING`→`warning`；`PROCESSED`→`success` |
-| deduction | `PENDING`→`warning`；`BILLED`→`success`；`UNBILLED_REFUND`→`danger` |
-| billItemType | `NORMAL`→`primary`；`PRIOR_MONTH`→`warning` |
+| kind             | code → type                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| lesson           | `PENDING`→`primary`；`COMPLETED`→`success`；`PARTIAL`→`warning`；`DEFERRED_PENDING`→`warning`；`PAUSED_PENDING`→`warning`；`DEFERRED_SCHEDULED`/`RESCHEDULED`/`LEAVE`/`CANCELLED`→`info` |
+| student / course | `ACTIVE`→`success`；`PAUSED`→`warning`；`CLOSED`→`info`；`WITHDRAWN`→`danger`                                                                                                            |
+| bill             | `UNPAID`→`warning`；`PAID`→`success`；`CANCELLED`→`info`                                                                                                                                 |
+| refund           | `PENDING_REFUND`→`warning`；`REFUNDED`→`success`                                                                                                                                         |
+| refundPending    | `PENDING`→`warning`；`PROCESSED`→`success`                                                                                                                                               |
+| deduction        | `PENDING`→`warning`；`BILLED`→`success`；`UNBILLED_REFUND`→`danger`                                                                                                                      |
+| billItemType     | `NORMAL`→`primary`；`PRIOR_MONTH`→`warning`                                                                                                                                              |
 
 （未命中 code → `info`；颜色表属于展示映射，不是业务枚举定义。）
 
@@ -800,16 +1400,52 @@ export interface WorkbenchMonthQuery { month?: string; subjectId?: number; inclu
 #### 3.6.6 分页表格封装约定（`composables/usePagination.ts`）
 
 ```ts
-export interface UsePaginationOptions { defaultSize?: number; immediate?: boolean }   // defaultSize 默认 20（契约默认值；设计拟稿），immediate 默认 false
-export function usePagination<T>(fetcher: (params: { page: number; size: number }) => Promise<PageResult<T>>, options?: UsePaginationOptions) {
-  const page = ref(1); const size = ref(options?.defaultSize ?? 20); const total = ref(0); const list = ref<T[]>([]) as Ref<T[]>; const loading = ref(false); const loaded = ref(false)
-  let seq = 0                                  // 请求序号：仅采纳最后一次请求的响应，避免筛选快速切换时旧响应覆盖新响应
-  async function load() { /* loading=true; const my=++seq; try { const r = await fetcher({ page: page.value, size: size.value }); if (my===seq) { list.value=r.list; total.value=r.total; loaded.value=true } } finally { if (my===seq) loading.value=false } */ }
-  async function search() { page.value = 1; await load() }        // 筛选条件变化调用
-  async function reload() { await load() }                         // 当前页刷新（操作成功后）；若当前页已空且 page>1 可回退一页（设计拟稿）
-  function onSizeChange(s: number) { size.value = s; search() }    // 每页条数变化回到第 1 页
-  function onPageChange(p: number) { page.value = p; load() }
-  return { page, size, total, list, loading, loaded, load, search, reload, onSizeChange, onPageChange }
+export interface UsePaginationOptions {
+  defaultSize?: number;
+  immediate?: boolean;
+} // defaultSize 默认 20（契约默认值；设计拟稿），immediate 默认 false
+export function usePagination<T>(
+  fetcher: (params: { page: number; size: number }) => Promise<PageResult<T>>,
+  options?: UsePaginationOptions,
+) {
+  const page = ref(1);
+  const size = ref(options?.defaultSize ?? 20);
+  const total = ref(0);
+  const list = ref<T[]>([]) as Ref<T[]>;
+  const loading = ref(false);
+  const loaded = ref(false);
+  let seq = 0; // 请求序号：仅采纳最后一次请求的响应，避免筛选快速切换时旧响应覆盖新响应
+  async function load() {
+    /* loading=true; const my=++seq; try { const r = await fetcher({ page: page.value, size: size.value }); if (my===seq) { list.value=r.list; total.value=r.total; loaded.value=true } } finally { if (my===seq) loading.value=false } */
+  }
+  async function search() {
+    page.value = 1;
+    await load();
+  } // 筛选条件变化调用
+  async function reload() {
+    await load();
+  } // 当前页刷新（操作成功后）；若当前页已空且 page>1 可回退一页（设计拟稿）
+  function onSizeChange(s: number) {
+    size.value = s;
+    search();
+  } // 每页条数变化回到第 1 页
+  function onPageChange(p: number) {
+    page.value = p;
+    load();
+  }
+  return {
+    page,
+    size,
+    total,
+    list,
+    loading,
+    loaded,
+    load,
+    search,
+    reload,
+    onSizeChange,
+    onPageChange,
+  };
 }
 ```
 
@@ -818,11 +1454,21 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 ```html
 <div class="panel">
   <div class="panel-head br"><!-- .filters 筛选区 … 右侧操作按钮 --></div>
-  <el-table :data="list" v-loading="loading" empty-text="暂无数据"><!-- 列 --></el-table>
+  <el-table :data="list" v-loading="loading" empty-text="暂无数据"
+    ><!-- 列 --></el-table
+  >
   <div class="panel-foot">
-    <el-pagination background small layout="total, sizes, prev, pager, next"
-      :total="total" :page-sizes="[10, 20, 50]" v-model:current-page="page" v-model:page-size="size"
-      @current-change="onPageChange" @size-change="onSizeChange" />
+    <el-pagination
+      background
+      small
+      layout="total, sizes, prev, pager, next"
+      :total="total"
+      :page-sizes="[10, 20, 50]"
+      v-model:current-page="page"
+      v-model:page-size="size"
+      @current-change="onPageChange"
+      @size-change="onSizeChange"
+    />
   </div>
 </div>
 ```
@@ -849,34 +1495,34 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 
 ### 3.8 工具函数（`utils/`）
 
-| 文件 | 导出函数（签名） | 行为 / 示例 |
-|---|---|---|
-| `money.ts` | `yuanToCents(v: number \| string): number` | `Math.round(Number(v) * 100)`（契约 §16.3） |
-| | `centsToYuan(cents: number): number` | `cents / 100`（用于输入框回填） |
-| | `formatYuan(cents: number): string` | `¥` + 千分位 + 最多 2 位小数去尾零：`20000→'¥200'`、`15050→'¥150.50'`、`1860000→'¥18,600'`、负数 `−¥100`（U+2212） |
-| | `formatPriceRange(min: number \| null, max: number \| null): string` | 均空 `'—'`；相等 `¥x`；否则 `¥min – ¥max`（元/节） |
-| `duration.ts` | `minutesToHours(minutes: number): number` | `90→1.5`（保留 2 位 `Math.round(m/60*100)/100`） |
-| | `hoursToMinutes(hours: number): number` | `Math.round(hours * 60)`（契约 §16.3） |
-| | `formatMinutes(minutes: number): string` | `个位数/整数 → '2 小时'`，非整数 `'1.5 小时'`；`null/undefined → '—'` |
-| `time.ts` | `timeToMinutes(hhmm: string): number` | `'09:30'→570` |
-| | `diffMinutes(start: string, end: string): number` | `end - start`，可负（用于校验提示） |
-| | `formatSlotRange(start: string, end: string): string` | `'09:00-10:30'` |
-| | `isTimeOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean` | 半开区间 `aStart < bEnd && bStart < aEnd`（与契约 §8.2 一致；`HH:mm` 字符串可直接比较） |
-| `date.ts` | `todayStr(): string` / `currentMonth(): string` | 本地时区（使用者处于东八区）`YYYY-MM-DD` / `YYYY-MM` |
-| | `formatDate(d: Date): string`、`formatMonth(d: Date): string` | 补零 |
-| | `monthLabel('2027-01'): string` | `'2027年1月'`；空 → `'—'` |
-| | `shortDate('2027-01-05'): string` | `'1月5日'`；空 → `'—'` |
-| | `addMonths(month: string, delta: number): string` | 纯整数运算（`y*12+m-1+delta`），不经过 `Date` |
-| | `prevMonth(m)` / `nextMonth(m)` | `addMonths(m, ∓1)` |
-| | `weekdayLabel(dateStr: string): string` | `'周一'…'周日'`（用 `new Date(y, m-1, d)` 本地构造，避免 UTC 偏移） |
-| | `todayCnLabel(): string` | `'2027年1月5日 周二'`（顶栏展示） |
-| | `isAfterDate(a: string, b: string): boolean` | 字符串比较，用于「不得晚于今天」 |
-| `form.ts` | `required(message?)`、`phoneRule`（`/^1\d{10}$/`，「请输入 11 位手机号」）、`passwordRule`（8–20 位，与契约一致）、`maxLenRule(n)`、`optionalPhoneRule`（空串放行） | Element Plus `FormItemRule[]` 工厂 |
-| | `applyServerErrors(target: Ref<Record<string, string>>, err: unknown): boolean` | `toFieldErrorMap(err)` 命中时写入并返回 `true` |
-| | `clearServerError(target, field)` | 字段输入时清除对应服务器错误 |
-| `debounce.ts` | `debounce<F extends (...args: any[]) => any>(fn: F, wait = 300): F & { cancel(): void }` | 搜索防抖（§3.9.3） |
-| `oplog.ts` | `formatOperationExtra(log: OperationLogVO): string` | 见 §3.6.4 |
-| `billingText.ts` | `billSummaryText(b: BillListItemVO): string` | 收费单明细摘要（§4.8.1 定义；收费单列表列与 `StudentDetailDrawer` 收费单 tab 复用） |
+| 文件             | 导出函数（签名）                                                                                                                                                    | 行为 / 示例                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `money.ts`       | `yuanToCents(v: number \| string): number`                                                                                                                          | `Math.round(Number(v) * 100)`（契约 §16.3）                                                                        |
+|                  | `centsToYuan(cents: number): number`                                                                                                                                | `cents / 100`（用于输入框回填）                                                                                    |
+|                  | `formatYuan(cents: number): string`                                                                                                                                 | `¥` + 千分位 + 最多 2 位小数去尾零：`20000→'¥200'`、`15050→'¥150.50'`、`1860000→'¥18,600'`、负数 `−¥100`（U+2212） |
+|                  | `formatPriceRange(min: number \| null, max: number \| null): string`                                                                                                | 均空 `'—'`；相等 `¥x`；否则 `¥min – ¥max`（元/节）                                                                 |
+| `duration.ts`    | `minutesToHours(minutes: number): number`                                                                                                                           | `90→1.5`（保留 2 位 `Math.round(m/60*100)/100`）                                                                   |
+|                  | `hoursToMinutes(hours: number): number`                                                                                                                             | `Math.round(hours * 60)`（契约 §16.3）                                                                             |
+|                  | `formatMinutes(minutes: number): string`                                                                                                                            | `个位数/整数 → '2 小时'`，非整数 `'1.5 小时'`；`null/undefined → '—'`                                              |
+| `time.ts`        | `timeToMinutes(hhmm: string): number`                                                                                                                               | `'09:30'→570`                                                                                                      |
+|                  | `diffMinutes(start: string, end: string): number`                                                                                                                   | `end - start`，可负（用于校验提示）                                                                                |
+|                  | `formatSlotRange(start: string, end: string): string`                                                                                                               | `'09:00-10:30'`                                                                                                    |
+|                  | `isTimeOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean`                                                                                | 半开区间 `aStart < bEnd && bStart < aEnd`（与契约 §8.2 一致；`HH:mm` 字符串可直接比较）                            |
+| `date.ts`        | `todayStr(): string` / `currentMonth(): string`                                                                                                                     | 本地时区（使用者处于东八区）`YYYY-MM-DD` / `YYYY-MM`                                                               |
+|                  | `formatDate(d: Date): string`、`formatMonth(d: Date): string`                                                                                                       | 补零                                                                                                               |
+|                  | `monthLabel('2027-01'): string`                                                                                                                                     | `'2027年1月'`；空 → `'—'`                                                                                          |
+|                  | `shortDate('2027-01-05'): string`                                                                                                                                   | `'1月5日'`；空 → `'—'`                                                                                             |
+|                  | `addMonths(month: string, delta: number): string`                                                                                                                   | 纯整数运算（`y*12+m-1+delta`），不经过 `Date`                                                                      |
+|                  | `prevMonth(m)` / `nextMonth(m)`                                                                                                                                     | `addMonths(m, ∓1)`                                                                                                 |
+|                  | `weekdayLabel(dateStr: string): string`                                                                                                                             | `'周一'…'周日'`（用 `new Date(y, m-1, d)` 本地构造，避免 UTC 偏移）                                                |
+|                  | `todayCnLabel(): string`                                                                                                                                            | `'2027年1月5日 周二'`（顶栏展示）                                                                                  |
+|                  | `isAfterDate(a: string, b: string): boolean`                                                                                                                        | 字符串比较，用于「不得晚于今天」                                                                                   |
+| `form.ts`        | `required(message?)`、`phoneRule`（`/^1\d{10}$/`，「请输入 11 位手机号」）、`passwordRule`（8–20 位，与契约一致）、`maxLenRule(n)`、`optionalPhoneRule`（空串放行） | Element Plus `FormItemRule[]` 工厂                                                                                 |
+|                  | `applyServerErrors(target: Ref<Record<string, string>>, err: unknown): boolean`                                                                                     | `toFieldErrorMap(err)` 命中时写入并返回 `true`                                                                     |
+|                  | `clearServerError(target, field)`                                                                                                                                   | 字段输入时清除对应服务器错误                                                                                       |
+| `debounce.ts`    | `debounce<F extends (...args: any[]) => any>(fn: F, wait = 300): F & { cancel(): void }`                                                                            | 搜索防抖（§3.9.3）                                                                                                 |
+| `oplog.ts`       | `formatOperationExtra(log: OperationLogVO): string`                                                                                                                 | 见 §3.6.4                                                                                                          |
+| `billingText.ts` | `billSummaryText(b: BillListItemVO): string`                                                                                                                        | 收费单明细摘要（§4.8.1 定义；收费单列表列与 `StudentDetailDrawer` 收费单 tab 复用）                                |
 
 - 日期只做字符串运算（`YYYY-MM-DD` / `YYYY-MM`），禁止 `new Date('2027-01-05')`（会被按 UTC 解析导致跨日）。
 - 表单里的单价一律以「元」输入、`el-input-number` 精度 2、提交前 `yuanToCents`；展示一律 `formatYuan(cents)`；时长以小时输入时 `hoursToMinutes` 提交，展示用 `formatMinutes(minutes)`。
@@ -894,50 +1540,50 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 
 #### 3.9.2 输入框最大长度上限表（**整表为设计拟稿**；「依据」列标出与契约/原型一致的取值来源）
 
-| 页面 / 字段 | `maxlength` / 上限 | 依据 |
-|---|---|---|
-| 登录 · 手机号 | 11 | 契约 `^1\d{10}$` |
-| 登录 · 密码 | 20 | 契约 8–20 |
-| 注册 · 手机号 / 密码 | 11 / 20 | 契约 |
-| 注册 · 姓名（选填） / 城市（选填） | 20 / 20 | 契约 |
-| 画像引导 · 姓名 / 城市 | 20 / 20 | 契约 1–20 |
-| 修改密码 · 原密码 / 新密码 / 确认密码 | 20 / 20 / 20 | 契约（下限 8 为设计拟稿） |
-| 学生表单 · 姓名 | 20 | 契约 1–20 |
-| 学生表单 · 年级 | 10 | 契约 1–10 |
-| 学生表单 · 家庭住址 | 60 | 契约 ≤60 |
-| 学生表单 · 家长联系人 | 20 | 契约 ≤20 |
-| 学生表单 · 家长电话 | 11 | 契约 `^1\d{10}$` |
-| 学生表单 · 就读学校 | 30 | 契约 ≤30 |
-| 学生表单 · 备注 | 100 | 契约 ≤100 |
-| 学生表单 · 单价（元/节） | `el-input-number` 0.01–99999，小数 2 位 | 契约 1–9999900 分（换算） |
-| 学生列表 · 姓名搜索 `keyword` | 20 | 设计拟稿（契约未限） |
-| 学生列表 · 年级筛选 `grade` | 10 | 设计拟稿（同档案上限） |
-| 改单价 · 单价（元/节） | 0.01–99999，小数 2 位 | 契约 1–9999900 分 |
-| 学生状态操作 · 备注 | 500 | 契约 ≤500 |
-| 复课单价表 · 单价 | 0.01–99999，小数 2 位 | 契约 1–9999900 分 |
-| 时段弹窗 · 时段名称 | 10 | 契约 1–10 |
-| 时段弹窗 · 开始 / 结束时间 | `HH:mm` 下拉选择 | 契约 `HH:mm` |
-| 完成课次 / 部分上课 / 纠错 / 各确认弹窗 · 备注 | 500 | 契约 ≤500 |
-| 课后记录 · 内容 `content` | 500 | 契约 ≤500 |
-| 课后记录 · 作业 `homework` | 200 | 契约 ≤200 |
-| 课后记录 · 反馈 `feedback` | 300 | 契约 ≤300 |
-| 部分上课 / 纠错 · 实上时长（小时） | >0 且 换算分钟 < 计划时长 | 契约 `1 ≤ actualMinutes < plannedMinutes` |
-| 排课页 · 学生池搜索 `poolKw` | 20 | 设计拟稿（本地过滤，不请求） |
-| 收费单 · 搜索学生姓名 `keyword`（若启用） | 20 | 设计拟稿 |
-| 收费单 / 退费单 / 未挂账退款 · 确认备注 | 500 | 契约 ≤500 |
-| 收费单 · 收款日期、退费单 · 到账日期 | 日期选择，≤ 今天 | 契约 |
-| 图片上传（全部弹窗与上传组件） | 每次提交最多 3 张；单张 ≤ 5 MB；jpg/jpeg/png/webp/gif | 契约 §12.1、附件 ≤3 |
-| 排课保存 · `clientId` | 1–64（`c-{base36时间}-{自增}` 实际 ≤20） | 契约 1–64 |
+| 页面 / 字段                                    | `maxlength` / 上限                                    | 依据                                      |
+| ---------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
+| 登录 · 手机号                                  | 11                                                    | 契约 `^1\d{10}$`                          |
+| 登录 · 密码                                    | 20                                                    | 契约 8–20                                 |
+| 注册 · 手机号 / 密码                           | 11 / 20                                               | 契约                                      |
+| 注册 · 姓名（选填） / 城市（选填）             | 20 / 20                                               | 契约                                      |
+| 画像引导 · 姓名 / 城市                         | 20 / 20                                               | 契约 1–20                                 |
+| 修改密码 · 原密码 / 新密码 / 确认密码          | 20 / 20 / 20                                          | 契约（下限 8 为设计拟稿）                 |
+| 学生表单 · 姓名                                | 20                                                    | 契约 1–20                                 |
+| 学生表单 · 年级                                | 10                                                    | 契约 1–10                                 |
+| 学生表单 · 家庭住址                            | 60                                                    | 契约 ≤60                                  |
+| 学生表单 · 家长联系人                          | 20                                                    | 契约 ≤20                                  |
+| 学生表单 · 家长电话                            | 11                                                    | 契约 `^1\d{10}$`                          |
+| 学生表单 · 就读学校                            | 30                                                    | 契约 ≤30                                  |
+| 学生表单 · 备注                                | 100                                                   | 契约 ≤100                                 |
+| 学生表单 · 单价（元/节）                       | `el-input-number` 0.01–99999，小数 2 位               | 契约 1–9999900 分（换算）                 |
+| 学生列表 · 姓名搜索 `keyword`                  | 20                                                    | 设计拟稿（契约未限）                      |
+| 学生列表 · 年级筛选 `grade`                    | 10                                                    | 设计拟稿（同档案上限）                    |
+| 改单价 · 单价（元/节）                         | 0.01–99999，小数 2 位                                 | 契约 1–9999900 分                         |
+| 学生状态操作 · 备注                            | 500                                                   | 契约 ≤500                                 |
+| 复课单价表 · 单价                              | 0.01–99999，小数 2 位                                 | 契约 1–9999900 分                         |
+| 时段弹窗 · 时段名称                            | 10                                                    | 契约 1–10                                 |
+| 时段弹窗 · 开始 / 结束时间                     | `HH:mm` 下拉选择                                      | 契约 `HH:mm`                              |
+| 完成课次 / 部分上课 / 纠错 / 各确认弹窗 · 备注 | 500                                                   | 契约 ≤500                                 |
+| 课后记录 · 内容 `content`                      | 500                                                   | 契约 ≤500                                 |
+| 课后记录 · 作业 `homework`                     | 200                                                   | 契约 ≤200                                 |
+| 课后记录 · 反馈 `feedback`                     | 300                                                   | 契约 ≤300                                 |
+| 部分上课 / 纠错 · 实上时长（小时）             | >0 且 换算分钟 < 计划时长                             | 契约 `1 ≤ actualMinutes < plannedMinutes` |
+| 排课页 · 学生池搜索 `poolKw`                   | 20                                                    | 设计拟稿（本地过滤，不请求）              |
+| 收费单 · 搜索学生姓名 `keyword`（若启用）      | 20                                                    | 设计拟稿                                  |
+| 收费单 / 退费单 / 未挂账退款 · 确认备注        | 500                                                   | 契约 ≤500                                 |
+| 收费单 · 收款日期、退费单 · 到账日期           | 日期选择，≤ 今天                                      | 契约                                      |
+| 图片上传（全部弹窗与上传组件）                 | 每次提交最多 3 张；单张 ≤ 5 MB；jpg/jpeg/png/webp/gif | 契约 §12.1、附件 ≤3                       |
+| 排课保存 · `clientId`                          | 1–64（`c-{base36时间}-{自增}` 实际 ≤20）              | 契约 1–64                                 |
 
 #### 3.9.3 搜索防抖（设计拟稿：300ms）
 
-| 位置 | 触发字段 | 行为 |
-|---|---|---|
-| 学生管理列表 | `keyword`（姓名）、`grade`（年级）输入 | `debounce(→ search(), 300)`；`clear` 立即查询；状态下拉 `change` 立即 `search()` |
-| 课次管理 · 学生远程下拉（`StudentSelect`） | `remote-method` 关键字 | `debounce(→ listStudents({ keyword, page: 1, size: 20 }), 300)` |
-| 收费单 / 退费单 / 未挂账退款 · `StudentSelect` | 同上 | 同上 |
-| 排课页学生池、学生池搜索 | `poolKw` | 本地 `computed` 过滤，**不发请求**、不防抖 |
-| 其他筛选（下拉、日期、月份、重置） | `change` | 立即 `search()` |
+| 位置                                           | 触发字段                               | 行为                                                                             |
+| ---------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| 学生管理列表                                   | `keyword`（姓名）、`grade`（年级）输入 | `debounce(→ search(), 300)`；`clear` 立即查询；状态下拉 `change` 立即 `search()` |
+| 课次管理 · 学生远程下拉（`StudentSelect`）     | `remote-method` 关键字                 | `debounce(→ listStudents({ keyword, page: 1, size: 20 }), 300)`                  |
+| 收费单 / 退费单 / 未挂账退款 · `StudentSelect` | 同上                                   | 同上                                                                             |
+| 排课页学生池、学生池搜索                       | `poolKw`                               | 本地 `computed` 过滤，**不发请求**、不防抖                                       |
+| 其他筛选（下拉、日期、月份、重置）             | `change`                               | 立即 `search()`                                                                  |
 
 ---
 
@@ -991,7 +1637,7 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   - 弹窗/抽屉开关：`formState { visible, studentId: number | null }`、`priceState { visible, student: StudentListItemVO | null }`、`actionState { visible, student: StudentListItemVO | null, action: StudentAction | null }`、`drawerState { visible, studentId: number | null }`、`withdrawResult { visible, studentName, result }`。
 - **区块结构**：
   1. 筛选栏（`.panel-head.br`）：`keyword` 输入框（placeholder 搜索学生姓名，clearable，maxlength 20，前缀 `Search`，防抖 300ms → `search()`）；`grade` 输入框（placeholder 年级（精确），clearable，maxlength 10，防抖 300ms → `search()`；契约仅支持年级精确匹配，年级为自由文本，故用输入框）；`status` 下拉（`enums.options('studentStatus')`，placeholder 全部状态，clearable，change → `search()`）；`重置` 按钮（清空三项 → `search()`）；右侧 `新增学生` 主按钮（`Plus` 图标 → `formState = { visible: true, studentId: null }`）。
-  2. 表格列：`姓名`（`el-button link type="primary"` → 打开详情抽屉）、`性别`（`genderLabel || '—'`，设计拟稿增加列）、`年级`、`收费标准`（`prices.map(p => \`${p.subjectName} ¥${formatYuan(p.unitPrice)}/节\`).join('，') || '—'`）、`家长联系人`（`parentName || '—'` + `.cell-sub` `parentPhone || '—'`）、`就读学校`（`school || '—'`）、`状态`（`<StatusTag kind="student" :code="row.status" :label="row.statusLabel" />`）、`操作`（fixed right）：`详情` | `编辑` | `更多` 下拉（`ArrowDown`）。
+  2. 表格列：`姓名`（`el-button link type="primary"` → 打开详情抽屉）、`性别`（`genderLabel || '—'`，设计拟稿增加列）、`年级`、`收费标准`（`prices.map(p => \`${p.subjectName} ¥${formatYuan(p.unitPrice)}/节\`).join('，') || '—'`）、`家长联系人`（`parentName || '—'`+`.cell-sub` `parentPhone || '—'`）、`就读学校`（`school || '—'`）、`状态`（`<StatusTag kind="student" :code="row.status" :label="row.statusLabel" />`）、`操作`（fixed right）：`详情`|`编辑`|`更多` 下拉（`ArrowDown`）。
   3. 分页（`.panel-foot`，§3.6.6）。
 - **「更多」下拉项**（`studentMenuItems(row)`，按状态码，契约 §5.6 合法流转）：
   - 恒有（当 `row.prices.length > 0`）：`修改单价` → `priceState = { visible: true, student: row }`；
@@ -999,7 +1645,7 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   - `PAUSED` → `恢复`、`退课`；
   - `WITHDRAWN` → `复课`；
   - `CLOSED` → 无状态项（不渲染下拉）。
-  点击 → `actionState = { visible: true, student: row, action }`。
+    点击 → `actionState = { visible: true, student: row, action }`。
 - **交互与刷新**：
   - `StudentFormDialog @saved`：新增 → `search()`（`id DESC` 排序，回第 1 页）；编辑 → `reload()`；若抽屉打开的是该生 → `drawerRef.reloadDetail()`。
   - `StudentPriceDialog @saved`：`reload()`；抽屉打开时同步 `reloadDetail()`。
@@ -1072,7 +1718,7 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   | 课次 `lessons` | `listLessons({ studentId, includeDead: true, page, size })`（#24） | 日期（`lessonDate ?? '—'`）、时段（`slotName slotStart-slotEnd`，下方 `isMakeup` 显示「顺延」tag）、学科、状态 `StatusTag`、时长（PARTIAL 显示 `实上 x / 少 y`，其余 `formatMinutes(plannedMinutes)`）、计费归属（`billId ? billMonth + ' 收费单' : '未计费'`）、课后记录（`hasNote ? '已有记录' : '—'`）；空态「暂无课次」 |
   | 收费单 `bills` | `listBills({ studentId, page, size })`（#34） | 月份、明细摘要（同 §4.8.1 `billSummaryText`）、金额（`formatYuan(totalAmount)`）、状态 `StatusTag kind="bill"`、收款日期（`paidDate ?? '—'`）；空态「暂无收费单」 |
   | 退费单 `refunds` | `listRefunds({ studentId, page, size })`（#38） | 退费日期（`refundDate ?? '—'`）、原收费单 `billMonth`、明细（`items.map(i => \`${i.subjectName} ${i.lessonCount} 节 × ¥${formatYuan(i.unitPrice)}\`).join('，')`）、金额、状态 `StatusTag kind="refund"`；空态「暂无退费单」 |
-  | 操作记录 `logs` | `listStudentOperationLogs(id, { page, size })`（#18） | `<OperationTimeline :logs="logs.list" :loading="logs.loading" />` + 分页（size 20）；空态由时间线组件展示「暂无操作记录」 |
+| 操作记录 `logs`|`listStudentOperationLogs(id, { page, size })`（#18） | `<OperationTimeline :logs="logs.list" :loading="logs.loading" />` + 分页（size 20）；空态由时间线组件展示「暂无操作记录」 |
 - 区块结构：
   1. 头部 `.drawer-title`：`{detail.name}` + `<StatusTag kind="student" />` + `编辑资料`（link → emit `edit(detail)`）+ `关闭`（link → `update:modelValue(false)`）。
   2. `el-descriptions :column="2" size="small" border`：年级、在读状态（`statusLabel`）、性别（`genderLabel || '—'`）、家长联系人、家长电话、就读学校、家庭住址、备注（span 2）；**收费标准**（span 2）：逐行 `${subjectName} ¥${formatYuan(unitPrice)}/节` + 每行 `改价` link（emit `edit-price(detail)`）；**课程**（span 2）：逐行 `${subjectName} · ${statusLabel} · 第 ${round} 轮`（无课程显示 `—`）。
@@ -1102,7 +1748,7 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 - **交互**：
   - 加载：`load()` → `listSlots()`（#19）。
   - 排序 `move(index, delta)`：`sorting` 防并发 → 本地生成新顺序数组并乐观更新 → `sortSlots({ slotIds: next.map(s => s.id) })`（#23，必须为全部 ID 的一个排列）→ 成功 `slots.value = res`（后端返回排序后的 `SlotVO[]`）+ `ElMessage.success('排序已更新')`；失败 → `load()` 回滚（错误由请求层提示）。
-  - 删除 `onDelete(row)`：`ElMessageBox.confirm(\`删除时段「${row.name}」后将不再出现在排课网格；已排课次保留原时段快照，不受影响。是否继续？\`, '删除时段', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })` → `deleteSlot(row.id)`（#22）→ `ElMessage.success('已删除时段')` → `load()`。
+  - 删除 `onDelete(row)`：`ElMessageBox.confirm(\`删除时段「${row.name}」后将不再出现在排课网格；已排课次保留原时段快照，不受影响。是否继续？\`, '删除时段', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })`→`deleteSlot(row.id)`（#22）→ `ElMessage.success('已删除时段')`→`load()`。
   - 新增/编辑：打开 `SlotFormDialog`；`@saved` → `load()`。
 - **加载 / 空态**：`v-loading`，`empty-text="暂无时段模板，请点击「新增时段」"`。
 - **接口**：`slot.listSlots`（#19）、`slot.deleteSlot`（#22）、`slot.sortSlots`（#23）。
@@ -1121,17 +1767,17 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 
 #### 4.6.1 路由与文件分工
 
-| 文件 | 职责 |
-|---|---|
-| `views/admin/ScheduleView.vue` | 页面壳：工具栏、banner、三栏布局；持有 `subjectId / month / grid / loading / saving / staleWarning` 与草稿、棋盘两个 composable；编排加载、保存、放弃草稿 |
-| `views/admin/schedule/useScheduleBoard.ts` | 视图模型与拖拽编排：`BoardChip / BoardCellView / BoardDayView` 构建、投影棋盘（base + 草稿叠加）、`checkDrop` 即时校验、`DragPayload` 状态机、所有 `onXxxDragStart / onXxxDrop / onDragEnd / onRemoveChip` |
-| `views/admin/schedule/StudentPool.vue` | 左侧「学生」面板（搜索、可拖拽学生 chip、取消区 drop 目标） |
-| `views/admin/schedule/ScheduleGrid.vue` | 月历网格（行=整月每天，列=时段模板），chip 渲染/拖拽源/落点/冲突高亮/× 按钮 |
-| `views/admin/schedule/DeferredPool.vue` | 左侧下方「顺延待补」面板（卡片状态：待补 / 已排入 / 冲突 / 其他学科；拖拽源 + 取消区 drop 目标） |
-| `views/admin/schedule/DeferredConfirmDialog.vue` | 保存前顺延清单确认弹窗（只列清单与数量，无表单） |
-| `views/admin/schedule/ScheduleResultDialog.vue` | 保存结果弹窗（成功/冲突/收费单结果/顺延汇总） |
-| `composables/useScheduleDraft.ts` | 草稿队列、localStorage 持久化、恢复/校验/合并（§4.6.8）；纯函数可单测 |
-| `views/admin/schedule/scheduleSelection.ts` | 按教师维度持久化排课页上次选择的月份 / 学科（localStorage key `schedule.selection:{teacherId}`）；读取时校验月份格式与学科 id，损坏或非法字段忽略 |
+| 文件                                             | 职责                                                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `views/admin/ScheduleView.vue`                   | 页面壳：工具栏、banner、三栏布局；持有 `subjectId / month / grid / loading / saving / staleWarning` 与草稿、棋盘两个 composable；编排加载、保存、放弃草稿                                                  |
+| `views/admin/schedule/useScheduleBoard.ts`       | 视图模型与拖拽编排：`BoardChip / BoardCellView / BoardDayView` 构建、投影棋盘（base + 草稿叠加）、`checkDrop` 即时校验、`DragPayload` 状态机、所有 `onXxxDragStart / onXxxDrop / onDragEnd / onRemoveChip` |
+| `views/admin/schedule/StudentPool.vue`           | 左侧「学生」面板（搜索、可拖拽学生 chip、取消区 drop 目标）                                                                                                                                                |
+| `views/admin/schedule/ScheduleGrid.vue`          | 月历网格（行=整月每天，列=时段模板），chip 渲染/拖拽源/落点/冲突高亮/× 按钮                                                                                                                                |
+| `views/admin/schedule/DeferredPool.vue`          | 左侧下方「顺延待补」面板（卡片状态：待补 / 已排入 / 冲突 / 其他学科；拖拽源 + 取消区 drop 目标）                                                                                                           |
+| `views/admin/schedule/DeferredConfirmDialog.vue` | 保存前顺延清单确认弹窗（只列清单与数量，无表单）                                                                                                                                                           |
+| `views/admin/schedule/ScheduleResultDialog.vue`  | 保存结果弹窗（成功/冲突/收费单结果/顺延汇总）                                                                                                                                                              |
+| `composables/useScheduleDraft.ts`                | 草稿队列、localStorage 持久化、恢复/校验/合并（§4.6.8）；纯函数可单测                                                                                                                                      |
+| `views/admin/schedule/scheduleSelection.ts`      | 按教师维度持久化排课页上次选择的月份 / 学科（localStorage key `schedule.selection:{teacherId}`）；读取时校验月份格式与学科 id，损坏或非法字段忽略                                                          |
 
 #### 4.6.2 页面状态与加载流程（`ScheduleView.vue`）
 
@@ -1144,16 +1790,29 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   4. `watch([subjectId, month], onSubjectOrMonthChange)`：清空拖拽与 `staleWarning` → `persistSelection()` → `loadGrid()`（首次挂载设好 `subjectId` 后触发）。
 - `loadGrid()`：
   ```ts
-  loading.value = true; staleWarning.value = null; const my = ++loadSeq
+  loading.value = true;
+  staleWarning.value = null;
+  const my = ++loadSeq;
   try {
-    const g = await getScheduleGrid({ subjectId: subjectId.value!, month: month.value })   // #32
-    if (my !== loadSeq) return
-    grid.value = g
-    const r = draft.init(g, { teacherId: auth.teacher!.id, month: month.value, subjectId: subjectId.value! })
-    if (r.restored) ElMessage.info(`已恢复未保存草稿（${r.restoredCount} 项变更）`)
-    if (r.warning) staleWarning.value = r.warning
-  } catch { /* 请求层已提示；保留空态/上次数据 */ }
-  finally { if (my === loadSeq) loading.value = false }
+    const g = await getScheduleGrid({
+      subjectId: subjectId.value!,
+      month: month.value,
+    }); // #32
+    if (my !== loadSeq) return;
+    grid.value = g;
+    const r = draft.init(g, {
+      teacherId: auth.teacher!.id,
+      month: month.value,
+      subjectId: subjectId.value!,
+    });
+    if (r.restored)
+      ElMessage.info(`已恢复未保存草稿（${r.restoredCount} 项变更）`);
+    if (r.warning) staleWarning.value = r.warning;
+  } catch {
+    /* 请求层已提示；保留空态/上次数据 */
+  } finally {
+    if (my === loadSeq) loading.value = false;
+  }
   ```
 - 选择持久化：`persistSelection()` 在学科 / 月份变化时写入 `schedule.selection:{teacherId}`（`{ month, subjectId }`）；无记录时默认下月 + 首个启用学科。刷新后按恢复的月份 / 学科加载网格，`loadGrid` 内 `draft.init` 以同一 `(teacherId, month, subjectId)` 恢复对应草稿并 `ElMessage.info` 提示。
 - 切换学科 / 月份：草稿按 `draft:{teacherId}:{month}:{subjectId}` 隔离持久化（§4.6.8），切换**不丢**当前草稿；切回时 `init` 自动恢复并 `ElMessage.info` 提示。每次切换清空 `board.dragPayload` 与 `staleWarning`。
@@ -1173,8 +1832,8 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
   | `staleWarning` 非空 | `<el-alert type="warning" show-icon :title="staleWarning" @close="staleWarning = null" />` |
   | `grid && !grid.editable` | `<el-alert type="info" :closable="false" title="当前月份只读：仅当月（今天及之后）与下月可排课" />` |
   | `grid && grid.editable && grid.editableFromDate` | 文案（设计拟稿）：`可编辑范围：{editableFromDate} 至 {editableToDate}（当月仅今天及之后可编辑）` |
-  | `conflictCount > 0` | `<el-alert type="warning" :closable="false" :title="\`有 ${conflictCount} 项变更保存时冲突未生效，已在对应格子标红；请调整后重新保存\`" />` |
-  | `grid && grid.slots.length === 0` | 空态块：`尚未配置时段模板，无法排课` + 按钮「去配置时段模板」→ `router.push('/admin/slots')`（不渲染网格/保存按钮） |
+  | `conflictCount > 0` | `<el-alert type="warning" :closable="false" :title="\`有 ${conflictCount} 项变更保存时冲突未生效，已在对应格子标红；请调整后重新保存\`" />`|
+|`grid && grid.slots.length === 0` | 空态块：`尚未配置时段模板，无法排课`+ 按钮「去配置时段模板」→`router.push('/admin/slots')`（不渲染网格/保存按钮） |
 - 布局：`.sched-wrap`（flex，gap 12px）= `.sched-side`（宽 220px，纵向 `StudentPool` + `DeferredPool`）+ `.grid-wrap`（`ScheduleGrid`，`v-loading="loading"`，`max-height: calc(100vh - 168px)` 滚动）。由 `board.dragPayload` 为 `lesson`（服务端或草稿虚拟）时 `.sched-side` 两块面板与页面根 `.page` 均可作为「取消区」（`drop` → `board.onCancelZoneDrop()`），格子与面板的 `drop` 均 `.stop.prevent` 阻止冒泡到根。
 
 #### 4.6.4 `StudentPool.vue`
@@ -1206,25 +1865,37 @@ export function usePagination<T>(fetcher: (params: { page: number; size: number 
 
 ```ts
 export interface BoardChip {
-  key: string                         // 唯一 key：`s-${lessonId}` / `c-${clientId}`
-  kind: 'server' | 'moved' | 'added' | 'makeup'   // server=原位课次；moved=草稿 MOVE 落点；added=草稿 ADD；makeup=草稿 DEFER_MAKEUP
-  lessonId?: number
-  clientId?: string                   // 草稿变更 clientId（server 原位课次挂 REMOVE 冲突时亦有）
-  studentId: number
-  studentName: string
-  subjectId: number
-  subjectName: string
-  status: string                      // PENDING/COMPLETED/PARTIAL（草稿虚拟一律 PENDING）
-  statusLabel: string
-  pausedPending: boolean
-  isMakeup: boolean
-  billId: number | null
-  movable: boolean                    // 可拖拽
-  reason?: string                     // 不可拖拽时的 tooltip 原因
-  conflict?: ScheduleConflictVO       // 保存响应回填的冲突
+  key: string; // 唯一 key：`s-${lessonId}` / `c-${clientId}`
+  kind: "server" | "moved" | "added" | "makeup"; // server=原位课次；moved=草稿 MOVE 落点；added=草稿 ADD；makeup=草稿 DEFER_MAKEUP
+  lessonId?: number;
+  clientId?: string; // 草稿变更 clientId（server 原位课次挂 REMOVE 冲突时亦有）
+  studentId: number;
+  studentName: string;
+  subjectId: number;
+  subjectName: string;
+  status: string; // PENDING/COMPLETED/PARTIAL（草稿虚拟一律 PENDING）
+  statusLabel: string;
+  pausedPending: boolean;
+  isMakeup: boolean;
+  billId: number | null;
+  movable: boolean; // 可拖拽
+  reason?: string; // 不可拖拽时的 tooltip 原因
+  conflict?: ScheduleConflictVO; // 保存响应回填的冲突
 }
-export interface BoardCellView { slotId: number; key: string /* `${date}#${slotId}` */; editable: boolean; chips: BoardChip[] }
-export interface BoardDayView { date: string; day: number; weekdayLabel: string; weekend: boolean; editable: boolean; cells: BoardCellView[] }
+export interface BoardCellView {
+  slotId: number;
+  key: string /* `${date}#${slotId}` */;
+  editable: boolean;
+  chips: BoardChip[];
+}
+export interface BoardDayView {
+  date: string;
+  day: number;
+  weekdayLabel: string;
+  weekend: boolean;
+  editable: boolean;
+  cells: BoardCellView[];
+}
 ```
 
 - 网格渲染（对齐原型 `table.tgrid`）：
@@ -1247,30 +1918,45 @@ export interface BoardDayView { date: string; day: number; weekdayLabel: string;
 
 ```ts
 export type DragPayload =
-  | { kind: 'student'; studentId: number }
-  | { kind: 'deferred'; originLessonId: number }
-  | { kind: 'lesson'; source: 'server'; lessonId: number; originDate: string; originSlotId: number }
-  | { kind: 'lesson'; source: 'draft'; clientId: string; changeType: 'ADD' | 'DEFER_MAKEUP' }
+  | { kind: "student"; studentId: number }
+  | { kind: "deferred"; originLessonId: number }
+  | {
+      kind: "lesson";
+      source: "server";
+      lessonId: number;
+      originDate: string;
+      originSlotId: number;
+    }
+  | {
+      kind: "lesson";
+      source: "draft";
+      clientId: string;
+      changeType: "ADD" | "DEFER_MAKEUP";
+    };
 
-export interface DropResult { ok: boolean; status?: 'applied' | 'reset' | 'noop'; message?: string }
+export interface DropResult {
+  ok: boolean;
+  status?: "applied" | "reset" | "noop";
+  message?: string;
+}
 ```
 
 **DataTransfer 约定**：`dragstart` 里设置内存态 `dragPayload`（唯一事实源），并 `e.dataTransfer.setData('text/plain', 标识串)` 兼容 Firefox，`effectAllowed = 'copy'`（student/deferred）或 `'move'`（lesson）；`dragend/onDragEnd` 清空 `dragPayload`、`dragOverKey`。`dragover` 时若 `dragPayload` 为空或目标格 `!day.editable` 则不设置高亮（`dropEffect = 'none'`），否则 `dragOverKey = \`${date}#${slotId}\``。
 
 **事件矩阵**：
 
-| # | 拖拽源 | 落点 / 触发 | 前置条件（不满足则阻止 dragstart） | 前端即时校验（`checkDrop`） | 结果 / 草稿变更 | 提示（ElMessage，已通过校验的落地提示） |
-|---|---|---|---|---|---|---|
-| 1 | `StudentPool` 学生 chip | 网格格 `(date, slotId)` | 学生在池内（`grid.students`） | 目标天 `editable`；该格占用（投影棋盘，任意学科有日期活课次）→ 拦截并提示**占用者姓名**；同学生同日时间重叠（投影棋盘含跨学科与草稿，当前时段模板起止）→ 拦截 | `draft.addFromPool(studentId, date, slotId)` → `ADD` | `已排入：{name} · {M月D日} {slotName}（待保存）` |
-| 2 | 网格 `server` chip（`PENDING && !pausedPending && subjectId === 当前学科`） | 另一可编辑格 `(toDate, toSlotId)` | `day.editable && chip.movable` | 与源格相同 → `noop`；占用（排除自身）→ 拦截；同学生同日重叠（排除自身）→ 拦截；目标在当月且日期早于今天由 `day.editable` 兜底拦截 | `draft.moveLesson({ id, lessonDate, slotId }, toDate, toSlotId)` → 新增或更新 `MOVE`；回到原格 → 删除 `MOVE`（`status: 'reset'`） | `已调课：{name} → {M月D日} {slotName}（待保存）`；`reset` 时 `已恢复原位`（设计拟稿） |
-| 3 | 网格草稿虚拟 chip（`added` / `makeup`） | 另一可编辑格 | `day.editable` | 同上（排除自身 `clientId`） | `draft.moveVirtual(clientId, toDate, toSlotId)`（原位更新 `date/slotId`，清冲突标记） | 同 #2 文案 |
-| 4 | 网格 `server` chip | 拖出到取消区（左侧面板 / 页面根）或点 chip `×` | `chip.movable` | `billId != null` → 拦截：`已计费课次不可取消，请改调课或顺延`（契约冲突码 `BILLED_CANNOT_REMOVE` 的前端预检） | `draft.removeLesson(lessonId)` → 若有 `MOVE` 则删 `MOVE` 再新增 `REMOVE`；若有冲突 `REMOVE` 则保持 | `已取消排课：{name} · {M月D日}` |
-| 5 | 网格草稿虚拟 chip（`added` / `makeup`） | 取消区或点 `×` | — | 无 | `draft.removeVirtual(clientId)` | `added`：`已取消排课：{name} · {M月D日}`；`makeup`：`已取消排入，顺延课仍挂在待补区` |
-| 6 | `DeferredPool` 待补卡片 | 网格格 `(date, slotId)` | `card.subjectId === 当前学科`（否则 dragstart `preventDefault`） | 目标天 `editable`；已排入同一格 → `noop`；占用 → 拦截；该学生同日重叠（用 `card.studentId`）→ 拦截 | `draft.makeupDeferred(originLessonId, date, slotId)` → 新增或更新 `DEFER_MAKEUP` | `已排入顺延课：{name}，保存时确认` |
-| 7 | `DeferredPool` 已排入卡片 / 网格 `makeup` chip | 另一可编辑格 | 同上 | 同上（排除自身变更） | `draft.makeupDeferred(...)` 原位更新 / `draft.moveVirtual(...)` | 同 #6 / #5 |
-| 8 | `DeferredPool` 已排入卡片 或 `DeferredPool` / 网格 `makeup` chip | 取消区 / 卡片 `×` / chip `×` | — | 无 | `draft.removeVirtual(clientId)`（或按 `originLessonId` 找到 `DEFER_MAKEUP` 移除） | `已取消排入，顺延课仍挂在待补区` |
-| 9 | 任意载荷 | 只读格（`!grid.editable` 或 `!day.editable`） | — | 统一拦截 | 不修改草稿 | `当前月份只读，不可编辑` / `已过去的日期不可排课，仅当月今天及之后可编辑` |
-| 10 | `COMPLETED` / `PARTIAL` / `pausedPending` / 其他学科 chip | — | `movable=false`，`@dragstart.prevent` | 不可拖拽 | — | tooltip 原因：`已完成/部分上课课次不可拖拽` / `暂停待排课次不可操作` / `其他学科课次，请在对应学科排课中调整`（设计拟稿） |
+| #   | 拖拽源                                                                      | 落点 / 触发                                    | 前置条件（不满足则阻止 dragstart）                               | 前端即时校验（`checkDrop`）                                                                                                                                   | 结果 / 草稿变更                                                                                                                   | 提示（ElMessage，已通过校验的落地提示）                                                                                   |
+| --- | --------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `StudentPool` 学生 chip                                                     | 网格格 `(date, slotId)`                        | 学生在池内（`grid.students`）                                    | 目标天 `editable`；该格占用（投影棋盘，任意学科有日期活课次）→ 拦截并提示**占用者姓名**；同学生同日时间重叠（投影棋盘含跨学科与草稿，当前时段模板起止）→ 拦截 | `draft.addFromPool(studentId, date, slotId)` → `ADD`                                                                              | `已排入：{name} · {M月D日} {slotName}（待保存）`                                                                          |
+| 2   | 网格 `server` chip（`PENDING && !pausedPending && subjectId === 当前学科`） | 另一可编辑格 `(toDate, toSlotId)`              | `day.editable && chip.movable`                                   | 与源格相同 → `noop`；占用（排除自身）→ 拦截；同学生同日重叠（排除自身）→ 拦截；目标在当月且日期早于今天由 `day.editable` 兜底拦截                             | `draft.moveLesson({ id, lessonDate, slotId }, toDate, toSlotId)` → 新增或更新 `MOVE`；回到原格 → 删除 `MOVE`（`status: 'reset'`） | `已调课：{name} → {M月D日} {slotName}（待保存）`；`reset` 时 `已恢复原位`（设计拟稿）                                     |
+| 3   | 网格草稿虚拟 chip（`added` / `makeup`）                                     | 另一可编辑格                                   | `day.editable`                                                   | 同上（排除自身 `clientId`）                                                                                                                                   | `draft.moveVirtual(clientId, toDate, toSlotId)`（原位更新 `date/slotId`，清冲突标记）                                             | 同 #2 文案                                                                                                                |
+| 4   | 网格 `server` chip                                                          | 拖出到取消区（左侧面板 / 页面根）或点 chip `×` | `chip.movable`                                                   | `billId != null` → 拦截：`已计费课次不可取消，请改调课或顺延`（契约冲突码 `BILLED_CANNOT_REMOVE` 的前端预检）                                                 | `draft.removeLesson(lessonId)` → 若有 `MOVE` 则删 `MOVE` 再新增 `REMOVE`；若有冲突 `REMOVE` 则保持                                | `已取消排课：{name} · {M月D日}`                                                                                           |
+| 5   | 网格草稿虚拟 chip（`added` / `makeup`）                                     | 取消区或点 `×`                                 | —                                                                | 无                                                                                                                                                            | `draft.removeVirtual(clientId)`                                                                                                   | `added`：`已取消排课：{name} · {M月D日}`；`makeup`：`已取消排入，顺延课仍挂在待补区`                                      |
+| 6   | `DeferredPool` 待补卡片                                                     | 网格格 `(date, slotId)`                        | `card.subjectId === 当前学科`（否则 dragstart `preventDefault`） | 目标天 `editable`；已排入同一格 → `noop`；占用 → 拦截；该学生同日重叠（用 `card.studentId`）→ 拦截                                                            | `draft.makeupDeferred(originLessonId, date, slotId)` → 新增或更新 `DEFER_MAKEUP`                                                  | `已排入顺延课：{name}，保存时确认`                                                                                        |
+| 7   | `DeferredPool` 已排入卡片 / 网格 `makeup` chip                              | 另一可编辑格                                   | 同上                                                             | 同上（排除自身变更）                                                                                                                                          | `draft.makeupDeferred(...)` 原位更新 / `draft.moveVirtual(...)`                                                                   | 同 #6 / #5                                                                                                                |
+| 8   | `DeferredPool` 已排入卡片 或 `DeferredPool` / 网格 `makeup` chip            | 取消区 / 卡片 `×` / chip `×`                   | —                                                                | 无                                                                                                                                                            | `draft.removeVirtual(clientId)`（或按 `originLessonId` 找到 `DEFER_MAKEUP` 移除）                                                 | `已取消排入，顺延课仍挂在待补区`                                                                                          |
+| 9   | 任意载荷                                                                    | 只读格（`!grid.editable` 或 `!day.editable`）  | —                                                                | 统一拦截                                                                                                                                                      | 不修改草稿                                                                                                                        | `当前月份只读，不可编辑` / `已过去的日期不可排课，仅当月今天及之后可编辑`                                                 |
+| 10  | `COMPLETED` / `PARTIAL` / `pausedPending` / 其他学科 chip                   | —                                              | `movable=false`，`@dragstart.prevent`                            | 不可拖拽                                                                                                                                                      | —                                                                                                                                 | tooltip 原因：`已完成/部分上课课次不可拖拽` / `暂停待排课次不可操作` / `其他学科课次，请在对应学科排课中调整`（设计拟稿） |
 
 **不能拖拽的 server chip 判定**（`buildBoard` 内）：`movable = day.editable && grid.editable && lesson.status === 'PENDING' && !lesson.pausedPending && lesson.subjectId === currentSubjectId`。已计费（`billId != null`）的 `PENDING` 课次**可以**调课（`MOVE` 继承 `billId`，契约 §8.2），只是不可取消。
 
@@ -1309,19 +1995,27 @@ export interface DropResult { ok: boolean; status?: 'applied' | 'reset' | 'noop'
 **存储结构**：
 
 ```ts
-export const DRAFT_SCHEMA_VERSION = 1
+export const DRAFT_SCHEMA_VERSION = 1;
 export interface DraftBaseSnapshot {
-  lessons: Array<[id: number, status: string, lessonDate: string | null, slotId: number | null, billId: number | null]>  // grid.days 中全部 cells[].lesson，按 id 升序
-  deferredIds: number[]                                                                                                   // grid.deferred[].originLessonId 升序
+  lessons: Array<
+    [
+      id: number,
+      status: string,
+      lessonDate: string | null,
+      slotId: number | null,
+      billId: number | null,
+    ]
+  >; // grid.days 中全部 cells[].lesson，按 id 升序
+  deferredIds: number[]; // grid.deferred[].originLessonId 升序
 }
 export interface ScheduleDraft {
-  schemaVersion: 1
-  teacherId: number
-  month: string                  // YYYY-MM
-  subjectId: number
-  changes: DraftChange[]         // 变更队列，按操作顺序；仅 ADD / MOVE / REMOVE / DEFER_MAKEUP
-  baseSnapshot: DraftBaseSnapshot  // 最近一次与服务端对齐时的基线指纹（用于版本一致性判断）
-  updatedAt: string              // ISO 8601（new Date().toISOString()）
+  schemaVersion: 1;
+  teacherId: number;
+  month: string; // YYYY-MM
+  subjectId: number;
+  changes: DraftChange[]; // 变更队列，按操作顺序；仅 ADD / MOVE / REMOVE / DEFER_MAKEUP
+  baseSnapshot: DraftBaseSnapshot; // 最近一次与服务端对齐时的基线指纹（用于版本一致性判断）
+  updatedAt: string; // ISO 8601（new Date().toISOString()）
 }
 ```
 
@@ -1334,15 +2028,16 @@ export interface ScheduleDraft {
 
 **导出纯函数**：
 
-| 函数 | 行为 |
-|---|---|
-| `draftStorageKey(ctx: DraftContext): string` | `draft:${teacherId}:${month}:${subjectId}` |
-| `computeGridSnapshot(grid: ScheduleGridVO): DraftBaseSnapshot` | 收集 `cells[].lesson` 五元组（按 id 升序）+ `deferred[].originLessonId`（升序）；与顺序无关、对 status/lessonDate/slotId/billId 及新增/删除敏感 |
-| `isSameSnapshot(a, b): boolean` | 结构深比较（JSON 序列化比较即可） |
-| `parseStoredDraft(raw: string \| null, ctx: DraftContext): ScheduleDraft \| null` | JSON 解析失败、`schemaVersion !== 1`、`teacherId/month/subjectId` 与 ctx 不符、`changes` 非数组 → 返回 `null`（调用方清除该 key） |
-| `reconcileDraft(draft, grid, ctx): { changes: DraftChange[]; dropped: DraftChange[] }` | 逐条校验草稿可重放性，丢弃失效项（见下） |
+| 函数                                                                                   | 行为                                                                                                                                            |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draftStorageKey(ctx: DraftContext): string`                                           | `draft:${teacherId}:${month}:${subjectId}`                                                                                                      |
+| `computeGridSnapshot(grid: ScheduleGridVO): DraftBaseSnapshot`                         | 收集 `cells[].lesson` 五元组（按 id 升序）+ `deferred[].originLessonId`（升序）；与顺序无关、对 status/lessonDate/slotId/billId 及新增/删除敏感 |
+| `isSameSnapshot(a, b): boolean`                                                        | 结构深比较（JSON 序列化比较即可）                                                                                                               |
+| `parseStoredDraft(raw: string \| null, ctx: DraftContext): ScheduleDraft \| null`      | JSON 解析失败、`schemaVersion !== 1`、`teacherId/month/subjectId` 与 ctx 不符、`changes` 非数组 → 返回 `null`（调用方清除该 key）               |
+| `reconcileDraft(draft, grid, ctx): { changes: DraftChange[]; dropped: DraftChange[] }` | 逐条校验草稿可重放性，丢弃失效项（见下）                                                                                                        |
 
 **`reconcileDraft` 失效判定**（丢弃项计入 `dropped`）：
+
 - `grid.editable === false` → 全部丢弃；
 - 目标日期（`ADD.date` / `MOVE.toDate` / `DEFER_MAKEUP.date`）在 `grid.days` 中找不到或 `day.editable !== true` → 丢弃；
 - `ADD`：`studentId` 不在 `grid.students` → 丢弃；
@@ -1355,26 +2050,66 @@ export interface ScheduleDraft {
 
 ```ts
 export function useScheduleDraft() {
-  const ctx = ref<DraftContext | null>(null)
-  const changes = ref<DraftChange[]>([])
-  const conflicts = ref<Record<string, ScheduleConflictVO>>({})   // clientId → 冲突
-  const restored = ref(false)
-  const staleWarning = ref<string | null>(null)
-  const key = computed(() => (ctx.value ? draftStorageKey(ctx.value) : ''))
-  const dirty = computed(() => changes.value.length > 0)
-  const conflictCount = computed(() => Object.keys(conflicts.value).length)
+  const ctx = ref<DraftContext | null>(null);
+  const changes = ref<DraftChange[]>([]);
+  const conflicts = ref<Record<string, ScheduleConflictVO>>({}); // clientId → 冲突
+  const restored = ref(false);
+  const staleWarning = ref<string | null>(null);
+  const key = computed(() => (ctx.value ? draftStorageKey(ctx.value) : ""));
+  const dirty = computed(() => changes.value.length > 0);
+  const conflictCount = computed(() => Object.keys(conflicts.value).length);
 
-  function init(grid: ScheduleGridVO, nextCtx: DraftContext): DraftRestoreResult
-  function rebase(grid: ScheduleGridVO): void
-  function addFromPool(studentId: number, date: string, slotId: number): ScheduleAddChange
-  function moveLesson(lesson: { id: number; lessonDate: string; slotId: number | null }, toDate: string, toSlotId: number): 'moved' | 'reset'
-  function moveVirtual(clientId: string, toDate: string, toSlotId: number): void
-  function removeLesson(lessonId: number): void
-  function removeVirtual(clientId: string): void
-  function makeupDeferred(originLessonId: number, date: string, slotId: number): ScheduleDeferMakeupChange
-  function applySaveResult(result: Pick<ScheduleSaveResultVO, 'saved' | 'conflicts'>): void
-  function clear(): void
-  return { ctx, changes, conflicts, restored, staleWarning, key, dirty, conflictCount, init, rebase, addFromPool, moveLesson, moveVirtual, removeLesson, removeVirtual, makeupDeferred, applySaveResult, clear }
+  function init(
+    grid: ScheduleGridVO,
+    nextCtx: DraftContext,
+  ): DraftRestoreResult;
+  function rebase(grid: ScheduleGridVO): void;
+  function addFromPool(
+    studentId: number,
+    date: string,
+    slotId: number,
+  ): ScheduleAddChange;
+  function moveLesson(
+    lesson: { id: number; lessonDate: string; slotId: number | null },
+    toDate: string,
+    toSlotId: number,
+  ): "moved" | "reset";
+  function moveVirtual(
+    clientId: string,
+    toDate: string,
+    toSlotId: number,
+  ): void;
+  function removeLesson(lessonId: number): void;
+  function removeVirtual(clientId: string): void;
+  function makeupDeferred(
+    originLessonId: number,
+    date: string,
+    slotId: number,
+  ): ScheduleDeferMakeupChange;
+  function applySaveResult(
+    result: Pick<ScheduleSaveResultVO, "saved" | "conflicts">,
+  ): void;
+  function clear(): void;
+  return {
+    ctx,
+    changes,
+    conflicts,
+    restored,
+    staleWarning,
+    key,
+    dirty,
+    conflictCount,
+    init,
+    rebase,
+    addFromPool,
+    moveLesson,
+    moveVirtual,
+    removeLesson,
+    removeVirtual,
+    makeupDeferred,
+    applySaveResult,
+    clear,
+  };
 }
 ```
 
@@ -1407,25 +2142,38 @@ export function useScheduleDraft() {
    - Footer：`取消`（关闭，不保存）→ `确认并保存`（`:loading="loading"`，emit `confirm` → 父组件 `submitSave()`）。
 3. `submitSave()`：
    ```ts
-   saving.value = true
+   saving.value = true;
    try {
-     const payload: ScheduleSaveReq = { subjectId: subjectId.value!, month: month.value, changes: draft.changes.value.map(toApiChange) }   // clientId/type 及各自字段原样提交
-     const res = await saveSchedule(payload)                               // #33 POST /api/schedule/save
-     draft.applySaveResult(res)                                            // 移除 saved，保留 conflicts，必要清草稿
-     saveResult.value = res
-     deferredDialogVisible.value = false
+     const payload: ScheduleSaveReq = {
+       subjectId: subjectId.value!,
+       month: month.value,
+       changes: draft.changes.value.map(toApiChange),
+     }; // clientId/type 及各自字段原样提交
+     const res = await saveSchedule(payload); // #33 POST /api/schedule/save
+     draft.applySaveResult(res); // 移除 saved，保留 conflicts，必要清草稿
+     saveResult.value = res;
+     deferredDialogVisible.value = false;
      if (res.conflicts.length > 0) {
-       ElMessage.warning(`已保存 ${res.saved.length} 项，${res.conflicts.length} 项冲突未保存，请修正后重新保存`)
+       ElMessage.warning(
+         `已保存 ${res.saved.length} 项，${res.conflicts.length} 项冲突未保存，请修正后重新保存`,
+       );
      } else if (res.saved.length > 0) {
-       ElMessage.success('保存成功，收费单已同步更新')
+       ElMessage.success("保存成功，收费单已同步更新");
      }
-     const skipped = res.bills.filter(b => b.action === 'SKIPPED_PAID')
-     if (skipped.length) ElMessage.warning(`${skipped.map(b => b.studentName).join('、')} 当月收费单已收，新加课次保持未计费，将并入下一张收费单「往月补计」`)
-     resultVisible.value = true
-     await refreshGridAfterSave()                                          // 重新 GET /api/schedule → grid.value = g; draft.rebase(g)
-   } catch { /* 42203 等整单错误由请求层提示；草稿保持不变 */ }
-   finally { saving.value = false }
+     const skipped = res.bills.filter((b) => b.action === "SKIPPED_PAID");
+     if (skipped.length)
+       ElMessage.warning(
+         `${skipped.map((b) => b.studentName).join("、")} 当月收费单已收，新加课次保持未计费，将并入下一张收费单「往月补计」`,
+       );
+     resultVisible.value = true;
+     await refreshGridAfterSave(); // 重新 GET /api/schedule → grid.value = g; draft.rebase(g)
+   } catch {
+     /* 42203 等整单错误由请求层提示；草稿保持不变 */
+   } finally {
+     saving.value = false;
+   }
    ```
+
    - `refreshGridAfterSave()`：不调用 `draft.init`（避免触发恢复/失效逻辑）；更新 `grid` 后 `draft.rebase(grid)`；`conflicts` 保留，冲突 chip 在新基线上继续高亮；`loading` 复用局部 flag（设计拟稿）。
    - 保存成功后：全部成功 → 草稿 key 已从 localStorage 移除（D11）；部分冲突 → 剩余冲突变更已持久化（刷新可恢复），冲突格子标红并悬浮原因（§4.6.10）。
 4. `ScheduleResultDialog.vue`（保存结果）：
@@ -1483,9 +2231,9 @@ export function useScheduleDraft() {
   | 学科（70） | `row.subjectName` |
   | 状态（100） | `<StatusTag kind="lesson" :code="row.status" :label="row.statusLabel" :paused="row.pausedPending" />`（留痕状态标签：调课 / 请假 / 顺延已补 / 已作废 / 暂停待排由 `statusLabel` 展示） |
   | 时长（160） | `PARTIAL` → `实上 {formatMinutes(actualMinutes)} · 少上 {formatMinutes(shortMinutes)}` +（`deductionAmount > 0` ? ` · 折价 {formatYuan(deductionAmount)}（{deductionStateLabel}）` : ''），橙色 `.warn-text`；其余 → `计划 {formatMinutes(plannedMinutes)}` |
-  | 计费归属（150） | `row.billId != null ? \`${row.billMonth} 收费单${row.isMakeup ? ' · 顺延继承' : ''}\` : '未计费'` |
-  | 课后记录（110） | `row.hasNote ? '已有记录' : '—'` |
-  | 操作（190，fixed right） | `详情`（全部行，含虚拟行与留痕行）；`修正` 下拉（`correctionOptions(row)` 非空时）；`补录`（`!row.__virtual && (status === 'COMPLETED' \|\| status === 'PARTIAL')`） |
+  | 计费归属（150） | `row.billId != null ? \`${row.billMonth} 收费单${row.isMakeup ? ' · 顺延继承' : ''}\` : '未计费'`|
+| 课后记录（110） |`row.hasNote ? '已有记录' : '—'`|
+| 操作（190，fixed right） |`详情`（全部行，含虚拟行与留痕行）；`修正` 下拉（`correctionOptions(row)` 非空时）；`补录`（`!row.\_\_virtual && (status === 'COMPLETED' \|\| status === 'PARTIAL')`） |
 - **可修正项** `correctionOptions(row)`（契约 §7.4 合法流转，与原型一致）：
   | 当前 `status` | 下拉项（`act` → label） |
   |---|---|
@@ -1497,7 +2245,7 @@ export function useScheduleDraft() {
   2. `修正 → leave` / `completed` → 打开本页内 `<OpConfirmDialog>`（`correctState = { visible, lesson: row, targetStatus: 'LEAVE' | 'COMPLETED', loading }`）：
      - `leave`：title「改判为「请假」」，`danger`，okText「确认改判」，hint：`{studentName} · {lessonDate} {slotName} {slotStart}-{slotEnd}：原课次置「请假」留痕，并挂一条顺延待补（继承原收费单，不重复收费）；部分上课未入账的折价将同时清除。`（`PARTIAL → LEAVE` 时若额外带折价提示；`42208` 由请求层提示）。
      - `completed`：title「改判为「已完成」」，okText「确认改判」，hint：`{studentName} · {lessonDate} {slotName} {slotStart}-{slotEnd}：由「请假」改回已完成，该课次对应的顺延待排（若尚未补课）一并撤销。`
-     - `@confirm(payload)` → `correctLesson(lesson.id, { targetStatus, remark: payload.remark, attachmentIds: payload.attachmentIds })`（#29；`COMPLETED` 不传 `actualMinutes`）→ 成功：`ElMessage.success(targetStatus === 'LEAVE' ? \`${studentName} 已改判为请假，已生成顺延待排\` : \`${studentName} 已改回已完成，对应顺延待排已撤销\`)` → 关闭 → `refreshAll()`；若详情抽屉打开且同一课次 → `drawerRef.reload()`。错误 `42207/42208/42209/42210` 由请求层提示，弹窗保持。
+     - `@confirm(payload)` → `correctLesson(lesson.id, { targetStatus, remark: payload.remark, attachmentIds: payload.attachmentIds })`（#29；`COMPLETED` 不传 `actualMinutes`）→ 成功：`ElMessage.success(targetStatus === 'LEAVE' ? \`${studentName} 已改判为请假，已生成顺延待排\` : \`${studentName} 已改回已完成，对应顺延待排已撤销\`)`→ 关闭 →`refreshAll()`；若详情抽屉打开且同一课次 → `drawerRef.reload()`。错误 `42207/42208/42209/42210` 由请求层提示，弹窗保持。
   3. `修正 → partial` → 打开 `<CorrectLessonDialog :lesson="row" />`（§4.7.2）；`@success` → `refreshAll()` + 刷新抽屉。
   4. `补录` → 打开 `<LessonNoteDialog :lesson-id="row.id" />`（§4.7.3）；`@saved` → `refreshAll()` + 刷新抽屉。
 - **加载 / 空态**：表格 `v-loading`，`empty-text="暂无课次"`（`__virtual` 行存在时表格不为空）；错误由请求层提示；`40002`/`40001` 仅可能来自非法参数，界面已由控件约束。
@@ -1514,7 +2262,7 @@ export function useScheduleDraft() {
   - **课后记录（选填）**：`content`（textarea rows 3，maxlength 500，show-word-limit）、`homework`（input maxlength 200）、`feedback`（textarea rows 2，maxlength 300，show-word-limit），初值取 `detail.note`；提交时仅保留非空 trim 字段组成 `note`（三项全空则**不传** `note`；契约 §7.4：已有记录时非空字段覆盖，无记录时非全空则创建）；
   - **备注（选填）**：textarea rows 2，maxlength 500；
   - **图片（选填）**：`<ImageUpload v-model="attachments" :limit="3" />`。
-- 提交：`correctLesson(lesson.id, { targetStatus: 'PARTIAL', actualMinutes, note?, remark: remark.trim(), attachmentIds })` → 成功：`ElMessage.success(\`${studentName} 已改判为部分上课，顺延待排已撤销\`)` → emit `success(res)` → 关闭。错误：`40001` → `applyServerErrors`（`actualMinutes/content/homework/feedback/remark`）；`42207/42209/42210` 请求层提示。
+- 提交：`correctLesson(lesson.id, { targetStatus: 'PARTIAL', actualMinutes, note?, remark: remark.trim(), attachmentIds })` → 成功：`ElMessage.success(\`${studentName} 已改判为部分上课，顺延待排已撤销\`)`→ emit`success(res)` → 关闭。错误：`40001`→`applyServerErrors`（`actualMinutes/content/homework/feedback/remark`）；`42207/42209/42210` 请求层提示。
 
 #### 4.7.3 `LessonNoteDialog.vue`（课后记录补录 / 修改）
 
@@ -1536,10 +2284,10 @@ export function useScheduleDraft() {
   | 来源 | `originTypeLabel`；`originLessonDate` 非空 → `原记录日期 {originLessonDate}` |
   | 计划时长 | `formatMinutes(plannedMinutes)` |
   | 实上 / 少上 | `actualMinutes != null ? formatMinutes(actualMinutes) : '—'` / `formatMinutes(shortMinutes)` |
-  | 少上折价（span 2） | `deductionAmount > 0 ? \`${formatYuan(deductionAmount)}（${deductionStateLabel ?? '—'}）\` : '—'` |
-  | 计费归属（span 2） | `billId != null ? \`${billMonth} 收费单${isMakeup ? '（顺延继承，不重复计费）' : ''}\` : '未计费'` |
-  | 留痕说明（span 2） | `remark || '—'` |
-  | 课后记录（span 2） | `note` 非空：分行 `内容：{content}` / `作业：{homework}` / `反馈：{feedback}`（空字段不显示；`updatedAt` 小字）；无 → `暂无课后记录` |
+  | 少上折价（span 2） | `deductionAmount > 0 ? \`${formatYuan(deductionAmount)}（${deductionStateLabel ?? '—'}）\` : '—'`|
+| 计费归属（span 2） |`billId != null ? \`${billMonth} 收费单${isMakeup ? '（顺延继承，不重复计费）' : ''}\` : '未计费'`|
+| 留痕说明（span 2） |`remark || '—'`|
+| 课后记录（span 2） |`note`非空：分行`内容：{content}`/`作业：{homework}`/`反馈：{feedback}`（空字段不显示；`updatedAt`小字）；无 →`暂无课后记录` |
 - 下方「操作记录」`.drawer-sec`：`<OperationTimeline :logs="detail.operationLogs" />`（对象维度倒序，内嵌于详情，契约 §1.6）。
 - 加载 / 空态：抽屉体 `v-loading="loading"`；`40401` 提示后关闭抽屉（设计拟稿）。
 - 接口：`lesson.getLesson`（#25）。
@@ -1575,7 +2323,7 @@ export function useScheduleDraft() {
   - title「标记已收」，okText「确认已收」，hint：`{studentName} · {monthLabel(bill.month)} 收费单 · {formatYuan(bill.totalAmount)}；确认后记录收款日期，收费单置为已收。`；
   - 扩展字段（默认插槽）：`paidDate`（`el-date-picker type="date" value-format="YYYY-MM-DD" placeholder="收款日期"`，必填，默认 `todayStr()`，`disabled-date` 禁止晚于今天：`(d: Date) => formatDate(d) > todayStr()`）；下方 `.muted`「收款日期不得晚于今天」；
   - 备注 + 图片由弹窗内置；
-  - `@confirm`：`paidDate` 为空 → `ElMessage.warning('请选择收款日期')`；否则 `markBillPaid(bill.id, { paidDate, remark, attachmentIds })`（#36）→ 成功 `ElMessage.success(\`已标记已收：${studentName} ${formatYuan(bill.totalAmount)}\`)` → 关闭 → `reload()`；`40001` 回填 `paidDate/remark`；`42205` 请求层提示后 `reload()`。
+  - `@confirm`：`paidDate` 为空 → `ElMessage.warning('请选择收款日期')`；否则 `markBillPaid(bill.id, { paidDate, remark, attachmentIds })`（#36）→ 成功 `ElMessage.success(\`已标记已收：${studentName} ${formatYuan(bill.totalAmount)}\`)`→ 关闭 →`reload()`；`40001`回填`paidDate/remark`；`42205`请求层提示后`reload()`。
 - **撤销收款弹窗**（`<OpConfirmDialog danger>`）：
   - title「撤销收款」，okText「确认撤销」，hint：`{studentName} · {monthLabel(bill.month)} 收费单，原收款日期 {bill.paidDate}；撤销后改回未收并清空收款日期，操作留痕。`；
   - `@confirm` → `revokeBillPaid(bill.id, { remark, attachmentIds })`（#37）→ 成功 `ElMessage.success('已撤销收款，改回未收')` → 关闭 → `reload()`；`42205` 提示后 `reload()`。
@@ -1592,15 +2340,15 @@ export function useScheduleDraft() {
 - 状态：`pendingQuery = reactive({ status: '', studentId: null as number | null })`；`usePagination<RefundPendingVO>(p => listRefundPendings(cleanParams({ status: pendingQuery.status || undefined, studentId: pendingQuery.studentId ?? undefined, page: p.page, size: p.size })))`（#41）；`transferState = { visible, row, loading }`。
 - 头部：title「未挂账退款」，sub「少上课次因次月停课 / 退课无收费单可挂的折价；线下转账给家长后点「已转账」」。筛选：状态 `el-radio-group`（`全部('')` + `enums.options('refundPendingStatus')`：待处理 `PENDING` / 已处理 `PROCESSED`）；学生 `<StudentSelect />`；`重置`。
 - 表格列：`学生`（`studentName`）、`学科`（`subjectName`）、`来源`（`{sourceLessonDate ?? '—'} · 少上 {formatMinutes(shortMinutes)} / 计划 {formatMinutes(plannedMinutes)}`，`.cell-sub` `来源月份 {sourceMonth}`）、`金额`（`formatYuan(amount)`，右对齐）、`状态`（`<StatusTag kind="refundPending" />`）、`处理时间`（`processedAt ?? '—'`）、`备注`（`remark || '—'`，超出省略）、`操作`（`已转账`（`PENDING`）/ `—`）。
-- 「已转账」→ `<OpConfirmDialog>`：title「确认已转账」，okText「确认已转账」，hint：`{studentName} · {subjectName} · 来源 {monthLabel(sourceMonth)} 部分上课少上折价 {formatYuan(amount)}；请确认已线下转账给家长，标记后本笔从待办清除。`；`@confirm` → `transferRefundPending(row.id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)` → 关闭 → `reload()`；`42205` 提示后 `reload()`。
+- 「已转账」→ `<OpConfirmDialog>`：title「确认已转账」，okText「确认已转账」，hint：`{studentName} · {subjectName} · 来源 {monthLabel(sourceMonth)} 部分上课少上折价 {formatYuan(amount)}；请确认已线下转账给家长，标记后本笔从待办清除。`；`@confirm` → `transferRefundPending(row.id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)`→ 关闭 →`reload()`；`42205`提示后`reload()`。
 - 分页（size 20）；空态 `暂无未挂账退款`。
 
 **面板 B：退费单**
 
 - 状态：`refundQuery = reactive({ status: '', studentId: null as number | null })`；`usePagination<RefundListItemVO>(p => listRefunds(cleanParams({ status: refundQuery.status || undefined, studentId: refundQuery.studentId ?? undefined, page: p.page, size: p.size })))`（#38）；`refundedState = { visible, row, loading }`；`detailState = { visible, refundId }`。
 - 头部：title「退费单」，sub「退课整退结算生成：各科未上节数 × 原收费单单价快照；线下转账后标记已退」。筛选：状态 `el-radio-group`（`全部('')` + `enums.options('refundStatus')`：待退 `PENDING_REFUND` / 已退 `REFUNDED`）；学生 `<StudentSelect />`；`重置`。
-- 表格列：`学生`（`studentName`）、`原收费单`（`monthLabel(billMonth)`）、`退费明细`（`items.map(i => \`${i.subjectName} ${i.lessonCount} 节 × ${formatYuan(i.unitPrice)}\`).join('，')`）、`金额`（`formatYuan(totalAmount)`，红色 `#d03050`，右对齐）、`状态`（`<StatusTag kind="refund" />`）、`退费日期`（`refundDate ?? '—'`）、`备注`（`remark || '—'`，省略）、`操作`（`标记已退`（`PENDING_REFUND`）/ `—`；`详情` → `RefundDetailDialog`）。
-- 「标记已退」→ `<OpConfirmDialog>`：title「标记已退」，okText「确认已退」，hint：`{studentName} · 退费单 {formatYuan(totalAmount)}（原 {monthLabel(billMonth)} 收费单）；请确认已线下转账给家长，标记后不可撤销。`；扩展字段：`refundDate`（`el-date-picker type="date" value-format="YYYY-MM-DD"`，必填，默认 `todayStr()`，`disabled-date` 不得晚于今天）；`@confirm`：`refundDate` 必填校验 → `markRefundRefunded(row.id, { refundDate, remark, attachmentIds })`（#40）→ 成功 `ElMessage.success(\`已标记已退：${studentName} ${formatYuan(totalAmount)}\`)` → 关闭 → `reload()`；`40001` 回填 `refundDate/remark`；`42205` 提示后 `reload()`。
+- 表格列：`学生`（`studentName`）、`原收费单`（`monthLabel(billMonth)`）、`退费明细`（`items.map(i => \`${i.subjectName} ${i.lessonCount} 节 × ${formatYuan(i.unitPrice)}\`).join('，')`）、`金额`（`formatYuan(totalAmount)`，红色 `#d03050`，右对齐）、`状态`（`<StatusTag kind="refund" />`）、`退费日期`（`refundDate ?? '—'`）、`备注`（`remark || '—'`，省略）、`操作`（`标记已退`（`PENDING_REFUND`）/ `—`；`详情`→`RefundDetailDialog`）。
+- 「标记已退」→ `<OpConfirmDialog>`：title「标记已退」，okText「确认已退」，hint：`{studentName} · 退费单 {formatYuan(totalAmount)}（原 {monthLabel(billMonth)} 收费单）；请确认已线下转账给家长，标记后不可撤销。`；扩展字段：`refundDate`（`el-date-picker type="date" value-format="YYYY-MM-DD"`，必填，默认 `todayStr()`，`disabled-date` 不得晚于今天）；`@confirm`：`refundDate` 必填校验 → `markRefundRefunded(row.id, { refundDate, remark, attachmentIds })`（#40）→ 成功 `ElMessage.success(\`已标记已退：${studentName} ${formatYuan(totalAmount)}\`)`→ 关闭 →`reload()`；`40001`回填`refundDate/remark`；`42205`提示后`reload()`。
 - **`RefundDetailDialog.vue`**（props `{ modelValue, refundId: number | null }`）：打开时 `getRefund(refundId)`（#39）；`el-dialog title="退费单详情" width="560px"`：descriptions（学生、原收费单、状态、退费日期、金额、备注）+ 退费明细行（学科、退课节数、单价快照、小计）+ `<OperationTimeline :logs="detail.operationLogs" />`。
 - 分页（size 20）；空态 `暂无退费单`。
 - **接口**：`billing.listRefundPendings`（#41）、`billing.transferRefundPending`（#42）、`billing.listRefunds`（#38）、`billing.getRefund`（#39）、`billing.markRefundRefunded`（#40）。
@@ -1616,13 +2364,13 @@ export function useScheduleDraft() {
 - 派生量：`todayLessons = overview.todayLessons ?? []`；`todayDone` / `todayProgress`（`COMPLETED` 或 `PARTIAL` 计完成，进度百分比四舍五入）；`todayOperableCount`（今日 `operable` 课次数，作为「今日」标签角标）；`monthTotalBadge = monthData?.total ?? '—'`；`missedTotalBadge = missedData?.total ?? stats?.missedCount ?? 0`；`todoCountNumber` / `missedCount`；`greeting`、`heroDate`、`heroSub`（今日问候与进度摘要）。
 - 弹窗状态：`completeState`、`partialState`、`leaveState`（均 `{ visible, target: LessonActionTarget | null }`）；`transferState`（`{ visible, todo: RefundPendingVO | null, loading }`）。
 - 加载函数：
-  - `loadOverview()` → `getWorkbenchOverview()`（#45，不传 `date/month`，服务端按东八区今天默认）→ `overview`；失败置 `overviewError`。
-  - `loadMonthLessons()` → `getWorkbenchMonthLessons(cleanParams({ month: overview.value?.month, subjectId: monthSubjectId.value || undefined, includeDead: false }))`（#46）→ `monthData`；成功将 `'month'` 记入 `loadedViews`，失败置 `monthError`。
-  - `loadMissedLessons()` → `getWorkbenchMissedLessons()`（#47，默认服务端当前月上一自然月）→ `missedData`；成功将 `'missed'` 记入 `loadedViews`，失败置 `missedError`。
-- `onMounted`：`await subjectsStore.loadEnabled()`（学科选项来自字典）→ `await loadOverview()`；不预拉月度与漏点。
-- `watch(activeView)`：首次切到 `'month'` 且未加载时 `loadMonthLessons()`；首次切到 `'missed'` 且未加载时 `loadMissedLessons()`（助手引导补加载同样写入 `loadedViews`，不重复请求）。
-- `refreshAll()`：始终 `loadOverview()`，仅在 `loadedViews` 含 `'month'` / `'missed'` 时追加对应加载，以 `Promise.allSettled` 并发执行；课次办理成功/失效或转账成功后调用，刷新概览、已加载视图与角标。
-- 助手引导 `handleGuideIntent()`：校验 `intent=daily`、`lessonId/date` 并 `getLesson` 核验存在性；按目标课次所属月份补齐 `month-lessons` 或 `missed-lessons`，判断 `inToday / inMonth / inMissed`，设置 `activeView` 为对应视图并 `nextTick` 后按 `.agent-guided-lesson[data-lesson-id="..."]` 滚动定位（今日视图限 `todayPanelRef` 内）；不在可查范围时 `ElMessage.info` 提示，不切换视图、不自动打开办理弹窗，最后清除引导查询参数。
+  - `loadOverview()` → `getWorkbenchOverview()`（#45，不传 `date/month`，由服务端按东八区今天默认）→ `overview`；
+  - `loadMonthLessons()` → `getWorkbenchMonthLessons(cleanParams({ month: overview.value?.month, subjectId: monthSubjectId.value || undefined, includeDead: false }))`（#46）→ `monthData`；
+  - `loadMissedLessons()` → `getWorkbenchMissedLessons()`（#47，默认服务端当前月上一自然月）→ `missedData`；
+  - `refreshAll()` = `Promise.allSettled([loadOverview(), loadMonthLessons(), loadMissedLessons()])`。
+- `onMounted`：`await subjectsStore.loadEnabled()`（学科切换选项来自学科字典，不写死）；`await loadOverview()` → `await Promise.all([loadMonthLessons(), loadMissedLessons()])`。
+- 任何课次操作成功或待办处理后 → `refreshAll()`（先 `await loadOverview()`，再并行刷新月度与漏点，避免读取旧月份）。
+- 当前实现口径（工作台一屏布局重构）：`.wb-page` 外壳固定一屏不滚，今日课表 / 待办 / 月度列表各自内滚；月度与漏点由后端分页（`page` 默认 1、`size` 默认 20），`month-lessons` 附整月 `weeklyCounts`（5 周桶）驱动节奏柱图；漏点入口仅保留指标区按钮与下部 Tab；助手 `daily` 引导通过 `findLessonPage` 自动翻页后高亮定位。
 
 #### 4.9.2 区块结构（`WorkbenchView.vue` 模板）
 
@@ -1637,7 +2385,7 @@ export function useScheduleDraft() {
   - `<CompleteLessonDialog v-model="completeState.visible" :lesson="completeState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
   - `<PartialLessonDialog v-model="partialState.visible" :lesson="partialState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
   - `<LeaveLessonDialog v-model="leaveState.visible" :lesson="leaveState.target" @success="onActionChanged" @invalidated="onActionChanged" />`；
-  - `<OpConfirmDialog v-model="transferState.visible" title="未挂账退款 · 已转账" ok-text="确认已转账" :hint="transferHint" :loading="transferState.loading" @confirm="onTransferConfirm" />`；`transferHint` 为 `{studentName} · {subjectName} · {monthLabel(sourceMonth)} 折价 {formatYuan(amount)}`；`@confirm` → `transferRefundPending(todo.id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)` → 关闭 → `refreshAll()`；`42205` 关闭并 `refreshAll()`。
+  - `<OpConfirmDialog v-model="transferState.visible" title="未挂账退款 · 已转账" ok-text="确认已转账" :hint="transferHint" :loading="transferState.loading" @confirm="onTransferConfirm" />`；`transferHint` 为 `{studentName} · {subjectName} · {monthLabel(sourceMonth)} 折价 {formatYuan(amount)}`；`@confirm` → `transferRefundPending(todo.id, { remark, attachmentIds })`（#42）→ 成功 `ElMessage.success(\`已标记转账：${studentName} ${formatYuan(amount)}\`)`→ 关闭 →`refreshAll()`；`42205`关闭并`refreshAll()`。
 - 事件处理器：`openComplete / openPartial / openLeave` 均先经 `toActionTarget(l: WorkbenchLessonVO): LessonActionTarget` 转换再置对应弹窗状态；`openTransfer(todo)` 置 `transferState`；`onSubjectChange(id)` 更新 `monthSubjectId` 并 `loadMonthLessons()`；`onActionChanged()` 调用 `refreshAll()`。
 
 #### 4.9.3 `TodayLessonsPanel.vue`（今日课表时间轴）
@@ -1688,7 +2436,7 @@ export function useScheduleDraft() {
   - **课后记录（选填）**：`content`（textarea rows 3，maxlength 500，show-word-limit，placeholder「这节课讲了什么」）、`homework`（input，maxlength 200，placeholder「布置的作业」）、`feedback`（textarea rows 2，maxlength 300，show-word-limit，placeholder「学生课堂表现」）；旁注 `.muted`「课后记录可跳过，之后可在「课次管理」补录」；
   - **备注（选填）**：textarea rows 2，maxlength 500，placeholder「留一句说明，方便以后查」；
   - **图片（选填）**：`<ImageUpload v-model="attachments" :limit="3" />`。
-- 提交（okText「确认完成」）：`note` = 三项 trim 后，全空 → 不传；否则 `{ content, homework, feedback }`；`completeLesson(lesson.lessonId, { remark: remark.trim(), attachmentIds, ...(note ? { note } : {}) })`（#26）→ 成功 `ElMessage.success(\`已完成：${studentName} · ${lessonDate}\`)` → emit `success(res)` → 关闭。错误：`40001` 回填（`content/homework/feedback/remark`）；`42201/42202` 请求层提示（如已被他端操作），关闭并触发父组件刷新（设计拟稿）。
+- 提交（okText「确认完成」）：`note` = 三项 trim 后，全空 → 不传；否则 `{ content, homework, feedback }`；`completeLesson(lesson.lessonId, { remark: remark.trim(), attachmentIds, ...(note ? { note } : {}) })`（#26）→ 成功 `ElMessage.success(\`已完成：${studentName} · ${lessonDate}\`)`→ emit`success(res)` → 关闭。错误：`40001` 回填（`content/homework/feedback/remark`）；`42201/42202` 请求层提示（如已被他端操作），关闭并触发父组件刷新（设计拟稿）。
 
 #### 4.9.8 `PartialLessonDialog.vue`（部分上课）
 
@@ -1700,10 +2448,10 @@ export function useScheduleDraft() {
   - `actualMinutes = hoursToMinutes(actualHours)`；`valid = actualMinutes >= 1 && actualMinutes < plannedMinutes`；
   - `shortMinutes = plannedMinutes - actualMinutes`；
   - `estimateDeduction = unitPriceCents != null && valid ? Math.round((shortMinutes * unitPriceCents) / plannedMinutes) : null`（与契约 §7.3.2 折价公式同构的四舍五入到分估算）；
-  - `.hint-box`（valid 时）：`少上 {formatMinutes(shortMinutes)} · 折价 ≈ {estimateDeduction != null ? formatYuan(estimateDeduction) : '以提交后收费单为准'}（{estimateDeduction != null ? \`${shortMinutes} ÷ ${plannedMinutes} × ${formatYuan(unitPriceCents!)}\` : '按收费单单价快照'}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。` + `.muted`「（折价为按当前单价估算，实际以收费单单价快照为准）」；invalid 时橙色提示：`实上时长需大于 0 且小于计划时长 {x} 小时`。
+  - `.hint-box`（valid 时）：`少上 {formatMinutes(shortMinutes)} · 折价 ≈ {estimateDeduction != null ? formatYuan(estimateDeduction) : '以提交后收费单为准'}（{estimateDeduction != null ? \`${shortMinutes} ÷ ${plannedMinutes} × ${formatYuan(unitPriceCents!)}\` : '按收费单单价快照'}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。`+`.muted`「（折价为按当前单价估算，实际以收费单单价快照为准）」；invalid 时橙色提示：`实上时长需大于 0 且小于计划时长 {x} 小时`。
   - **备注（选填）**：textarea rows 2，maxlength 500；
   - **图片（选填）**：`<ImageUpload v-model="attachments" :limit="3" />`。
-- 提交（okText「确认部分上课」）：`!valid` → `ElMessage.warning(...)`；否则 `partialLesson(lesson.lessonId, { actualMinutes, remark: remark.trim(), attachmentIds })`（#27；不传 `note`，课后记录可后续在课次管理补录）→ 成功 `ElMessage.success(\`已记部分上课：实上 ${minutesToHours(actualMinutes)} 小时，少上 ${minutesToHours(shortMinutes)} 小时（折价将在次月收费单扣减）\`)` → emit `success(res)` → 关闭。错误：`40001` 回填 `actualMinutes/remark`；`42201/42202/42210` 请求层提示。
+- 提交（okText「确认部分上课」）：`!valid` → `ElMessage.warning(...)`；否则 `partialLesson(lesson.lessonId, { actualMinutes, remark: remark.trim(), attachmentIds })`（#27；不传 `note`，课后记录可后续在课次管理补录）→ 成功 `ElMessage.success(\`已记部分上课：实上 ${minutesToHours(actualMinutes)} 小时，少上 ${minutesToHours(shortMinutes)} 小时（折价将在次月收费单扣减）\`)`→ emit`success(res)` → 关闭。错误：`40001`回填`actualMinutes/remark`；`42201/42202/42210` 请求层提示。
 - 加载态：单价估算请求中显示轻量 `.muted`「折价估算中…」；提交中按钮 `loading`。
 
 #### 4.9.9 工作台加载 / 空态 / 错误态与接口
@@ -1725,32 +2473,32 @@ export function useScheduleDraft() {
 
 ### 5.2 `useScheduleDraft` 用例清单
 
-| # | 用例 | 步骤 | 断言 |
-|---|---|---|---|
-| T01 | 空存储初始化 | `init(grid, ctx)` | `changes=[]`、`dirty=false`、`restored=false`、`staleWarning=null`、`localStorage` 无该 key |
-| T02 | key 生成与隔离 | 断言 `draftStorageKey({teacherId:1,month:'2027-02',subjectId:1})`；`addFromPool` 后检查存储 | key === `'draft:1:2027-02:1'`；换 `teacherId/month/subjectId` 的 `init` 不恢复该草稿且 `changes=[]` |
-| T03 | 新增变更持久化 | `addFromPool(3,'2027-02-06',2)` | 返回 `ADD` 且 `clientId` 非空、长度 1–64；`changes.length=1`、`dirty=true`；`localStorage[key]` JSON 含 `schemaVersion=1`、`teacherId/month/subjectId`、`changes[0]`、`baseSnapshot`、`updatedAt` |
-| T04 | clientId 唯一 | 连续 `addFromPool` 3 次 | 3 个 `clientId` 互不相同、均匹配 `/^[A-Za-z0-9_-]{1,64}$/` |
-| T05 | 刷新恢复（恢复） | 会话 1：`addFromPool` ×2、`moveLesson` ×1；会话 2：`useScheduleDraft().init(同 grid, 同 ctx)` | `restored=true`、`restoredCount=3`、`changes` 深等于保存前队列、顺序保持、`staleWarning=null`、`dirty=true` |
-| T06 | 版本一致不误报 | 同 T05，grid 的 `days[].cells` 顺序打乱但课次集合与字段不变 | `computeGridSnapshot` 结果一致；`init` 后 `staleWarning=null` |
-| T07 | 版本不一致提示（数据变化） | 保存草稿后，服务端 grid 新增一个课次（或某课次 `billId` 变化）→ 会话 2 `init(newGrid, ctx)` | `stale=true`、`staleWarning` 非空（含「已发生变化」）；可重放变更仍保留；存储的 `baseSnapshot` 已更新为 newGrid 快照 |
-| T08 | 失效变更剔除 | 草稿含：针对 `lessonId=101` 的 `MOVE`、针对 `studentId=9` 的 `ADD`、针对 `originLessonId=88` 的 `DEFER_MAKEUP`；新 grid 中 101 变为 `COMPLETED`、学生池无 9、顺延无 88 | `init` 后 3 条全部进入返回的 `dropped`、`changes=[]`、`restored=false`、`staleWarning` 提示有失效项（或仅失效提示）、`localStorage` 该 key 被移除 |
-| T09 | 目标日期变为不可编辑 | 草稿 `ADD(date=A)`，新 grid 中 A 日 `editable=false` | 该 `ADD` 被丢弃并进入 `dropped`；其余可编辑日期的变更保留 |
-| T10 | 整月只读 | 新 grid `editable=false` | 全部草稿变更丢弃，存储被移除 |
-| T11 | MOVE 二次移动原位更新 | `moveLesson(101 → 02-07/slot2)`，再 `moveLesson(101 → 02-08/slot1)` | 队列中针对 101 仅 1 条 `MOVE`，`toDate/toSlotId` 为最新值，`clientId` 不变 |
-| T12 | MOVE 回原位抵消 | `moveLesson(101 → 02-07/slot2)` 后再 `moveLesson(101 → 原始日期/原始 slotId)` | 返回 `'reset'`；`changes` 不含 101；无其他变更时 `dirty=false`、`localStorage` key 被移除 |
-| T13 | 草稿虚拟课次二次移动 / 取消 | `addFromPool` → `moveVirtual(clientId, …)` → `removeVirtual(clientId)` | 移动后仍 1 条且 `date/slotId` 更新；`removeVirtual` 后 `changes=[]`、存储移除 |
-| T14 | 服务端课次带 MOVE 时取消 | `moveLesson(101 → X)` 后 `removeLesson(101)` | 队列中删 `MOVE`、新增 `REMOVE{lessonId:101}`（仅 1 条）；再对 101 `moveLesson(→ Y)` → 删 `REMOVE`、新增 `MOVE` |
-| T15 | DEFER_MAKEUP 原位更新与取消 | `makeupDeferred(88, A, 1)` → 再次 `makeupDeferred(88, B, 2)` → `removeVirtual(clientId)` | 始终 1 条 `DEFER_MAKEUP`，落点为 B/2；取消后为空 |
-| T16 | **保存部分成功：合并冲突项** | `changes=[c1,c2,c3]`；`applySaveResult({ saved:[{clientId:'c1',...}], conflicts:[conflict(c2), conflict(c3)] })` | `changes` 仅剩 `c2,c3`；`conflicts` 键为 `c2,c3` 且等于返回的冲突对象；`conflictCount=2`；`dirty=true`；`localStorage[key]` 仍存在且只含 `c2,c3` |
-| T17 | **冲突项修正后清除标记** | 接 T16：`moveVirtual('c2', 新格)` / `removeVirtual('c2')` | `conflicts` 不再含 `c2`；`c3` 保留；修改后持久化 |
-| T18 | **全部成功：清除草稿** | `applySaveResult({ saved:[c1,c2], conflicts:[] })` | `changes=[]`、`conflicts={}`、`dirty=false`、`conflictCount=0`；`localStorage.getItem(key) === null`（保存成功后清除草稿，D11） |
-| T19 | 再次部分成功直到清空 | 接 T16 再 `applySaveResult({ saved:[c2], conflicts:[conflict(c3)] })` → 修正 c3 → `applySaveResult({ saved:[c3], conflicts:[] })` | 中间态仅剩 c3 且持久化；最终 `localStorage.getItem(key) === null` |
-| T20 | rebase 不改变更 | 有草稿时 `rebase(newGrid)` | `changes` 原样保留、`staleWarning` 不产生、存储 `baseSnapshot` 等于 `computeGridSnapshot(newGrid)`；之后用 newGrid 重新 `init` 不报 stale |
-| T21 | 手动清除 `clear()` | `addFromPool` 后 `clear()` | `changes=[]`、`conflicts={}`、`dirty=false`、`localStorage.getItem(key) === null` |
-| T22 | 损坏 / 不兼容数据容错 | 分别写入：非 JSON 字符串、`schemaVersion=99`、`teacherId` 不匹配、`changes` 非数组 → `init` | 视为无草稿（`restored=false`、无异常抛出）、对应 key 被移除 |
-| T23 | 恢复后不恢复冲突标记 | 会话 1 设置过 `conflicts` 并保存；会话 2 `init` | `conflicts` 恒为 `{}`（冲突标记只对当次保存响应有效） |
-| T24 | 纯函数 `computeGridSnapshot` | 构造含课次与 deferred 的 grid | 课次五元组按 id 升序、`deferredIds` 升序；对 `status / lessonDate / slotId / billId / 顺延增删` 敏感；对 `days` 原始顺序不敏感 |
+| #   | 用例                         | 步骤                                                                                                                                                                   | 断言                                                                                                                                                                                              |
+| --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T01 | 空存储初始化                 | `init(grid, ctx)`                                                                                                                                                      | `changes=[]`、`dirty=false`、`restored=false`、`staleWarning=null`、`localStorage` 无该 key                                                                                                       |
+| T02 | key 生成与隔离               | 断言 `draftStorageKey({teacherId:1,month:'2027-02',subjectId:1})`；`addFromPool` 后检查存储                                                                            | key === `'draft:1:2027-02:1'`；换 `teacherId/month/subjectId` 的 `init` 不恢复该草稿且 `changes=[]`                                                                                               |
+| T03 | 新增变更持久化               | `addFromPool(3,'2027-02-06',2)`                                                                                                                                        | 返回 `ADD` 且 `clientId` 非空、长度 1–64；`changes.length=1`、`dirty=true`；`localStorage[key]` JSON 含 `schemaVersion=1`、`teacherId/month/subjectId`、`changes[0]`、`baseSnapshot`、`updatedAt` |
+| T04 | clientId 唯一                | 连续 `addFromPool` 3 次                                                                                                                                                | 3 个 `clientId` 互不相同、均匹配 `/^[A-Za-z0-9_-]{1,64}$/`                                                                                                                                        |
+| T05 | 刷新恢复（恢复）             | 会话 1：`addFromPool` ×2、`moveLesson` ×1；会话 2：`useScheduleDraft().init(同 grid, 同 ctx)`                                                                          | `restored=true`、`restoredCount=3`、`changes` 深等于保存前队列、顺序保持、`staleWarning=null`、`dirty=true`                                                                                       |
+| T06 | 版本一致不误报               | 同 T05，grid 的 `days[].cells` 顺序打乱但课次集合与字段不变                                                                                                            | `computeGridSnapshot` 结果一致；`init` 后 `staleWarning=null`                                                                                                                                     |
+| T07 | 版本不一致提示（数据变化）   | 保存草稿后，服务端 grid 新增一个课次（或某课次 `billId` 变化）→ 会话 2 `init(newGrid, ctx)`                                                                            | `stale=true`、`staleWarning` 非空（含「已发生变化」）；可重放变更仍保留；存储的 `baseSnapshot` 已更新为 newGrid 快照                                                                              |
+| T08 | 失效变更剔除                 | 草稿含：针对 `lessonId=101` 的 `MOVE`、针对 `studentId=9` 的 `ADD`、针对 `originLessonId=88` 的 `DEFER_MAKEUP`；新 grid 中 101 变为 `COMPLETED`、学生池无 9、顺延无 88 | `init` 后 3 条全部进入返回的 `dropped`、`changes=[]`、`restored=false`、`staleWarning` 提示有失效项（或仅失效提示）、`localStorage` 该 key 被移除                                                 |
+| T09 | 目标日期变为不可编辑         | 草稿 `ADD(date=A)`，新 grid 中 A 日 `editable=false`                                                                                                                   | 该 `ADD` 被丢弃并进入 `dropped`；其余可编辑日期的变更保留                                                                                                                                         |
+| T10 | 整月只读                     | 新 grid `editable=false`                                                                                                                                               | 全部草稿变更丢弃，存储被移除                                                                                                                                                                      |
+| T11 | MOVE 二次移动原位更新        | `moveLesson(101 → 02-07/slot2)`，再 `moveLesson(101 → 02-08/slot1)`                                                                                                    | 队列中针对 101 仅 1 条 `MOVE`，`toDate/toSlotId` 为最新值，`clientId` 不变                                                                                                                        |
+| T12 | MOVE 回原位抵消              | `moveLesson(101 → 02-07/slot2)` 后再 `moveLesson(101 → 原始日期/原始 slotId)`                                                                                          | 返回 `'reset'`；`changes` 不含 101；无其他变更时 `dirty=false`、`localStorage` key 被移除                                                                                                         |
+| T13 | 草稿虚拟课次二次移动 / 取消  | `addFromPool` → `moveVirtual(clientId, …)` → `removeVirtual(clientId)`                                                                                                 | 移动后仍 1 条且 `date/slotId` 更新；`removeVirtual` 后 `changes=[]`、存储移除                                                                                                                     |
+| T14 | 服务端课次带 MOVE 时取消     | `moveLesson(101 → X)` 后 `removeLesson(101)`                                                                                                                           | 队列中删 `MOVE`、新增 `REMOVE{lessonId:101}`（仅 1 条）；再对 101 `moveLesson(→ Y)` → 删 `REMOVE`、新增 `MOVE`                                                                                    |
+| T15 | DEFER_MAKEUP 原位更新与取消  | `makeupDeferred(88, A, 1)` → 再次 `makeupDeferred(88, B, 2)` → `removeVirtual(clientId)`                                                                               | 始终 1 条 `DEFER_MAKEUP`，落点为 B/2；取消后为空                                                                                                                                                  |
+| T16 | **保存部分成功：合并冲突项** | `changes=[c1,c2,c3]`；`applySaveResult({ saved:[{clientId:'c1',...}], conflicts:[conflict(c2), conflict(c3)] })`                                                       | `changes` 仅剩 `c2,c3`；`conflicts` 键为 `c2,c3` 且等于返回的冲突对象；`conflictCount=2`；`dirty=true`；`localStorage[key]` 仍存在且只含 `c2,c3`                                                  |
+| T17 | **冲突项修正后清除标记**     | 接 T16：`moveVirtual('c2', 新格)` / `removeVirtual('c2')`                                                                                                              | `conflicts` 不再含 `c2`；`c3` 保留；修改后持久化                                                                                                                                                  |
+| T18 | **全部成功：清除草稿**       | `applySaveResult({ saved:[c1,c2], conflicts:[] })`                                                                                                                     | `changes=[]`、`conflicts={}`、`dirty=false`、`conflictCount=0`；`localStorage.getItem(key) === null`（保存成功后清除草稿，D11）                                                                   |
+| T19 | 再次部分成功直到清空         | 接 T16 再 `applySaveResult({ saved:[c2], conflicts:[conflict(c3)] })` → 修正 c3 → `applySaveResult({ saved:[c3], conflicts:[] })`                                      | 中间态仅剩 c3 且持久化；最终 `localStorage.getItem(key) === null`                                                                                                                                 |
+| T20 | rebase 不改变更              | 有草稿时 `rebase(newGrid)`                                                                                                                                             | `changes` 原样保留、`staleWarning` 不产生、存储 `baseSnapshot` 等于 `computeGridSnapshot(newGrid)`；之后用 newGrid 重新 `init` 不报 stale                                                         |
+| T21 | 手动清除 `clear()`           | `addFromPool` 后 `clear()`                                                                                                                                             | `changes=[]`、`conflicts={}`、`dirty=false`、`localStorage.getItem(key) === null`                                                                                                                 |
+| T22 | 损坏 / 不兼容数据容错        | 分别写入：非 JSON 字符串、`schemaVersion=99`、`teacherId` 不匹配、`changes` 非数组 → `init`                                                                            | 视为无草稿（`restored=false`、无异常抛出）、对应 key 被移除                                                                                                                                       |
+| T23 | 恢复后不恢复冲突标记         | 会话 1 设置过 `conflicts` 并保存；会话 2 `init`                                                                                                                        | `conflicts` 恒为 `{}`（冲突标记只对当次保存响应有效）                                                                                                                                             |
+| T24 | 纯函数 `computeGridSnapshot` | 构造含课次与 deferred 的 grid                                                                                                                                          | 课次五元组按 id 升序、`deferredIds` 升序；对 `status / lessonDate / slotId / billId / 顺延增删` 敏感；对 `days` 原始顺序不敏感                                                                    |
 
 （T16–T19 对应任务 6.10 的「恢复 / 清除 / 合并冲突项」验证要求；T05、T18、T19 为必测主干。）
 
@@ -1758,43 +2506,43 @@ export function useScheduleDraft() {
 
 ## 6. tasks.md → 前端文件 / 组件对照（派活锚点）
 
-| 任务 | 落点文件 / 组件 / 函数 | 覆盖内容与验证 |
-|---|---|---|
-| 1.4 | `course-scheduling-web/package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`.env.*`、`src/main.ts`、`src/App.vue`、`src/router/{index,routes,guards}.ts`、`src/layouts/AdminLayout.vue`、`src/layouts/WorkbenchLayout.vue`、`src/api/request.ts`、`src/api/error.ts`、`src/utils/{tokenStorage,sourceClient}.ts`、`src/stores/{auth,enums,subjects}.ts`、`src/api/{auth,meta}.ts`、`src/styles/*`、`src/types/*`、`src/utils/{money,duration,time,date,form,debounce,oplog}.ts` | 单工程初始化；`/admin`、`/workbench` 两布局壳；Pinia；`Authorization` + `X-Source-Client` 注入；枚举拉取缓存；验证 `pnpm build` 通过且两路由壳可打开 |
-| 2.4 | `src/views/auth/LoginView.vue`、`src/components/ProfileGuideDialog.vue`、`src/components/AccountMenu.vue`、`src/components/ChangePasswordDialog.vue`、`src/api/auth.ts`、`src/stores/auth.ts`、`src/router/guards.ts`、`src/utils/tokenStorage.ts` | 登录/注册页、首次登录画像引导、auth store（localStorage 存 token）、路由守卫；验证未登录访问 `/admin`、`/workbench` 跳登录（带 redirect），登录后回原路由 |
-| 3.5 | `src/views/admin/SubjectsView.vue`、`src/views/admin/StudentsView.vue`、`src/views/admin/students/StudentFormDialog.vue`、`StudentPriceDialog.vue`、`StudentActionDialog.vue`、`StudentDetailDrawer.vue`、`WithdrawResultDialog.vue`、`src/components/{OpConfirmDialog,ImageUpload,StatusTag,OperationTimeline,StudentSelect}.vue`、`src/api/{student,subject}.ts`、`src/composables/usePagination.ts` | 学科只读页；学生列表、新建/编辑弹窗（含新建分学科收费标准）、改单价、状态操作弹窗（备注+图片）、详情汇总档案/课程/收费标准/课次/收费单/退费单/操作记录时间线 |
-| 5.5 | `src/views/admin/LessonsView.vue`、`src/views/admin/lessons/LessonDetailDrawer.vue`、`src/components/lesson/{CorrectLessonDialog,LessonNoteDialog}.vue`、`src/api/lesson.ts`、`src/types/lesson.ts`、`src/components/{StatusTag,OperationTimeline}.vue`、`src/composables/usePagination.ts` | 课次列表筛选（月份/学生/学科/状态/含留痕/分页）、顺延待排虚拟行与留痕状态标签、详情抽屉、纠错弹窗（仅 已完成/部分上课 ↔ 请假）、课后记录补录/修改、操作记录 |
-| 6.10 | `src/views/admin/ScheduleView.vue`、`src/views/admin/schedule/{StudentPool,ScheduleGrid,DeferredPool,DeferredConfirmDialog,ScheduleResultDialog}.vue`、`src/views/admin/schedule/useScheduleBoard.ts`、`src/composables/useScheduleDraft.ts`、`src/composables/__tests__/{useScheduleDraft.spec.ts,fixtures.ts}`、`src/api/schedule.ts`、`src/types/schedule.ts`、`src/utils/time.ts`、`src/components/{MonthSwitcher,StatusTag}.vue` | 学科选择器、学生池、月历网格、原生 HTML5 拖拽（池→格 ADD、格→格 MOVE、拖出 REMOVE、顺延待补→格 DEFER_MAKEUP、待补排入取消）、即时校验（一格一人/同学生同日重叠含跨学科）、可编辑范围（`grid.editable/day.editable` + 只读态）、`useScheduleDraft`（localStorage 恢复/清除/合并冲突项 + vitest）、冲突高亮与悬浮原因、保存前顺延清单确认弹窗、保存响应处理（`conflicts`、`SKIPPED_PAID`、`deferredSummary`） |
-| 7.1 | `src/views/admin/BillsView.vue`、`src/views/admin/RefundsView.vue`、`src/views/admin/billing/{BillDetailBlock,BillDetailDialog,RefundDetailDialog}.vue`、`src/api/billing.ts`、`src/types/billing.ts`、`src/utils/{money,billingText}.ts`、`src/components/{OpConfirmDialog,StudentSelect,StatusTag,OperationTimeline,ImageUpload}.vue` | 收费单列表（月份/学生/状态/分页）+ 展开明细（正常计费/往月补计/少上扣减负向行/合计）+ 标记已收（收款日期）/撤销收款弹窗；退费单列表 + 标记已退（到账日期）弹窗；未挂账退款面板（状态/学生筛选）+ 标记已转账弹窗；详情与操作记录 |
-| 7.2（前端部分） | `src/views/admin/DashboardView.vue`、`src/components/{StatCard,MonthSwitcher}.vue`、`src/api/dashboard.ts`、`src/types/dashboard.ts`、`src/utils/money.ts` | 四张指标卡 + 月份切换；数据来自 `GET /api/dashboard/stats`；空月全 0 展示 |
-| 7.4 | `src/views/workbench/WorkbenchView.vue`、`src/views/workbench/components/{TodayLessonsPanel,TodoPanel,MonthLessonsPanel,MissedLessonsPanel}.vue`、`src/components/lesson/{CompleteLessonDialog,PartialLessonDialog}.vue`、`src/components/{OpConfirmDialog,StatusTag}.vue`、`src/api/workbench.ts`、`src/api/lesson.ts`、`src/api/billing.ts`、`src/types/workbench.ts`、`src/utils/duration.ts` | 顶部三项指标；今日课表与三个操作弹窗（完成：课后记录+备注+图片；部分上课：实上小时+少上自动计算+折价≈+备注+图片；请假确认）；本月排课按学科切换（来自字典）；上月漏点页签与补点（三种操作）；未挂账退款待办已转账弹窗；未来日期只读（`operable=false`）；刷新联动 |
-| 8.3（前端部分） | `course-scheduling-web/vite.config.ts`（dev 代理）、`course-scheduling-web/nginx.conf`、`course-scheduling-web/package.json`（`pnpm build` → `course-scheduling-web/dist`）、`course-scheduling-web/.env.production` | `pnpm build` 产物由 Nginx 静态托管，history 路由回退使 `/admin`、`/workbench` 可访问，`/api`、`/uploads` 反代到 `http://127.0.0.1:8080` |
+| 任务            | 落点文件 / 组件 / 函数                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 覆盖内容与验证                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.4             | `course-scheduling-web/package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`.env.*`、`src/main.ts`、`src/App.vue`、`src/router/{index,routes,guards}.ts`、`src/layouts/AdminLayout.vue`、`src/layouts/WorkbenchLayout.vue`、`src/api/request.ts`、`src/api/error.ts`、`src/utils/{tokenStorage,sourceClient}.ts`、`src/stores/{auth,enums,subjects}.ts`、`src/api/{auth,meta}.ts`、`src/styles/*`、`src/types/*`、`src/utils/{money,duration,time,date,form,debounce,oplog}.ts` | 单工程初始化；`/admin`、`/workbench` 两布局壳；Pinia；`Authorization` + `X-Source-Client` 注入；枚举拉取缓存；验证 `pnpm build` 通过且两路由壳可打开                                                                                                                                                                                                                                                        |
+| 2.4             | `src/views/auth/LoginView.vue`、`src/components/ProfileGuideDialog.vue`、`src/components/AccountMenu.vue`、`src/components/ChangePasswordDialog.vue`、`src/api/auth.ts`、`src/stores/auth.ts`、`src/router/guards.ts`、`src/utils/tokenStorage.ts`                                                                                                                                                                                                                                          | 登录/注册页、首次登录画像引导、auth store（localStorage 存 token）、路由守卫；验证未登录访问 `/admin`、`/workbench` 跳登录（带 redirect），登录后回原路由                                                                                                                                                                                                                                                   |
+| 3.5             | `src/views/admin/SubjectsView.vue`、`src/views/admin/StudentsView.vue`、`src/views/admin/students/StudentFormDialog.vue`、`StudentPriceDialog.vue`、`StudentActionDialog.vue`、`StudentDetailDrawer.vue`、`WithdrawResultDialog.vue`、`src/components/{OpConfirmDialog,ImageUpload,StatusTag,OperationTimeline,StudentSelect}.vue`、`src/api/{student,subject}.ts`、`src/composables/usePagination.ts`                                                                                      | 学科只读页；学生列表、新建/编辑弹窗（含新建分学科收费标准）、改单价、状态操作弹窗（备注+图片）、详情汇总档案/课程/收费标准/课次/收费单/退费单/操作记录时间线                                                                                                                                                                                                                                                |
+| 5.5             | `src/views/admin/LessonsView.vue`、`src/views/admin/lessons/LessonDetailDrawer.vue`、`src/components/lesson/{CorrectLessonDialog,LessonNoteDialog}.vue`、`src/api/lesson.ts`、`src/types/lesson.ts`、`src/components/{StatusTag,OperationTimeline}.vue`、`src/composables/usePagination.ts`                                                                                                                                                                                                 | 课次列表筛选（月份/学生/学科/状态/含留痕/分页）、顺延待排虚拟行与留痕状态标签、详情抽屉、纠错弹窗（仅 已完成/部分上课 ↔ 请假）、课后记录补录/修改、操作记录                                                                                                                                                                                                                                                 |
+| 6.10            | `src/views/admin/ScheduleView.vue`、`src/views/admin/schedule/{StudentPool,ScheduleGrid,DeferredPool,DeferredConfirmDialog,ScheduleResultDialog}.vue`、`src/views/admin/schedule/useScheduleBoard.ts`、`src/composables/useScheduleDraft.ts`、`src/composables/__tests__/{useScheduleDraft.spec.ts,fixtures.ts}`、`src/api/schedule.ts`、`src/types/schedule.ts`、`src/utils/time.ts`、`src/components/{MonthSwitcher,StatusTag}.vue`                                                       | 学科选择器、学生池、月历网格、原生 HTML5 拖拽（池→格 ADD、格→格 MOVE、拖出 REMOVE、顺延待补→格 DEFER_MAKEUP、待补排入取消）、即时校验（一格一人/同学生同日重叠含跨学科）、可编辑范围（`grid.editable/day.editable` + 只读态）、`useScheduleDraft`（localStorage 恢复/清除/合并冲突项 + vitest）、冲突高亮与悬浮原因、保存前顺延清单确认弹窗、保存响应处理（`conflicts`、`SKIPPED_PAID`、`deferredSummary`） |
+| 7.1             | `src/views/admin/BillsView.vue`、`src/views/admin/RefundsView.vue`、`src/views/admin/billing/{BillDetailBlock,BillDetailDialog,RefundDetailDialog}.vue`、`src/api/billing.ts`、`src/types/billing.ts`、`src/utils/{money,billingText}.ts`、`src/components/{OpConfirmDialog,StudentSelect,StatusTag,OperationTimeline,ImageUpload}.vue`                                                                                                                                                     | 收费单列表（月份/学生/状态/分页）+ 展开明细（正常计费/往月补计/少上扣减负向行/合计）+ 标记已收（收款日期）/撤销收款弹窗；退费单列表 + 标记已退（到账日期）弹窗；未挂账退款面板（状态/学生筛选）+ 标记已转账弹窗；详情与操作记录                                                                                                                                                                             |
+| 7.2（前端部分） | `src/views/admin/DashboardView.vue`、`src/components/{StatCard,MonthSwitcher}.vue`、`src/api/dashboard.ts`、`src/types/dashboard.ts`、`src/utils/money.ts`                                                                                                                                                                                                                                                                                                                                  | 四张指标卡 + 月份切换；数据来自 `GET /api/dashboard/stats`；空月全 0 展示                                                                                                                                                                                                                                                                                                                                   |
+| 7.4             | `src/views/workbench/WorkbenchView.vue`、`src/views/workbench/components/{TodayLessonsPanel,TodoPanel,MonthLessonsPanel,MissedLessonsPanel}.vue`、`src/components/lesson/{CompleteLessonDialog,PartialLessonDialog}.vue`、`src/components/{OpConfirmDialog,StatusTag}.vue`、`src/api/workbench.ts`、`src/api/lesson.ts`、`src/api/billing.ts`、`src/types/workbench.ts`、`src/utils/duration.ts`                                                                                            | 顶部三项指标；今日课表与三个操作弹窗（完成：课后记录+备注+图片；部分上课：实上小时+少上自动计算+折价≈+备注+图片；请假确认）；本月排课按学科切换（来自字典）；上月漏点页签与补点（三种操作）；未挂账退款待办已转账弹窗；未来日期只读（`operable=false`）；刷新联动                                                                                                                                           |
+| 8.3（前端部分） | `course-scheduling-web/vite.config.ts`（dev 代理）、`course-scheduling-web/nginx.conf`、`course-scheduling-web/package.json`（`pnpm build` → `course-scheduling-web/dist`）、`course-scheduling-web/.env.production`                                                                                                                                                                                                                                                                        | `pnpm build` 产物由 Nginx 静态托管，history 路由回退使 `/admin`、`/workbench` 可访问，`/api`、`/uploads` 反代到 `http://127.0.0.1:8080`                                                                                                                                                                                                                                                                     |
 
 ---
 
 ## 7. 波次建议（供编排参考）
 
-| 波次 | 内容 | 覆盖任务 | 依赖 / 说明 |
-|---|---|---|---|
-| W1 骨架与公共层 | 工程配置、`main/App/router/guards`、两布局壳、`request/error`、`tokenStorage/sourceClient`、`stores/auth|enums|subjects`、`types/*`、`utils/*`、基础样式、`api/*` 全部模块（可按端点先落签名）、`LoginView`、`ProfileGuideDialog`、`AccountMenu`、`ChangePasswordDialog` | 1.4、2.4 | 所有页面的前置；`pnpm build` + 两路由壳可打开 |
-| W2 通用组件与简单页 | `OpConfirmDialog`、`ImageUpload`、`StatusTag`、`OperationTimeline`、`StatCard`、`MonthSwitcher`、`StudentSelect`、`usePagination`；`SubjectsView`、`SlotsView(+SlotFormDialog)`、`DashboardView` | 7.2 前端、3.5 部分、6.10 前置 | 依赖 W1；不依赖业务页 |
-| W3 业务页并行 | ① `StudentsView` + `students/*`；② `LessonsView` + `lessons/*` + `components/lesson/{CorrectLessonDialog,LessonNoteDialog}`；③ `BillsView`、`RefundsView` + `billing/*`；④ `components/lesson/{CompleteLessonDialog,PartialLessonDialog}` + `workbench/*`；⑤ `useScheduleDraft` + 单测（纯逻辑，可与 ①–④ 并行先写） | 3.5、5.5、7.1、7.4、6.10 前半 | 依赖 W1/W2；`Workbench` 的操作弹窗与 `Lessons` 的课后记录弹窗互不依赖；`utils/billingText.ts`（`billSummaryText`）由 ③ 落盘，供 `BillsView` 与 `StudentDetailDrawer` 共用 |
-| W4 排课页 | `useScheduleBoard` → `StudentPool / ScheduleGrid / DeferredPool` → `DeferredConfirmDialog / ScheduleResultDialog` → `ScheduleView` 装配；跑 `pnpm test`（useScheduleDraft 24 例） | 6.10 | 依赖 W1/W2 与 W3⑤；对 W3①（学生池数据由后端提供，不依赖前端学生页）无强依赖，可在 W3 期间并行 |
-| W5 联调与交付 | 全页面 `pnpm typecheck` / `pnpm build` / `pnpm test`；按 §1.7 部署 Nginx；走通任务 6.10、7.1、7.4、8.3 手工验收路径 | 8.3 前端部分 | 依赖 W1–W4 完成 |
+| 波次                | 内容                                                                                                                                                                                                                                                                                                                | 覆盖任务                      | 依赖 / 说明                                                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------- |
+| W1 骨架与公共层     | 工程配置、`main/App/router/guards`、两布局壳、`request/error`、`tokenStorage/sourceClient`、`stores/auth                                                                                                                                                                                                            | enums                         | subjects`、`types/_`、`utils/_`、基础样式、`api/\*` 全部模块（可按端点先落签名）、`LoginView`、`ProfileGuideDialog`、`AccountMenu`、`ChangePasswordDialog`                | 1.4、2.4 | 所有页面的前置；`pnpm build` + 两路由壳可打开 |
+| W2 通用组件与简单页 | `OpConfirmDialog`、`ImageUpload`、`StatusTag`、`OperationTimeline`、`StatCard`、`MonthSwitcher`、`StudentSelect`、`usePagination`；`SubjectsView`、`SlotsView(+SlotFormDialog)`、`DashboardView`                                                                                                                    | 7.2 前端、3.5 部分、6.10 前置 | 依赖 W1；不依赖业务页                                                                                                                                                     |
+| W3 业务页并行       | ① `StudentsView` + `students/*`；② `LessonsView` + `lessons/*` + `components/lesson/{CorrectLessonDialog,LessonNoteDialog}`；③ `BillsView`、`RefundsView` + `billing/*`；④ `components/lesson/{CompleteLessonDialog,PartialLessonDialog}` + `workbench/*`；⑤ `useScheduleDraft` + 单测（纯逻辑，可与 ①–④ 并行先写） | 3.5、5.5、7.1、7.4、6.10 前半 | 依赖 W1/W2；`Workbench` 的操作弹窗与 `Lessons` 的课后记录弹窗互不依赖；`utils/billingText.ts`（`billSummaryText`）由 ③ 落盘，供 `BillsView` 与 `StudentDetailDrawer` 共用 |
+| W4 排课页           | `useScheduleBoard` → `StudentPool / ScheduleGrid / DeferredPool` → `DeferredConfirmDialog / ScheduleResultDialog` → `ScheduleView` 装配；跑 `pnpm test`（useScheduleDraft 24 例）                                                                                                                                   | 6.10                          | 依赖 W1/W2 与 W3⑤；对 W3①（学生池数据由后端提供，不依赖前端学生页）无强依赖，可在 W3 期间并行                                                                             |
+| W5 联调与交付       | 全页面 `pnpm typecheck` / `pnpm build` / `pnpm test`；按 §1.7 部署 Nginx；走通任务 6.10、7.1、7.4、8.3 手工验收路径                                                                                                                                                                                                 | 8.3 前端部分                  | 依赖 W1–W4 完成                                                                                                                                                           |
 
 ---
 
 ## 8. 待确认项
 
-| 编号 | 问题 | 建议默认值（本文已按此设计） |
-|---|---|---|
-| Q1 | ~~密码最小长度：契约 6–20 位 vs 前端 ≥8 位~~ | 已统一：契约 §2.1/§2.2/§2.5 与前端校验均为 **8–20 位**，后端按契约 8–20 实现 |
-| Q2 | 登录成功默认落地页（无 `redirect` 时）与 `/` 重定向 | `/` → `/admin/analytics`；登录/注册后无 `redirect` 也去 `/admin/analytics`；已登录访问 `/login` 同规则 |
-| Q3 | 后台菜单分组：任务描述把「学科管理」放在「教务」，原型实际在「设置」组，且教务顺序为「学生管理、排课管理、课次管理、时段模板」；原型「工作台 / 今日工作台」为跨区入口 | 以原型为准：工作台（今日工作台→`/workbench`）/ 教务（学生管理、排课管理、课次管理、时段模板）/ 账务（收费单、退费单）/ 数据（统计看板）/ 设置（学科管理）；若需严格按任务描述，仅调整 `AdminLayout.vue#MENU_GROUPS` |
-| Q4 | 新建学生的「分学科收费标准」表单形态；注册表单 name/city 是否必填（契约选填 + `profileCompleted` 引导，原型为必填） | 新建学生按启用学科逐行填写（不提供「添加学科」行，规避 spec「不为既有学生新增第二门课入口」）；注册表单 name/city 选填，未填由首次登录画像引导补全 |
-| Q5 | 收费单页原型顶部「应收 / 已收 / 未收」汇总卡：契约无汇总接口，按当前分页数据计算会失真 | 第一版不渲染汇总卡；若必须保留，需后端新增汇总接口或在契约外扩展（不在本次范围） |
-| Q6 | 部分上课折价「≈」预览：`WorkbenchLessonVO` 不含单价字段，无法拿到折价公式所需的收费单单价快照 | 打开弹窗时调用 `getStudent(studentId)` 取当前单价估算并明确标注「≈ / 按当前单价估算，实际以收费单单价快照为准」；取不到时显示「以提交后收费单为准」 |
-| Q7 | 工作台「本月排课」是否允许操作：spec workbench 写「该视图为查看用途」，契约 §14.2 与任务要求「本月已过日期可在本月列表补点」且返回 `operable` | 按契约/任务：`operable=true` 的行展示「完成 / 部分上课 / 请假」，未来日期与暂停待排由服务端 `operable=false` 只读；如需纯查看，仅隐藏 `MonthLessonsPanel.vue` 操作列 |
+| 编号 | 问题                                                                                                                                                                  | 建议默认值（本文已按此设计）                                                                                                                                                                                        |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1   | ~~密码最小长度：契约 6–20 位 vs 前端 ≥8 位~~                                                                                                                          | 已统一：契约 §2.1/§2.2/§2.5 与前端校验均为 **8–20 位**，后端按契约 8–20 实现                                                                                                                                        |
+| Q2   | 登录成功默认落地页（无 `redirect` 时）与 `/` 重定向                                                                                                                   | `/` → `/admin/analytics`；登录/注册后无 `redirect` 也去 `/admin/analytics`；已登录访问 `/login` 同规则                                                                                                              |
+| Q3   | 后台菜单分组：任务描述把「学科管理」放在「教务」，原型实际在「设置」组，且教务顺序为「学生管理、排课管理、课次管理、时段模板」；原型「工作台 / 今日工作台」为跨区入口 | 以原型为准：工作台（今日工作台→`/workbench`）/ 教务（学生管理、排课管理、课次管理、时段模板）/ 账务（收费单、退费单）/ 数据（统计看板）/ 设置（学科管理）；若需严格按任务描述，仅调整 `AdminLayout.vue#MENU_GROUPS` |
+| Q4   | 新建学生的「分学科收费标准」表单形态；注册表单 name/city 是否必填（契约选填 + `profileCompleted` 引导，原型为必填）                                                   | 新建学生按启用学科逐行填写（不提供「添加学科」行，规避 spec「不为既有学生新增第二门课入口」）；注册表单 name/city 选填，未填由首次登录画像引导补全                                                                  |
+| Q5   | 收费单页原型顶部「应收 / 已收 / 未收」汇总卡：契约无汇总接口，按当前分页数据计算会失真                                                                                | 第一版不渲染汇总卡；若必须保留，需后端新增汇总接口或在契约外扩展（不在本次范围）                                                                                                                                    |
+| Q6   | 部分上课折价「≈」预览：`WorkbenchLessonVO` 不含单价字段，无法拿到折价公式所需的收费单单价快照                                                                         | 打开弹窗时调用 `getStudent(studentId)` 取当前单价估算并明确标注「≈ / 按当前单价估算，实际以收费单单价快照为准」；取不到时显示「以提交后收费单为准」                                                                 |
+| Q7   | 工作台「本月排课」是否允许操作：spec workbench 写「该视图为查看用途」，契约 §14.2 与任务要求「本月已过日期可在本月列表补点」且返回 `operable`                         | 按契约/任务：`operable=true` 的行展示「完成 / 部分上课 / 请假」，未来日期与暂停待排由服务端 `operable=false` 只读；如需纯查看，仅隐藏 `MonthLessonsPanel.vue` 操作列                                                |
 
 ---
 
@@ -1804,22 +2552,22 @@ export function useScheduleDraft() {
 
 ### 9.1 文件与职责
 
-| 文件 | 职责 |
-|---|---|
-| `src/types/agent.ts` | `AgentStatusVO` / `AgentRunVO` / `AgentConversationDetailVO` / `AgentActionVO` / `AgentActionPreviewVO` / `AgentGuideLinkVO` / `AgentSseEnvelope` 等契约类型，与后端 VO 字段一一对应 |
-| `src/utils/agent.ts` | 上下文白名单 `AGENT_CONTEXT_KEYS` 与 `normalizePageContext`、`positiveIdQuery` / `monthQuery` / `dateQuery`（真实日历校验）、`validatedGuideLink`（19 个引导意图的路由/query 白名单）、`stripGuideQuery`、`agentTimeMs`（按东八区解析）、`newClientRequestId`、`agentErrorCopy` / `agentErrorPolicy`、动作/运行状态中文文案 |
-| `src/api/agent.ts` | `/api/agent/**` 普通请求封装（全部 `silentError`）；`confirmAgentAction(actionId, expectedRevision)` 只构造 `{ expectedRevision }`；`streamAgentRunEvents(runId, { lastEventId, signal, onEvent, onBytes, onOpen })` 用 `fetch` + `ReadableStream` 解析 SSE；导出 `AgentSseUnavailableError`、`AgentStreamProtocolError`、`isValidEventPayload`；HTTP 401/`40101` 复用 `handleUnauthorizedResponse()` |
-| `src/stores/agentContext.ts` | 页面上下文内存登记：owner 保护（旧页面卸载不会清掉新页面已登记的上下文）、`dismissKey` / `dismissAll`、`snapshot(area)`（过滤用户移除键、空值与非本区域 routeName；routeName 属于另一区域时整份返回 null），不落任何持久化 |
-| `src/stores/agent.ts` | 助手主 store：按区域的 status/statusPhase、抽屉 `opened`、会话列表/分页加载、当前会话、消息、动作 map（按数字 id 字符串键）、run map、SSE/轮询传输状态、待发 `pendingSend`、确认/取消阶段、通知与错误 |
-| `src/components/agent/AgentEntry.vue` | 两布局头部入口按钮；未配置/未启用时由 store 状态控制 |
-| `src/components/agent/AgentDrawer.vue` | 抽屉壳：历史会话侧列（可新开会话/切换/加载更多）、消息区、状态重试、输入区（Enter 发送 / Shift+Enter 换行、输入法组合态不触发；字数上限取 status.limits.maxMessageChars）、关闭按钮、引导跳转；空会话提供区域相关的安全示例按钮（只填入输入框，不自动发送，不触发确认/写操作；已有消息或运行中不显示） |
-| `src/components/agent/AgentMessageList.vue` | 消息列表、加载更早消息、把 `actionId` 映射到动作卡（执行型 → `AgentActionCard`，引导型 → `AgentGuideCard`）、动作按钮事件转发、加载失败重试 |
-| `src/components/agent/AgentActionCard.vue` | 预览（标题、摘要、字段 before→after、影响、提醒、课次/账单/排课结构化预览）→ 确认/取消按钮 → 终态结果（摘要、字段、对象、排课结果、冲突、已跳过收费单、顺延摘要）；`confirmPhase` / `cancelPhase` 状态机；`retryable` 仅显示“重试同一动作”；`nowMs` 可注入用于过期判断；终态展示“刷新当前页”。排课冲突占用在预览中取 `AgentOccupantVO.date`，在保存结果中取 `ConflictOccupantVO.lessonDate`（结果卡展示 `lessonDate`/`slotName`，不混用两种 VO） |
-| `src/components/agent/AgentGuideCard.vue` | 仅渲染引导摘要与白名单校验后的链接按钮，无确认/取消入口；不合法链接显示“引导链接无效”，不 emit |
-| `src/components/agent/AgentRunProgress.vue` | 运行状态、工具步骤进度、取消运行按钮（进行中）、等待确认/失败/取消文案 |
-| `src/components/agent/AgentContextBar.vue` | 已登记的页面上下文标签与移除/清空（移除仅影响本次快照，不改动原页面筛选） |
-| `src/layouts/AdminLayout.vue` / `WorkbenchLayout.vue` | 挂载 `AgentEntry` + `AgentDrawer`；`onMounted` 调 `agent.enterArea('admin'|'workbench')`，卸载时 `leaveArea` 并 `agentContext.clearAll()` |
-| `src/views/admin/*View.vue`、`src/views/workbench/WorkbenchView.vue` | 登记页面上下文（白名单、随筛选/弹窗状态更新，卸载时按 owner 清理）；监听并执行引导 `intent`/ID 参数，失败时给失效提示，消费后 `router.replace` 去掉引导 query |
+| 文件                                                                 | 职责                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `src/types/agent.ts`                                                 | `AgentStatusVO` / `AgentRunVO` / `AgentConversationDetailVO` / `AgentActionVO` / `AgentActionPreviewVO` / `AgentGuideLinkVO` / `AgentSseEnvelope` 等契约类型，与后端 VO 字段一一对应                                                                                                                                                                                                                                                             |
+| `src/utils/agent.ts`                                                 | 上下文白名单 `AGENT_CONTEXT_KEYS` 与 `normalizePageContext`、`positiveIdQuery` / `monthQuery` / `dateQuery`（真实日历校验）、`validatedGuideLink`（19 个引导意图的路由/query 白名单）、`stripGuideQuery`、`agentTimeMs`（按东八区解析）、`newClientRequestId`、`agentErrorCopy` / `agentErrorPolicy`、动作/运行状态中文文案                                                                                                                      |
+| `src/api/agent.ts`                                                   | `/api/agent/**` 普通请求封装（全部 `silentError`）；`confirmAgentAction(actionId, expectedRevision)` 只构造 `{ expectedRevision }`；`streamAgentRunEvents(runId, { lastEventId, signal, onEvent, onBytes, onOpen })` 用 `fetch` + `ReadableStream` 解析 SSE；导出 `AgentSseUnavailableError`、`AgentStreamProtocolError`、`isValidEventPayload`；HTTP 401/`40101` 复用 `handleUnauthorizedResponse()`                                            |
+| `src/stores/agentContext.ts`                                         | 页面上下文内存登记：owner 保护（旧页面卸载不会清掉新页面已登记的上下文）、`dismissKey` / `dismissAll`、`snapshot(area)`（过滤用户移除键、空值与非本区域 routeName；routeName 属于另一区域时整份返回 null），不落任何持久化                                                                                                                                                                                                                       |
+| `src/stores/agent.ts`                                                | 助手主 store：按区域的 status/statusPhase、抽屉 `opened`、会话列表/分页加载、当前会话、消息、动作 map（按数字 id 字符串键）、run map、SSE/轮询传输状态、待发 `pendingSend`、确认/取消阶段、通知与错误                                                                                                                                                                                                                                            |
+| `src/components/agent/AgentEntry.vue`                                | 两布局头部入口按钮；未配置/未启用时由 store 状态控制                                                                                                                                                                                                                                                                                                                                                                                             |
+| `src/components/agent/AgentDrawer.vue`                               | 抽屉壳：历史会话侧列（可新开会话/切换/加载更多）、消息区、状态重试、输入区（Enter 发送 / Shift+Enter 换行、输入法组合态不触发；字数上限取 status.limits.maxMessageChars）、关闭按钮、引导跳转；空会话提供区域相关的安全示例按钮（只填入输入框，不自动发送，不触发确认/写操作；已有消息或运行中不显示）                                                                                                                                           |
+| `src/components/agent/AgentMessageList.vue`                          | 消息列表、加载更早消息、把 `actionId` 映射到动作卡（执行型 → `AgentActionCard`，引导型 → `AgentGuideCard`）、动作按钮事件转发、加载失败重试                                                                                                                                                                                                                                                                                                      |
+| `src/components/agent/AgentActionCard.vue`                           | 预览（标题、摘要、字段 before→after、影响、提醒、课次/账单/排课结构化预览）→ 确认/取消按钮 → 终态结果（摘要、字段、对象、排课结果、冲突、已跳过收费单、顺延摘要）；`confirmPhase` / `cancelPhase` 状态机；`retryable` 仅显示“重试同一动作”；`nowMs` 可注入用于过期判断；终态展示“刷新当前页”。排课冲突占用在预览中取 `AgentOccupantVO.date`，在保存结果中取 `ConflictOccupantVO.lessonDate`（结果卡展示 `lessonDate`/`slotName`，不混用两种 VO） |
+| `src/components/agent/AgentGuideCard.vue`                            | 仅渲染引导摘要与白名单校验后的链接按钮，无确认/取消入口；不合法链接显示“引导链接无效”，不 emit                                                                                                                                                                                                                                                                                                                                                   |
+| `src/components/agent/AgentRunProgress.vue`                          | 运行状态、工具步骤进度、取消运行按钮（进行中）、等待确认/失败/取消文案                                                                                                                                                                                                                                                                                                                                                                           |
+| `src/components/agent/AgentContextBar.vue`                           | 已登记的页面上下文标签与移除/清空（移除仅影响本次快照，不改动原页面筛选）                                                                                                                                                                                                                                                                                                                                                                        |
+| `src/layouts/AdminLayout.vue` / `WorkbenchLayout.vue`                | 挂载 `AgentEntry` + `AgentDrawer`；`onMounted` 调 `agent.enterArea('admin'                                                                                                                                                                                                                                                                                                                                                                       | 'workbench')`，卸载时 `leaveArea`并`agentContext.clearAll()` |
+| `src/views/admin/*View.vue`、`src/views/workbench/WorkbenchView.vue` | 登记页面上下文（白名单、随筛选/弹窗状态更新，卸载时按 owner 清理）；监听并执行引导 `intent`/ID 参数，失败时给失效提示，消费后 `router.replace` 去掉引导 query                                                                                                                                                                                                                                                                                    |
 
 ### 9.2 交互与安全口径
 
@@ -1846,5 +2594,3 @@ export function useScheduleDraft() {
 - `src/components/agent/__tests__/AgentDrawer.examples.spec.ts`：空会话示例只填入输入框、不调用发送/确认/取消；已有消息或运行中隐藏示例。
 - `src/views/admin/slots/__tests__/SlotsView.guide.spec.ts`：`SLOT_MANAGE` 的 `intent=slots` 被消费并 `router.replace` 清除，保留无关 query，不打开时段弹窗。
 - 其余视图层引导（学生/排课/课次/账单/退费/工作台）与完整浏览器运行时验证仍未包含在单元测试内；受沙箱限制，标准 `pnpm test`/`pnpm build` 无法在此环境直接执行（esbuild 子进程被拒），验证时用本地 `.build-tmp` 预加载 shim 以进程内 TS 转译替代 esbuild；`pnpm typecheck` 为真实 `vue-tsc --noEmit`。请在可正常启动子进程的环境复跑 `pnpm test` 与 `pnpm build`，并手工走查各引导目标。
-
-

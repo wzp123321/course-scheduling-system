@@ -1,7 +1,13 @@
 package com.css.agent;
 
 import com.css.agent.config.AgentProperties;
+import com.css.agent.tool.AgentToolRouteMode;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 import java.util.Set;
@@ -19,6 +25,7 @@ class AgentPropertiesValidationTest {
 
     private static final String SECRET = "sk-w1-validation-test-secret";
     private static final String BASE_URL = "https://api.example.com/v1";
+    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
     void defaultPropertiesAreDisabledAndModelNotConfigured() {
@@ -101,6 +108,58 @@ class AgentPropertiesValidationTest {
         assertTrue(properties.isModelConfigured());
         assertEquals(Set.of("https://api.example.com/v1", "https://backup.example.com/v1"),
                 properties.normalizedAllowedBaseUrls());
+    }
+
+    @Test
+    void routingAndClarificationDefaultsPassValidation() {
+        AgentProperties properties = new AgentProperties();
+        assertEquals(AgentToolRouteMode.SELECTIVE, properties.getToolRoutingMode());
+        assertEquals(2, properties.getToolRouteMaxExpansions());
+        assertEquals(600, properties.getClarificationTtlSeconds());
+        assertEquals(1, properties.getClarificationMaxTurns());
+        assertTrue(VALIDATOR.validate(properties).isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "toolRouteMaxExpansions, -1",
+            "toolRouteMaxExpansions, 3",
+            "clarificationTtlSeconds, 0",
+            "clarificationTtlSeconds, 86401",
+            "clarificationMaxTurns, -1",
+            "clarificationMaxTurns, 21"
+    })
+    void outOfRangeRoutingAndClarificationValuesFailValidation(String field, int value) {
+        AgentProperties properties = new AgentProperties();
+        switch (field) {
+            case "toolRouteMaxExpansions" -> properties.setToolRouteMaxExpansions(value);
+            case "clarificationTtlSeconds" -> properties.setClarificationTtlSeconds(value);
+            case "clarificationMaxTurns" -> properties.setClarificationMaxTurns(value);
+            default -> throw new IllegalArgumentException("未知字段: " + field);
+        }
+        Set<ConstraintViolation<AgentProperties>> violations = VALIDATOR.validate(properties);
+        assertFalse(violations.isEmpty(), field + "=" + value + " 应触发校验失败");
+        assertEquals(field, violations.iterator().next().getPropertyPath().toString());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "toolRouteMaxExpansions, 0",
+            "toolRouteMaxExpansions, 2",
+            "clarificationTtlSeconds, 1",
+            "clarificationTtlSeconds, 86400",
+            "clarificationMaxTurns, 0",
+            "clarificationMaxTurns, 20"
+    })
+    void boundaryRoutingAndClarificationValuesPassValidation(String field, int value) {
+        AgentProperties properties = new AgentProperties();
+        switch (field) {
+            case "toolRouteMaxExpansions" -> properties.setToolRouteMaxExpansions(value);
+            case "clarificationTtlSeconds" -> properties.setClarificationTtlSeconds(value);
+            case "clarificationMaxTurns" -> properties.setClarificationMaxTurns(value);
+            default -> throw new IllegalArgumentException("未知字段: " + field);
+        }
+        assertTrue(VALIDATOR.validate(properties).isEmpty(), field + "=" + value + " 应通过校验");
     }
 
     @Test

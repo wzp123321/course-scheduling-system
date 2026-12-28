@@ -36,6 +36,7 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
       v-loading="loading"
       empty-text="上月没有漏点的课次"
       row-key="lessonId"
+      height="100%"
       :row-class-name="rowClassName"
     >
       <el-table-column label="日期" min-width="104">
@@ -78,9 +79,14 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 
 <style scoped>
 .wb-tab-body {
-  padding: 0 16px 12px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
 }
 .missed-tip {
-  margin-bottom: 12px;
+  margin: 12px 0;
+  flex-shrink: 0;
 }
 </style>

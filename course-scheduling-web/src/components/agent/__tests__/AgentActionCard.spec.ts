@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import AgentActionCard from '../AgentActionCard.vue'
 import AgentGuideCard from '../AgentGuideCard.vue'
+import { ElTableColumnStub, ElTableStub } from './epTableStubs'
 import type { AgentActionVO, AgentGuideLinkVO } from '@/types/agent'
 
 const ElButton = defineComponent({
@@ -90,7 +92,15 @@ function makeAction(overrides: Partial<AgentActionVO> = {}): AgentActionVO {
 function mountCard(action: AgentActionVO, props: Record<string, unknown> = {}, extra = {}) {
   return mount(AgentActionCard, {
     props: { action, confirmPhase: 'idle', cancelPhase: 'idle', ...props },
-    global: { components: { 'el-button': ElButton }, ...extra },
+    global: {
+      plugins: [ElementPlus],
+      components: {
+        'el-button': ElButton,
+        'el-table': ElTableStub,
+        'el-table-column': ElTableColumnStub,
+      },
+      ...extra,
+    },
   })
 }
 
@@ -347,7 +357,7 @@ describe('AgentGuideCard 引导卡', () => {
   it('只展示引导链接，没有任何确认/取消按钮；点击合法链接只 emit open-guide', async () => {
     const wrapper = mount(AgentGuideCard, {
       props: { action: makeGuided(guideLink()) },
-      global: { components: { 'el-button': ElButton } },
+      global: { plugins: [ElementPlus], components: { 'el-button': ElButton } },
     })
     expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['去学生管理办理'])
     expect(wrapper.text()).toContain('助手不会代为办理')
@@ -360,7 +370,7 @@ describe('AgentGuideCard 引导卡', () => {
     const bad = guideLink({ route: 'https://evil.example/admin/students' })
     const wrapper = mount(AgentGuideCard, {
       props: { action: makeGuided(bad) },
-      global: { components: { 'el-button': ElButton } },
+      global: { plugins: [ElementPlus], components: { 'el-button': ElButton } },
     })
     await wrapper.find('.agent-guide-link-btn').trigger('click')
     expect(wrapper.emitted('open-guide')).toBeUndefined()
@@ -371,7 +381,7 @@ describe('AgentGuideCard 引导卡', () => {
     const extraQuery = guideLink({ query: { intent: 'pause', studentId: '18', keyword: '张' } })
     const first = mount(AgentGuideCard, {
       props: { action: makeGuided(extraQuery) },
-      global: { components: { 'el-button': ElButton } },
+      global: { plugins: [ElementPlus], components: { 'el-button': ElButton } },
     })
     await first.find('.agent-guide-link-btn').trigger('click')
     expect(first.emitted('open-guide')).toBeUndefined()
@@ -380,7 +390,7 @@ describe('AgentGuideCard 引导卡', () => {
     const unknownIntent = guideLink({ intent: 'DROP_STUDENT' as AgentGuideLinkVO['intent'] })
     const second = mount(AgentGuideCard, {
       props: { action: makeGuided(unknownIntent) },
-      global: { components: { 'el-button': ElButton } },
+      global: { plugins: [ElementPlus], components: { 'el-button': ElButton } },
     })
     await second.find('.agent-guide-link-btn').trigger('click')
     expect(second.emitted('open-guide')).toBeUndefined()

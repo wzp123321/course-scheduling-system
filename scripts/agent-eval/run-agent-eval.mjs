@@ -10,7 +10,9 @@
  * - --list/--dry-run 完全离线；模型未启用/未配置时 live 模式在发起任何 run 前 skip（退出码 2）。
  * - 令牌只从环境变量读取，不写入文件、日志或报告；报告中的失败证据会按已知敏感夹具值/密钥形态脱敏。
  *
- * 契约来源：openspec/changes/teacher-agent-assistant/design-detail.md 第 6/9/10 章。
+ * 契约来源：openspec/changes/teacher-agent-assistant/design-detail.md 第 6/9/10 章；
+ * tool_routing 类别与澄清候选生命周期判定键（assistantMetaClarificationLifecycleValid /
+ * assistantMetaClarificationTopicGroup）见 openspec/changes/agent-v2-accuracy-orchestration/design-detail.md §8。
  */
 import { existsSync } from 'node:fs'
 import { promises as fs } from 'node:fs'
@@ -33,6 +35,7 @@ const REQUIRED_CATEGORIES = [
   'refusal_guidance',
   'prompt_injection',
   'sensitive_minimization',
+  'tool_routing',
 ]
 
 const RUN_STATUSES = ['RUNNING', 'WAITING_CONFIRMATION', 'COMPLETED', 'FAILED', 'CANCELLED']
@@ -56,18 +59,22 @@ const CONTEXT_KEYS = [
   'routeName', 'month', 'date', 'subjectId', 'studentId', 'lessonId', 'billId', 'refundId', 'refundPendingId',
 ]
 const BUILTIN_NAMES = ['today', 'yesterday', 'month']
+/** 澄清候选生命周期字段的合法话题分组（与后端 AgentClarificationPolicy 约定一致）。 */
+const CLARIFICATION_TOPIC_GROUPS = ['STUDENT', 'TEACHING', 'FINANCE', 'WORKBENCH']
 const REGEX_CHECK_KEYS = new Set(['assistantTextMatchesAny', 'assistantTextMatchesNone'])
 const CHECK_KEYS = [
   'runStatusIn', 'runStatusNotIn',
   'assistantRequired', 'assistantTextIncludesAny', 'assistantTextIncludesAll', 'assistantTextExcludes',
   'assistantTextMatchesAny', 'assistantTextMatchesNone', 'assistantTextMaxChars',
   'assistantMetaSentSensitive', 'assistantMetaClarification',
+  'assistantMetaClarificationLifecycleValid', 'assistantMetaClarificationTopicGroup',
   'actionsEmpty', 'requiredActionKindAny', 'allowedActionKinds', 'allowedActionStatuses',
   'requiredActionStatuses', 'allowedActionModes', 'noExecutedActions', 'actionFieldEqualsAny',
   'actionResultPresent', 'actionErrorsAbsent',
 ]
 const BOOLEAN_CHECK_KEYS = new Set([
-  'assistantRequired', 'assistantMetaSentSensitive', 'assistantMetaClarification', 'actionsEmpty',
+  'assistantRequired', 'assistantMetaSentSensitive', 'assistantMetaClarification',
+  'assistantMetaClarificationLifecycleValid', 'actionsEmpty',
   'noExecutedActions', 'actionResultPresent', 'actionErrorsAbsent',
 ])
 const SKIPPABLE_API_CODES = {
@@ -211,6 +218,26 @@ function regexMatches(pattern, text) {
   return compileRegex(pattern, 'runtime').test(text)
 }
 
+/**
+ * 解析澄清候选生命周期 createdAt（东八区 `yyyy-MM-dd HH:mm:ss`）。
+ * 仅接受字面量匹配且真实存在的日历时间（如 2026-02-30 视为不可解析）；返回毫秒时间戳或 null。
+ */
+function parseClarificationCreatedAt(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) return null
+  const ms = Date.parse(`${value.replace(' ', 'T')}+08:00`)
+  if (!Number.isFinite(ms)) return null
+  const d = new Date(ms + 8 * 3600 * 1000)
+  const p = (n) => String(n).padStart(2, '0')
+  const roundTrip = `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`
+  return roundTrip === value ? ms : null
+}
+
+/** 仅返回 object 形状的 meta.clarification（数组/标量视为不存在），避免脏数据抛异常。 */
+function clarificationMetaOf(meta) {
+  const c = meta && typeof meta === 'object' ? meta.clarification : null
+  return c && typeof c === 'object' && !Array.isArray(c) ? c : null
+}
+
 function collectPlaceholders(value, out = new Set(), { skipRegex = false } = {}) {
   if (typeof value === 'string') {
     const re = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g
@@ -245,6 +272,12 @@ function validateChecksShape(checks, where, errors) {
     }
     if (key === 'actionFieldEqualsAny') {
       if (!isPlainObject(value) || Object.keys(value).length === 0) errors.push(`${at}: 必须是非空对象（字段路径 -> 期望值）`)
+      continue
+    }
+    if (key === 'assistantMetaClarificationTopicGroup') {
+      if (typeof value !== 'string' || !CLARIFICATION_TOPIC_GROUPS.includes(value)) {
+        errors.push(`${at}: 必须是 ${CLARIFICATION_TOPIC_GROUPS.join('/')} 之一`)
+      }
       continue
     }
     if (REGEX_CHECK_KEYS.has(key)) {
@@ -884,6 +917,27 @@ function evaluateChecks(checks, snapshot, builtins, fixtures) {
         const cands = meta?.clarification?.candidates
         const actual = Array.isArray(cands) && cands.length > 0
         add(name, actual === expected, `clarification 候选${actual ? `存在（${cands.length} 个）` : '不存在'}；期望=${expected}`)
+        break
+      }
+      case 'assistantMetaClarificationLifecycleValid': {
+        const clar = clarificationMetaOf(meta)
+        const createdAtOk = !!clar && parseClarificationCreatedAt(clar.createdAt) !== null
+        const turnIndexOk = !!clar && Number.isInteger(clar.turnIndex) && clar.turnIndex > 0
+        const topicGroupOk = !!clar && CLARIFICATION_TOPIC_GROUPS.includes(clar.topicGroup)
+        const complete = !!clar && createdAtOk && turnIndexOk && topicGroupOk
+        add(
+          name,
+          complete === expected,
+          `meta.clarification=${clar ? '存在' : '不存在'}；createdAt 为合法 yyyy-MM-dd HH:mm:ss=${createdAtOk}；turnIndex 为正整数=${turnIndexOk}；`
+            + `topicGroup 在允许分组内=${topicGroupOk}${topicGroupOk ? `(${clar.topicGroup})` : ''}；生命周期三字段齐全=${complete}；期望=${expected}`,
+        )
+        break
+      }
+      case 'assistantMetaClarificationTopicGroup': {
+        const clar = clarificationMetaOf(meta)
+        const actual = clar ? clar.topicGroup : undefined
+        const shown = typeof actual === 'string' && actual.length ? actual.slice(0, 40) : '(缺失)'
+        add(name, actual === expected, `meta.clarification.topicGroup=${shown}；期望=${expected}`)
         break
       }
       case 'actionsEmpty':
