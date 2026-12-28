@@ -96,7 +96,12 @@ const ElDrawer = defineComponent({
 
 const TodayLessonsPanel = defineComponent({
   name: 'TodayLessonsPanel',
-  props: { lessons: Array as PropType<WorkbenchLessonVO[]>, guidedLessonId: Number },
+  props: {
+    lessons: Array as PropType<WorkbenchLessonVO[]>,
+    date: String,
+    dayLabel: String,
+    guidedLessonId: Number,
+  },
   setup(props) {
     return () =>
       h('div', { class: 'today-lessons-panel-stub' }, [
@@ -440,6 +445,31 @@ describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
     expect(attention.props('missedCount')).toBe(5)
     expect(attention.props('todos')).toHaveLength(2)
     expect((attention.props('pendingLessons') as WorkbenchLessonVO[]).map((l) => l.lessonId)).toEqual([101, 102])
+  })
+
+  it('今日视图支持前后日切换并按所选日期重查，点击「今天」复位', async () => {
+    const { wrapper } = await mountWorkbench()
+
+    workbenchApi.getWorkbenchOverview.mockResolvedValueOnce(
+      makeOverview({ date: '2026-12-24', todayLessons: [] }),
+    )
+    await wrapper.find('button[aria-label="前一天"]').trigger('click')
+    await settle()
+
+    expect(workbenchApi.getWorkbenchOverview).toHaveBeenLastCalledWith({ date: '2026-12-24' })
+    expect(wrapper.find('.wbv-head h1').text()).toContain('12月24日')
+    const panel = wrapper.findComponent(TodayLessonsPanel)
+    expect(panel.props('date')).toBe('2026-12-24')
+    expect(panel.props('dayLabel')).toBe('当天')
+    expect(panel.props('lessons')).toEqual([])
+
+    workbenchApi.getWorkbenchOverview.mockResolvedValueOnce(makeOverview())
+    await wrapper.find('.wbv-date-today').trigger('click')
+    await settle()
+
+    expect(workbenchApi.getWorkbenchOverview).toHaveBeenLastCalledWith({})
+    expect(wrapper.find('.wbv-head h1').text()).toContain('12月25日')
+    expect(wrapper.findComponent(TodayLessonsPanel).props('dayLabel')).toBe('今天')
   })
 
   it('月度概况：已上/实收采用新接口的日期口径，并展示 6 个月对照表', async () => {

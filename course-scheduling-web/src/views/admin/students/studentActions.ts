@@ -6,7 +6,7 @@ import { yuanToCents } from '@/utils/money'
  * 合法前置状态以契约 §5.6 为准：在读→暂停/结课/退课；暂停→恢复/退课；退课→复课；结课无状态操作。
  */
 
-export type StudentMenuItemKey = 'price' | StudentAction
+export type StudentMenuItemKey = 'price' | StudentAction | 'delete'
 
 export interface StudentMenuItem {
   key: StudentMenuItemKey
@@ -48,6 +48,7 @@ export function studentMenuItems(row: Pick<StudentListItemVO, 'status' | 'prices
   for (const action of statusActions(row.status)) {
     items.push({ key: action, label: ACTION_LABELS[action] })
   }
+  items.push({ key: 'delete', label: '删除' })
   return items
 }
 

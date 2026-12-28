@@ -4,6 +4,7 @@ import type { PageResult } from '@/types/common'
 import type {
   StudentCreateReq,
   StudentDetailVO,
+  StudentImportResultVO,
   StudentListItemVO,
   StudentListQuery,
   StudentPriceUpdateReq,
@@ -19,33 +20,43 @@ import type {
  * 返回值均为已解包 data；业务错误提示由请求层统一弹出；可选 query 由请求层 cleanParams 清洗。
  */
 
-/** #8 GET /api/students 学生列表（姓名模糊 / 年级精确 / 状态筛选，分页，id DESC） */
+/** #8 POST /api/students 学生列表（姓名模糊 / 年级精确 / 状态筛选，分页，id DESC） */
 export function listStudents(query: StudentListQuery = {}): Promise<PageResult<StudentListItemVO>> {
-  return request.get<PageResult<StudentListItemVO>>('/students', { params: query })
+  return request.post<PageResult<StudentListItemVO>>('/students', undefined, { params: query })
 }
 
 /** #9 POST /api/students 新增学生（含分学科收费标准；自动生成课程） */
 export function createStudent(req: StudentCreateReq): Promise<StudentDetailVO> {
-  return request.post<StudentDetailVO>('/students', req)
+  return request.post<StudentDetailVO>('/students/create', req)
 }
 
-/** #10 GET /api/students/{id} 学生详情（含课程、课次汇总） */
+/** #10 POST /api/students/{id} 学生详情（含课程、课次汇总） */
 export function getStudent(id: number, config?: RequestConfig): Promise<StudentDetailVO> {
-  return request.get<StudentDetailVO>(`/students/${id}`, config)
+  return request.post<StudentDetailVO>(`/students/${id}`, undefined, config)
 }
 
-/** #11 PUT /api/students/{id} 编辑档案（不改状态、单价、课程） */
+/** POST /api/students/import 批量导入学生（逐行建档，返回行级结果） */
+export function importStudents(rows: StudentCreateReq[]): Promise<StudentImportResultVO> {
+  return request.post<StudentImportResultVO>('/students/import', { rows })
+}
+
+/** POST /api/students/{id}/delete 物理删除学生及其全部关联业务数据 */
+export function deleteStudent(id: number): Promise<null> {
+  return request.post<null>(`/students/${id}/delete`, undefined)
+}
+
+/** #11 POST /api/students/{id}/update 编辑档案（不改状态、单价、课程） */
 export function updateStudent(id: number, req: StudentUpdateReq): Promise<StudentDetailVO> {
-  return request.put<StudentDetailVO>(`/students/${id}`, req)
+  return request.post<StudentDetailVO>(`/students/${id}/update`, req)
 }
 
-/** #12 PUT /api/students/{id}/prices/{subjectId} 改单价（只影响之后新生成的收费单） */
+/** #12 POST /api/students/{id}/prices/{subjectId} 改单价（只影响之后新生成的收费单） */
 export function updateStudentPrice(
   id: number,
   subjectId: number,
   req: StudentPriceUpdateReq,
 ): Promise<StudentPriceVO> {
-  return request.put<StudentPriceVO>(`/students/${id}/prices/${subjectId}`, req)
+  return request.post<StudentPriceVO>(`/students/${id}/prices/${subjectId}`, req)
 }
 
 /** #13 POST /api/students/{id}/close 结课（学生与名下课程同步结课） */

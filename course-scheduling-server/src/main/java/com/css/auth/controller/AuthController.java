@@ -1,6 +1,7 @@
 package com.css.auth.controller;
 
 import com.css.auth.dto.LoginRequest;
+import com.css.auth.dto.RefreshTokenRequest;
 import com.css.auth.dto.RegisterRequest;
 import com.css.auth.service.AuthService;
 import com.css.auth.vo.LoginResultVO;
@@ -38,5 +39,12 @@ public class AuthController {
     public ApiResponse<LoginResultVO> login(@Valid @RequestBody LoginRequest request,
                                             SourceClient sourceClient) {
         return ApiResponse.ok(authService.login(request, sourceClient));
+    }
+
+    /** POST /api/auth/refresh 令牌失效后换发新令牌（验签 + 账号状态 + 令牌版本校验）。 */
+    @PostMapping("/refresh")
+    public ApiResponse<LoginResultVO> refresh(@Valid @RequestBody RefreshTokenRequest request,
+                                              SourceClient sourceClient) {
+        return ApiResponse.ok(authService.refresh(request.token()));
     }
 }

@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -136,7 +137,8 @@ abstract class WorkbenchTestSupport extends AbstractApiTest {
 
     protected MvcResult getResult(long teacherId, String path, String... params) throws Exception {
         org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder =
-                get(path).header(HttpHeaders.AUTHORIZATION, bearer(teacherId));
+                post(path).header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
+                        .header("X-Source-Client", "web-admin");
         for (int i = 0; i + 1 < params.length; i += 2) {
             builder.param(params[i], params[i + 1]);
         }

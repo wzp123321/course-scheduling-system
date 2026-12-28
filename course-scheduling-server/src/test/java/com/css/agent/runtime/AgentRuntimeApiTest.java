@@ -177,7 +177,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         JsonNode waiting = objectMapper.readTree(events.get(2).getPayloadJson());
         assertEquals(proposed.path("actionId").asLong(), waiting.path("actionId").asLong());
 
-        mockMvc.perform(get("/api/agent/runs/{id}", run.getId()).header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
+        mockMvc.perform(post("/api/agent/runs/{id}", run.getId()).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.run.status").value("WAITING_CONFIRMATION"))
                 .andExpect(jsonPath("$.data.actions.length()").value(1))
@@ -489,7 +489,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
 
     @Test
     void statusReturnsAreaToolsAndLimitsAndRejectsBadArea() throws Exception {
-        mockMvc.perform(get("/api/agent/status").param("area", "admin").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
+        mockMvc.perform(post("/api/agent/status").header("X-Source-Client", "web-admin").param("area", "admin").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.enabled").value(true))
@@ -498,10 +498,10 @@ class AgentRuntimeApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.tools.length()").value(org.hamcrest.Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.data.limits.maxMessageChars").value(agentProperties.getMaxMessageChars()));
 
-        mockMvc.perform(get("/api/agent/status").param("area", "unknown").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
+        mockMvc.perform(post("/api/agent/status").header("X-Source-Client", "web-admin").param("area", "unknown").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001));
-        mockMvc.perform(get("/api/agent/status").param("area", "admin"))
+        mockMvc.perform(post("/api/agent/status").header("X-Source-Client", "web-admin").param("area", "admin"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -630,7 +630,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertEquals(messagesBefore, countMessages(conversation.getId()), "恢复不得重放/追加模型消息");
 
         // 有效 PROPOSED 动作不被恢复修改；历史消息和动作仍可查询
-        mockMvc.perform(get("/api/agent/runs/{id}", legacy.getId())
+        mockMvc.perform(post("/api/agent/runs/{id}", legacy.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -640,13 +640,13 @@ class AgentRuntimeApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.actions.length()").value(1))
                 .andExpect(jsonPath("$.data.actions[0].id").value(proposed.getId()))
                 .andExpect(jsonPath("$.data.actions[0].status").value("PROPOSED"));
-        mockMvc.perform(get("/api/agent/actions/{id}", proposed.getId())
+        mockMvc.perform(post("/api/agent/actions/{id}", proposed.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value("PROPOSED"))
                 .andExpect(jsonPath("$.data.id").value(proposed.getId()));
-        mockMvc.perform(get("/api/agent/conversations/{id}", conversation.getId())
+        mockMvc.perform(post("/api/agent/conversations/{id}", conversation.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -703,7 +703,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertEquals(0, completedPayload.path("actionId").asInt());
 
         // 会话详情：当前页消息按时间升序（USER 在前，ASSISTANT 在后）；replay 不改变数据
-        mockMvc.perform(get("/api/agent/conversations/{id}", conversationId)
+        mockMvc.perform(post("/api/agent/conversations/{id}", conversationId).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -754,10 +754,10 @@ class AgentRuntimeApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.code").value(40003));
 
         // 归属隔离：其他教师看不到该 run / 会话 / 动作
-        mockMvc.perform(get("/api/agent/runs/{id}", runId).header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_B)))
+        mockMvc.perform(post("/api/agent/runs/{id}", runId).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_B)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401));
-        mockMvc.perform(get("/api/agent/conversations/{id}", conversationId).header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_B)))
+        mockMvc.perform(post("/api/agent/conversations/{id}", conversationId).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_B)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401));
 
@@ -783,7 +783,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         p1.put("startedAt", "2026-12-23 10:00:00");
         eventService.append(run.getId(), "run.started", p1);
 
-        MvcResult first = mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+        MvcResult first = mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isOk())
@@ -836,7 +836,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         finished.setFinishedAt(LocalDateTime.now());
         runMapper.updateById(finished);
 
-        MvcResult replay = mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+        MvcResult replay = mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .header("Last-Event-ID", "1")
                         .accept(MediaType.TEXT_EVENT_STREAM))
@@ -851,20 +851,20 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertEquals(0, eventStreamService.activeSubscriberCount(run.getId()));
 
         // 非归属教师：在建立事件流前返回普通 JSON 40401（不是 SSE 流）
-        mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+        mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_B))
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401));
         // 非法 Last-Event-ID：40001
-        mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+        mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .header("Last-Event-ID", "abc")
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001));
         // 未认证：由安全过滤链返回 401
-        mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId()).accept(MediaType.TEXT_EVENT_STREAM))
+        mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin").accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -876,12 +876,12 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         int max = agentProperties.getMaxSseSubscribersPerRun();
         List<MvcResult> results = new ArrayList<>();
         for (int i = 0; i < max; i++) {
-            results.add(mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+            results.add(mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                             .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                             .accept(MediaType.TEXT_EVENT_STREAM))
                     .andExpect(request().asyncStarted()).andReturn());
         }
-        mockMvc.perform(get("/api/agent/runs/{id}/events", run.getId())
+        mockMvc.perform(post("/api/agent/runs/{id}/events", run.getId()).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isOk())
@@ -980,7 +980,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         long deadline = System.currentTimeMillis() + timeoutMs;
         String last = null;
         while (System.currentTimeMillis() < deadline) {
-            MvcResult result = mockMvc.perform(get("/api/agent/runs/{id}", runId)
+            MvcResult result = mockMvc.perform(post("/api/agent/runs/{id}", runId).header("X-Source-Client", "web-admin")
                             .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                     .andExpect(status().isOk()).andReturn();
             last = result.getResponse().getContentAsString(StandardCharsets.UTF_8);

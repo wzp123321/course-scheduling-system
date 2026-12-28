@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -139,7 +140,7 @@ class WorkbenchWorkspaceApiTest extends WorkbenchTestSupport {
 
         assertEquals(40002, jsonOf(getResult(a.getId(), "/api/workbench/month-summary", "month", "2026-13"))
                 .path("code").asInt());
-        MvcResult noToken = mockMvc.perform(get("/api/workbench/month-summary"))
+        MvcResult noToken = mockMvc.perform(post("/api/workbench/month-summary").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized()).andReturn();
         assertEquals(40101, jsonOf(noToken).path("code").asInt());
     }
@@ -265,7 +266,7 @@ class WorkbenchWorkspaceApiTest extends WorkbenchTestSupport {
                 .path("code").asInt());
         assertEquals(40001, jsonOf(getResult(a.getId(), "/api/bills/paid-month", "size", "101"))
                 .path("code").asInt());
-        MvcResult noToken = mockMvc.perform(get("/api/bills/paid-month"))
+        MvcResult noToken = mockMvc.perform(post("/api/bills/paid-month").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized()).andReturn();
         assertEquals(40101, jsonOf(noToken).path("code").asInt());
     }
@@ -414,7 +415,7 @@ class WorkbenchWorkspaceApiTest extends WorkbenchTestSupport {
                 .path("code").asInt());
         assertEquals(40001, jsonOf(getResult(a.getId(), "/api/workbench/students", "size", "101"))
                 .path("code").asInt());
-        MvcResult noToken = mockMvc.perform(get("/api/workbench/students"))
+        MvcResult noToken = mockMvc.perform(post("/api/workbench/students").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized()).andReturn();
         assertEquals(40101, jsonOf(noToken).path("code").asInt());
     }

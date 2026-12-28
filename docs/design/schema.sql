@@ -6,7 +6,7 @@
 --   1. 引擎 InnoDB，字符集 utf8mb4，排序规则 utf8mb4_unicode_ci。
 --   2. 金额字段一律 INT，单位「分」；时长字段一律 INT，单位「分钟」（D4）。
 --   3. 状态/枚举字段 VARCHAR(32) 存枚举 code，枚举单源在后端
---      com.css.common.enums，并经 GET /api/meta/enums 下发。
+--      com.css.common.enums，并经 POST /api/meta/enums 下发。
 --   4. 日期 DATE；一天内时刻 TIME；时间戳 DATETIME（东八区 Asia/Shanghai）。
 --   5. 不建物理外键，关联完整性由应用层 + 事务保证；索引按 D13 建立。
 --   6. 主键统一 BIGINT AUTO_INCREMENT；created_at / updated_at 由数据库默认值维护。

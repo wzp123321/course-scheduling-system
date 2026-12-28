@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getBill, markBillPaid, listBills, revokeBillPaid } from '@/api/billing'
 import { ApiError, toFieldErrorMap } from '@/api/error'
@@ -17,6 +18,7 @@ import { currentMonth, formatDate, monthLabel, todayStr } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
 import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import { billSummaryText } from '@/utils/billingText'
+import { exportBills } from './exports/adminExport'
 import BillDetailBlock from './billing/BillDetailBlock.vue'
 import BillDetailDialog from './billing/BillDetailDialog.vue'
 
@@ -57,6 +59,19 @@ function onMonthChange(): void {
 
 function onStudentChange(): void {
   void search()
+}
+
+const exporting = ref(false)
+async function onExport(): Promise<void> {
+  exporting.value = true
+  try {
+    const count = await exportBills(query)
+    ElMessage.success(`已导出 ${count} 条收费单`)
+  } catch {
+    // 错误提示由请求层统一弹出
+  } finally {
+    exporting.value = false
+  }
 }
 
 function resetFilters(): void {
@@ -322,6 +337,7 @@ watch(
         </el-radio-button>
       </el-radio-group>
       <el-button @click="resetFilters">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
     </div>
 
     <div class="table-scroll">

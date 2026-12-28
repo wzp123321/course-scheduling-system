@@ -21,6 +21,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -294,7 +295,7 @@ class WorkbenchApiTest extends WorkbenchTestSupport {
         long teacherId = createTeacher("参数校验教师").getId();
         for (String path : new String[]{"/api/workbench/overview", "/api/workbench/month-lessons",
                 "/api/workbench/missed-lessons"}) {
-            MvcResult result = mockMvc.perform(get(path)).andExpect(status().isUnauthorized()).andReturn();
+            MvcResult result = mockMvc.perform(post(path).header("X-Source-Client", "web-admin")).andExpect(status().isUnauthorized()).andReturn();
             assertEquals(40101, jsonOf(result).path("code").asInt());
         }
         assertEquals(40002, jsonOf(getResult(teacherId, "/api/workbench/overview", "date", "2026-13-45"))

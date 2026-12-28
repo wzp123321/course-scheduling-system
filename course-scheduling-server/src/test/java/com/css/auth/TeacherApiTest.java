@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -49,7 +50,7 @@ class TeacherApiTest extends AbstractApiTest {
         String token = reg.get("token").asText();
         long id = reg.get("teacher").get("id").asLong();
 
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.message").value("ok"))
@@ -75,7 +76,7 @@ class TeacherApiTest extends AbstractApiTest {
         long otherId = other.get("teacher").get("id").asLong();
 
         // 请求体夹带 teacherId 必须被忽略，只改令牌对应教师
-        mockMvc.perform(put("/api/teachers/me")
+        mockMvc.perform(post("/api/teachers/me/profile")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -99,7 +100,7 @@ class TeacherApiTest extends AbstractApiTest {
         assertEquals("苏州", untouched.getCity());
 
         // 再次查询：标记已清除（持久化）
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.name").value("周老师"))
@@ -114,7 +115,7 @@ class TeacherApiTest extends AbstractApiTest {
         long id = reg.get("teacher").get("id").asLong();
 
         // name 为空串 + city 超长
-        MvcResult blankName = mockMvc.perform(put("/api/teachers/me")
+        MvcResult blankName = mockMvc.perform(post("/api/teachers/me/profile")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,7 +130,7 @@ class TeacherApiTest extends AbstractApiTest {
         assertTrue(errors.get("city").contains("城市不能超过 20 个字符"));
 
         // 缺少 city
-        mockMvc.perform(put("/api/teachers/me")
+        mockMvc.perform(post("/api/teachers/me/profile")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -139,7 +140,7 @@ class TeacherApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.fieldErrors[*].field", hasItems("city")));
 
         // 全空白姓名（@NotBlank 拦截）
-        mockMvc.perform(put("/api/teachers/me")
+        mockMvc.perform(post("/api/teachers/me/profile")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -149,7 +150,7 @@ class TeacherApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.fieldErrors[*].field", hasItems("name")));
 
         // 缺少 X-Source-Client → 40003
-        mockMvc.perform(put("/api/teachers/me")
+        mockMvc.perform(post("/api/teachers/me/profile")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"周老师\",\"city\":\"武汉\"}"))
@@ -173,7 +174,7 @@ class TeacherApiTest extends AbstractApiTest {
         long id = reg.get("teacher").get("id").asLong();
         String beforeHash = teacherMapper.selectById(id).getPasswordHash();
 
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -198,7 +199,7 @@ class TeacherApiTest extends AbstractApiTest {
         String beforeHash = teacherMapper.selectById(id).getPasswordHash();
 
         // 旧密码错误且新旧完全相同：必须先报旧密码错误（40103），不能被“新旧相同”抢先成 40001
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -220,7 +221,7 @@ class TeacherApiTest extends AbstractApiTest {
         long id = reg.get("teacher").get("id").asLong();
         String beforeHash = teacherMapper.selectById(id).getPasswordHash();
 
-        MvcResult result = mockMvc.perform(put("/api/teachers/me/password")
+        MvcResult result = mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -244,7 +245,7 @@ class TeacherApiTest extends AbstractApiTest {
         String token = reg.get("token").asText();
 
         // 旧密码为空 + 新密码过短
-        MvcResult result = mockMvc.perform(put("/api/teachers/me/password")
+        MvcResult result = mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -259,7 +260,7 @@ class TeacherApiTest extends AbstractApiTest {
         assertTrue(errors.get("newPassword").contains("新密码长度须为 8-20 位"));
 
         // 全空请求体
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -269,7 +270,7 @@ class TeacherApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.fieldErrors[*].field", hasItems("oldPassword", "newPassword")));
 
         // 缺少 X-Source-Client → 40003
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"password1\",\"newPassword\":\"newpass123\"}"))
@@ -287,7 +288,7 @@ class TeacherApiTest extends AbstractApiTest {
         String token = reg.get("token").asText();
         long id = reg.get("teacher").get("id").asLong();
 
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -309,19 +310,65 @@ class TeacherApiTest extends AbstractApiTest {
         loginFails(phone, "password1");
         String newToken = loginOk(phone, "newpass123");
 
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.id").value(id));
 
         // 旧令牌在过期前仍有效（JWT 无状态，不作废）
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.id").value(id));
     }
 
     // ------------------------------------------------------------------ 辅助
+
+    // ------------------------------------------------------------------ DELETE /me
+
+    @Test
+    void deleteMeRequiresPasswordAndInvalidatesAllTokens() throws Exception {
+        JsonNode reg = registerAndGetData("13910000099", "password1", "孙老师", "杭州");
+        String token = reg.get("token").asText();
+        long id = reg.get("teacher").get("id").asLong();
+
+        mockMvc.perform(post("/api/teachers/me/delete")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"wrong-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40103));
+
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(post("/api/teachers/me/delete")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        Teacher deleted = teacherMapper.selectById(id);
+        assertEquals(1, deleted.getTokenVersion());
+        assertTrue(deleted.getDeletedAt() != null);
+
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+        loginFails("13910000099", "password1");
+    }
+
+    @Test
+    void tokenForNonExistentTeacherIsRejected() throws Exception {
+        String forged = "Bearer " + jwtTokenProvider.generate(88888888L, "13910000088");
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, forged))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
 
     private JsonNode registerAndGetData(String phone, String password, String name, String city) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();

@@ -12,9 +12,9 @@ import type {
  * 返回值均为已解包 data；业务错误提示由请求层统一弹出。
  */
 
-/** #32 GET /api/schedule 排课网格数据（subjectId 必填，month=YYYY-MM） */
+/** #32 POST /api/schedule 排课网格数据（subjectId 必填，month=YYYY-MM） */
 export function getSchedule(params: ScheduleGridQuery, config?: RequestConfig): Promise<ScheduleGridVO> {
-  return request.get<ScheduleGridVO>('/schedule', { params, ...config })
+  return request.post<ScheduleGridVO>('/schedule', undefined, { params, ...config })
 }
 
 /** #33 POST /api/schedule/save 批量保存排课（changes 按数组顺序逐条处理） */

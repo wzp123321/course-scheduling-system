@@ -7,10 +7,16 @@ import { clearAuthStorage, getToken } from '@/utils/tokenStorage'
 import { getSourceClient } from '@/utils/sourceClient'
 
 export interface RequestMeta {
-  /** 不注入 Authorization（注册 / 登录） */
+  /** 不注入 Authorization（注册 / 登录 / 令牌刷新） */
   skipAuth?: boolean
   /** 失败时不弹 ElMessage，由调用方自行处理提示 */
   silentError?: boolean
+  /** 401 / 40101 时不触发令牌刷新（用于刷新请求本身与重放请求） */
+  skipRefresh?: boolean
+  /** 401 / 40101 时不清理会话、不跳登录（由调用方决定是否降级） */
+  skipUnauthorized?: boolean
+  /** 刷新成功后重放请求使用的令牌，避免重复读取尚未同步的本地会话 */
+  refreshedToken?: string
 }
 
 declare module 'axios' {
@@ -82,6 +88,48 @@ export function handleUnauthorizedResponse(): void {
   handleUnauthorized()
 }
 
+/* ------------------------------ 令牌失效自动刷新 ------------------------------ */
+
+/** 由 main.ts 注入：调用 POST /api/auth/refresh 并同步 Pinia auth store；返回新 token 或 null。 */
+export type TokenRefresher = (expiredToken: string) => Promise<string | null>
+let tokenRefresher: TokenRefresher | null = null
+let refreshInFlight: Promise<string | null> | null = null
+
+export function setTokenRefresher(refresher: TokenRefresher | null): void {
+  tokenRefresher = refresher
+}
+
+/** 并发 401 共享同一次刷新；无令牌或未注入刷新器返回 null。 */
+async function refreshTokenOnce(): Promise<string | null> {
+  if (!tokenRefresher) return null
+  const expired = getToken()
+  if (!expired) return null
+  if (!refreshInFlight) {
+    refreshInFlight = Promise.resolve()
+      .then(() => tokenRefresher!(expired))
+      .catch(() => null)
+      .finally(() => { refreshInFlight = null })
+  }
+  return refreshInFlight
+}
+
+/** 供手写 fetch（SSE 事件流）复用：尝试换发新令牌，失败返回 null。 */
+export function refreshAccessToken(): Promise<string | null> {
+  return refreshTokenOnce()
+}
+
+/** 并发 401 共享同一次刷新；成功后用新 token 重放原请求（仅重放一次）。 */
+async function tryRefreshAndReplay(config: InternalAxiosRequestConfig): Promise<any | null> {
+  if (config.meta?.skipRefresh || config.meta?.skipUnauthorized) return null
+  const newToken = await refreshTokenOnce()
+  if (!newToken) return null
+  const headers = config.headers ?? new AxiosHeaders()
+  headers.set('Authorization', `Bearer ${newToken}`)
+  config.headers = headers
+  config.meta = { ...config.meta, skipRefresh: true, refreshedToken: newToken }
+  return instance(config)
+}
+
 /* ------------------------------ 拦截器 ------------------------------ */
 
 instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -90,7 +138,7 @@ instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   // 所有请求都带来源端（契约 §1.5 要求写请求必带；GET 带上无害）
   headers.set('X-Source-Client', getSourceClient())
   if (meta?.skipAuth !== true) {
-    const token = getToken()
+    const token = meta?.refreshedToken ?? getToken()
     if (token) headers.set('Authorization', `Bearer ${token}`)
   }
   if (config.data instanceof FormData) {
@@ -113,7 +161,7 @@ function isApiResponse(body: unknown): body is ApiResponse<unknown> {
 
 instance.interceptors.response.use(
   // 成功分支：统一解包 { code, message, data }，运行时返回 data
-  (response: AxiosResponse): any => {
+  async (response: AxiosResponse): Promise<any> => {
     const silent = response.config.meta?.silentError === true
     const body: unknown = response.data
     if (!isApiResponse(body)) {
@@ -125,14 +173,16 @@ instance.interceptors.response.use(
 
     const message = typeof body.message === 'string' && body.message ? body.message : '请求失败，请稍后重试'
     if (body.code === 40101) {
-      handleUnauthorized()
+      const replayed = await tryRefreshAndReplay(response.config)
+      if (replayed !== null) return replayed
+      if (!response.config.meta?.skipUnauthorized) handleUnauthorized()
       return Promise.reject(new ApiError(40101, message, body.data ?? null, response.status))
     }
     if (!silent) ElMessage.error(message)
     return Promise.reject(new ApiError(body.code, message, body.data ?? null, response.status))
   },
   // 失败分支：HTTP 非 2xx / 超时 / 网络异常
-  (error: AxiosError): Promise<never> => {
+  async (error: AxiosError): Promise<any> => {
     if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
       return Promise.reject(error)
     }
@@ -140,7 +190,10 @@ instance.interceptors.response.use(
     if (error.response) {
       const status = error.response.status
       if (status === 401) {
-        handleUnauthorized()
+        const config = error.config as InternalAxiosRequestConfig | undefined
+        const replayed = config ? await tryRefreshAndReplay(config) : null
+        if (replayed !== null) return replayed
+        if (!config?.meta?.skipUnauthorized) handleUnauthorized()
         return Promise.reject(new ApiError(40101, '登录已失效，请重新登录', null, 401))
       }
       const message = `请求失败（HTTP ${status}）`
@@ -165,17 +218,9 @@ instance.interceptors.response.use(
  * 失败时 reject ApiError（业务提示已由请求层统一弹出，silentError 除外）。
  */
 export const request = {
-  get<T>(url: string, config?: RequestConfig): Promise<T> {
-    return instance.get(url, config) as Promise<T>
-  },
+  /** 全站 API 统一 POST：读请求参数放 config.params，写请求参数放 body */
   post<T>(url: string, data?: unknown, config?: RequestConfig): Promise<T> {
     return instance.post(url, data, config) as Promise<T>
-  },
-  put<T>(url: string, data?: unknown, config?: RequestConfig): Promise<T> {
-    return instance.put(url, data, config) as Promise<T>
-  },
-  delete<T>(url: string, config?: RequestConfig): Promise<T> {
-    return instance.delete(url, config) as Promise<T>
   },
   /** multipart 上传封装：FormData 时自动去掉 Content-Type，超时放宽到 60s */
   upload<T>(url: string, form: FormData, config?: RequestConfig): Promise<T> {

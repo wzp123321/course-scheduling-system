@@ -62,7 +62,7 @@ export APP_AGENT_ALLOWED_BASE_URLS='<与 BASE_URL 相同的规范化值>'
 java -jar course-scheduling-server-1.0.0.jar
 ```
 
-Flyway 迁移在后端启动时自动执行；首次启动前确保目标库已创建且为空或已由 Flyway 管理。本次升级包含 V4 迁移（`agent_run` 仅新增可空列 `tool_route_json TEXT NULL DEFAULT NULL`），随应用启动自动执行、无需手工步骤；升级前的旧运行该列为 `null`，旧版本应用不读取该列，结构向后兼容。
+建表脚本在 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（统一 `css_` 前缀，按文件名顺序导入，含 `agent_run.tool_route_json` 可空列），后端启动不再执行 Flyway 迁移。已有库升级按 `db/upgrade/*.sql` 中的增量脚本执行（如 `2026-12-28-teacher-security.sql` 为 `css_teacher` 增加 `token_version` 与 `deleted_at`），脚本幂等，升级前先备份数据。
 
 ## 验证是否生效
 
@@ -85,5 +85,5 @@ curl -s http://127.0.0.1:8080/api/agent/status?area=admin \
 ## 部署注意点
 
 1. **测试环境隔离**：`test` profile 使用独立的 `APP_AGENT_TEST_ENABLED` / `APP_AGENT_TEST_BASE_URL` / `APP_AGENT_TEST_API_KEY` / `APP_AGENT_TEST_MODEL` / `APP_AGENT_TEST_ALLOWED_BASE_URLS`。Spring 环境变量优先级高于 profile yml，同一进程不要同时注入生产的 `APP_AGENT_*`，否则会覆盖 `test` 的占位配置。
-2. **Nginx SSE**：助手事件流走 `GET /api/agent/runs/{runId}/events`。`deploy/nginx.conf` 已对 `^~ /api/agent/` 关闭 `proxy_buffering`、`proxy_cache`、`gzip`，设置 180s 读超时并透传 `X-Accel-Buffering: no`；调整反代时保留这段配置，否则进度可能延迟或断流。
+2. **Nginx SSE**：助手事件流走 `POST /api/agent/runs/{runId}/events`。`deploy/nginx.conf` 已对 `^~ /api/agent/` 关闭 `proxy_buffering`、`proxy_cache`、`gzip`，设置 180s 读超时并透传 `X-Accel-Buffering: no`；调整反代时保留这段配置，否则进度可能延迟或断流。
 3. **回滚**：把 `APP_AGENT_ENABLED` 设回 `false` 并重启即可关闭助手，已有业务数据与表结构无需删除。若仅需回退工具路由行为，把 `APP_AGENT_TOOL_ROUTING_MODE` 设为 `full` 并重启即恢复 v1 全量下发，无需回滚数据库列。

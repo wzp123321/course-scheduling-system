@@ -9,7 +9,8 @@
 - 请求与响应体均为 `application/json; charset=UTF-8`（文件上传除外：`multipart/form-data`）。
 - 当前教师只取自令牌，任何接口都不接受请求体/查询参数中的 `teacherId` 作为数据归属依据。
 - 跨教师访问任何对象（学生、课次、收费单、退费单、未挂账退款、时段、附件、操作记录等）一律返回 `40401 对象不存在`，不得泄露对象是否存在（D12、teacher-account 数据隔离）。
-- 写请求（`POST/PUT/PATCH/DELETE`）必须带 `X-Source-Client` 请求头；缺失或取值非法返回 `40003`。
+- 全部接口统一使用 `POST`（查询参数仍走 query string，请求体为 JSON；文件上传为 multipart）。原 `GET`/`PUT`/`DELETE` 语义不变，仅方法改为 `POST`。
+- 全部 `/api` 请求（含查询）必须带 `X-Source-Client` 请求头；缺失或取值非法返回 `40003`。仅静态资源 `/uploads/**` 仍为 `GET` 且不校验该头。
 
 ## 1. 通用约定
 
@@ -81,7 +82,7 @@
 | 请求头 | 必填范围 | 取值 | 说明 |
 |---|---|---|---|
 | `Authorization` | 除注册/登录外全部接口 | `Bearer <jwt>` | 缺失/过期/无效 → HTTP 401 + `40101` |
-| `X-Source-Client` | 全部 `POST/PUT/PATCH/DELETE` | `web-admin` / `web-workbench` / `miniapp` | 写入操作记录 `source_client`；缺失/非法 → `40003`；`system` 仅服务端内部使用，不接受客户端传入 |
+| `X-Source-Client` | 全部 `/api` 请求（含查询） | `web-admin` / `web-workbench` / `miniapp` | 写入操作记录 `source_client`；缺失/非法 → `40003`；`system` 仅服务端内部使用，不接受客户端传入 |
 
 ### 1.6 公共对象（跨接口复用）
 
@@ -106,7 +107,7 @@
 | `traceId` | string \| null | 助手动作链路 ID；普通业务请求为 null |
 | `createdAt` | datetime | 操作时间 |
 
-**说明**：对象维度（课次 / 收费单 / 退费单）的操作记录**内嵌在各自详情响应** `operationLogs` 字段中（倒序），不提供独立的「按对象查询」接口；学生维度合并查询提供 `GET /api/students/{id}/operation-logs`；跨学生全局组合筛选查询提供 `GET /api/operation-logs`（§5.7a）。
+**说明**：对象维度（课次 / 收费单 / 退费单）的操作记录**内嵌在各自详情响应** `operationLogs` 字段中（倒序），不提供独立的「按对象查询」接口；学生维度合并查询提供 `POST /api/students/{id}/operation-logs`；跨学生全局组合筛选查询提供 `POST /api/operation-logs`（§5.7a）。
 
 **LessonListItemVO**
 
@@ -201,9 +202,9 @@
 | `remark` | string | 处理备注 |
 | `createdAt` | datetime | |
 
-### 1.7 枚举 code 全表（唯一来源：`GET /api/meta/enums`）
+### 1.7 枚举 code 全表（唯一来源：`POST /api/meta/enums`）
 
-后端 `com.css.common.enums` 为唯一定义，`GET /api/meta/enums` 返回 `data = { "<枚举名>": [ { "code": "...", "label": "..." } ] }`。前端不得复制枚举定义（仅可按 `code` 引用）。`operationAction` 项额外带 `objectType`；`lessonStatus` 中带 `"derived": true` 的项为派生展示态、不落库。
+后端 `com.css.common.enums` 为唯一定义，`POST /api/meta/enums` 返回 `data = { "<枚举名>": [ { "code": "...", "label": "..." } ] }`。前端不得复制枚举定义（仅可按 `code` 引用）。`operationAction` 项额外带 `objectType`；`lessonStatus` 中带 `"derived": true` 的项为派生展示态、不落库。
 
 **1.7.1 `lessonStatus` 课次状态**
 
@@ -313,52 +314,60 @@
 |---|---|---|---|---|
 | 1 | POST | `/api/auth/register` | 注册并登录 | 是 |
 | 2 | POST | `/api/auth/login` | 登录 | 是 |
-| 3 | GET | `/api/teachers/me` | 当前教师信息 | 否 |
-| 4 | PUT | `/api/teachers/me` | 保存画像 | 是 |
-| 5 | PUT | `/api/teachers/me/password` | 修改密码 | 是 |
-| 6 | GET | `/api/meta/enums` | 枚举字典 | 否 |
-| 7 | GET | `/api/subjects` | 学科只读列表 | 否 |
-| 8 | GET | `/api/students` | 学生列表 | 否 |
-| 9 | POST | `/api/students` | 新增学生（含分学科收费标准） | 是 |
-| 10 | GET | `/api/students/{id}` | 学生详情 | 否 |
-| 11 | PUT | `/api/students/{id}` | 编辑档案 | 是 |
-| 12 | PUT | `/api/students/{id}/prices/{subjectId}` | 改单价 | 是 |
+| 3 | POST | `/api/teachers/me` | 当前教师信息 | 否 |
+| 4 | POST | `/api/teachers/me/profile` | 保存画像 | 是 |
+| 5 | POST | `/api/teachers/me/password` | 修改密码 | 是 |
+| 6 | POST | `/api/meta/enums` | 枚举字典 | 否 |
+| 7 | POST | `/api/subjects` | 学科只读列表 | 否 |
+| 8 | POST | `/api/students` | 学生列表 | 否 |
+| 9 | POST | `/api/students/create` | 新增学生（含分学科收费标准） | 是 |
+| 10 | POST | `/api/students/{id}` | 学生详情 | 否 |
+| 11 | POST | `/api/students/{id}/update` | 编辑档案 | 是 |
+| 12 | POST | `/api/students/{id}/prices/{subjectId}` | 改单价 | 是 |
 | 13 | POST | `/api/students/{id}/close` | 结课 | 是 |
 | 14 | POST | `/api/students/{id}/pause` | 暂停 | 是 |
 | 15 | POST | `/api/students/{id}/resume` | 恢复 | 是 |
 | 16 | POST | `/api/students/{id}/withdraw` | 退课（整退结算） | 是 |
 | 17 | POST | `/api/students/{id}/reopen` | 复课 | 是 |
-| 18 | GET | `/api/students/{id}/operation-logs` | 学生维度操作记录（合并倒序） | 否 |
-| 19 | GET | `/api/slots` | 时段模板列表 | 否 |
-| 20 | POST | `/api/slots` | 新增时段 | 是 |
-| 21 | PUT | `/api/slots/{id}` | 编辑时段 | 是 |
-| 22 | DELETE | `/api/slots/{id}` | 删除时段 | 是 |
-| 23 | PUT | `/api/slots/sort` | 时段排序 | 是 |
-| 24 | GET | `/api/lessons` | 课次列表 | 否 |
-| 25 | GET | `/api/lessons/{id}` | 课次详情（含课后记录、操作记录） | 否 |
+| 18 | POST | `/api/students/{id}/operation-logs` | 学生维度操作记录（合并倒序） | 否 |
+| 19 | POST | `/api/slots` | 时段模板列表 | 否 |
+| 20 | POST | `/api/slots/create` | 新增时段 | 是 |
+| 21 | POST | `/api/slots/{id}` | 编辑时段 | 是 |
+| 22 | POST | `/api/slots/{id}/delete` | 删除时段 | 是 |
+| 23 | POST | `/api/slots/sort` | 时段排序 | 是 |
+| 24 | POST | `/api/lessons` | 课次列表 | 否 |
+| 25 | POST | `/api/lessons/{id}` | 课次详情（含课后记录、操作记录） | 否 |
 | 26 | POST | `/api/lessons/{id}/complete` | 完成 | 是 |
 | 27 | POST | `/api/lessons/{id}/partial` | 部分上课 | 是 |
 | 28 | POST | `/api/lessons/{id}/leave` | 请假 | 是 |
 | 29 | POST | `/api/lessons/{id}/correct` | 后台纠错 | 是 |
 | 30 | POST | `/api/lessons/{id}/note` | 补录课后记录 | 是 |
-| 31 | PUT | `/api/lessons/{id}/note` | 修改课后记录 | 是 |
-| 32 | GET | `/api/schedule` | 排课网格数据 | 否 |
+| 31 | POST | `/api/lessons/{id}/note/update` | 修改课后记录 | 是 |
+| 32 | POST | `/api/schedule` | 排课网格数据 | 否 |
 | 33 | POST | `/api/schedule/save` | 批量保存排课 | 是 |
-| 34 | GET | `/api/bills` | 收费单列表 | 否 |
-| 35 | GET | `/api/bills/{id}` | 收费单详情 | 否 |
+| 34 | POST | `/api/bills` | 收费单列表 | 否 |
+| 35 | POST | `/api/bills/{id}` | 收费单详情 | 否 |
 | 36 | POST | `/api/bills/{id}/mark-paid` | 标记已收 | 是 |
 | 37 | POST | `/api/bills/{id}/revoke-paid` | 撤销收款 | 是 |
-| 38 | GET | `/api/refunds` | 退费单列表 | 否 |
-| 39 | GET | `/api/refunds/{id}` | 退费单详情 | 否 |
+| 38 | POST | `/api/refunds` | 退费单列表 | 否 |
+| 39 | POST | `/api/refunds/{id}` | 退费单详情 | 否 |
 | 40 | POST | `/api/refunds/{id}/mark-refunded` | 标记已退 | 是 |
-| 41 | GET | `/api/refund-pendings` | 未挂账退款列表 | 否 |
+| 41 | POST | `/api/refund-pendings` | 未挂账退款列表 | 否 |
 | 42 | POST | `/api/refund-pendings/{id}/transfer` | 标记已转账 | 是 |
 | 43 | POST | `/api/files/upload` | 图片上传 | 是 |
-| 44 | GET | `/api/dashboard/stats` | 看板四项指标 | 否 |
-| 45 | GET | `/api/workbench/overview` | 工作台概览（指标+今日课表+待办） | 否 |
-| 46 | GET | `/api/workbench/month-lessons` | 工作台本月排课 | 否 |
-| 47 | GET | `/api/workbench/missed-lessons` | 工作台上月漏点 | 否 |
-| 48 | GET | `/api/operation-logs` | 全局操作记录（跨学生组合筛选） | 否 |
+| 44 | POST | `/api/dashboard/stats` | 看板四项指标 | 否 |
+| 45 | POST | `/api/workbench/overview` | 工作台概览（指标+今日课表+待办） | 否 |
+| 46 | POST | `/api/workbench/month-lessons` | 工作台本月排课 | 否 |
+| 47 | POST | `/api/workbench/missed-lessons` | 工作台上月漏点 | 否 |
+| 48 | POST | `/api/operation-logs` | 全局操作记录（跨学生组合筛选） | 否 |
+| 49 | POST | `/api/auth/refresh` | 令牌续期（旧令牌换新） | 否 |
+| 50 | POST | `/api/teachers/me/delete` | 注销当前教师账号 | 是 |
+| 51 | POST | `/api/students/import` | 批量导入学生 | 是 |
+| 52 | POST | `/api/students/{id}/delete` | 物理删除学生 | 是 |
+| 53 | POST | `/api/bills/paid-month` | 按收款月查询已收收费单 | 否 |
+| 54 | POST | `/api/workbench/month-summary` | 工作台月度概况 | 否 |
+| 55 | POST | `/api/workbench/attendance` | 月度上课情况网格 | 否 |
+| 56 | POST | `/api/workbench/students` | 工作台快捷学生检索 | 否 |
 
 ---
 
@@ -390,29 +399,45 @@
 - 响应 `data`：LoginResultVO（同上）。
 - 错误：`40001`、`40003`、`40102`（统一提示「手机号或密码错误」，不区分账号不存在与密码错误）。
 
-### 2.3 `GET /api/teachers/me` 当前教师信息
+### 2.2a `POST /api/auth/refresh` 令牌续期
+
+- 请求头：`X-Source-Client` 必填；`Authorization` 可携带已过期令牌（不强求）。
+- 请求体：`{ "token": string 必填（已签发的旧 JWT，可已过期） }`
+- 处理规则：验签并忽略过期时间解析旧令牌；校验 `tokenVersion` 与账号存在且未注销；通过后按当前账号签发新 JWT（载荷同登录，含最新 `tokenVersion`）。
+- 响应 `data`：LoginResultVO（同上，含新 `token` 与最新 `TeacherVO`）。
+- 错误：`40001`、`40003`、`40101`（签名非法 / 账号不存在 / 已注销 / 令牌版本不一致）。
+- 说明：前端请求层在收到 `40101` 时单飞调用本接口换发令牌并重放原请求；刷新失败才清会话并跳转登录。
+
+### 2.3 `POST /api/teachers/me` 当前教师信息
 
 - 响应 `data`：TeacherVO。
 
-### 2.4 `PUT /api/teachers/me` 保存画像
+### 2.4 `POST /api/teachers/me/profile` 保存画像
 
 - 请求体：`{ "name": string 必填 1–20, "city": string 必填 1–20 }`
 - 处理规则：保存后 `profileCompleted = true`；首次登录画像引导复用此接口。
 - 响应 `data`：TeacherVO。
 - 错误：`40001`。
 
-### 2.5 `PUT /api/teachers/me/password` 修改密码
+### 2.5 `POST /api/teachers/me/password` 修改密码
 
 - 请求体：`{ "oldPassword": string 必填, "newPassword": string 必填 8–20 且 ≠ oldPassword }`
 - 处理规则：校验旧密码；更新哈希；已签发令牌不主动失效（JWT 无状态）。
 - 响应 `data`：`null`。
 - 错误：`40001`、`40103`（原密码错误）。
 
+### 2.6 `POST /api/teachers/me/delete` 注销当前教师账号
+
+- 请求体：`{ "password": string 必填 }`
+- 处理规则：校验当前密码；软删除账号（写入 `deleted_at`）并自增 `token_version`，使所有已签发令牌立即失效；保留业务数据用于审计，手机号保持占用不可再次注册。
+- 响应 `data`：`null`。
+- 错误：`40001`、`40003`、`40103`（密码错误）。
+
 ---
 
 ## 3. 元数据
 
-### 3.1 `GET /api/meta/enums` 枚举字典
+### 3.1 `POST /api/meta/enums` 枚举字典
 
 - 响应 `data`：枚举名 → 枚举项数组的对象，键为：
   `lessonStatus`、`studentStatus`、`courseStatus`、`billStatus`、`billItemType`、`refundStatus`、`refundPendingStatus`、`originType`、`deductionState`、`sourceClient`、`objectType`、`operationAction`、`gender`、`scheduleChangeType`、`scheduleConflictReason`、`billGenerateAction`、`deferredOutcome`。
@@ -422,7 +447,7 @@
 
 ## 4. 学科
 
-### 4.1 `GET /api/subjects` 学科只读列表
+### 4.1 `POST /api/subjects` 学科只读列表
 
 - Query：`enabledOnly`（boolean，可选，默认 `false`；`true` 仅返回启用学科，供排课页/工作台学科选择器使用）。
 - 排序：`sortOrder` 升序、`id` 升序。`data` 为数组（非分页）。
@@ -445,7 +470,7 @@
 
 > 所有 `/api/students/{id}` 路径：学生不存在或不属于当前教师 → `40401`。
 
-### 5.1 `GET /api/students` 学生列表
+### 5.1 `POST /api/students` 学生列表
 
 - Query：
 
@@ -461,7 +486,7 @@
 - StudentListItemVO：`{ "id": long, "name": string, "gender": string, "genderLabel": string, "grade": string, "status": string, "statusLabel": string, "parentName": string, "parentPhone": string, "school": string, "address": string, "remark": string, "prices": [StudentPriceVO], "createdAt": datetime, "updatedAt": datetime }`
 - StudentPriceVO：`{ "subjectId": long, "subjectName": string, "unitPrice": int(分) }`
 
-### 5.2 `POST /api/students` 新增学生（含分学科收费标准）
+### 5.2 `POST /api/students/create` 新增学生（含分学科收费标准）
 
 - 请求体：
 
@@ -482,14 +507,27 @@
 - 响应 `data`：StudentDetailVO（§5.4）。
 - 错误：`40001`（字段校验/`prices` 为空）、`40401`（`subjectId` 不存在）、`40902`（同一学生同一学科收费标准重复，含请求内重复 `subjectId`）、`42201`（学科已停用，不允许新建收费/课程）。
 
-### 5.3 `PUT /api/students/{id}` 编辑档案
+### 5.3 `POST /api/students/{id}/update` 编辑档案
 
 - 请求体：同 §5.2 的档案字段（`name`、`grade` 必填；`prices` 不在此接口维护）。不含状态字段。
 - 处理规则：可编辑任意状态的学生档案；不改变状态、单价、课程。
 - 响应 `data`：StudentDetailVO。
 - 错误：`40001`、`40401`。
 
-### 5.4 `GET /api/students/{id}` 学生详情
+### 5.3a `POST /api/students/import` 批量导入学生
+
+- 请求体：`{ "rows": [ 同 §5.2 新增学生请求体, ... ] }`（最多 1000 行）
+- 处理规则：逐行独立事务（沿用建档校验与建课规则），行间互不影响；返回行级结果。
+- 响应 `data`：`{ "total": int, "success": int, "failed": int, "errors": [ { "row": int, "name": string, "message": string } ] }`（`row` 自 1 起计）。
+- 错误：`40001`（`rows` 缺失/为空）、`40003`。
+
+### 5.3b `POST /api/students/{id}/delete` 物理删除学生
+
+- 处理规则：单事务物理删除该学生及其全部关联业务数据（课程、课次/课后记录、收费单/明细、退费单/明细、未挂账退款、操作记录、附件关联、草稿等）；仅限归属当前教师。
+- 响应 `data`：`null`。
+- 错误：`40401`。
+
+### 5.4 `POST /api/students/{id}` 学生详情
 
 - 响应 `data`（StudentDetailVO）：
 
@@ -513,7 +551,7 @@
 - `summary` 口径（实时统计，不落表）：`taughtCount` = 活课次中 `COMPLETED + PARTIAL` 数量；`completedCount`/`partialCount` 分状态数量；`pendingCount` = `PENDING` 数量（含 `pausedPending`）；`pausedPendingCount` = `PENDING` 且 `pausedPending=true` 数量；`deferredPendingCount` = `DEFERRED_PENDING` 数量；`liveLessonCount` = 活记录总数。
 - 学生的课次历史/收费单/退费单分别通过 §7.1（`studentId`）、§9.1（`studentId`）、§10.1（`studentId`）查询；操作记录通过 §5.10 查询。
 
-### 5.5 `PUT /api/students/{id}/prices/{subjectId}` 改单价
+### 5.5 `POST /api/students/{id}/prices/{subjectId}` 改单价
 
 - 请求体：`{ "unitPrice": int 必填, 1 ≤ unitPrice ≤ 9999900（分） }`
 - 处理规则：仅更新该学生该学科的 `student_price`；不修改任何已生成收费单上的单价快照；不影响已计费课次；`subjectId` 路径参数为学生已有收费标准的学科（且该学生必须有对应课程存在）；同事务写一条 `STUDENT_PRICE_UPDATE` 操作记录，`extra = {"originalUnitPrice": 原单价, "newUnitPrice": 新单价}`（单位分），无备注与附件。
@@ -578,13 +616,13 @@
 - 操作记录：每次状态变更写一条 `STUDENT` 对象记录（动作见 §1.7.12，带请求备注与附件）；退课额外写每张受影响账单（`BILL_CANCEL`/`BILL_WITHDRAW_RECALC`）、每张新退费单（`REFUND_GENERATE`）、每条新未挂账退款（`REFUND_PENDING_GENERATE`）、每条被作废课次（`LESSON_WITHDRAW_CANCEL`）；暂停写每条 `LESSON_PAUSE_PENDING`；恢复写每条 `LESSON_PAUSE_RESUME`。附件只绑定主对象（学生）那条记录，其余记录 `remark` 描述变更与关联对象 ID。
 - 错误：`40001`、`40401`、`42206`（当前学生状态不允许该动作；如已结课学生复课、在读学生恢复等）、`42210`（退课结算/复课缺少收费标准等数据异常）。
 
-### 5.7 `GET /api/students/{id}/operation-logs` 学生维度操作记录
+### 5.7 `POST /api/students/{id}/operation-logs` 学生维度操作记录
 
 - Query：`objectType`（可选，`objectType` code 过滤）、`page` / `size`。
 - 范围：该学生相关的全部操作记录（课次、收费单、退费单、未挂账退款、学生本身），按 `created_at DESC, id DESC` 倒序。
 - 响应 `data`：`PageResult<OperationLogVO>`。
 
-### 5.7a `GET /api/operation-logs` 全局操作记录
+### 5.7a `POST /api/operation-logs` 全局操作记录
 
 - Query（均为可空）：`studentId`、`objectType`、`action`、`sourceClient`、`actorId`、`fromDate` / `toDate`（`YYYY-MM-DD`，自然日闭区间）、`keyword`（备注 LIKE 匹配，通配符转义）、`page`（默认 1）、`size`（默认 20，1–100）。
 - 范围：当前登录教师名下学生的全部操作记录，不接受客户端传入 `teacherId`；按 `created_at DESC, id DESC` 倒序分页。
@@ -597,30 +635,30 @@
 
 SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm", "plannedMinutes": int, "sortOrder": int }`（`plannedMinutes = endTime - startTime`，由服务端计算）。
 
-### 6.1 `GET /api/slots` 列表
+### 6.1 `POST /api/slots` 列表
 
 - 范围：当前教师；排序 `sortOrder ASC, id ASC`。`data` 为 `SlotVO[]`（非分页）。
 
-### 6.2 `POST /api/slots` 新增
+### 6.2 `POST /api/slots/create` 新增
 
 - 请求体：`{ "name": string 必填 1–10 字符, "startTime": "HH:mm" 必填, "endTime": "HH:mm" 必填 }`
 - 校验：`startTime < endTime`（否则 `40001`）；`plannedMinutes` 由服务端推导；新时段 `sortOrder = 当前最大值 + 1`。
 - 响应 `data`：SlotVO。
 
-### 6.3 `PUT /api/slots/{id}` 编辑
+### 6.3 `POST /api/slots/{id}` 编辑
 
 - 请求体：同 6.2（全量覆盖 `name/startTime/endTime`）。
 - 规则：只改模板；既有课次的 `slotName/slotStart/slotEnd/plannedMinutes` 快照不变；后续冲突校验按新起止时间计算。
 - 响应 `data`：SlotVO。
 - 错误：`40001`、`40401`。
 
-### 6.4 `DELETE /api/slots/{id}` 删除
+### 6.4 `POST /api/slots/{id}/delete` 删除
 
 - 规则：仅删除当前教师的时段模板；已生成课次保留快照（`slotId` 保留原值但不再被网格引用），不修改任何课次；不做启用/停用。
 - 响应 `data`：`null`。
 - 错误：`40401`。
 
-### 6.5 `PUT /api/slots/sort` 排序
+### 6.5 `POST /api/slots/sort` 排序
 
 - 请求体：`{ "slotIds": long[] 必填 }` —— 必须恰好是当前教师全部时段 ID 的一个排列（缺失/多余/重复/非本人 → `40001`）。
 - 规则：按数组顺序写入 `sortOrder = 1..n`。
@@ -632,7 +670,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 > 所有 `/api/lessons/{id}` 路径：课次不存在或不属于当前教师 → `40401`。
 
-### 7.1 `GET /api/lessons` 课次列表
+### 7.1 `POST /api/lessons` 课次列表
 
 - Query：
 
@@ -651,7 +689,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - 响应 `data`：`PageResult<LessonListItemVO>`。列表项不含 `note` 与 `operationLogs`（课后记录通过 `hasNote` 标识，详情查看）。
 - 错误：`40001`/`40002`（日期/月份格式或 `status` 非法）。
 
-### 7.2 `GET /api/lessons/{id}` 课次详情
+### 7.2 `POST /api/lessons/{id}` 课次详情
 
 - 响应 `data`：LessonDetailVO（含时段快照、实上/少上时长与折价、`note`、`operationLogs`）。
 
@@ -734,7 +772,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - 响应 `data`：LessonNoteVO。
 - 错误：`40001`、`40401`、`40903`、`42201`。
 
-#### 7.5.2 `PUT /api/lessons/{id}/note` 修改/补录已有记录
+#### 7.5.2 `POST /api/lessons/{id}/note/update` 修改/补录已有记录
 
 - 请求体同 7.5.1（全量覆盖三项，未传按空串）。
 - 规则：记录不存在 → `40401`；课次状态须为 `COMPLETED`/`PARTIAL`（否则 `42201`）。
@@ -744,7 +782,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 ## 8. 排课
 
-### 8.1 `GET /api/schedule` 排课网格数据
+### 8.1 `POST /api/schedule` 排课网格数据
 
 - Query：`subjectId`（long，必填）、`month`（`YYYY-MM`，必填）。
 - 响应 `data`（ScheduleGridVO）：
@@ -878,7 +916,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 > 所有 `/api/bills/{id}` 路径：收费单不存在或不属于当前教师 → `40401`。
 
-### 9.1 `GET /api/bills` 收费单列表
+### 9.1 `POST /api/bills` 收费单列表
 
 - Query：
 
@@ -894,7 +932,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - 响应 `data`：`PageResult<BillListItemVO>`（列表项内已含 `items`、`deductions`，便于展开行直接展示）。
 - 错误：`40001`/`40002`、`40002`（`month`/`status` 格式非法）。
 
-### 9.2 `GET /api/bills/{id}` 收费单详情
+### 9.2 `POST /api/bills/{id}` 收费单详情
 
 - 响应 `data`：BillDetailVO（含 `items`、`deductions`、`operationLogs`）。
 
@@ -925,13 +963,13 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 > 所有 `/api/refunds/{id}` 路径：退费单不存在或不属于当前教师 → `40401`。
 
-### 10.1 `GET /api/refunds` 退费单列表
+### 10.1 `POST /api/refunds` 退费单列表
 
 - Query：`status`（`refundStatus` code，可选）、`studentId`（可选）、`page` / `size`（默认 1 / 20）。
 - 范围：当前教师；排序 `id DESC`。
 - 响应 `data`：`PageResult<RefundListItemVO>`。
 
-### 10.2 `GET /api/refunds/{id}` 退费单详情
+### 10.2 `POST /api/refunds/{id}` 退费单详情
 
 - 响应 `data`：RefundDetailVO（含 `items`、`operationLogs`）。原收费单金额不在本接口修改。
 
@@ -955,7 +993,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 > 所有 `/api/refund-pendings/{id}` 路径：记录不存在或不属于当前教师 → `40401`。
 
-### 11.1 `GET /api/refund-pendings` 未挂账退款列表（待办）
+### 11.1 `POST /api/refund-pendings` 未挂账退款列表（待办）
 
 - Query：
 
@@ -992,7 +1030,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 ## 13. 统计看板
 
-### 13.1 `GET /api/dashboard/stats?month=YYYY-MM` 看板四项指标
+### 13.1 `POST /api/dashboard/stats?month=YYYY-MM` 看板四项指标
 
 - Query：`month`（string，必填，`YYYY-MM`）。
 - 响应 `data`（DashboardStatsVO）：
@@ -1034,7 +1072,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `billId` | long \| null | 计费归属 |
 | `operable` | boolean | 服务端判定当前是否可点完成/部分上课/请假：`status=PENDING && !pausedPending` 且（所在月 = 服务端当月且日期 ≤ 服务端今天，或所在月 = 服务端上月）。前端据此控制按钮（未来日期 `operable=false` 只读） |
 
-### 14.1 `GET /api/workbench/overview` 工作台概览
+### 14.1 `POST /api/workbench/overview` 工作台概览
 
 - Query：`date`（`YYYY-MM-DD`，可选，默认服务端今天）、`month`（`YYYY-MM`，可选，默认 `date` 所在月）。
 - 响应 `data`（WorkbenchOverviewVO）：
@@ -1060,7 +1098,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - `todos`：全部 `PENDING` 未挂账退款，排序 `id DESC`（与 §11.1 `status=PENDING` 一致；不分页，工作台最多全量展示）。
 - 错误：`40001`/`40002`。
 
-### 14.2 `GET /api/workbench/month-lessons` 工作台本月排课
+### 14.2 `POST /api/workbench/month-lessons` 工作台本月排课
 
 - Query：
 
@@ -1077,7 +1115,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - `weeklyCounts`：按 `(day-1)/7` 将整月课次分入 5 个周桶（1–7、8–14、15–21、22–28、29–31 日），基于切片前整月结果统计，不受翻页影响。
 - 说明：本视图为查看 + 本月内日期 ≤ 今天的待上课课次可点操作（`operable=true` 的项复用 §7.3.1–§7.3.3 接口）；未来日期只读。
 
-### 14.3 `GET /api/workbench/missed-lessons` 工作台上月漏点
+### 14.3 `POST /api/workbench/missed-lessons` 工作台上月漏点
 
 - Query：`month`（`YYYY-MM`，可选；默认服务端当前月上一自然月）、`page`（从 1 起，默认 `1`）、`size`（1–100，默认 `20`）；分页参数非法返回 `40001`。
 - 规则：`month` 必须早于服务端当前月，否则返回空列表（`total=0`）；返回 `month` 内 `lessonDate` 落在该月、`status=PENDING`、`pausedPending=false` 的课次，排序 `lessonDate ASC, slotStart ASC, id ASC`，排序后切片，`total` 为筛选后总条数。
@@ -1104,7 +1142,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 2. `code != 0` 时用 `message` 弹出错误；`code=40001` 时可取 `data.fieldErrors` 定位字段。
 3. 金额展示：接口均为整数「分」，前端负责 分 → 元 展示与 元 → 分 提交（`Math.round(元 × 100)`）；时长均为整数分钟，部分上课弹窗以小时输入时按 `Math.round(小时 × 60)` 提交。
 4. 排课保存：`conflicts[].clientId` 对应提交的 `changes[].clientId`，用于高亮冲突格；`bills[].action = SKIPPED_PAID` 表示该生该月账单已收、新加课次保持未计费（提示「将并入下一张收费单往月补计」）；`deferredSummary` 用于保存前/后的顺延清单展示（「本次补 N 节，还剩 M 节未补」）。
-5. 枚举下拉/标签全部来自 `GET /api/meta/enums`（`code` 提交、`label` 展示；`PAUSED_PENDING` 仅作列表筛选用）；`statusLabel` 字段已由后端给出展示标签，可直接渲染。
+5. 枚举下拉/标签全部来自 `POST /api/meta/enums`（`code` 提交、`label` 展示；`PAUSED_PENDING` 仅作列表筛选用）；`statusLabel` 字段已由后端给出展示标签，可直接渲染。
 6. 图片：先 `POST /api/files/upload` 取 `id`，提交操作时在 `attachmentIds` 中带上；展示时直接使用 `attachments[].url`（相对路径，经前端代理/静态映射访问 `/uploads/**`）。
 
 ---
@@ -1117,13 +1155,13 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 | 方法与路径 | 参数 / 请求体 | 响应 `data` |
 |---|---|---|
-| `GET /api/agent/status` | query `area=admin\|workbench` | `AgentStatusVO{ enabled, modelConfigured, disabledReason, area, areaLabel, tools[], limits{ actionTtlSeconds, maxMessageChars, retentionDays } }` |
-| `GET /api/agent/conversations` | query `area`, `page`, `size`（前端默认 1 / 20） | `PageResult<AgentConversationSummaryVO>`，当前教师当前区域 |
-| `GET /api/agent/conversations/{id}` | query `messagePage`（默认 1）、`messageSize`（默认 30）、`actionPage`（默认 1）、`actionSize`（默认 20） | `AgentConversationDetailVO{ conversation, messages: PageResult<AgentMessageVO>, runs: AgentRunVO[], actions: PageResult<AgentActionVO> }` |
+| `POST /api/agent/status` | query `area=admin\|workbench` | `AgentStatusVO{ enabled, modelConfigured, disabledReason, area, areaLabel, tools[], limits{ actionTtlSeconds, maxMessageChars, retentionDays } }` |
+| `POST /api/agent/conversations` | query `area`, `page`, `size`（前端默认 1 / 20） | `PageResult<AgentConversationSummaryVO>`，当前教师当前区域 |
+| `POST /api/agent/conversations/{id}` | query `messagePage`（默认 1）、`messageSize`（默认 30）、`actionPage`（默认 1）、`actionSize`（默认 20） | `AgentConversationDetailVO{ conversation, messages: PageResult<AgentMessageVO>, runs: AgentRunVO[], actions: PageResult<AgentActionVO> }` |
 | `POST /api/agent/runs` | `AgentRunCreateRequest{ conversationId, area, message, context, clientRequestId }`，仅这 5 个字段 | `AgentRunCreatedVO{ runId, conversationId, status, duplicate }` |
 | `POST /api/agent/runs/{runId}/cancel` | 无请求体 | `AgentRunVO`（请求取消后的运行快照） |
-| `GET /api/agent/runs/{runId}` | — | `AgentRunDetailVO{ run, assistantMessage, actions[] }` |
-| `GET /api/agent/actions/{actionId}` | — | `AgentActionVO` |
+| `POST /api/agent/runs/{runId}` | — | `AgentRunDetailVO{ run, assistantMessage, actions[] }` |
+| `POST /api/agent/actions/{actionId}` | — | `AgentActionVO` |
 | `POST /api/agent/actions/{actionId}/confirm` | **只允许** `{ "expectedRevision": "<revision>" }`，不携带业务参数、金额或日期 | `AgentActionVO`（执行后的最终动作；失败也可能以业务码抛出，`data` 可能带最新动作） |
 | `POST /api/agent/actions/{actionId}/cancel` | 无请求体 | `AgentActionVO` |
 
@@ -1135,7 +1173,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - 列表/详情读取为只读；`action.total`、`messages.total` 用于分页，“加载更早消息/更多动作”按既有页大小继续翻页，不重拉已加载区间。
 - 详情接口的 `runs[]` 用于刷新后恢复当前运行的可见状态；最新 `RUNNING` 的 run 重新订阅 SSE，`WAITING_CONFIRMATION` 的动作仍可确认（以服务端返回的状态/有效期为准）。
 
-### 17.2 事件流 `GET /api/agent/runs/{runId}/events`
+### 17.2 事件流 `POST /api/agent/runs/{runId}/events`
 
 - 请求：`Accept: text/event-stream`、`Cache-Control: no-cache`；与普通请求相同的 `Authorization` 与 `X-Source-Client`（不把 token 放 URL）。**不使用 EventSource**，用 `fetch` + `ReadableStream` 手动解析，以支持请求头与 `Last-Event-ID`。
 - 重连：同一 run 携带 `Last-Event-ID: <已消费的最大 seq>`；没有已消费事件时不带该头。
@@ -1156,8 +1194,8 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `run.cancelled` | `status=CANCELLED, finishedAt` | 标记 run 已取消 |
 
 - 序号与重连：只按连续 `seq` 应用事件（首帧 seq=1，其后逐 1 递增）。发现缺口时不得跳号应用——先缓存缺口之后的事件，abort 当前流，并立即以 `Last-Event-ID=<已连续消费的最大 seq>` 重连，收到缺失段后按序补放缓存。每 45 秒未收到任何字节（含心跳）视为看门狗超时，同样以 `Last-Event-ID` 重连。
-- 传输降级：HTTP 401/`40101` 按统一登录失效处理并停止本地流；HTTP 404 或非 `text/event-stream`、代理错误页、空响应等（**不是**业务 `40401`）不把 run 当失败：停止 SSE，改用 `GET /api/agent/runs/{runId}` 轮询（约 2s 起，逐步退避到最多 5s），直到 run 进入终态或 `WAITING_CONFIRMATION`；`42402` 等订阅错误同样只降级为轮询，不产生新的 run。网络中断/超时或坏帧/信封不合法属于协议异常：不应用半截数据，按重连策略回到 `GET run` 核对后恢复/降级，绝不重放或新建 run。
-- 对 `PROPOSED` 动作的核对轮询用 `GET /api/agent/actions/{actionId}`（约 2s 起，退避到最多 4s）；动作进入任意终态即停止该动作轮询。run 状态与动作状态分别维护：动作成功不会把 `WAITING_CONFIRMATION` 的 run 擅自改成 `COMPLETED`。
+- 传输降级：HTTP 401/`40101` 按统一登录失效处理并停止本地流；HTTP 404 或非 `text/event-stream`、代理错误页、空响应等（**不是**业务 `40401`）不把 run 当失败：停止 SSE，改用 `POST /api/agent/runs/{runId}` 轮询（约 2s 起，逐步退避到最多 5s），直到 run 进入终态或 `WAITING_CONFIRMATION`；`42402` 等订阅错误同样只降级为轮询，不产生新的 run。网络中断/超时或坏帧/信封不合法属于协议异常：不应用半截数据，按重连策略回到 `GET run` 核对后恢复/降级，绝不重放或新建 run。
+- 对 `PROPOSED` 动作的核对轮询用 `POST /api/agent/actions/{actionId}`（约 2s 起，退避到最多 4s）；动作进入任意终态即停止该动作轮询。run 状态与动作状态分别维护：动作成功不会把 `WAITING_CONFIRMATION` 的 run 擅自改成 `COMPLETED`。
 
 ### 17.3 确认、取消与错误处理（`ApiError.code` / 枚举名）
 
@@ -1205,9 +1243,9 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 > 变更目录：`openspec/changes/data-dictionary-and-attendance-grid`。以下是本轮已实现契约，与既有章节冲突处（尤其学生 `grade`、请假/暂停请求缺原因）以本节为准。旧库回填仅保留为开发迁移，不作为本轮验收依赖；测试库可清空重造数据。
 
-### 11.1 `GET /api/meta/dicts` 公共数据字典
+### 11.1 `POST /api/meta/dicts` 公共数据字典
 
-- 需登录；只读，无新增、修改、删除或停用端点。与 `GET /api/meta/enums` 并存：课次状态、学生状态、来源端、操作类型等代码枚举不进入字典。
+- 需登录；只读，无新增、修改、删除或停用端点。与 `POST /api/meta/enums` 并存：课次状态、学生状态、来源端、操作类型等代码枚举不进入字典。
 - 响应 `data`：`Record<dictType, DictItemVO[]>`，本轮类型仅 `grade`、`attendance_reason`。项字段 `{ code, label, sortOrder, enabled }`；含停用项，按 `sortOrder` 升序。教师/全局共享，不按教师隔离。
 - 种子：`PRIMARY_1..6`（一年级…六年级）、`JUNIOR_1..3`（初一…初三）、`SENIOR_1..3`（高一…高三）；`attendance_reason` 为 `ILLNESS` 生病、`FAMILY` 家里有事、`WEATHER` 天气、`OTHER` 其他。
 - 启用项才可被新请求选用；停用/历史项仍返回 label，用于历史回显。
@@ -1225,7 +1263,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 - `OperationLogVO` 追加 `reasonType`、`reasonTypeLabel`、`reasonDetail`、`reasonSourceLogId`；`remark`、`attachments` 保持原义。字典停用后 `reasonTypeLabel` 仍解析历史 label，未知历史值可为空或回退 code。
 - `LessonListItemVO`/`LessonDetailVO` 追加可空 `deferredFromDate`：进入顺延待排前保留原上课日期；暂停恢复清空 `lessonDate` 前复制，请假/顺延生成待排继承原日期，补课转换保留，无法追溯的历史记录保持 `null`（前端显示原日期未知）。既有 `lessonDate=null` 表示无日期待排的规则不变。
 
-### 11.4 `GET /api/workbench/attendance` 月度上课情况（只读）
+### 11.4 `POST /api/workbench/attendance` 月度上课情况（只读）
 
 - 当前教师鉴权；Query：`month=YYYY-MM`（缺省为服务端当前自然月）、`studentId`（可选）。指定非本人学生返回 `40401`；两者组合同样按教师隔离。无该月数据仍返回合法空网格所需结构，不伪造 0 条课次。
 - `data`：

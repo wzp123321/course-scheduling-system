@@ -19,14 +19,14 @@ import type {
  * 返回值均为已解包 data；业务错误提示由请求层统一弹出；可选 query 由请求层 cleanParams 清洗。
  */
 
-/** #24 GET /api/lessons 课次列表（月份/日期区间/学生/学科/状态/含留痕，分页） */
+/** #24 POST /api/lessons 课次列表（月份/日期区间/学生/学科/状态/含留痕，分页） */
 export function listLessons(query: LessonListQuery = {}): Promise<PageResult<LessonListItemVO>> {
-  return request.get<PageResult<LessonListItemVO>>('/lessons', { params: query })
+  return request.post<PageResult<LessonListItemVO>>('/lessons', undefined, { params: query })
 }
 
-/** #25 GET /api/lessons/{id} 课次详情（含课后记录 note 与对象维度操作记录 operationLogs） */
+/** #25 POST /api/lessons/{id} 课次详情（含课后记录 note 与对象维度操作记录 operationLogs） */
 export function getLesson(id: number, config?: RequestConfig): Promise<LessonDetailVO> {
-  return request.get<LessonDetailVO>(`/lessons/${id}`, config)
+  return request.post<LessonDetailVO>(`/lessons/${id}`, undefined, config)
 }
 
 /** #26 POST /api/lessons/{id}/complete 完成（PENDING → COMPLETED，可选课后记录） */
@@ -54,7 +54,7 @@ export function createLessonNote(id: number, req: LessonNoteReq): Promise<Lesson
   return request.post<LessonNoteVO>(`/lessons/${id}/note`, req)
 }
 
-/** #31 PUT /api/lessons/{id}/note 课后记录修改（全量覆盖三项） */
+/** #31 POST /api/lessons/{id}/note/update 课后记录修改（全量覆盖三项） */
 export function updateLessonNote(id: number, req: LessonNoteReq): Promise<LessonNoteVO> {
-  return request.put<LessonNoteVO>(`/lessons/${id}/note`, req)
+  return request.post<LessonNoteVO>(`/lessons/${id}/note/update`, req)
 }

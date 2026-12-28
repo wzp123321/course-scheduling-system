@@ -33,31 +33,31 @@ public class SlotController {
         this.slotService = slotService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<List<SlotVO>> list(@CurrentTeacher LoginTeacher teacher) {
         return ApiResponse.ok(slotService.list(teacher.id()));
     }
 
-    @PostMapping
+    @PostMapping("/create")
     public ApiResponse<SlotVO> create(@CurrentTeacher LoginTeacher teacher,
                                       @Valid @RequestBody SlotSaveRequest req) {
         return ApiResponse.ok(slotService.create(teacher.id(), req));
     }
 
-    @PutMapping("/sort")
+    @PostMapping("/sort")
     public ApiResponse<List<SlotVO>> sort(@CurrentTeacher LoginTeacher teacher,
                                           @Valid @RequestBody SlotSortRequest req) {
         return ApiResponse.ok(slotService.sort(teacher.id(), req));
     }
 
-    @PutMapping("/{id}")
+    @PostMapping("/{id}")
     public ApiResponse<SlotVO> update(@CurrentTeacher LoginTeacher teacher,
                                       @PathVariable("id") Long slotId,
                                       @Valid @RequestBody SlotSaveRequest req) {
         return ApiResponse.ok(slotService.update(teacher.id(), slotId, req));
     }
 
-    @DeleteMapping("/{id}")
+    @PostMapping("/{id}/delete")
     public ApiResponse<Void> delete(@CurrentTeacher LoginTeacher teacher,
                                     @PathVariable("id") Long slotId) {
         slotService.delete(teacher.id(), slotId);

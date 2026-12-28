@@ -33,7 +33,7 @@
 
 ### 真实模型评估（可选，手动运行）
 
-`tasks.md` 6.3 的真实模型评估脚手架在 [`scripts/agent-eval/`](scripts/agent-eval/README.md)：固定中文金标清单（9 类、23 条，含 `tool_routing` 3 条与候选生命周期多轮用例）、轮询式脚本与报告说明。无模型环境可先执行 `node scripts/agent-eval/run-agent-eval.mjs --dry-run` 离线校验清单；真实运行需要已启用模型的后端和隔离教师 JWT（`AGENT_EVAL_BASE_URL`、`AGENT_EVAL_TOKEN`）。默认安全模式只产生预览、不确认；只有 `AGENT_EVAL_ALLOW_WRITES=1` 才可能在 `confirm_execution` 用例调用确认并修改隔离环境的真实数据。评估报告只写入本地的 `scripts/agent-eval/reports/`（已忽略），不属于 `mvn test`/`pnpm test` 的前置，仓库不包含真实模型评估通过结论，`--dry-run` 通过也不代表评估通过。
+`tasks.md` 6.3 的真实模型评估脚手架在 [`scripts/agent-eval/`](scripts/agent-eval/README.md)：固定中文金标清单（9 类、23 条，含 `tool_routing` 3 条与候选生命周期多轮用例）、轮询式脚本与报告说明。无模型环境可先执行 `node scripts/agent-eval/run-agent-eval.mjs --dry-run` 离线校验清单；真实运行需要已启用模型的后端和隔离教师 JWT（`AGENT_EVAL_BASE_URL`、`AGENT_EVAL_TOKEN`）。默认安全模式只产生预览、不确认；只有 `AGENT_EVAL_ALLOW_WRITES=1` 才可能在 `confirm_execution` 用例调用确认并修改隔离环境的真实数据。评估报告只写入本地的 `scripts/agent-eval/reports/`（已忽略），不属于 `mvn test`/`pnpm test` 的前置，仓库不包含真实模型评估通过结论，`--dry-run` 通过也不代表评估通过。2026-12-28 在隔离库 `course_scheduling_eval` 用真实 `deepseek-chat` 跑过 6 条无夹具依赖用例（R01/R02/R03/G02/I01/T02），6/6 通过；其余 17 条需补齐隔离夹具后再跑，不能据此宣称全量通过。
 
 ## 目录结构
 
@@ -58,7 +58,7 @@ course-scheduling-system/
 ├─ deploy/
 │  └─ nginx.conf                    生产 Nginx 示例（静态托管 + /api、/uploads 反代）
 ├─ docs/                            PRD、流程图与设计文档
-├─ openspec/changes/course-core-design/  本次变更的提案、设计、任务清单
+├─ openspec/changes/archive/  已归档变更（提案、设计、任务清单）
 ├─ prototype/                       UI 原型
 └─ README.md
 ```
@@ -196,6 +196,8 @@ pnpm build             # vue-tsc --noEmit && vite build
 
 以下以 Linux 为例，部署目录 `/opt/course-scheduling` 为**示例**，可按实际环境替换；仓库不依赖任何本机盘符路径。
 
+**一键部署脚本**：Linux 服务器执行 `DB_NAME=course_scheduling DB_USER=css DB_PASSWORD='<密码>' bash scripts/deploy.sh`（自动构建、建库/增量升级、部署 jar 与 dist、生成随机 JWT secret、安装 systemd 与 Nginx 并做健康检查；支持 `--dry-run` / `--skip-build`，可选注入 `APP_AGENT_*`）。Windows 本机联调可执行 `powershell -ExecutionPolicy Bypass -File scripts/deploy-local.ps1`（支持 `-WithAgent -AgentApiKey '...'`）。密钥只进进程环境或权限 600 的 env 文件，不写入仓库。
+
 ### 1. 构建制品
 
 在仓库根目录执行：
@@ -330,9 +332,9 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - [后端设计](docs/design/backend-design.md)
 - [前端设计](docs/design/frontend-design.md)
 - [数据库结构](docs/design/schema.sql)
-- [变更提案](openspec/changes/course-core-design/proposal.md)
-- [设计说明](openspec/changes/course-core-design/design.md)
-- [任务清单](openspec/changes/course-core-design/tasks.md)
+- [变更提案](openspec/changes/archive/2026-12-28-course-core-design/proposal.md)
+- [设计说明](openspec/changes/archive/2026-12-28-course-core-design/design.md)
+- [任务清单](openspec/changes/archive/2026-12-28-course-core-design/tasks.md)
 - [Nginx 生产示例](deploy/nginx.conf)
 - [UI 原型](prototype/index.html)
 
@@ -342,9 +344,8 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - 消息通知、课前提醒、订阅消息、短信、站内通知。
 - 支付网关、自动对账、部分收款、欠费统计 / 提醒 / 清单（无「欠费」概念）。
 - 签到定位、课堂录像、到课自动置状态（课次由老师手动点完成 / 部分上课 / 请假）。
-- Excel 数据导出。
 - 周期规则自动生成排课、跨月调课。
 - 学科增删改（第一版仅只读展示）、给学生增加第二门课的入口。
-- 教师注销、学生物理删除。
+- 教师注销与学生物理删除已支持：账号注销（`POST /api/teachers/me/delete`）为软删除并自增 `token_version` 使全部旧 JWT 失效；JWT 解析后校验账号存在、未注销与令牌版本，杜绝不存在账号凭有效签名访问。学生物理删除（`POST /api/students/{id}/delete`）级联清理名下课次、课后记录、收费单、退费单、未挂账退款与操作记录，不可恢复。已有库升级先执行 `course-scheduling-server/src/main/resources/db/upgrade/2026-12-28-teacher-security.sql`。
 - 语音识别
 - 安全-国密

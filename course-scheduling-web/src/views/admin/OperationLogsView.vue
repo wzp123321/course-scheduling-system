@@ -2,10 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { listGlobalOperationLogs } from '@/api/oplog'
 import { cleanParams } from '@/api/request'
+import { Download } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import StudentSelect from '@/components/StudentSelect.vue'
 import { useEnumsStore } from '@/stores/enums'
 import type { OperationLogVO } from '@/types/common'
 import { formatOperationExtra } from '@/utils/oplog'
+import { exportOperationLogs } from './exports/adminExport'
 import StudentDetailDrawer from './students/StudentDetailDrawer.vue'
 import LessonDetailDrawer from './lessons/LessonDetailDrawer.vue'
 import BillDetailDialog from './billing/BillDetailDialog.vue'
@@ -79,6 +82,30 @@ async function load(): Promise<void> {
 function search(): void {
   page.value = 1
   void load()
+}
+
+const exporting = ref(false)
+async function onExport(): Promise<void> {
+  exporting.value = true
+  try {
+    const count = await exportOperationLogs({
+      ...cleanParams({
+        studentId: query.studentId ?? undefined,
+        objectType: query.objectType || undefined,
+        action: query.action || undefined,
+        sourceClient: query.sourceClient || undefined,
+        actorId: query.actorId ?? undefined,
+        fromDate: query.dateRange[0] || undefined,
+        toDate: query.dateRange[1] || undefined,
+        keyword: query.keyword.trim() || undefined,
+      }),
+    })
+    ElMessage.success(`已导出 ${count} 条操作记录`)
+  } catch {
+    // 错误提示由请求层统一弹出
+  } finally {
+    exporting.value = false
+  }
 }
 
 function onObjectTypeChange(): void {
@@ -219,6 +246,7 @@ onMounted(() => {
       />
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="resetFilters">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
     </div>
 
     <div class="table-scroll">

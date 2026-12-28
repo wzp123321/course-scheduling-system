@@ -1,6 +1,7 @@
 package com.css.auth.controller;
 
 import com.css.auth.dto.ChangePasswordRequest;
+import com.css.auth.dto.DeleteTeacherRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.service.TeacherService;
 import com.css.auth.vo.TeacherVO;
@@ -8,9 +9,11 @@ import com.css.common.security.CurrentTeacher;
 import com.css.common.security.LoginTeacher;
 import com.css.common.web.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,23 +33,31 @@ public class TeacherController {
     }
 
     /** GET /api/teachers/me 当前教师信息。 */
-    @GetMapping("/me")
+    @PostMapping("/me")
     public ApiResponse<TeacherVO> me(@CurrentTeacher LoginTeacher teacher) {
         return ApiResponse.ok(teacherService.getMe(teacher.id()));
     }
 
     /** PUT /api/teachers/me 保存画像（保存后 profileCompleted = true）。 */
-    @PutMapping("/me")
+    @PostMapping("/me/profile")
     public ApiResponse<TeacherVO> updateProfile(@CurrentTeacher LoginTeacher teacher,
                                                 @Valid @RequestBody UpdateProfileRequest request) {
         return ApiResponse.ok(teacherService.updateProfile(teacher.id(), request));
     }
 
     /** PUT /api/teachers/me/password 修改密码（响应 data = null）。 */
-    @PutMapping("/me/password")
+    @PostMapping("/me/password")
     public ApiResponse<Void> changePassword(@CurrentTeacher LoginTeacher teacher,
                                             @Valid @RequestBody ChangePasswordRequest request) {
         teacherService.changePassword(teacher.id(), request);
+        return ApiResponse.ok();
+    }
+
+    /** DELETE /api/teachers/me 注销当前教师账号（密码校验通过即停用账号并使全部令牌失效）。 */
+    @PostMapping("/me/delete")
+    public ApiResponse<Void> deleteMe(@CurrentTeacher LoginTeacher teacher,
+                                      @Valid @RequestBody DeleteTeacherRequest request) {
+        teacherService.deleteMe(teacher.id(), request);
         return ApiResponse.ok();
     }
 }

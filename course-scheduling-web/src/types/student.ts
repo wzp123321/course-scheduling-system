@@ -77,6 +77,21 @@ export interface StudentPriceInput {
   unitPrice: number
 }
 
+/** 学生导入失败行 */
+export interface StudentImportErrorVO {
+  row: number
+  name: string
+  message: string
+}
+
+/** 学生批量导入结果 */
+export interface StudentImportResultVO {
+  total: number
+  success: number
+  failed: number
+  errors: StudentImportErrorVO[]
+}
+
 /** 新增学生（契约 §5.2） */
 export interface StudentCreateReq {
   name: string

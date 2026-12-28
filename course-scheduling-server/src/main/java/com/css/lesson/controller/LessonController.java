@@ -40,7 +40,7 @@ public class LessonController {
         this.lessonService = lessonService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<LessonListItemVO>> list(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "month", required = false) String month,
@@ -58,7 +58,7 @@ public class LessonController {
         return ApiResponse.ok(lessonService.page(teacher.id(), param));
     }
 
-    @GetMapping("/{id}")
+    @PostMapping("/{id}")
     public ApiResponse<LessonDetailVO> detail(@CurrentTeacher LoginTeacher teacher,
                                               @PathVariable("id") Long lessonId) {
         return ApiResponse.ok(lessonService.detail(teacher.id(), lessonId));
@@ -103,7 +103,7 @@ public class LessonController {
         return ApiResponse.ok(lessonService.createNote(teacher.id(), lessonId, req));
     }
 
-    @PutMapping("/{id}/note")
+    @PostMapping("/{id}/note/update")
     public ApiResponse<LessonNoteVO> updateNote(@CurrentTeacher LoginTeacher teacher,
                                                 @PathVariable("id") Long lessonId,
                                                 @Valid @RequestBody(required = false) LessonNoteRequest req) {

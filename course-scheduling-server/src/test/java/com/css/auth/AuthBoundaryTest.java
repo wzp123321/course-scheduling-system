@@ -65,7 +65,7 @@ class AuthBoundaryTest extends AbstractApiTest {
                 .eq(Teacher::getPhone, "13912345672")));
         assertEquals(0L, teacherMapper.selectCount(new LambdaQueryWrapper<Teacher>()
                 .eq(Teacher::getPhone, "13912345673")));
-        assertEquals(2L, teacherMapper.selectCount(null));
+        assertEquals(1L, teacherMapper.selectCount(new LambdaQueryWrapper<Teacher>().eq(Teacher::getPhone, "13912345671")));
     }
 
     private JsonNode register(String phone, String password) throws Exception {

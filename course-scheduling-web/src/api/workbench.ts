@@ -19,34 +19,34 @@ import type {
  * 只读取、不改数据；可选 query 由请求层 cleanParams 清洗；写操作复用 api/lesson.ts 与 api/billing.ts。
  */
 
-/** #45 GET /api/workbench/overview 顶部指标 + 今日课表 + 待办（不传参则服务端按东八区今天默认） */
+/** #45 POST /api/workbench/overview 顶部指标 + 今日课表 + 待办（不传参则服务端按东八区今天默认） */
 export function getWorkbenchOverview(query: WorkbenchQuery = {}): Promise<WorkbenchOverviewVO> {
-  return request.get<WorkbenchOverviewVO>('/workbench/overview', { params: query })
+  return request.post<WorkbenchOverviewVO>('/workbench/overview', undefined, { params: query })
 }
 
-/** #46 GET /api/workbench/month-lessons 本月排课（学科筛选 / 查看 + 已过日期补点） */
+/** #46 POST /api/workbench/month-lessons 本月排课（学科筛选 / 查看 + 已过日期补点） */
 export function getWorkbenchMonthLessons(query: WorkbenchMonthQuery = {}): Promise<WorkbenchMonthLessonsVO> {
-  return request.get<WorkbenchMonthLessonsVO>('/workbench/month-lessons', { params: query })
+  return request.post<WorkbenchMonthLessonsVO>('/workbench/month-lessons', undefined, { params: query })
 }
 
-/** #47 GET /api/workbench/missed-lessons 上月漏点（默认服务端当前月的上一自然月） */
+/** #47 POST /api/workbench/missed-lessons 上月漏点（默认服务端当前月的上一自然月） */
 export function getWorkbenchMissedLessons(query: WorkbenchMissedQuery = {}): Promise<WorkbenchMissedLessonsVO> {
-  return request.get<WorkbenchMissedLessonsVO>('/workbench/missed-lessons', { params: query })
+  return request.post<WorkbenchMissedLessonsVO>('/workbench/missed-lessons', undefined, { params: query })
 }
 
-/** GET /api/workbench/attendance 上课情况（只读月度网格、顺延清单、汇总） */
+/** POST /api/workbench/attendance 上课情况（只读月度网格、顺延清单、汇总） */
 export function getWorkbenchAttendance(query: AttendanceQuery = {}): Promise<AttendanceMonthVO> {
-  return request.get<AttendanceMonthVO>('/workbench/attendance', { params: query })
+  return request.post<AttendanceMonthVO>('/workbench/attendance', undefined, { params: query })
 }
 
-/** GET /api/workbench/month-summary 月度概况（已上按课程日期、实收按收款日期） */
+/** POST /api/workbench/month-summary 月度概况（已上按课程日期、实收按收款日期） */
 export function getWorkbenchMonthSummary(query: { month?: string } = {}): Promise<WorkbenchMonthSummaryVO> {
-  return request.get<WorkbenchMonthSummaryVO>('/workbench/month-summary', { params: query })
+  return request.post<WorkbenchMonthSummaryVO>('/workbench/month-summary', undefined, { params: query })
 }
 
-/** GET /api/workbench/students 工作台快捷学生目录（仅当前教师名下） */
+/** POST /api/workbench/students 工作台快捷学生目录（仅当前教师名下） */
 export function listWorkbenchStudents(
   query: WorkbenchStudentQuery = {},
 ): Promise<PageResult<WorkbenchStudentVO>> {
-  return request.get<PageResult<WorkbenchStudentVO>>('/workbench/students', { params: query })
+  return request.post<PageResult<WorkbenchStudentVO>>('/workbench/students', undefined, { params: query })
 }

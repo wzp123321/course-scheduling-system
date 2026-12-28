@@ -101,7 +101,7 @@ class StudentApiTest extends AbstractApiTest {
     }
 
     private MvcResult postStudent(long teacherId, String json, String sourceClient) throws Exception {
-        MockHttpServletRequestBuilder builder = post("/api/students")
+        MockHttpServletRequestBuilder builder = post("/api/students/create")
                 .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.getBytes(StandardCharsets.UTF_8));
@@ -112,7 +112,7 @@ class StudentApiTest extends AbstractApiTest {
     }
 
     private MvcResult putJson(long teacherId, String path, Object body, String sourceClient) throws Exception {
-        MockHttpServletRequestBuilder builder = put(path)
+        MockHttpServletRequestBuilder builder = post(path)
                 .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8));
@@ -127,8 +127,9 @@ class StudentApiTest extends AbstractApiTest {
     }
 
     private JsonNode getStudents(long teacherId, String... params) throws Exception {
-        MockHttpServletRequestBuilder builder = get("/api/students")
-                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId));
+        MockHttpServletRequestBuilder builder = post("/api/students")
+                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
+                .header("X-Source-Client", SOURCE);
         for (int i = 0; i + 1 < params.length; i += 2) {
             builder.param(params[i], params[i + 1]);
         }
@@ -143,7 +144,7 @@ class StudentApiTest extends AbstractApiTest {
     }
 
     private JsonNode getDetail(long teacherId, long studentId) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/students/" + studentId)
+        MvcResult result = mockMvc.perform(post("/api/students/" + studentId).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -319,14 +320,14 @@ class StudentApiTest extends AbstractApiTest {
     }
 
     private void assertUpdateInvalid(long studentId, Map<String, Object> body, String expectedField) throws Exception {
-        JsonNode root = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId, body));
+        JsonNode root = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId + "/update", body));
         assertEquals(40001, root.get("code").asInt(), "应返回 40001: " + root);
         assertTrue(fieldsOf(root).contains(expectedField),
                 "fieldErrors 应含 " + expectedField + "，实际 " + fieldsOf(root));
     }
 
     private void assertPriceInvalid(long studentId, long subjectId, String json, String expectedField) throws Exception {
-        MvcResult result = mockMvc.perform(put("/api/students/" + studentId + "/prices/" + subjectId)
+        MvcResult result = mockMvc.perform(post("/api/students/" + studentId + "/prices/" + subjectId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A))
                         .header("X-Source-Client", SOURCE)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -635,7 +636,7 @@ class StudentApiTest extends AbstractApiTest {
         String json = objectMapper.writeValueAsString(baseCreateBody("测试学生", "高一", chineseId, 20000));
 
         // 无令牌 → HTTP 401 + 40101
-        mockMvc.perform(post("/api/students")
+        mockMvc.perform(post("/api/students/create")
                         .header("X-Source-Client", SOURCE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.getBytes(StandardCharsets.UTF_8)))
@@ -823,7 +824,7 @@ class StudentApiTest extends AbstractApiTest {
         body.put("status", "CLOSED");
         body.put("prices", List.of(priceItem(chineseId, 99999)));
 
-        JsonNode root = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId, body));
+        JsonNode root = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId + "/update", body));
         assertEquals(0, root.get("code").asInt(), root.toString());
         JsonNode data = root.get("data");
         assertEquals("新名字", data.get("name").asText());
@@ -909,18 +910,18 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals("PAUSED", studentMapper.selectById(studentId).getStatus());
 
         // 归属：不存在 / 跨教师 → 40401 同文案，且不修改数据
-        JsonNode missing = jsonOf(putJson(TEACHER_A, "/api/students/" + MISSING_ID, validUpdateBody()));
+        JsonNode missing = jsonOf(putJson(TEACHER_A, "/api/students/" + MISSING_ID + "/update", validUpdateBody()));
         assertEquals(40401, missing.get("code").asInt(), missing.toString());
-        JsonNode cross = jsonOf(putJson(TEACHER_B, "/api/students/" + studentId, validUpdateBody()));
+        JsonNode cross = jsonOf(putJson(TEACHER_B, "/api/students/" + studentId + "/update", validUpdateBody()));
         assertEquals(40401, cross.get("code").asInt(), cross.toString());
         assertEquals(missing.get("message").asText(), cross.get("message").asText(), "跨教师与不存在同文案");
         assertEquals("新名字", studentMapper.selectById(studentId).getName());
 
         // 缺 X-Source-Client → 40003；无令牌 → HTTP 401 + 40101
-        JsonNode noSource = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId, validUpdateBody(), null));
+        JsonNode noSource = jsonOf(putJson(TEACHER_A, "/api/students/" + studentId + "/update", validUpdateBody(), null));
         assertEquals(40003, noSource.get("code").asInt(), noSource.toString());
 
-        mockMvc.perform(put("/api/students/" + studentId)
+        mockMvc.perform(post("/api/students/" + studentId)
                         .header("X-Source-Client", SOURCE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validUpdateBody()).getBytes(StandardCharsets.UTF_8)))
@@ -1051,10 +1052,10 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals(missing.get("message").asText(), cross.get("message").asText(), "跨教师与不存在同文案");
 
         // 无令牌 → HTTP 401 + 40101
-        mockMvc.perform(get("/api/students/" + studentId))
+        mockMvc.perform(post("/api/students/" + studentId).header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
-        mockMvc.perform(get("/api/students"))
+        mockMvc.perform(post("/api/students").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }
@@ -1208,7 +1209,7 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals(Integer.valueOf(9999900), studentPriceMapper.selectById(after.getId()).getUnitPrice());
 
         // 无令牌 → HTTP 401 + 40101
-        mockMvc.perform(put("/api/students/" + studentId + "/prices/" + chineseId)
+        mockMvc.perform(post("/api/students/" + studentId + "/prices/" + chineseId)
                         .header("X-Source-Client", SOURCE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"unitPrice\":20000}".getBytes(StandardCharsets.UTF_8)))
@@ -1253,7 +1254,7 @@ class StudentApiTest extends AbstractApiTest {
         long chineseId = chineseId();
         long studentId = createOk(TEACHER_A, "张伟", "高一", chineseId, 20000).get("id").asLong();
 
-        MvcResult result = mockMvc.perform(get("/api/students/" + studentId + "/operation-logs")
+        MvcResult result = mockMvc.perform(post("/api/students/" + studentId + "/operation-logs").header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
                 .andExpect(status().isOk())
                 .andReturn();

@@ -37,20 +37,27 @@ describe('students/studentActions 学生状态操作与菜单', () => {
       'pause',
       'close',
       'withdraw',
+      'delete',
     ])
     expect(studentMenuItems({ status: 'PAUSED', prices }).map((item) => item.label)).toEqual([
       '修改单价',
       '恢复',
       '退课',
+      '删除',
     ])
-    expect(studentMenuItems({ status: 'WITHDRAWN', prices }).map((item) => item.key)).toEqual(['price', 'reopen'])
-    expect(studentMenuItems({ status: 'CLOSED', prices }).map((item) => item.key)).toEqual(['price'])
+    expect(studentMenuItems({ status: 'WITHDRAWN', prices }).map((item) => item.key)).toEqual([
+      'price',
+      'reopen',
+      'delete',
+    ])
+    expect(studentMenuItems({ status: 'CLOSED', prices }).map((item) => item.key)).toEqual(['price', 'delete'])
     expect(studentMenuItems({ status: 'ACTIVE', prices: [] }).map((item) => item.key)).toEqual([
       'pause',
       'close',
       'withdraw',
+      'delete',
     ])
-    expect(studentMenuItems({ status: 'CLOSED', prices: [] })).toEqual([])
+    expect(studentMenuItems({ status: 'CLOSED', prices: [] }).map((item) => item.key)).toEqual(['delete'])
   })
 
   it('STUDENT_ACTION_CONFIG：退课为危险操作，五类文案完整', () => {

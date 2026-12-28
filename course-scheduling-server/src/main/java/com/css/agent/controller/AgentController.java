@@ -70,7 +70,7 @@ public class AgentController {
         this.confirmService = confirmService;
     }
 
-    @GetMapping("/status")
+    @PostMapping("/status")
     public ApiResponse<AgentStatusVO> status(@RequestParam(required = false) String area) {
         AgentArea parsed = AgentConversationService.requireArea(area);
         List<AgentToolSummaryVO> tools = new ArrayList<>();
@@ -91,7 +91,7 @@ public class AgentController {
         return ApiResponse.ok(vo);
     }
 
-    @GetMapping("/conversations")
+    @PostMapping("/conversations")
     public ApiResponse<PageResult<AgentConversationSummaryVO>> conversations(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(required = false) String area,
@@ -100,7 +100,7 @@ public class AgentController {
         return ApiResponse.ok(conversationService.page(teacher, area, page, size));
     }
 
-    @GetMapping("/conversations/{id}")
+    @PostMapping("/conversations/{id}")
     public ApiResponse<AgentConversationDetailVO> conversationDetail(
             @CurrentTeacher LoginTeacher teacher,
             @PathVariable Long id,
@@ -125,13 +125,13 @@ public class AgentController {
         return ApiResponse.ok(runService.cancel(teacher, runId));
     }
 
-    @GetMapping("/runs/{runId}")
+    @PostMapping("/runs/{runId}")
     public ApiResponse<AgentRunDetailVO> runDetail(@CurrentTeacher LoginTeacher teacher, @PathVariable Long runId) {
         requirePositive(runId, "runId");
         return ApiResponse.ok(runService.detail(teacher, runId));
     }
 
-    @GetMapping("/actions/{actionId}")
+    @PostMapping("/actions/{actionId}")
     public ApiResponse<AgentActionVO> action(@CurrentTeacher LoginTeacher teacher, @PathVariable Long actionId) {
         requirePositive(actionId, "actionId");
         AgentActionVO action = actionService.getOwnedVO(teacher.id(), actionId);

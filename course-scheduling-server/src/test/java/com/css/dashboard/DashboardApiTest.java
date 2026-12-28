@@ -10,6 +10,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -115,7 +116,7 @@ class DashboardApiTest extends DashboardTestSupport {
 
     @Test
     void noTokenReturns401() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/dashboard/stats").param("month", MONTH))
+        MvcResult result = mockMvc.perform(post("/api/dashboard/stats").header("X-Source-Client", "web-admin").param("month", MONTH))
                 .andExpect(status().isUnauthorized()).andReturn();
         assertEquals(40101, jsonOf(result).path("code").asInt());
     }

@@ -3,6 +3,7 @@ package com.css.common.meta;
 import com.css.common.meta.vo.EnumItemVO;
 import com.css.common.web.ApiResponse;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,7 +23,7 @@ public class MetaController {
         this.metaService = metaService;
     }
 
-    @GetMapping("/enums")
+    @PostMapping("/enums")
     public ApiResponse<Map<String, List<EnumItemVO>>> enums() {
         return ApiResponse.ok(metaService.dictionary());
     }

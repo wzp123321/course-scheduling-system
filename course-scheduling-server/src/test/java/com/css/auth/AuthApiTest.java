@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
+import com.css.common.config.JwtProperties;
+import com.css.common.security.JwtTokenProvider;
 import com.css.common.security.LoginTeacher;
 import com.css.support.AbstractApiTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,6 +54,9 @@ class AuthApiTest extends AbstractApiTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
 
     // ------------------------------------------------------------------ 注册
 
@@ -255,7 +261,7 @@ class AuthApiTest extends AbstractApiTest {
         assertEquals(saved.getLastLoginAt(), voLastLoginAt);
 
         // 登录返回的令牌可访问受保护接口
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.id").value(id));
@@ -315,12 +321,70 @@ class AuthApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.code").value(40003));
     }
 
+    // ------------------------------------------------------------------ 令牌刷新
+
+    @Test
+    void expiredTokenRefreshesToNewValidToken() throws Exception {
+        String phone = "13900000031";
+        JsonNode reg = registerOk(phone, "password1", "刷新老师", "杭州");
+        long id = reg.get("teacher").get("id").asLong();
+        String expired = expiredProvider().generate(id, phone, 0);
+
+        MvcResult result = mockMvc.perform(post("/api/auth/refresh")
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + expired + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.teacher.id").value(id))
+                .andReturn();
+        String fresh = readData(result).get("token").asText();
+        assertNotEquals(expired, fresh);
+
+        mockMvc.perform(post("/api/teachers/me")
+                        .header("X-Source-Client", "web-admin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fresh))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.id").value(id));
+    }
+
+    @Test
+    void deletedTeacherExpiredTokenCannotRefresh() throws Exception {
+        String phone = "13900000032";
+        JsonNode reg = registerOk(phone, "password1", "注销老师", "杭州");
+        String expired = expiredProvider().generate(reg.get("teacher").get("id").asLong(), phone, 0);
+
+        mockMvc.perform(post("/api/teachers/me/delete")
+                        .header("X-Source-Client", "web-admin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + reg.get("token").asText())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + expired + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    private JwtTokenProvider expiredProvider() {
+        JwtProperties properties = new JwtProperties();
+        properties.setSecret(jwtSecret);
+        properties.setExpireMinutes(-1);
+        return new JwtTokenProvider(properties);
+    }
+
     // ------------------------------------------------------------------ 未认证
 
     @Test
     void protectedTeacherEndpointsWithoutTokenReturnHttp401And40101() throws Exception {
         // GET /api/teachers/me 无令牌
-        mockMvc.perform(get("/api/teachers/me"))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.code").value(40101))
@@ -328,19 +392,19 @@ class AuthApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         // 非法令牌
-        mockMvc.perform(get("/api/teachers/me").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
         // 写接口：带合法来源端但无令牌 → 401 + 40101
-        mockMvc.perform(put("/api/teachers/me")
+        mockMvc.perform(post("/api/teachers/me/profile")
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"王老师\",\"city\":\"杭州\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
-        mockMvc.perform(put("/api/teachers/me/password")
+        mockMvc.perform(post("/api/teachers/me/password")
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"password1\",\"newPassword\":\"newpass123\"}"))

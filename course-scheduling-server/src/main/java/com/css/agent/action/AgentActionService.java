@@ -8,12 +8,12 @@ import com.css.agent.vo.AgentActionPreviewVO;
 import com.css.agent.vo.AgentActionResultVO;
 import com.css.agent.vo.AgentActionVO;
 import com.css.common.enums.SourceClient;
-import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,10 +26,12 @@ public class AgentActionService {
 
     private final AgentActionMapper actionMapper;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
 
-    public AgentActionService(AgentActionMapper actionMapper, ObjectMapper objectMapper) {
+    public AgentActionService(AgentActionMapper actionMapper, ObjectMapper objectMapper, Clock agentClock) {
         this.actionMapper = actionMapper;
         this.objectMapper = objectMapper;
+        this.clock = agentClock;
     }
 
     /** 归属校验 + 懒过期检查；不存在或跨教师统一 40401。 */
@@ -40,7 +42,7 @@ public class AgentActionService {
         if (action == null) {
             throw BizException.notFound();
         }
-        expireIfNeeded(action, DateTimeUtil.now());
+        expireIfNeeded(action, LocalDateTime.now(clock));
         return action;
     }
 
@@ -100,7 +102,7 @@ public class AgentActionService {
             throw BizException.of(ErrorCode.AGENT_ACTION_INVALID, ErrorCode.AGENT_ACTION_INVALID.getDefaultMessage(),
                     action);
         }
-        LocalDateTime now = DateTimeUtil.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         if (action.getExpiresAt() != null && !now.isBefore(action.getExpiresAt())) {
             expireIfNeeded(action, now);
             throw BizException.of(ErrorCode.AGENT_ACTION_EXPIRED, ErrorCode.AGENT_ACTION_EXPIRED.getDefaultMessage(),
@@ -137,7 +139,7 @@ public class AgentActionService {
 
     /** 当前会话仍 PROPOSED 的动作（先对到期项做完懒过期迁移）。 */
     public List<AgentAction> openByConversation(Long teacherId, Long conversationId, LocalDateTime now) {
-        LocalDateTime effectiveNow = now == null ? DateTimeUtil.now() : now;
+        LocalDateTime effectiveNow = now == null ? LocalDateTime.now(clock) : now;
         actionMapper.update(null, new LambdaUpdateWrapper<AgentAction>()
                 .eq(AgentAction::getTeacherId, teacherId)
                 .eq(AgentAction::getConversationId, conversationId)
@@ -161,7 +163,7 @@ public class AgentActionService {
             return List.of();
         }
         for (AgentAction action : list) {
-            expireIfNeeded(action, DateTimeUtil.now());
+            expireIfNeeded(action, LocalDateTime.now(clock));
         }
         return list;
     }

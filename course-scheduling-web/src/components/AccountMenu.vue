@@ -4,15 +4,19 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
+import DeleteAccountDialog from './DeleteAccountDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
 const pwdVisible = ref(false)
+const deleteVisible = ref(false)
 
 function onCommand(command: string | number | object): void {
   if (command === 'pwd') {
     pwdVisible.value = true
+  } else if (command === 'delete') {
+    deleteVisible.value = true
   } else if (command === 'logout') {
     void handleLogout()
   }
@@ -45,8 +49,10 @@ async function handleLogout(): Promise<void> {
       <el-dropdown-menu>
         <el-dropdown-item command="pwd">修改密码</el-dropdown-item>
         <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+        <el-dropdown-item command="delete">注销账号</el-dropdown-item>
       </el-dropdown-menu>
     </template>
   </el-dropdown>
   <ChangePasswordDialog v-model="pwdVisible" />
+  <DeleteAccountDialog v-model="deleteVisible" />
 </template>

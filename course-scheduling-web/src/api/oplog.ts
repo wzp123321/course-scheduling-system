@@ -17,20 +17,20 @@ export interface GlobalOperationLogQuery extends PageQuery {
   keyword?: string
 }
 
-/** GET /api/operation-logs 全局操作记录分页查询（教师隔离，组合筛选均可空） */
+/** POST /api/operation-logs 全局操作记录分页查询（教师隔离，组合筛选均可空） */
 export function listGlobalOperationLogs(
   query: GlobalOperationLogQuery = {},
 ): Promise<PageResult<OperationLogVO>> {
-  return request.get<PageResult<OperationLogVO>>('/operation-logs', { params: query })
+  return request.post<PageResult<OperationLogVO>>('/operation-logs', undefined, { params: query })
 }
 
 /**
- * #18 GET /api/students/{id}/operation-logs 学生维度操作记录（契约 §5.7）
+ * #18 POST /api/students/{id}/operation-logs 学生维度操作记录（契约 §5.7）
  * 合并该学生相关的全部操作记录（课次、收费单、退费单、未挂账退款、学生本身），按 createdAt DESC 倒序分页。
  */
 export function listStudentOperationLogs(
   id: number,
   query: StudentOperationLogQuery = {},
 ): Promise<PageResult<OperationLogVO>> {
-  return request.get<PageResult<OperationLogVO>>(`/students/${id}/operation-logs`, { params: query })
+  return request.post<PageResult<OperationLogVO>>(`/students/${id}/operation-logs`, undefined, { params: query })
 }

@@ -295,7 +295,9 @@ abstract class LessonTestSupport extends AbstractApiTest {
     }
 
     protected MvcResult getReq(long teacherId, String path, String... queryParams) throws Exception {
-        MockHttpServletRequestBuilder builder = get(path).header(HttpHeaders.AUTHORIZATION, bearer(teacherId));
+        MockHttpServletRequestBuilder builder = post(path)
+                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
+                .header("X-Source-Client", "web-admin");
         for (int i = 0; i + 1 < queryParams.length; i += 2) {
             builder.param(queryParams[i], queryParams[i + 1]);
         }
@@ -317,7 +319,7 @@ abstract class LessonTestSupport extends AbstractApiTest {
     }
 
     protected MvcResult putReq(long teacherId, String path, String json) throws Exception {
-        MockHttpServletRequestBuilder builder = put(path)
+        MockHttpServletRequestBuilder builder = post(path)
                 .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                 .header("X-Source-Client", SOURCE_ADMIN);
         if (json != null) {

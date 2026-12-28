@@ -30,6 +30,10 @@ public class Teacher {
 
     private LocalDateTime lastLoginAt;
 
+    private Integer tokenVersion;
+
+    private LocalDateTime deletedAt;
+
     @TableField("create_time")
     private LocalDateTime createdAt;
 

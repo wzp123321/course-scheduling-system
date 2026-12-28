@@ -39,9 +39,11 @@ import type {
   WorkbenchOverviewVO,
 } from "@/types/workbench";
 import {
+  addDays,
   addMonths,
   currentMonth,
   monthLabel,
+  todayStr,
   weekdayLabel,
 } from "@/utils/date";
 import {
@@ -90,6 +92,7 @@ const detailTab = computed<DetailTab>(() => {
 });
 
 const overview = ref<WorkbenchOverviewVO | null>(null);
+const selectedDate = ref("");
 const overviewLoading = ref(true);
 const overviewError = ref(false);
 const selectedMonth = ref("");
@@ -174,6 +177,10 @@ const attentionPendingLessons = computed(() =>
   ),
 );
 
+const isSelectedToday = computed(
+  () => !selectedDate.value || selectedDate.value === todayStr(),
+);
+const dayLabel = computed(() => (isSelectedToday.value ? "今天" : "当天"));
 const todayHeading = computed(() => {
   if (!overview.value?.date) return "今日课程";
   const [, m, d] = overview.value.date.split("-");
@@ -181,7 +188,7 @@ const todayHeading = computed(() => {
 });
 const todayMonthPendingHint = computed(() => {
   if (!overview.value) return "";
-  return `今天 ${todayLessons.value.length} 节课 · 已记录 ${todayDone.value} 节`;
+  return `${dayLabel.value} ${todayLessons.value.length} 节课 · 已记录 ${todayDone.value} 节`;
 });
 const transferHint = computed(() => {
   const t = transferState.todo;
@@ -248,7 +255,9 @@ async function loadOverview(): Promise<void> {
   overviewLoading.value = true;
   const task = (async (): Promise<void> => {
     try {
-      overview.value = await getWorkbenchOverview();
+      overview.value = await getWorkbenchOverview(
+        cleanParams({ date: selectedDate.value || undefined }),
+      );
       overviewError.value = false;
       if (!selectedMonth.value) selectedMonth.value = overview.value.month;
     } catch {
@@ -264,6 +273,19 @@ async function loadOverview(): Promise<void> {
   } finally {
     if (overviewPromise === task) overviewPromise = null;
   }
+}
+
+function shiftDate(delta: number): void {
+  const base = overview.value?.date ?? todayStr();
+  const next = addDays(base, delta);
+  selectedDate.value = next === todayStr() ? "" : next;
+  void loadOverview();
+}
+
+function resetToToday(): void {
+  if (!selectedDate.value) return;
+  selectedDate.value = "";
+  void loadOverview();
 }
 
 async function loadSummary(): Promise<void> {
@@ -766,6 +788,23 @@ watch(
             </template>
           </p>
         </div>
+        <div class="wbv-date-nav" aria-label="切换日期">
+          <button type="button" class="wbv-month-nav" aria-label="前一天" @click="shiftDate(-1)">
+            <el-icon><ArrowLeft /></el-icon>
+          </button>
+          <button
+            type="button"
+            class="wbv-date-today"
+            :class="{ active: isSelectedToday }"
+            :disabled="isSelectedToday"
+            @click="resetToToday"
+          >
+            今天
+          </button>
+          <button type="button" class="wbv-month-nav" aria-label="后一天" @click="shiftDate(1)">
+            <el-icon><ArrowRight /></el-icon>
+          </button>
+        </div>
       </header>
 
       <div v-if="overviewError && !overview" class="wbv-error">
@@ -787,6 +826,7 @@ watch(
               :date="overview?.date ?? ''"
               :loading="overviewLoading"
               :guided-lesson-id="guidedLessonId"
+              :day-label="dayLabel"
               @complete="openComplete"
               @partial="openPartial"
               @leave="openLeave"
@@ -1296,6 +1336,30 @@ watch(
 }
 .wbv-month-heading h1 {
   margin: 0 7px;
+}
+.wbv-date-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-bottom: 3px;
+}
+.wbv-date-today {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--wbv-line, #e7e5df);
+  border-radius: 4px;
+  background: var(--wbv-panel, #fff);
+  color: var(--wbv-text-2, #656c75);
+  font-size: 12px;
+  cursor: pointer;
+}
+.wbv-date-today.active {
+  color: var(--wbv-text-3, #9a9b96);
+  cursor: default;
+}
+.wbv-date-today:not(:disabled):hover {
+  border-color: #275ec4;
+  color: #275ec4;
 }
 .wbv-month-nav {
   display: inline-grid;

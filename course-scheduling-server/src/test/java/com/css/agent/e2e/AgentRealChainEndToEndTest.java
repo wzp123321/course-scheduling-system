@@ -353,7 +353,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         assertEquals(0, actionResultCount(actionId), "确认前不得产生 ACTION_RESULT");
 
         // ---------- 4. 真实 HTTP GET action 取得 actionId/expectedRevision，再真实 HTTP POST confirm ----------
-        JsonNode actionView = jsonOf(mockMvc.perform(get("/api/agent/actions/{id}", actionId)
+        JsonNode actionView = jsonOf(mockMvc.perform(post("/api/agent/actions/{id}", actionId).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -445,7 +445,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         assertEquals("SUCCEEDED", metaJson.path("status").asText());
 
         // 动作确认不回写 run 状态（详设 §9.1：run 是生成阶段静止态，WAITING_CONFIRMATION 保持）。
-        JsonNode afterConfirmDetail = jsonOf(mockMvc.perform(get("/api/agent/runs/{id}", runId)
+        JsonNode afterConfirmDetail = jsonOf(mockMvc.perform(post("/api/agent/runs/{id}", runId).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk()).andReturn());
         assertEquals("WAITING_CONFIRMATION", afterConfirmDetail.path("data").path("run").path("status").asText(),
@@ -509,7 +509,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         long deadline = System.currentTimeMillis() + timeoutMs;
         String last = null;
         while (System.currentTimeMillis() < deadline) {
-            MvcResult result = mockMvc.perform(get("/api/agent/runs/{id}", runId)
+            MvcResult result = mockMvc.perform(post("/api/agent/runs/{id}", runId).header("X-Source-Client", "web-admin")
                             .header(HttpHeaders.AUTHORIZATION, bearer()))
                     .andExpect(status().isOk()).andReturn();
             last = result.getResponse().getContentAsString(StandardCharsets.UTF_8);

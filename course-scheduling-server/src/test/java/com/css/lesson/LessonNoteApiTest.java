@@ -195,14 +195,14 @@ class LessonNoteApiTest extends LessonTestSupport {
         // 已有记录：全量覆盖三项（未传按空串）
         Lesson completed = lesson(e, today, "COMPLETED");
         createNoteRow(completed.getId(), "旧内容", "旧作业", "旧反馈");
-        JsonNode updated = dataOf(putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note",
+        JsonNode updated = dataOf(putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note/update",
                 "{\"content\":\"新内容\",\"homework\":\"新作业\"}"));
         assertEquals(completed.getId(), updated.path("lessonId").asLong());
         assertEquals("新内容", updated.path("content").asText());
         assertEquals("新作业", updated.path("homework").asText());
         assertEquals("", updated.path("feedback").asText());
 
-        JsonNode updatedAgain = dataOf(putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note",
+        JsonNode updatedAgain = dataOf(putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note/update",
                 "{\"feedback\":\"只改反馈\"}"));
         assertEquals("", updatedAgain.path("content").asText());
         assertEquals("", updatedAgain.path("homework").asText());
@@ -212,27 +212,27 @@ class LessonNoteApiTest extends LessonTestSupport {
         // 部分上课课次也可修改
         Lesson partial = lesson(e, today, "PARTIAL");
         createNoteRow(partial.getId(), "a", "b", "c");
-        JsonNode partialUpdated = dataOf(putReq(teacherA.getId(), "/api/lessons/" + partial.getId() + "/note",
+        JsonNode partialUpdated = dataOf(putReq(teacherA.getId(), "/api/lessons/" + partial.getId() + "/note/update",
                 "{\"content\":\"改后\"}"));
         assertEquals("改后", partialUpdated.path("content").asText());
 
         // 记录不存在 → 40401
         Lesson noNote = lesson(e, today, "COMPLETED");
-        assertCode(40401, putReq(teacherA.getId(), "/api/lessons/" + noNote.getId() + "/note", "{\"content\":\"x\"}"));
+        assertCode(40401, putReq(teacherA.getId(), "/api/lessons/" + noNote.getId() + "/note/update", "{\"content\":\"x\"}"));
 
         // 状态不允许 → 42201（已有记录但课次状态非 COMPLETED/PARTIAL）
         Lesson leaveWithNote = lesson(e, today, "LEAVE");
         createNoteRow(leaveWithNote.getId(), "a", "b", "c");
-        assertCode(42201, putReq(teacherA.getId(), "/api/lessons/" + leaveWithNote.getId() + "/note", "{\"content\":\"x\"}"));
+        assertCode(42201, putReq(teacherA.getId(), "/api/lessons/" + leaveWithNote.getId() + "/note/update", "{\"content\":\"x\"}"));
 
         // 三项全空 → 40001；超长 → 40001
-        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note", "{}"));
-        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note", "{\"content\":\"  \"}"));
-        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note",
+        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note/update", "{}"));
+        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note/update", "{\"content\":\"  \"}"));
+        assertCode(40001, putReq(teacherA.getId(), "/api/lessons/" + completed.getId() + "/note/update",
                 "{\"content\":\"" + "内".repeat(501) + "\"}"));
 
         // 跨教师 / 不存在 → 40401
-        assertCode(40401, putReq(teacherB.getId(), "/api/lessons/" + completed.getId() + "/note", "{\"content\":\"x\"}"));
+        assertCode(40401, putReq(teacherB.getId(), "/api/lessons/" + completed.getId() + "/note/update", "{\"content\":\"x\"}"));
         assertCode(40401, putReq(teacherA.getId(), "/api/lessons/99999999/note", "{\"content\":\"x\"}"));
         LessonNote stored = lessonNoteMapper.selectOne(new LambdaQueryWrapper<LessonNote>()
                 .eq(LessonNote::getLessonId, completed.getId()));

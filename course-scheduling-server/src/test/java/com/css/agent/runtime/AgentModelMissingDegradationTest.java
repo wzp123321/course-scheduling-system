@@ -68,7 +68,7 @@ class AgentModelMissingDegradationTest extends AbstractApiTest {
 
     @Test
     void statusReportsModelNotConfiguredWithSafeReason() throws Exception {
-        String body = mockMvc.perform(get("/api/agent/status").param("area", "admin")
+        String body = mockMvc.perform(post("/api/agent/status").header("X-Source-Client", "web-admin").param("area", "admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))

@@ -37,6 +37,9 @@ import com.css.lesson.service.LessonQuery;
 import com.css.lesson.service.LessonStateService;
 import com.css.student.dto.PriceItemRequest;
 import com.css.student.dto.StudentCreateRequest;
+import com.css.student.dto.StudentImportRequest;
+import com.css.student.vo.StudentImportErrorVO;
+import com.css.student.vo.StudentImportResultVO;
 import com.css.student.dto.StudentPriceUpdateRequest;
 import com.css.student.dto.StudentQuery;
 import com.css.student.dto.StudentStateRequest;
@@ -66,7 +69,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -124,6 +129,7 @@ public class StudentService {
     private final ObjectMapper objectMapper;
     private final TeacherWriteLock teacherWriteLock;
     private final DictService dictService;
+    private final TransactionTemplate rowTransactionTemplate;
 
     public StudentService(StudentMapper studentMapper,
                           StudentPriceMapper studentPriceMapper,
@@ -141,7 +147,8 @@ public class StudentService {
                           OperationLogger operationLogger,
                           ObjectMapper objectMapper,
                           TeacherWriteLock teacherWriteLock,
-                          DictService dictService) {
+                          DictService dictService,
+                          PlatformTransactionManager transactionManager) {
         this.studentMapper = studentMapper;
         this.studentPriceMapper = studentPriceMapper;
         this.courseMapper = courseMapper;
@@ -159,6 +166,7 @@ public class StudentService {
         this.objectMapper = objectMapper;
         this.teacherWriteLock = teacherWriteLock;
         this.dictService = dictService;
+        this.rowTransactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     // ------------------------------------------------------------------ 列表
@@ -257,6 +265,29 @@ public class StudentService {
             throw BizException.of(ErrorCode.PRICE_DUPLICATE);
         }
         return detail(teacherId, student.getId());
+    }
+
+    /**
+     * 批量导入：逐行复用 {@link #create} 的校验、课程自动生成与教师隔离规则；
+     * 每行独立事务，失败行记录原因后继续处理其余行（不整体回滚）。
+     */
+    public StudentImportResultVO importStudents(Long teacherId, StudentImportRequest req) {
+        List<StudentCreateRequest> rows = req == null || req.rows() == null ? List.of() : req.rows();
+        List<StudentImportErrorVO> errors = new ArrayList<>();
+        int success = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            StudentCreateRequest row = rows.get(i);
+            String name = row == null ? "" : (row.name() == null ? "" : row.name().trim());
+            try {
+                rowTransactionTemplate.executeWithoutResult(status -> create(teacherId, row));
+                success++;
+            } catch (BizException ex) {
+                errors.add(new StudentImportErrorVO(i + 2, name, ex.getMessage()));
+            } catch (RuntimeException ex) {
+                errors.add(new StudentImportErrorVO(i + 2, name, "导入失败：" + ex.getMessage()));
+            }
+        }
+        return new StudentImportResultVO(rows.size(), success, errors);
     }
 
     /**

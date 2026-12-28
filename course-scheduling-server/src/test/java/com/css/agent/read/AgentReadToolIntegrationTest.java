@@ -77,21 +77,21 @@ class AgentReadToolIntegrationTest {
         for (String table : List.of("css_agent_tool_call")) {
             jdbc.update("DELETE FROM " + table + " WHERE run_id IN (9901,9999)");
         }
-        jdbc.update("DELETE css_lesson_note WHERE lesson_id BETWEEN 9500 AND 9599");
-        jdbc.update("DELETE css_operation_log WHERE id BETWEEN 9700 AND 9799");
-        jdbc.update("DELETE css_refund_pending WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_refund_item WHERE refund_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_refund WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_bill_deduction WHERE bill_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_bill_item WHERE bill_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_bill WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE css_lesson WHERE id BETWEEN 9500 AND 9599");
-        jdbc.update("DELETE css_student_price WHERE student_id BETWEEN 9100 AND 9299");
-        jdbc.update("DELETE css_course WHERE id BETWEEN 9300 AND 9399");
-        jdbc.update("DELETE css_slot WHERE id BETWEEN 9400 AND 9499");
-        jdbc.update("DELETE css_student WHERE id BETWEEN 9100 AND 9299");
-        jdbc.update("DELETE css_teacher WHERE id IN (9001,9002)");
-        jdbc.update("DELETE css_subject WHERE id = 9300");
+        jdbc.update("DELETE FROM css_lesson_note WHERE lesson_id BETWEEN 9500 AND 9599");
+        jdbc.update("DELETE FROM css_operation_log WHERE id BETWEEN 9700 AND 9799");
+        jdbc.update("DELETE FROM css_refund_pending WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_refund_item WHERE refund_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_refund WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_bill_deduction WHERE bill_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_bill_item WHERE bill_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_bill WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE FROM css_lesson WHERE id BETWEEN 9500 AND 9599");
+        jdbc.update("DELETE FROM css_student_price WHERE student_id BETWEEN 9100 AND 9299");
+        jdbc.update("DELETE FROM css_course WHERE id BETWEEN 9300 AND 9399");
+        jdbc.update("DELETE FROM css_slot WHERE id BETWEEN 9400 AND 9499");
+        jdbc.update("DELETE FROM css_student WHERE id BETWEEN 9100 AND 9299");
+        jdbc.update("DELETE FROM css_teacher WHERE id IN (9001,9002)");
+        jdbc.update("DELETE FROM css_subject WHERE id = 9300");
 
         jdbc.update("INSERT css_subject (id, name, enabled, sort_order) VALUES (9300, 'w2工具测试学科', 1, 99)");
         jdbc.update("INSERT css_teacher (id, phone, password_hash, name) VALUES (9001, '13900009001', 'x', '工具测试老师')");
@@ -484,11 +484,11 @@ class AgentReadToolIntegrationTest {
         assertEquals(ToolErrorCode.OBJECT_NOT_FOUND, otherLesson.error().code());
 
         // 审计：成功调用只留 digest/对象 ID/数据类别，绝不存原文
-        jdbc.update("DELETE css_agent_tool_call WHERE run_id = 9901");
+        jdbc.update("DELETE FROM css_agent_tool_call WHERE run_id = 9901");
         ToolOutcome sensitive = call("student_contact_get", "{\"studentId\":9101,\"fields\":[\"PARENT_PHONE\",\"ADDRESS\"]}");
         assertTrue(sensitive.ok());
         Map<String, Object> row = jdbc.queryForMap(
-                "SELECT tool_name, tool_type, tool_group, status, arguments_digest, object_ids_json, data_categories, error_code, duration_ms, finished_at css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
+                "SELECT tool_name, tool_type, tool_group, status, arguments_digest, object_ids_json, data_categories, error_code, duration_ms, finished_at FROM css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
         assertEquals("student_contact_get", row.get("tool_name"));
         assertEquals("READ_ONLY", row.get("tool_type"));
         assertEquals("STUDENT", row.get("tool_group"));
@@ -504,17 +504,17 @@ class AgentReadToolIntegrationTest {
         // 参数非法（未知字段 teacherId）→ INVALID_ARGUMENTS 且无敏感内容
         assertError("student_get", "{\"studentId\":9101,\"teacherId\":9002}", ToolErrorCode.INVALID_ARGUMENTS);
         Map<String, Object> failedRow = jdbc.queryForMap(
-                "SELECT status, error_code, tool_name, data_categories css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
+                "SELECT status, error_code, tool_name, data_categories FROM css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
         assertEquals("FAILED", failedRow.get("status"));
         assertEquals("INVALID_ARGUMENTS", failedRow.get("error_code"));
         assertEquals("student_get", failedRow.get("tool_name"));
 
         // 未知工具不审计、不执行
-        int before = jdbc.queryForObject("SELECT COUNT(*) css_agent_tool_call WHERE run_id = 9999", Integer.class);
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = 9999", Integer.class);
         ToolOutcome unknown = call(TEACHER, 9999L, "no_such_tool", "{}");
         assertFalse(unknown.ok());
         assertEquals(ToolErrorCode.UNKNOWN_TOOL, unknown.error().code());
-        int after = jdbc.queryForObject("SELECT COUNT(*) css_agent_tool_call WHERE run_id = 9999", Integer.class);
+        int after = jdbc.queryForObject("SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = 9999", Integer.class);
         assertEquals(before, after);
 
         // 注册表已包含只读工具，且 PREPARE/GUIDE 之外的 READ_ONLY 均通过 schema 校验

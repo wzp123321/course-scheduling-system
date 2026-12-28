@@ -37,7 +37,7 @@ public class BillController {
         this.billService = billService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<BillListItemVO>> page(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "month", required = false) String month,
@@ -53,7 +53,7 @@ public class BillController {
     /**
      * 收款月已收列表：静态路径 /paid-month 优先于 /{id}；month 空取服务端当月，非法格式由 MonthUtil 抛 40002。
      */
-    @GetMapping("/paid-month")
+    @PostMapping("/paid-month")
     public ApiResponse<BillPaidMonthVO> paidMonth(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "month", required = false) String month,
@@ -63,7 +63,7 @@ public class BillController {
         return ApiResponse.ok(billService.paidMonth(teacher.id(), targetMonth, page, size));
     }
 
-    @GetMapping("/{id}")
+    @PostMapping("/{id}")
     public ApiResponse<BillDetailVO> detail(@CurrentTeacher LoginTeacher teacher,
                                             @PathVariable("id") Long id) {
         return ApiResponse.ok(billService.detail(teacher.id(), id));

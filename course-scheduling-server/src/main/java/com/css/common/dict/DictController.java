@@ -2,6 +2,7 @@ package com.css.common.dict;
 
 import com.css.common.web.ApiResponse;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,7 +19,7 @@ public class DictController {
         this.dictService = dictService;
     }
 
-    @GetMapping("/dicts")
+    @PostMapping("/dicts")
     public ApiResponse<Map<String, List<DictItemVO>>> dicts() {
         return ApiResponse.ok(dictService.all());
     }

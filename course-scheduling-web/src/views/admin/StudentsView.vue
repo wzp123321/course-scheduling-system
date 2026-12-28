@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, Plus, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Download, Plus, Search, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { cleanParams } from '@/api/request'
 import { getStudent, listStudents } from '@/api/student'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
 import { useDictsStore } from '@/stores/dicts'
+import { useSubjectsStore } from '@/stores/subjects'
 import { useAgentContextStore } from '@/stores/agentContext'
+import { downloadBlob } from '@/utils/download'
 import type {
   StudentAction,
   StudentDetailVO,
@@ -23,7 +25,10 @@ import StudentFormDialog from './students/StudentFormDialog.vue'
 import StudentPriceDialog from './students/StudentPriceDialog.vue'
 import StudentActionDialog from './students/StudentActionDialog.vue'
 import StudentDetailDrawer from './students/StudentDetailDrawer.vue'
+import StudentImportDialog from './students/StudentImportDialog.vue'
+import StudentDeleteDialog from './students/StudentDeleteDialog.vue'
 import WithdrawResultDialog from './students/WithdrawResultDialog.vue'
+import { buildStudentExportBlob } from './students/studentExcel'
 import { isStudentAction, statusActions, studentMenuItems } from './students/studentActions'
 
 /**
@@ -33,6 +38,7 @@ import { isStudentAction, statusActions, studentMenuItems } from './students/stu
  */
 const enums = useEnumsStore()
 const dicts = useDictsStore()
+const subjectsStore = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
 const agentContext = useAgentContextStore()
@@ -124,6 +130,11 @@ const withdrawResult = reactive<{
   studentName: '',
   result: null,
 })
+const importVisible = ref(false)
+const deleteState = reactive<{ visible: boolean; student: StudentListItemVO | null }>({
+  visible: false,
+  student: null,
+})
 
 const drawerRef = ref<InstanceType<typeof StudentDetailDrawer> | null>(null)
 
@@ -157,10 +168,47 @@ function onRowCommand(row: StudentListItemVO, command: unknown): void {
     priceState.visible = true
     return
   }
+  if (command === 'delete') {
+    deleteState.student = row
+    deleteState.visible = true
+    return
+  }
   if (isStudentAction(command)) {
     actionState.student = row
     actionState.action = command
     actionState.visible = true
+  }
+}
+
+/** 按当前筛选条件分页取全量并导出 Excel（后端分页上限 100/页） */
+async function onExport(): Promise<void> {
+  try {
+    const subjects = (await subjectsStore.loadEnabled()) ?? []
+    const params = cleanParams({
+      keyword: query.keyword.trim() || undefined,
+      gradeCode: query.gradeCode || undefined,
+      status: query.status || undefined,
+    })
+    const all: StudentListItemVO[] = []
+    let p = 1
+    while (p <= 100) {
+      const res = await listStudents({ ...params, page: p, size: 100 })
+      all.push(...res.list)
+      if (res.list.length === 0 || all.length >= res.total) break
+      p++
+    }
+    const blob = await buildStudentExportBlob(all, subjects, dicts.items('grade'), enums.options('gender'))
+    downloadBlob(blob, `学生档案-${new Date().toISOString().slice(0, 10)}.xlsx`)
+    ElMessage.success(`已导出 ${all.length} 名学生`)
+  } catch {
+    ElMessage.error('导出失败，请重试')
+  }
+}
+
+function onDeleteDone(studentId: number): void {
+  void reload()
+  if (drawerState.visible && drawerState.studentId === studentId) {
+    drawerState.visible = false
   }
 }
 
@@ -348,6 +396,8 @@ watch(
         <el-button @click="resetFilters">重置</el-button>
       </div>
       <div class="push"></div>
+      <el-button :icon="Upload" @click="importVisible = true">导入</el-button>
+      <el-button :icon="Download" @click="onExport">导出</el-button>
       <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
     </div>
 
@@ -398,8 +448,13 @@ watch(
                 </el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item v-for="item in studentMenuItems(row)" :key="item.key" :command="item.key">
-                      {{ item.label }}
+                    <el-dropdown-item
+                      v-for="item in studentMenuItems(row)"
+                      :key="item.key"
+                      :command="item.key"
+                      :divided="item.key === 'delete'"
+                    >
+                      <span :class="{ 'delete-item': item.key === 'delete' }">{{ item.label }}</span>
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -461,11 +516,24 @@ watch(
     :student-name="withdrawResult.studentName"
     :result="withdrawResult.result"
   />
+
+  <!-- 批量导入 -->
+  <StudentImportDialog v-model="importVisible" @done="reload" />
+
+  <!-- 物理删除 -->
+  <StudentDeleteDialog
+    v-model="deleteState.visible"
+    :student="deleteState.student"
+    @done="onDeleteDone"
+  />
 </template>
 
 <style scoped>
 .more-icon {
   margin-left: 2px;
   font-size: 11px;
+}
+.delete-item {
+  color: var(--el-color-danger);
 }
 </style>

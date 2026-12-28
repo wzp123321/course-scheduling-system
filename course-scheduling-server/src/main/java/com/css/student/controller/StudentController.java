@@ -6,18 +6,22 @@ import com.css.common.security.LoginTeacher;
 import com.css.common.web.ApiResponse;
 import com.css.common.web.PageResult;
 import com.css.student.dto.StudentCreateRequest;
+import com.css.student.dto.StudentImportRequest;
 import com.css.student.dto.StudentPriceUpdateRequest;
 import com.css.student.dto.StudentQuery;
 import com.css.student.dto.StudentReopenRequest;
 import com.css.student.dto.StudentStateRequest;
 import com.css.student.dto.StudentUpdateRequest;
+import com.css.student.service.StudentDeleteService;
 import com.css.student.service.StudentService;
 import com.css.student.service.StudentStateService;
+import com.css.student.vo.StudentImportResultVO;
 import com.css.student.vo.StudentDetailVO;
 import com.css.student.vo.StudentListItemVO;
 import com.css.student.vo.StudentPriceVO;
 import com.css.student.vo.StudentStateResultVO;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,14 +45,17 @@ public class StudentController {
 
     private final StudentService studentService;
     private final StudentStateService studentStateService;
+    private final StudentDeleteService studentDeleteService;
 
-    public StudentController(StudentService studentService, StudentStateService studentStateService) {
+    public StudentController(StudentService studentService, StudentStateService studentStateService,
+                             StudentDeleteService studentDeleteService) {
         this.studentService = studentService;
         this.studentStateService = studentStateService;
+        this.studentDeleteService = studentDeleteService;
     }
 
     /** §5.1 学生列表：keyword 姓名模糊、gradeCode 年级字典项、status 学生状态、page/size 分页。 */
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<StudentListItemVO>> page(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -61,14 +68,29 @@ public class StudentController {
     }
 
     /** §5.2 新增学生（含分学科收费标准），返回 StudentDetailVO。 */
-    @PostMapping
+    @PostMapping("/create")
     public ApiResponse<StudentDetailVO> create(@CurrentTeacher LoginTeacher teacher,
                                                @Valid @RequestBody StudentCreateRequest req) {
         return ApiResponse.ok(studentService.create(teacher.id(), req));
     }
 
+    /** 批量导入学生：逐行复用建档规则，返回成功/失败行数与失败明细。 */
+    @PostMapping("/import")
+    public ApiResponse<StudentImportResultVO> importStudents(@CurrentTeacher LoginTeacher teacher,
+                                                            @Valid @RequestBody StudentImportRequest req) {
+        return ApiResponse.ok(studentService.importStudents(teacher.id(), req));
+    }
+
+    /** 物理删除学生档案及其全部关联业务数据（不可逆）。 */
+    @PostMapping("/{id}/delete")
+    public ApiResponse<Void> delete(@CurrentTeacher LoginTeacher teacher,
+                                    @PathVariable("id") Long id) {
+        studentDeleteService.delete(teacher.id(), id);
+        return ApiResponse.ok();
+    }
+
     /** §5.3 编辑学生档案（不改状态/单价/课程），返回 StudentDetailVO。 */
-    @PutMapping("/{id}")
+    @PostMapping("/{id}/update")
     public ApiResponse<StudentDetailVO> update(@CurrentTeacher LoginTeacher teacher,
                                                @PathVariable("id") Long id,
                                                @Valid @RequestBody StudentUpdateRequest req) {
@@ -76,14 +98,14 @@ public class StudentController {
     }
 
     /** §5.4 学生详情：档案 + 收费标准 + 课程 + 活课次汇总。 */
-    @GetMapping("/{id}")
+    @PostMapping("/{id}")
     public ApiResponse<StudentDetailVO> detail(@CurrentTeacher LoginTeacher teacher,
                                                @PathVariable("id") Long id) {
         return ApiResponse.ok(studentService.detail(teacher.id(), id));
     }
 
     /** §5.5 改单价：仅更新该生该学科 student_price.unit_price，返回 StudentPriceVO。 */
-    @PutMapping("/{id}/prices/{subjectId}")
+    @PostMapping("/{id}/prices/{subjectId}")
     public ApiResponse<StudentPriceVO> updatePrice(@CurrentTeacher LoginTeacher teacher,
                                                    @PathVariable("id") Long id,
                                                    @PathVariable("subjectId") Long subjectId,

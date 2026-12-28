@@ -80,3 +80,11 @@ export function todayCnLabel(): string {
 export function isAfterDate(a: string, b: string): boolean {
   return a > b
 }
+
+/** 日期加减天数：'2027-01-05', -1 → '2027-01-04'（本地构造 Date，避免 UTC 偏移） */
+export function addDays(dateStr: string, delta: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return dateStr
+  const date = new Date(y, m - 1, d + delta)
+  return formatDate(date)
+}

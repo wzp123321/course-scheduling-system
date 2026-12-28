@@ -31,7 +31,7 @@ public class RefundPendingController {
         this.refundPendingService = refundPendingService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<RefundPendingVO>> page(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "status", required = false) String status,

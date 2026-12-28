@@ -14,6 +14,7 @@ import com.css.workbench.vo.WorkbenchMonthSummaryVO;
 import com.css.workbench.vo.WorkbenchOverviewVO;
 import com.css.workbench.vo.WorkbenchStudentVO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,14 +42,14 @@ public class WorkbenchController {
         this.workbenchService = workbenchService;
     }
 
-    @GetMapping("/overview")
+    @PostMapping("/overview")
     public ApiResponse<WorkbenchOverviewVO> overview(@CurrentTeacher LoginTeacher teacher,
                                                      @RequestParam(name = "date", required = false) String date,
                                                      @RequestParam(name = "month", required = false) String month) {
         return ApiResponse.ok(workbenchService.overview(teacher.id(), parseDate(date), parseMonth(month)));
     }
 
-    @GetMapping("/month-lessons")
+    @PostMapping("/month-lessons")
     public ApiResponse<WorkbenchLessonListVO> monthLessons(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "month", required = false) String month,
@@ -60,7 +61,7 @@ public class WorkbenchController {
                 teacher.id(), parseMonth(month), subjectId, includeDead, page, size));
     }
 
-    @GetMapping("/missed-lessons")
+    @PostMapping("/missed-lessons")
     public ApiResponse<WorkbenchMissedVO> missedLessons(@CurrentTeacher LoginTeacher teacher,
                                                         @RequestParam(name = "month", required = false) String month,
                                                         @RequestParam(name = "page", required = false, defaultValue = "1") int page,
@@ -69,7 +70,7 @@ public class WorkbenchController {
     }
 
     /** 月度小结：已上/已排按 lesson_date、实收按 paid_date 归属所选月，trend 近 6 个月。 */
-    @GetMapping("/month-summary")
+    @PostMapping("/month-summary")
     public ApiResponse<WorkbenchMonthSummaryVO> monthSummary(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "month", required = false) String month) {
@@ -77,7 +78,7 @@ public class WorkbenchController {
     }
 
     /** 工作台学生精简目录：分页与筛选沿用学生列表，额外附带最近已上课次。 */
-    @GetMapping("/students")
+    @PostMapping("/students")
     public ApiResponse<PageResult<WorkbenchStudentVO>> students(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "keyword", required = false) String keyword,

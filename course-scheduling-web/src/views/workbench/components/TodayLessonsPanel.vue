@@ -11,6 +11,7 @@ const props = defineProps<{
   date: string
   loading: boolean
   guidedLessonId?: number | null
+  dayLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -19,6 +20,9 @@ const emit = defineEmits<{
   (e: 'leave', lesson: WorkbenchLessonVO): void
 }>()
 
+const panelTitle = computed(() =>
+  props.dayLabel && props.dayLabel !== '今天' ? '当天课表' : '今日课表',
+)
 const rows = computed(() => props.lessons)
 const recorded = computed(
   () => rows.value.filter((lesson) => lesson.status === 'COMPLETED' || lesson.status === 'PARTIAL').length,
@@ -54,13 +58,13 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
 </script>
 
 <template>
-  <section class="tl-card" aria-label="今日课表">
+  <section class="tl-card" :aria-label="panelTitle">
     <header class="tl-head">
       <div>
-        <h2>今日课表</h2>
+        <h2>{{ panelTitle }}</h2>
         <p>按上课时间排列</p>
       </div>
-      <div class="tl-progress" aria-label="今日记录进度">
+      <div class="tl-progress" aria-label="当日记录进度">
         <span>已记录</span>
         <span class="tl-track"><i :style="{ width: `${percent}%` }" /></span>
         <strong>{{ recorded }} / {{ total }}</strong>
@@ -69,7 +73,7 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
 
     <div v-loading="loading" class="tl-body">
       <div v-if="!loading && total === 0" class="tl-empty">
-        <p>今天没有课</p>
+        <p>{{ props.dayLabel ?? '今天' }}没有课</p>
         <span>新排的课程会出现在这里</span>
       </div>
 

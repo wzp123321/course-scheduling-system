@@ -53,7 +53,7 @@ course-scheduling-server/
    │  │  │  ├─ SourceClient.java / OperationObjectType.java / OperationAction.java
    │  │  │  ├─ ScheduleChangeType.java / ScheduleConflictReason.java / BillGenerateAction.java / DeferredOutcome.java
    │  │  ├─ meta/
-   │  │  │  ├─ MetaController.java               # GET /api/meta/enums
+   │  │  │  ├─ MetaController.java               # POST /api/meta/enums
    │  │  │  ├─ MetaService.java                  # 组装枚举字典（含派生 PAUSED_PENDING、operationAction.objectType）
    │  │  │  └─ vo/EnumItemVO.java                # {code,label,derived?,objectType?}
    │  │  ├─ log/
@@ -202,7 +202,7 @@ public class BizException extends RuntimeException {
 - `JwtTokenProvider`：`String generate(Long teacherId, String phone)`（HS256，`sub=teacherId`，`phone` claim，`iat/exp`）；`LoginTeacher parse(String token)`（签名错误/过期/格式错抛 `JwtException`）。
 - `JwtAuthenticationFilter extends OncePerRequestFilter`：读 `Authorization: Bearer `；解析成功则 `SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(loginTeacher, null, List.of()))`；失败/缺失不抛异常、清空上下文，由 `RestAuthenticationEntryPoint` 输出 HTTP 401 + `{"code":40101,"message":"未登录或登录已失效","data":null}`。
 - `SecurityConfig`：`SessionCreationPolicy.STATELESS`、`csrf.disable()`、`httpBasic/formLogin.disable()`；`authorizeHttpRequests`：`POST /api/auth/register`、`POST /api/auth/login`、`GET /uploads/**`、`/error` permitAll，其余 `/api/**` authenticated；`exceptionHandling().authenticationEntryPoint(restAuthenticationEntryPoint)`；`addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)`、`addFilterAfter(sourceClientFilter, JwtAuthenticationFilter.class)`；`PasswordEncoder = new BCryptPasswordEncoder()`。
-- `SourceClientFilter`（本工程注册为 bean 时注意避免被 Servlet 容器重复注册：用 `FilterRegistrationBean#setEnabled(false)` 或在 SecurityConfig 内 `new` 实例）：对 `POST/PUT/PATCH/DELETE` 请求读取 `X-Source-Client`，映射 `SourceClient.ofHeader(code)`（仅接受 `web-admin`/`web-workbench`/`miniapp`，不接受 `system`）；非法/缺失 → 直接写 HTTP 200 JSON `{"code":40003,...}` 并返回；合法 → `SourceClientContext.set(client)` + request attribute，`finally` 中 `SourceClientContext.clear()`。GET 请求不要求，不设置。
+- `SourceClientFilter`（本工程注册为 bean 时注意避免被 Servlet 容器重复注册：用 `FilterRegistrationBean#setEnabled(false)` 或在 SecurityConfig 内 `new` 实例）：对 `POST`（当前全部 `/api` 接口统一为 POST，过滤器仍兼容 PUT/PATCH/DELETE）请求读取 `X-Source-Client`，映射 `SourceClient.ofHeader(code)`（仅接受 `web-admin`/`web-workbench`/`miniapp`，不接受 `system`）；非法/缺失 → 直接写 HTTP 200 JSON `{"code":40003,...}` 并返回；合法 → `SourceClientContext.set(client)` + request attribute，`finally` 中 `SourceClientContext.clear()`。静态资源 `/uploads/**` 为 GET，不要求也不设置。
 - `@CurrentTeacher LoginTeacher teacher`：`CurrentTeacherArgumentResolver` 从 `SecurityContextHolder` 取 principal，缺失抛 `BizException(UNAUTHENTICATED)`（正常被过滤器拦截，不会到这里）。
 - `SourceClient source`（Controller 写接口参数）：`SourceClientArgumentResolver` 从 request attribute 取，缺失抛 `BizException(SOURCE_CLIENT_INVALID)`。
 - 账号与 JWT 有效期：不维护令牌黑名单（无状态）；修改密码后旧令牌在过期前仍有效（第一版接受，见 `api-contract.md §2.5`）。
@@ -245,7 +245,7 @@ public PageResult<OperationLogVO> pageByStudent(Long studentId, Long teacherId, 
 public PageResult<OperationLogVO> pageGlobal(OperationLogQuery q); // 全局组合筛选，teacherId 由登录态传入
 ```
 
-全局查询走 `OperationLogMapper.selectRowsFiltered` / `countRowsFiltered`（同一套过滤条件与 `teacher_id` 隔离），`LEFT JOIN student` 带出 `student_name` 并带出已落库的 `trace_id`；`keyword` 对 `remark` 做 LIKE 匹配并转义 `%`/`_`/`\`，时间范围按东八区自然日闭区间；对外端点为 `GlobalOperationLogController` 的 `GET /api/operation-logs`。改单价（`StudentService.updatePrice`）在同事务内调用 `OperationLogger.write` 写 `STUDENT_PRICE_UPDATE`，`extra` 记原/新单价。
+全局查询走 `OperationLogMapper.selectRowsFiltered` / `countRowsFiltered`（同一套过滤条件与 `teacher_id` 隔离），`LEFT JOIN student` 带出 `student_name` 并带出已落库的 `trace_id`；`keyword` 对 `remark` 做 LIKE 匹配并转义 `%`/`_`/`\`，时间范围按东八区自然日闭区间；对外端点为 `GlobalOperationLogController` 的 `POST /api/operation-logs`。改单价（`StudentService.updatePrice`）在同事务内调用 `OperationLogger.write` 写 `STUDENT_PRICE_UPDATE`，`extra` 记原/新单价。
 - 查询走 `OperationLogMapper`（`selectRows` 自定义 SQL `LEFT JOIN teacher` 取 `actor_name`；`EXTRA` 字符串用 Jackson 解析为 `Map<String,Object>` 放 `OperationLogVO.extra`，解析失败置 `null`）；附件按 `log_id IN (...)` 批量查 `attachment` 组装 `AttachmentVO{id,url}`；标签通过各枚举 `labelOf` 计算（对象类型对应的状态枚举：LESSON→LessonStatus、BILL→BillStatus、REFUND→RefundStatus、REFUND_PENDING→RefundPendingStatus、STUDENT→StudentStatus）。
 
 `FileService` / `FileController`：
@@ -277,7 +277,7 @@ public class TeacherService {
 ```
 - `register`：`phone` 查重（`uk_teacher_phone`，捕获 `DuplicateKeyException` 也转 `40901`）→ `passwordEncoder.encode(password)` → `profileCompleted = !name.isBlank() && !city.isBlank()` → insert → `jwtTokenProvider.generate` → 返回 `LoginResultVO(token, TeacherVO)`。
 - `login`：按手机号查教师（不存在或 `!matches` 统一抛 `40102`）→ 更新 `last_login_at` → 签发 token。
-- `AuthController`：`POST /api/auth/register`、`POST /api/auth/login`（不注入 `@CurrentTeacher`，注入 `SourceClient`）；`TeacherController`：`GET/PUT /api/teachers/me`、`PUT /api/teachers/me/password`。
+- `AuthController`：`POST /api/auth/register`、`POST /api/auth/login`（不注入 `@CurrentTeacher`，注入 `SourceClient`）；`TeacherController`：`POST /api/teachers/me`、`POST /api/teachers/me/profile`、`POST /api/teachers/me/password`、`POST /api/teachers/me/delete`。
 
 ### 3.2 subject 包
 
@@ -290,7 +290,7 @@ public class SubjectService {
     public Subject getEnabledOrThrow(Long subjectId);           // 40401 不存在；42201 已停用
 }
 ```
-`SubjectController`：`GET /api/subjects?enabledOnly=`（校验 teacherId 只来自令牌）。
+`SubjectController`：`POST /api/subjects?enabledOnly=`（校验 teacherId 只来自令牌）。
 
 ### 3.3 student 包
 
@@ -459,7 +459,7 @@ public class LessonService {
 - `page`：`LessonMapper` 自定义分页 SQL（JOIN `student`、`course`、`subject`、`LEFT JOIN bill` 取 `billMonth`、`LEFT JOIN lesson_note` 取 `hasNote`、`LEFT JOIN lesson origin` 取 `originLessonDate`）；条件：`l.teacher_id = ?`、`month/startDate/endDate` 作用于 `l.lesson_date`、`studentId`、`keyword`（`s.name LIKE`）、`subjectId`（`c.subject_id`）、`status`（`PAUSED_PENDING` → `l.status='PENDING' AND l.paused_pending=1`，其他 code 精确）、`includeDead=false` 时 `l.status IN LIVE`；排序 `(l.lesson_date IS NULL) ASC, l.lesson_date DESC, l.slot_start DESC, l.id DESC`。
 - `detail`：`assertOwned` → 组装 `LessonListItemVO` 字段 + `note`（`lesson_note` by lesson_id）+ `operationLogs = operationLogService.listByObject(LESSON, lessonId, teacherId)`。
 - `createNote`：`assertOwned` → 课次状态 ∈ `{COMPLETED, PARTIAL}` 否则 `42201` → 已有记录抛 `40903` → insert。`updateNote`：记录不存在 `40401` → 状态校验同前 → 覆盖三字段。
-- `LessonController`：`GET /api/lessons`、`GET /api/lessons/{id}`、`POST /{id}/complete|partial|leave|correct|note`、`PUT /{id}/note`。
+- `LessonController`：`POST /api/lessons`、`POST /api/lessons/{id}`、`POST /{id}/complete|partial|leave|correct|note`、`PUT /{id}/note`。
 
 ### 3.6 schedule 包
 
@@ -573,7 +573,7 @@ public class WorkbenchService {
 ### 4.1 排课可编辑范围（D6 步骤 1）
 
 - 请求 `month` 必须等于服务端当月或下月（东八区），否则整单 `42203`。
-- 当月：仅 `date ≥ today` 的格子可编辑；下月：整月可编辑；上月及更早、下下月及更晚：只读（`GET /api/schedule` 返回 `editable=false`）。
+- 当月：仅 `date ≥ today` 的格子可编辑；下月：整月可编辑；上月及更早、下下月及更晚：只读（`POST /api/schedule` 返回 `editable=false`）。
 - 变更的**目标日期**（`ADD.date` / `MOVE.toDate` / `UPDATE.date` / `DEFER_MAKEUP.date`）必须落在请求 `month` 内（否则 `40001`）；当月已过日期 → 整单 `42203`。
 - 变更的**源课次日期**（`MOVE/REMOVE/UPDATE` 的原课次 `lessonDate`）必须处于可编辑范围（属于请求 `month`，且若为当月则 `≥ today`），否则该条冲突 `LESSON_DATE_READONLY`。
 - 历史遗漏/错误只能走课次管理纠错（§4.4）或工作台上月漏点（§4.3），不能经排课页修改。
@@ -788,7 +788,7 @@ ORDER BY id;
 | 1.1 | `course-scheduling-server/pom.xml`、`src/main/resources/application.yml`、`com.css.CssApplication`、`common/web/*`、`common/config/*` | 统一响应 `ApiResponse`/`PageResult`/`ErrorCode`/`BizException`/`GlobalExceptionHandler` |
 | 1.2 | `db/migration/V1__init_schema.sql`（= `docs/design/schema.sql`）、`db/migration/V2__seed_subject.sql` | 16 张表（tasks 文字「15 张」为笔误，见 P1） |
 | 1.3 | `common/enums/*`、`common/meta/MetaController#enums`、`common/meta/MetaService#dictionary/#items` | 单测 `MetaEnumsTest` |
-| 1.4 | 前端工程（`course-scheduling-web/`，非后端） | 接口 `GET /api/meta/enums` 见契约 §3.1 |
+| 1.4 | 前端工程（`course-scheduling-web/`，非后端） | 接口 `POST /api/meta/enums` 见契约 §3.1 |
 | 2.1 | `auth/service/AuthService#register/#login`、`auth/controller/AuthController`、`common/security/JwtTokenProvider#generate`、`auth/mapper/TeacherMapper` | 密码 BCrypt |
 | 2.2 | `auth/service/TeacherService#getMe/#updateProfile`、`auth/controller/TeacherController`、`teacher.profile_completed` | 首次登录标记与清除 |
 | 2.3 | `common/config/SecurityConfig`、`JwtAuthenticationFilter`、`RestAuthenticationEntryPoint`、`CurrentTeacherArgumentResolver`、`SourceClientFilter`、`SourceClientContext` + 各 `assertOwned` | 无令牌 401 + 跨教师 40401 |
@@ -1059,9 +1059,9 @@ logging:
 
 ### 11. 增量：公共字典与月度上课情况实现（data-dictionary-and-attendance-grid）
 
-- 公共字典：`common/dict/DictType` 仅 `GRADE("grade")`、`ATTENDANCE_REASON("attendance_reason")`；`DictItem` / `DictItemMapper` 读取 `dict_item`（类型+code 唯一，排序、启用、说明、时间）；`DictService` 提供 `items/options/labelOf/isEnabled/require...` 校验与停用项历史 label 解析；`DictController` 仅暴露需登录的 `GET /api/meta/dicts`，返回全部项按 `sortOrder` 排序。课次/学生状态等固定枚举仍由 `/api/meta/enums` 提供，不入字典。
+- 公共字典：`common/dict/DictType` 仅 `GRADE("grade")`、`ATTENDANCE_REASON("attendance_reason")`；`DictItem` / `DictItemMapper` 读取 `dict_item`（类型+code 唯一，排序、启用、说明、时间）；`DictService` 提供 `items/options/labelOf/isEnabled/require...` 校验与停用项历史 label 解析；`DictController` 仅暴露需登录的 `POST /api/meta/dicts`，返回全部项按 `sortOrder` 排序。课次/学生状态等固定枚举仍由 `/api/meta/enums` 提供，不入字典。
 - 年级：`student.grade_code` 为业务字段；`StudentService` 建档/编辑用 `DictService` 校验启用 grade code，列表/详情/批量展示解析 `gradeLabel`，未知值回退 code；`ScheduleService` 学生池和导出使用 label 快照。助手 `StudentCreatePayload`/`StudentUpdatePayload`、`StudentReadToolProvider` 已切到 `gradeCode`/`gradeLabel`。旧 `grade` 列为历史兼容，不再由应用写入/比较；本轮无需迁移回填或演练。
 - 结构化原因：`LessonLeaveRequest`、`StudentStateRequest`、`LessonCorrectRequest` 扩展原因字段并有兼容构造器（仅服务旧调用，API 新增字段必填）；`LessonService.leave` 与 `correct` 的 LEAVE 分支先校验 1–500 trim 说明和启用 code，成功后写 `operation_log.reason_type/reason_detail`；`StudentStateService.pause` 写主记录并在每条暂停待排/恢复日志复制快照及 `reason_source_log_id`。其他状态动作不要求原因。`OperationLogVO` 扩展 `reasonType/reasonTypeLabel/reasonDetail/reasonSourceLogId`，`OperationLogMapper.selectRowsByObjectIds` 与 `selectByLogIds` 分别批量加载日志和附件。
 - 原日期：`lesson.deferred_from_date` 由 `LessonStateService` 的请假生成 pending、暂停恢复在清空日期前、createDeferredFrom、补课转换链路保存；`LessonListItemVO`/`LessonDetailVO` 可空暴露，不猜历史未知日期。
-- 月度聚合：`workbench/service/AttendanceService` + `AttendanceController` 实现 `GET /api/workbench/attendance`；一次请求内按教师/学生读取 `LessonMapper.selectRows`（有日期课次）、`belong_month` 顺延（PENDING/SCHEDULED）、沿 `originLessonId` 解析链、补课子记录，批量日志 `selectRowsByObjectIds` 与附件 `selectByLogIds`，避免逐课次 N+1；返回 `AttendanceMonthVO`（slots/lessons/deferrals/summary）。原因解析优先级：教师原结构化 LEAVE/CORRECT_TO_LEAVE 或暂停快照引用 → 历史用户手填非自动 remark 为 LEGACY → 应填未填 MISSING → 其它 NONE；自动 DEFER 留痕和系统生成说明不伪造原因。汇总只算有日期活课次，顺延补课按 originType=MAKEUP 计入已上中的顺延数；`historyPendingMonths` 按更早 `belong_month` 倒序给出待补月份入口。
+- 月度聚合：`workbench/service/AttendanceService` + `AttendanceController` 实现 `POST /api/workbench/attendance`；一次请求内按教师/学生读取 `LessonMapper.selectRows`（有日期课次）、`belong_month` 顺延（PENDING/SCHEDULED）、沿 `originLessonId` 解析链、补课子记录，批量日志 `selectRowsByObjectIds` 与附件 `selectByLogIds`，避免逐课次 N+1；返回 `AttendanceMonthVO`（slots/lessons/deferrals/summary）。原因解析优先级：教师原结构化 LEAVE/CORRECT_TO_LEAVE 或暂停快照引用 → 历史用户手填非自动 remark 为 LEGACY → 应填未填 MISSING → 其它 NONE；自动 DEFER 留痕和系统生成说明不伪造原因。汇总只算有日期活课次，顺延补课按 originType=MAKEUP 计入已上中的顺延数；`historyPendingMonths` 按更早 `belong_month` 倒序给出待补月份入口。
 - 验证落点：`DictionaryAndReasonRulesApiTest`（字典顺序/停用项返回、原因校验与主/子日志快照）、`WorkbenchAttendanceApiTest`（混合结果、汇总、结构化原因、补课链、排重、单学生/越权与历史月份入口）；另有既有学生/课次/暂停/改判/并发/助手动作回归已同步到新参数。

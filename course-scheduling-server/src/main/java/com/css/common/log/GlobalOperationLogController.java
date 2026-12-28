@@ -11,6 +11,7 @@ import com.css.common.web.BizException;
 import com.css.common.web.PageResult;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,7 +32,7 @@ public class GlobalOperationLogController {
         this.operationLogService = operationLogService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<OperationLogVO>> pageGlobal(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "studentId", required = false) Long studentId,

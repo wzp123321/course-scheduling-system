@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { cleanParams } from '@/api/request'
 import { correctLesson, getLesson, listLessons } from '@/api/lesson'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import StudentSelect from '@/components/StudentSelect.vue'
+import { exportLessons } from './exports/adminExport'
 import LessonDetailDrawer from './lessons/LessonDetailDrawer.vue'
 import CorrectLessonDialog from '@/components/lesson/CorrectLessonDialog.vue'
 import LessonNoteDialog from '@/components/lesson/LessonNoteDialog.vue'
@@ -123,6 +124,19 @@ function resetFilters(): void {
   query.status = ''
   query.includeDead = false
   void refreshAll()
+}
+
+const exporting = ref(false)
+async function onExport(): Promise<void> {
+  exporting.value = true
+  try {
+    const count = await exportLessons(query)
+    ElMessage.success(`已导出 ${count} 条课次`)
+  } catch {
+    // 错误提示由请求层统一弹出
+  } finally {
+    exporting.value = false
+  }
 }
 
 /* ------------------------------ 弹窗 / 抽屉状态 ------------------------------ */
@@ -398,6 +412,7 @@ watch(
           含留痕记录
         </el-checkbox>
         <el-button @click="resetFilters">重置</el-button>
+        <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
       </div>
     </div>
 

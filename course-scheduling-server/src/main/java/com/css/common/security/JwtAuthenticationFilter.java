@@ -1,5 +1,7 @@
 package com.css.common.security;
 
+import com.css.auth.entity.Teacher;
+import com.css.auth.mapper.TeacherMapper;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,9 +26,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TeacherMapper teacherMapper;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, TeacherMapper teacherMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.teacherMapper = teacherMapper;
     }
 
     @Override
@@ -37,10 +41,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length()).trim();
             try {
                 LoginTeacher loginTeacher = jwtTokenProvider.parse(token);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(loginTeacher, null, List.of());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                Teacher teacher = teacherMapper.selectById(loginTeacher.id());
+                int currentVersion = teacher == null || teacher.getTokenVersion() == null
+                        ? 0 : teacher.getTokenVersion();
+                if (teacher == null || teacher.getDeletedAt() != null
+                        || loginTeacher.tokenVersion() != currentVersion) {
+                    SecurityContextHolder.clearContext();
+                } else {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(loginTeacher, null, List.of());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             } catch (JwtException | IllegalArgumentException ex) {
                 SecurityContextHolder.clearContext();
             }

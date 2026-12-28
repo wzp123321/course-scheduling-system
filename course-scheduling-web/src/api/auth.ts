@@ -18,17 +18,29 @@ export function login(req: LoginReq): Promise<LoginResultVO> {
   return request.post<LoginResultVO>('/auth/login', req, { meta: { skipAuth: true } })
 }
 
-/** #3 GET /api/teachers/me 当前教师信息 */
+/** POST /api/auth/refresh 令牌失效后用旧令牌换发新令牌（静默失败，由请求层统一处理） */
+export function refreshToken(token: string): Promise<LoginResultVO> {
+  return request.post<LoginResultVO>('/auth/refresh', { token }, {
+    meta: { skipAuth: true, silentError: true, skipRefresh: true, skipUnauthorized: true },
+  })
+}
+
+/** #3 POST /api/teachers/me 当前教师信息 */
 export function getMe(): Promise<TeacherVO> {
-  return request.get<TeacherVO>('/teachers/me')
+  return request.post<TeacherVO>('/teachers/me', undefined)
 }
 
-/** #4 PUT /api/teachers/me 保存画像 */
+/** #4 POST /api/teachers/me/profile 保存画像 */
 export function updateProfile(req: UpdateProfileReq): Promise<TeacherVO> {
-  return request.put<TeacherVO>('/teachers/me', req)
+  return request.post<TeacherVO>('/teachers/me/profile', req)
 }
 
-/** #5 PUT /api/teachers/me/password 修改密码 */
+/** #5 POST /api/teachers/me/password 修改密码 */
 export function changePassword(req: ChangePasswordReq): Promise<null> {
-  return request.put<null>('/teachers/me/password', req)
+  return request.post<null>('/teachers/me/password', req)
+}
+
+/** POST /api/teachers/me/delete 注销当前教师账号（需校验密码） */
+export function deleteTeacherAccount(password: string): Promise<null> {
+  return request.post<null>('/teachers/me/delete', { password })
 }

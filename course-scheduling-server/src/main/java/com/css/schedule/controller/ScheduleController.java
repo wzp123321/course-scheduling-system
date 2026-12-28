@@ -30,7 +30,7 @@ public class ScheduleController {
         this.scheduleService = scheduleService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<ScheduleGridVO> grid(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "subjectId") Long subjectId,

@@ -90,7 +90,7 @@ class StudentStateApiTest extends StudentStateTestSupport {
     }
 
     private JsonNode getStudentDetail(long teacherId, long studentId) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/students/" + studentId)
+        MvcResult result = mockMvc.perform(post("/api/students/" + studentId).header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andReturn();

@@ -32,7 +32,7 @@ public class RefundController {
         this.refundService = refundService;
     }
 
-    @GetMapping
+    @PostMapping
     public ApiResponse<PageResult<RefundListItemVO>> page(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "status", required = false) String status,
@@ -42,7 +42,7 @@ public class RefundController {
         return ApiResponse.ok(refundService.page(teacher.id(), RefundQuery.of(status, studentId, page, size)));
     }
 
-    @GetMapping("/{id}")
+    @PostMapping("/{id}")
     public ApiResponse<RefundDetailVO> detail(@CurrentTeacher LoginTeacher teacher,
                                               @PathVariable("id") Long id) {
         return ApiResponse.ok(refundService.detail(teacher.id(), id));

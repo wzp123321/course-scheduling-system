@@ -63,7 +63,7 @@ class SlotApiTest extends AbstractApiTest {
     }
 
     private MvcResult performPost(long teacherId, String json) throws Exception {
-        return mockMvc.perform(post("/api/slots")
+        return mockMvc.perform(post("/api/slots/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -73,7 +73,7 @@ class SlotApiTest extends AbstractApiTest {
     }
 
     private MvcResult performPut(long teacherId, String path, String json) throws Exception {
-        return mockMvc.perform(put(path)
+        return mockMvc.perform(post(path)
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,7 +83,7 @@ class SlotApiTest extends AbstractApiTest {
     }
 
     private MvcResult performDelete(long teacherId, String path) throws Exception {
-        return mockMvc.perform(delete(path)
+        return mockMvc.perform(post(path)
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
                         .header("X-Source-Client", "web-admin"))
                 .andExpect(status().isOk())
@@ -95,7 +95,7 @@ class SlotApiTest extends AbstractApiTest {
     }
 
     private JsonNode getSlots(long teacherId) throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/slots")
+        MvcResult result = mockMvc.perform(post("/api/slots").header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -212,7 +212,7 @@ class SlotApiTest extends AbstractApiTest {
         assertEquals(1, updated.get("sortOrder").asInt());
 
         // 删除：data 为 null，其他模板不重排
-        MvcResult deleteRes = performDelete(TEACHER_A, "/api/slots/" + secondId);
+        MvcResult deleteRes = performDelete(TEACHER_A, "/api/slots/" + secondId + "/delete");
         assertEquals(0, jsonOf(deleteRes).get("code").asInt());
         assertTrue(dataOf(deleteRes).isNull());
         assertNull(slotMapper.selectById(secondId));
@@ -224,7 +224,7 @@ class SlotApiTest extends AbstractApiTest {
         assertEquals(105, afterDelete.get(0).get("plannedMinutes").asInt());
 
         // 再删同一 ID → 40401
-        MvcResult deleteAgain = performDelete(TEACHER_A, "/api/slots/" + secondId);
+        MvcResult deleteAgain = performDelete(TEACHER_A, "/api/slots/" + secondId + "/delete");
         assertEquals(40401, jsonOf(deleteAgain).get("code").asInt());
     }
 
@@ -390,8 +390,8 @@ class SlotApiTest extends AbstractApiTest {
         assertEquals(jsonOf(missingUpdate).get("message").asText(), jsonOf(crossUpdate).get("message").asText());
 
         // B 删 A 的时段 → 40401；与删除不存在 ID 返回一致
-        MvcResult crossDelete = performDelete(TEACHER_B, "/api/slots/" + slotA);
-        MvcResult missingDelete = performDelete(TEACHER_B, "/api/slots/999999");
+        MvcResult crossDelete = performDelete(TEACHER_B, "/api/slots/" + slotA + "/delete");
+        MvcResult missingDelete = performDelete(TEACHER_B, "/api/slots/999999/delete");
         assertEquals(40401, jsonOf(crossDelete).get("code").asInt());
         assertEquals(40401, jsonOf(missingDelete).get("code").asInt());
         assertEquals(jsonOf(missingDelete).get("message").asText(), jsonOf(crossDelete).get("message").asText());
@@ -400,7 +400,7 @@ class SlotApiTest extends AbstractApiTest {
         MvcResult aUpdateB = performPut(TEACHER_A, "/api/slots/" + slotB,
                 "{\"name\":\"越权\",\"startTime\":\"08:00\",\"endTime\":\"09:00\"}");
         assertEquals(40401, jsonOf(aUpdateB).get("code").asInt());
-        MvcResult aDeleteB = performDelete(TEACHER_A, "/api/slots/" + slotB);
+        MvcResult aDeleteB = performDelete(TEACHER_A, "/api/slots/" + slotB + "/delete");
         assertEquals(40401, jsonOf(aDeleteB).get("code").asInt());
 
         // A 的时段保持原样，B 的时段也保持原样
@@ -419,18 +419,18 @@ class SlotApiTest extends AbstractApiTest {
 
     @Test
     void slotEndpointsRequireJwtAndSourceClientForWrites() throws Exception {
-        mockMvc.perform(get("/api/slots"))
+        mockMvc.perform(post("/api/slots").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
-        mockMvc.perform(post("/api/slots")
+        mockMvc.perform(post("/api/slots/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(utf8("{\"name\":\"上午\",\"startTime\":\"09:00\",\"endTime\":\"10:00\"}")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
 
-        mockMvc.perform(delete("/api/slots/1")
+        mockMvc.perform(post("/api/slots/1")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TEACHER_A)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
@@ -475,7 +475,7 @@ class SlotApiTest extends AbstractApiTest {
                 "晚一", LocalTime.of(19, 0), LocalTime.of(20, 30), 90);
 
         // 删除模板：课次保留原快照与 slot_id，状态不变
-        MvcResult deleteRes = performDelete(TEACHER_A, "/api/slots/" + slotId);
+        MvcResult deleteRes = performDelete(TEACHER_A, "/api/slots/" + slotId + "/delete");
         assertEquals(0, jsonOf(deleteRes).get("code").asInt());
         assertNull(slotMapper.selectById(slotId), "模板应已删除");
 

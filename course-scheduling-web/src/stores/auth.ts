@@ -24,6 +24,12 @@ export const useAuthStore = defineStore('auth', () => {
     saveAuth({ token: result.token, teacher: result.teacher })
   }
 
+  /** 令牌刷新成功后仅替换 token，保留教师画像并同步本地会话 */
+  function setToken(value: string): void {
+    token.value = value
+    saveAuth({ token: value, teacher: teacher.value })
+  }
+
   function setTeacher(value: TeacherVO): void {
     teacher.value = value
     if (token.value) saveAuth({ token: token.value, teacher: value })
@@ -81,6 +87,7 @@ export const useAuthStore = defineStore('auth', () => {
     displayName,
     avatarChar,
     setAuth,
+    setToken,
     setTeacher,
     clearAuth,
     login,

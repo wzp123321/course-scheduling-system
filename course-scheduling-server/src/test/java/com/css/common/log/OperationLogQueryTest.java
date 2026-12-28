@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -356,7 +357,7 @@ class OperationLogQueryTest extends AbstractApiTest {
         String url = "/api/students/" + studentA.getId() + "/operation-logs";
 
         // 默认分页：全部 3 条，倒序
-        mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+        mockMvc.perform(post(url).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.message").value("ok"))
@@ -400,7 +401,7 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.list[2].sourceClientLabel").value("Web 工作台"));
 
         // objectType 过滤
-        mockMvc.perform(get(url).param("objectType", "LESSON").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+        mockMvc.perform(post(url).header("X-Source-Client", "web-admin").param("objectType", "LESSON").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.total").value(1))
@@ -408,7 +409,7 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.list[0].action").value("LESSON_CREATE"));
 
         // 分页参数：page=2&size=2 → 第 2 页仅剩 1 条（最旧的一条 STUDENT_PAUSE）
-        mockMvc.perform(get(url).param("page", "2").param("size", "2")
+        mockMvc.perform(post(url).header("X-Source-Client", "web-admin").param("page", "2").param("size", "2")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -419,25 +420,25 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.list[0].id").value(pauseLog.intValue()));
 
         // 非法 objectType → 40001，且带字段级 fieldErrors
-        mockMvc.perform(get(url).param("objectType", "UNKNOWN").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+        mockMvc.perform(post(url).header("X-Source-Client", "web-admin").param("objectType", "UNKNOWN").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001))
                 .andExpect(jsonPath("$.data.fieldErrors[0].field").value("objectType"));
 
         // 跨教师访问：40401（与不存在不区分）
-        mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(teacherB)))
+        mockMvc.perform(post(url).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(teacherB)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401))
                 .andExpect(jsonPath("$.message").value("学生不存在"));
 
         // 学生不存在：40401
-        mockMvc.perform(get("/api/students/999999999/operation-logs")
+        mockMvc.perform(post("/api/students/999999999/operation-logs").header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401));
 
         // 无令牌：HTTP 401 + 40101
-        MvcResult unauthorized = mockMvc.perform(get(url))
+        MvcResult unauthorized = mockMvc.perform(post(url).header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101))
                 .andReturn();
@@ -537,7 +538,7 @@ class OperationLogQueryTest extends AbstractApiTest {
                 OperationAction.STUDENT_CLOSE, "ACTIVE", "CLOSED", "他人记录", null,
                 SourceClient.WEB_ADMIN, BASE.plusMinutes(2));
 
-        mockMvc.perform(get("/api/operation-logs")
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin")
                         .param("studentId", String.valueOf(studentA.getId()))
                         .param("action", "BILL_MARK_PAID")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
@@ -549,32 +550,32 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.list[0].actionLabel").value("标记已收"));
 
         // 默认无筛选：仅本人 2 条，倒序
-        mockMvc.perform(get("/api/operation-logs").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
                 .andExpect(jsonPath("$.data.list[0].id").value(l2.intValue()))
                 .andExpect(jsonPath("$.data.list[1].id").value(l1.intValue()));
 
         // 指定他人学生 ID 也只返回本人可见数据（不泄露）
-        mockMvc.perform(get("/api/operation-logs").param("studentId", String.valueOf(studentB.getId()))
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin").param("studentId", String.valueOf(studentB.getId()))
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0))
                 .andExpect(jsonPath("$.data.list.length()").value(0));
 
         // 非法动作 / 来源端 / 分页 → 40001 字段级错误
-        mockMvc.perform(get("/api/operation-logs").param("action", "UNKNOWN")
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin").param("action", "UNKNOWN")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001))
                 .andExpect(jsonPath("$.data.fieldErrors[0].field").value("action"));
-        mockMvc.perform(get("/api/operation-logs").param("size", "101")
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin").param("size", "101")
                         .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001));
 
         // 无令牌 → 401
-        mockMvc.perform(get("/api/operation-logs"))
+        mockMvc.perform(post("/api/operation-logs").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }

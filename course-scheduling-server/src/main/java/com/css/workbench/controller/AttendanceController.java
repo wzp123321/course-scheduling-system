@@ -7,6 +7,7 @@ import com.css.common.web.ApiResponse;
 import com.css.workbench.service.AttendanceService;
 import com.css.workbench.vo.AttendanceMonthVO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +25,7 @@ public class AttendanceController {
         this.attendanceService = attendanceService;
     }
 
-    @GetMapping("/attendance")
+    @PostMapping("/attendance")
     public ApiResponse<AttendanceMonthVO> attendance(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(name = "month", required = false) String month,

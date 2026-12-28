@@ -10,6 +10,7 @@ import com.css.auth.vo.LoginResultVO;
 import com.css.auth.vo.TeacherVO;
 import com.css.common.enums.SourceClient;
 import com.css.common.security.JwtTokenProvider;
+import com.css.common.security.LoginTeacher;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
@@ -81,7 +82,9 @@ public class AuthService {
     @Transactional(rollbackFor = Exception.class)
     public LoginResultVO login(LoginRequest req, SourceClient source) {
         Teacher teacher = teacherMapper.selectOne(
-                new LambdaQueryWrapper<Teacher>().eq(Teacher::getPhone, req.phone()));
+                new LambdaQueryWrapper<Teacher>()
+                        .eq(Teacher::getPhone, req.phone())
+                        .isNull(Teacher::getDeletedAt));
         if (teacher == null || !passwordEncoder.matches(req.password(), teacher.getPasswordHash())) {
             throw BizException.of(ErrorCode.LOGIN_FAILED);
         }
@@ -94,7 +97,30 @@ public class AuthService {
         teacher.setLastLoginAt(now);
         teacher.setUpdatedAt(now);
 
-        String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone());
+        int tokenVersion = teacher.getTokenVersion() == null ? 0 : teacher.getTokenVersion();
+        String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), tokenVersion);
+        return new LoginResultVO(token, TeacherVO.from(teacher));
+    }
+
+    /**
+     * 令牌失效后换发新令牌：验签（允许已过期）→ 校验账号存在、未注销、令牌版本一致 → 签发新 JWT。
+     * 账号注销、改密或版本变更后旧令牌一律拒绝，不绕过注销失效口径。
+     */
+    public LoginResultVO refresh(String expiredToken) {
+        LoginTeacher parsed;
+        try {
+            parsed = jwtTokenProvider.parseExpired(expiredToken);
+        } catch (RuntimeException ex) {
+            throw BizException.of(ErrorCode.UNAUTHENTICATED);
+        }
+        Teacher teacher = teacherMapper.selectById(parsed.id());
+        int currentVersion = teacher == null || teacher.getTokenVersion() == null
+                ? 0 : teacher.getTokenVersion();
+        if (teacher == null || teacher.getDeletedAt() != null
+                || parsed.tokenVersion() != currentVersion) {
+            throw BizException.of(ErrorCode.UNAUTHENTICATED);
+        }
+        String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), currentVersion);
         return new LoginResultVO(token, TeacherVO.from(teacher));
     }
 

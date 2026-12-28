@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getRefund, listRefundPendings, listRefunds, markRefundRefunded, transferRefundPending } from '@/api/billing'
 import { ApiError, toFieldErrorMap } from '@/api/error'
@@ -17,6 +18,7 @@ import { formatDate, monthLabel, todayStr } from '@/utils/date'
 import { formatMinutes } from '@/utils/duration'
 import { formatYuan } from '@/utils/money'
 import { positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
+import { exportRefundPendings, exportRefunds } from './exports/adminExport'
 import RefundDetailDialog from './billing/RefundDetailDialog.vue'
 
 /**
@@ -58,6 +60,31 @@ const {
     size: p.size,
   }),
 )
+
+const exporting = ref(false)
+async function onExportPending(): Promise<void> {
+  exporting.value = true
+  try {
+    const count = await exportRefundPendings(pendingQuery)
+    ElMessage.success(`已导出 ${count} 条未挂账退款`)
+  } catch {
+    // 错误提示由请求层统一弹出
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function onExportRefunds(): Promise<void> {
+  exporting.value = true
+  try {
+    const count = await exportRefunds(refundQuery)
+    ElMessage.success(`已导出 ${count} 条退费单`)
+  } catch {
+    // 错误提示由请求层统一弹出
+  } finally {
+    exporting.value = false
+  }
+}
 
 const transferState = reactive<{ visible: boolean; row: RefundPendingVO | null; loading: boolean }>({
   visible: false,
@@ -387,6 +414,7 @@ watch(
       </el-radio-group>
       <StudentSelect v-model="pendingQuery.studentId" class="panel-student" @change="pendingSearch" />
       <el-button @click="resetPendingFilters">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="onExportPending">导出</el-button>
     </div>
 
     <div class="table-scroll">
@@ -463,6 +491,7 @@ watch(
       </el-radio-group>
       <StudentSelect v-model="refundQuery.studentId" class="panel-student" @change="refundSearch" />
       <el-button @click="resetRefundFilters">重置</el-button>
+      <el-button :icon="Download" :loading="exporting" @click="onExportRefunds">导出</el-button>
     </div>
 
     <div class="table-scroll">

@@ -79,7 +79,7 @@ class IsolationBoundaryTest extends IntegrationTestSupport {
         // ---- 学生对象
         assertNotFound(teacherBId, "GET", "/api/students/" + studentId, null);
         assertNotFound(teacherBId, "GET", "/api/students/" + studentId + "/operation-logs", null);
-        assertNotFound(teacherBId, "PUT", "/api/students/" + studentId, profile);
+        assertNotFound(teacherBId, "PUT", "/api/students/" + studentId + "/update", profile);
         assertNotFound(teacherBId, "PUT", "/api/students/" + studentId + "/prices/" + chineseId,
                 map("unitPrice", 25000));
         for (String action : List.of("close", "pause", "resume", "withdraw")) {
@@ -90,7 +90,7 @@ class IsolationBoundaryTest extends IntegrationTestSupport {
         // ---- 时段模板对象（B 的列表也不得包含 A 的时段）
         assertNotFound(teacherBId, "PUT", "/api/slots/" + slotA.getId(),
                 map("name", "越权", "startTime", "09:00", "endTime", "10:00"));
-        assertNotFound(teacherBId, "DELETE", "/api/slots/" + slotA.getId(), null);
+        assertNotFound(teacherBId, "DELETE", "/api/slots/" + slotA.getId() + "/delete", null);
         assertEquals(0, dataOk(getReq(teacherBId, "/api/slots")).size());
 
         // ---- 课次对象及全部操作端点
@@ -100,7 +100,7 @@ class IsolationBoundaryTest extends IntegrationTestSupport {
         assertNotFound(teacherBId, "POST", "/api/lessons/" + lessonId + "/leave", map());
         assertNotFound(teacherBId, "POST", "/api/lessons/" + lessonId + "/correct", map("targetStatus", "LEAVE"));
         assertNotFound(teacherBId, "POST", "/api/lessons/" + lessonId + "/note", map("content", "越权"));
-        assertNotFound(teacherBId, "PUT", "/api/lessons/" + lessonId + "/note", map("content", "越权"));
+        assertNotFound(teacherBId, "PUT", "/api/lessons/" + lessonId + "/note/update", map("content", "越权"));
 
         // ---- 收费单对象（A 尚未收款）
         assertNotFound(teacherBId, "GET", "/api/bills/" + billId, null);

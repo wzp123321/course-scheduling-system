@@ -34,7 +34,7 @@ public class ProbeConfig {
     @RequestMapping("/api/test/probe")
     public static class ProbeController {
 
-        @GetMapping("/me")
+        @PostMapping("/me")
         public ApiResponse<Map<String, Object>> me(@CurrentTeacher LoginTeacher teacher) {
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("teacherId", teacher.id());
@@ -64,7 +64,7 @@ public class ProbeConfig {
             return ApiResponse.ok(Map.of("sourceClient", sourceClient.getCode()));
         }
 
-        @GetMapping("/biz")
+        @PostMapping("/biz")
         public ApiResponse<Object> biz() {
             throw BizException.notFound("学生");
         }

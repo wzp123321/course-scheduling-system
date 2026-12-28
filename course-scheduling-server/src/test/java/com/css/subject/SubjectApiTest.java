@@ -68,7 +68,7 @@ class SubjectApiTest extends AbstractApiTest {
 
     private JsonNode getSubjects(long teacherId, String query) throws Exception {
         String url = "/api/subjects" + (query == null ? "" : "?" + query);
-        MvcResult result = mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
+        MvcResult result = mockMvc.perform(post(url).header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer(teacherId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andReturn();
@@ -267,21 +267,16 @@ class SubjectApiTest extends AbstractApiTest {
     void noWriteEndpointsExposed() throws Exception {
         String auth = bearer(1L);
 
-        mockMvc.perform(post("/api/subjects")
-                        .header(HttpHeaders.AUTHORIZATION, auth)
-                        .header("X-Source-Client", "web-admin")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"数学\"}"))
-                .andExpect(status().isMethodNotAllowed());
+        for (String path : new String[]{"/api/subjects/create", "/api/subjects/1/update", "/api/subjects/1/delete"}) {
+            mockMvc.perform(post(path)
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .header("X-Source-Client", "web-admin")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"数学\"}"))
+                    .andExpect(status().isNotFound());
+        }
 
-        mockMvc.perform(put("/api/subjects/1")
-                        .header(HttpHeaders.AUTHORIZATION, auth)
-                        .header("X-Source-Client", "web-admin")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"数学\"}"))
-                .andExpect(status().isNotFound());
-
-        mockMvc.perform(delete("/api/subjects/1")
+        mockMvc.perform(post("/api/subjects/1")
                         .header(HttpHeaders.AUTHORIZATION, auth)
                         .header("X-Source-Client", "web-admin"))
                 .andExpect(status().isNotFound());
@@ -291,11 +286,11 @@ class SubjectApiTest extends AbstractApiTest {
 
     @Test
     void requiresJwtAndRejectsInvalidEnabledOnly() throws Exception {
-        mockMvc.perform(get("/api/subjects"))
+        mockMvc.perform(post("/api/subjects").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
-        mockMvc.perform(get("/api/subjects?enabledOnly=not-a-boolean")
+        mockMvc.perform(post("/api/subjects?enabledOnly=not-a-boolean").header("X-Source-Client", "web-admin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40001));

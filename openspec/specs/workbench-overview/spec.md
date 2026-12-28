@@ -115,7 +115,7 @@
 
 ### Requirement: 月度列表按页获取
 
-`GET /api/workbench/month-lessons` 与 `GET /api/workbench/missed-lessons` SHALL 接受 `page`（从 1 起）与 `size`（1–100，默认 `page=1`、`size=20`）参数，返回当前页课次与总条数；列表顺序 SHALL 保持「日期升序、时段开始升序、课次 ID 升序」，分页 MUST NOT 造成跨页重复或遗漏。前端切换学科、切换月份或补点完成后 SHALL 回到第一页并重新拉取。
+`POST /api/workbench/month-lessons` 与 `POST /api/workbench/missed-lessons` SHALL 接受 `page`（从 1 起）与 `size`（1–100，默认 `page=1`、`size=20`）参数，返回当前页课次与总条数；列表顺序 SHALL 保持「日期升序、时段开始升序、课次 ID 升序」，分页 MUST NOT 造成跨页重复或遗漏。前端切换学科、切换月份或补点完成后 SHALL 回到第一页并重新拉取。
 
 #### Scenario: 默认加载本月排课
 - **WHEN** 教师打开工作台且本月有超过 20 节排课

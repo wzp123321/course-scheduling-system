@@ -554,7 +554,7 @@ export const useAuthStore = defineStore("auth", () => {
 ### 3.3 `stores/enums.ts` 与 `stores/subjects.ts`
 
 ```ts
-// stores/enums.ts —— 契约 §3.1：GET /api/meta/enums，前端不复制枚举定义
+// stores/enums.ts —— 契约 §3.1：POST /api/meta/enums，前端不复制枚举定义
 export const ENUM_NAMES = [
   "lessonStatus",
   "studentStatus",
@@ -1480,7 +1480,7 @@ export function usePagination<T>(
 
 #### 3.7.1 `ChangePasswordDialog.vue`
 
-- Props `modelValue: boolean`；emits `update:modelValue`。表单：`oldPassword`（必填，maxlength 20）、`newPassword`（必填，8–20，且 ≠ oldPassword）、`confirmPassword`（必填，须 === newPassword）；提交 `changePassword({ oldPassword, newPassword })`（`PUT /api/teachers/me/password`）。
+- Props `modelValue: boolean`；emits `update:modelValue`。表单：`oldPassword`（必填，maxlength 20）、`newPassword`（必填，8–20，且 ≠ oldPassword）、`confirmPassword`（必填，须 === newPassword）；提交 `changePassword({ oldPassword, newPassword })`（`POST /api/teachers/me/password`）。
 - 成功：`ElMessage.success('密码已修改，下次登录请用新密码')`，关闭并清空（不强制登出，契约：已签发令牌不失效）。失败：`40103` → 请求层弹错并额外 `serverErrors.oldPassword = '原密码错误'`；`40001` → `toFieldErrorMap` 回填。
 
 #### 3.7.2 `AccountMenu.vue` / 退出登录
@@ -1491,7 +1491,7 @@ export function usePagination<T>(
 
 - 位置：`App.vue` 常驻；`visible = computed(() => auth.isLoggedIn && auth.teacher !== null && !auth.profileCompleted)`；`el-dialog title="完善个人信息" width="440px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false"`（不可取消，只能保存）。
 - 内容：提示 `.task-tip`「首次登录请完善姓名 / 称呼与所在城市，保存后即可开始使用。」；账号展示 `auth.teacher?.phone`（只读）；表单 `name`（姓名 / 称呼，必填 1–20，maxlength 20，placeholder「如 李老师」）、`city`（所在城市，必填 1–20，maxlength 20，placeholder「如 北京」）。
-- 提交：`auth.updateProfile({ name: name.trim(), city: city.trim() })`（`PUT /api/teachers/me`）→ 成功 `ElMessage.success('画像已保存')`；store 更新后 `profileCompleted=true` 自动关闭；`40001` 回填字段错误；提交中 `loading` 禁用按钮。
+- 提交：`auth.updateProfile({ name: name.trim(), city: city.trim() })`（`POST /api/teachers/me/profile`）→ 成功 `ElMessage.success('画像已保存')`；store 更新后 `profileCompleted=true` 自动关闭；`40001` 回填字段错误；提交中 `loading` 禁用按钮。
 
 ### 3.8 工具函数（`utils/`）
 
@@ -1671,8 +1671,8 @@ export function usePagination<T>(
   | `remark` | `el-input type="textarea"` maxlength 100 show-word-limit | 选填 | 备注 |
   | 收费标准（仅新增） | 每个启用学科一行：学科名（只读）+ `el-input-number`（元/节，`:min="0.01" :max="99999" :step="10" :precision="2" controls-position="right"`） | 必填，0.01–99999 | 底部 `.cell-sub`「收费标准按「学生 + 学科」记录；保存后自动为该生开设对应课程。」 |
 - 提交：
-  - 新增：`validate()` + 校验 `priceRows.length ≥ 1` 且每行 `unitPriceYuan` 合法 → `createStudent({ name, gender: gender || undefined, grade, address, parentName, parentPhone, school, remark, prices: priceRows.map(r => ({ subjectId: r.subjectId, unitPrice: yuanToCents(r.unitPriceYuan!) })) })`（`POST /api/students`）→ `ElMessage.success('已新增学生，已自动开设课程')`；
-  - 编辑：`updateStudent(studentId, { name, gender: gender || undefined, grade, address, parentName, parentPhone, school, remark })`（`PUT /api/students/{id}`）→ `ElMessage.success('已保存学生资料')`；
+  - 新增：`validate()` + 校验 `priceRows.length ≥ 1` 且每行 `unitPriceYuan` 合法 → `createStudent({ name, gender: gender || undefined, grade, address, parentName, parentPhone, school, remark, prices: priceRows.map(r => ({ subjectId: r.subjectId, unitPrice: yuanToCents(r.unitPriceYuan!) })) })`（`POST /api/students/create`）→ `ElMessage.success('已新增学生，已自动开设课程')`；
+  - 编辑：`updateStudent(studentId, { name, gender: gender || undefined, grade, address, parentName, parentPhone, school, remark })`（`POST /api/students/{id}/update`）→ `ElMessage.success('已保存学生资料')`；
   - 成功 emit `saved(student)` 并关闭。错误：`40001` → `applyServerErrors`（字段名同契约：`name/gender/grade/address/parentName/parentPhone/school/remark/prices`）；`40902`、`42201`（学科已停用）由请求层提示；提交中 `loading`。
 - 空态：启用学科为空 → 收费行区显示提示「暂无启用学科，无法建档」并禁用提交（设计拟稿）。
 
@@ -1680,7 +1680,7 @@ export function usePagination<T>(
 
 - Props `{ modelValue: boolean; studentId: number; studentName: string; prices: StudentPriceVO[] }`；emits `update:modelValue`、`saved(price: StudentPriceVO)`。`el-dialog title="修改单价" width="440px"`。
 - 字段：`subjectId`（`el-select`，选项 = `prices`，默认第一项；仅一项时禁用）、`unitPriceYuan`（`el-input-number` 0.01–99999，precision 2，step 10，初值 `centsToYuan(当前选中单价)`）。提示 `.hint-box`：「当前单价 ¥x/节。改价只影响之后新生成的收费单，不修改已生成收费单上的单价快照。」（spec student-profile）。
-- 提交：`updateStudentPrice(studentId, subjectId, { unitPrice: yuanToCents(unitPriceYuan) })`（`PUT /api/students/{id}/prices/{subjectId}`）→ `ElMessage.success('单价已更新')` → emit `saved` → 关闭。错误：`40001` → 回填 `unitPrice`；`40401` 请求层提示。
+- 提交：`updateStudentPrice(studentId, subjectId, { unitPrice: yuanToCents(unitPriceYuan) })`（`POST /api/students/{id}/prices/{subjectId}`）→ `ElMessage.success('单价已更新')` → emit `saved` → 关闭。错误：`40001` → 回填 `unitPrice`；`40401` 请求层提示。
 
 #### 4.3.4 `StudentActionDialog.vue`（状态操作：结课 / 暂停 / 恢复 / 退课 / 复课）
 
@@ -1730,7 +1730,7 @@ export function usePagination<T>(
 ### 4.4 学科管理（`views/admin/SubjectsView.vue`，只读）
 
 - **路由 / 布局**：`/admin/subjects`（name `admin-subjects`），AdminLayout。
-- **状态**：`rows = computed(() => subjectsStore.all)`、`loading`；`onMounted(() => subjectsStore.loadAll(true))`（`GET /api/subjects` 不带 `enabledOnly`）。
+- **状态**：`rows = computed(() => subjectsStore.all)`、`loading`；`onMounted(() => subjectsStore.loadAll(true))`（`POST /api/subjects` 不带 `enabledOnly`）。
 - **区块结构**：单个 `.panel`：`.panel-head.br`（title「学科列表」，sub「当前仅开设语文；学科由系统统一开通，暂不支持在此增删改」）；`el-table` 列：`学科`（`name`，`.cell-strong`）、`启用状态`（`el-tag :type="enabled ? 'success' : 'info'"`，文案 启用/停用）、`排序`（`sortOrder`）、`开课学生`（`${studentCount} 人`）、`收费区间（元/节）`（`formatPriceRange(priceMin, priceMax)`）。**无操作列、无任何新增/编辑/删除/停用按钮**（spec subject-catalog）。
 - **加载 / 空态**：`v-loading`，`empty-text="暂无学科"`。
 - **接口**：`subject.listSubjects`（#7，经 `subjectsStore.loadAll`）。
@@ -2166,7 +2166,7 @@ export function useScheduleDraft() {
          `${skipped.map((b) => b.studentName).join("、")} 当月收费单已收，新加课次保持未计费，将并入下一张收费单「往月补计」`,
        );
      resultVisible.value = true;
-     await refreshGridAfterSave(); // 重新 GET /api/schedule → grid.value = g; draft.rebase(g)
+     await refreshGridAfterSave(); // 重新 POST /api/schedule → grid.value = g; draft.rebase(g)
    } catch {
      /* 42203 等整单错误由请求层提示；草稿保持不变 */
    } finally {
@@ -2197,7 +2197,7 @@ export function useScheduleDraft() {
 
 - 加载：首次与切换学科/月份时 `.grid-wrap` `v-loading="loading"`；保存中按钮 loading + 弹窗按钮 loading；无全屏遮罩。
 - 空态：无启用学科 → 页面空态「暂无启用学科，无法排课」；无时段模板 → 空态「尚未配置时段模板，无法排课」+ 跳转按钮；学生池/顺延待补各自空文案；`!grid.editable` → 只读 banner + 全灰网格（仍可查看）。
-- 错误：`GET /api/schedule` 失败（40001/40002/40401/42201）→ 请求层提示，`grid` 保持 `null` 并显示「加载失败，点击重试」占位（点击 `loadGrid`，设计拟稿）；`POST /api/schedule/save` 整单错误（`42203` 超出可编辑范围、`40401` 学科不存在、`42201` 学科已停用）→ 请求层提示，草稿与弹窗状态不变，`saving` 复位。
+- 错误：`POST /api/schedule` 失败（40001/40002/40401/42201）→ 请求层提示，`grid` 保持 `null` 并显示「加载失败，点击重试」占位（点击 `loadGrid`，设计拟稿）；`POST /api/schedule/save` 整单错误（`42203` 超出可编辑范围、`40401` 学科不存在、`42201` 学科已停用）→ 请求层提示，草稿与弹窗状态不变，`saving` 复位。
 - 接口：`subject.listSubjects({ enabledOnly:true })`（#7，经 `subjectsStore.loadEnabled`）、`schedule.getScheduleGrid`（#32）、`schedule.saveSchedule`（#33）。
 
 ### 4.7 课次管理（`views/admin/LessonsView.vue` + `views/admin/lessons/LessonDetailDrawer.vue` + `components/lesson/CorrectLessonDialog.vue`、`LessonNoteDialog.vue`）
@@ -2413,7 +2413,7 @@ export function useScheduleDraft() {
 #### 4.9.5 `MonthLessonsPanel.vue`（本月排课，查看 + 本月已过日期补点）
 
 - Props `{ data: WorkbenchMonthLessonsVO | null; subjects: SubjectVO[]; subjectId: number; loading: boolean }`；emits `update:subjectId(id: number)`、`complete`、`partial`、`leave`。
-- 头部：title「本月排课」+ sub `{monthLabel(data?.month)} · 共 {data?.total ?? 0} 节`；右侧学科切换（来自学科字典）：`<el-radio-group :model-value="subjectId" size="small" @update:model-value="emit('update:subjectId', Number($event))">`：`全部学科`（`0`）+ 每个启用学科（`subject.id`）；切换 → 父组件重新拉取 `GET /api/workbench/month-lessons?subjectId=`。
+- 头部：title「本月排课」+ sub `{monthLabel(data?.month)} · 共 {data?.total ?? 0} 节`；右侧学科切换（来自学科字典）：`<el-radio-group :model-value="subjectId" size="small" @update:model-value="emit('update:subjectId', Number($event))">`：`全部学科`（`0`）+ 每个启用学科（`subject.id`）；切换 → 父组件重新拉取 `POST /api/workbench/month-lessons?subjectId=`。
 - 表格（`el-table :data="data?.lessons ?? []"` `v-loading="loading"` `empty-text="本月暂无排课"`）列：`日期`（`lessonDate`，`.num`）、`时段`（`{slotStart}-{slotEnd}`，`.num`）、`学生`（`studentName` + `isMakeup` 「顺延」tag）、`学科`（`subjectName`）、`状态`（`StatusTag`）。`操作` 列：
   - `l.operable` → `完成` | `部分上课` | `请假`（link 按钮，emit 对应事件）；
   - 否则：`l.status === 'PENDING'` → `.muted` `l.pausedPending ? '暂停待排' : '未到上课日'`；其他状态 → `—`。
@@ -2426,7 +2426,7 @@ export function useScheduleDraft() {
 - 顶部提示 `.task-tip`：`{monthLabel(data?.month)} 待上课、未点状态的课次；可补点完成 / 部分上课 / 请假，补点后不再出现在此列表。`
 - 表格列同本月排课（日期、时段、学生、学科、状态、操作）；操作列：`l.operable` → `完成` | `部分上课` | `请假`（补点，服务端对上月 `PENDING` 放行，契约 §7.3 / §14.3）；否则 `.muted` `—`。
 - 空态：`上月没有漏点的课次`；`v-loading="loading"`。
-- 数据来源：`overview.stats.missedCount` 仅做入口数量，列表以 `GET /api/workbench/missed-lessons` 返回为准（`total/lessons`）。
+- 数据来源：`overview.stats.missedCount` 仅做入口数量，列表以 `POST /api/workbench/missed-lessons` 返回为准（`total/lessons`）。
 
 #### 4.9.7 `CompleteLessonDialog.vue`（完成课次）
 
@@ -2458,7 +2458,7 @@ export function useScheduleDraft() {
 
 - 首次进入与按需加载：`onMounted` 仅 `subjectsStore.loadEnabled()` + `loadOverview()`，`overviewLoading` 覆盖指标行 + 今日课表 + 待办（`v-loading`），`overview === null` 时指标待办笔数显示 `—`；`month-lessons` / `missed-lessons` 首次切到对应视图时按需加载，`loadedViews` 记录已加载视图防重复请求，`monthLoading` / `missedLoading` 仅覆盖各自视图；`refreshAll()` 仅重载 overview + 已加载视图并同步角标。
 - 空态：今日课表「今天没有课，可以安排备课或排课」；待办「暂无待处理的未挂账退款」；本月排课「本月暂无排课」；上月漏点「上月没有漏点的课次」。
-- 错误：`GET /api/workbench/*` 失败由请求层提示，并在对应视图内展示错误说明与「重试」按钮：`overviewError` → 指标区「工作台数据加载失败，今日进度与待办暂不可用」；`monthError` →「本月排课加载失败，请稍后重试」；`missedError` →「上月漏点加载失败，请稍后重试」；catch 分支置错误态并保留错误说明，不以 0 或空态冒充失败结果，点击「重试」重新拉取。
+- 错误：`POST /api/workbench/*` 失败由请求层提示，并在对应视图内展示错误说明与「重试」按钮：`overviewError` → 指标区「工作台数据加载失败，今日进度与待办暂不可用」；`monthError` →「本月排课加载失败，请稍后重试」；`missedError` →「上月漏点加载失败，请稍后重试」；catch 分支置错误态并保留错误说明，不以 0 或空态冒充失败结果，点击「重试」重新拉取。
 - 接口汇总：`workbench.getWorkbenchOverview`（#45）、`workbench.getWorkbenchMonthLessons`（#46）、`workbench.getWorkbenchMissedLessons`（#47）、`lesson.completeLesson`（#26）、`lesson.partialLesson`（#27）、`lesson.leaveLesson`（#28）、`billing.transferRefundPending`（#42）、`student.getStudent`（#10，部分上课折价估算）、`subject.listSubjects({ enabledOnly:true })`（#7，经 `subjectsStore.loadEnabled`）。
 
 ---
@@ -2466,7 +2466,7 @@ export function useScheduleDraft() {
 ### 4.10 操作记录（`views/admin/OperationLogsView.vue`）
 
 - **路由 / 布局**：`/admin/operation-logs`（name `admin-operation-logs`），`AdminLayout` 侧栏「数据」组「操作记录」，位于「统计看板」之后、「学科管理」之前；标题「操作记录」，副标题「按时间、学生、对象与动作追溯全部业务操作留痕」。
-- **筛选栏**：日期范围（`el-date-picker` daterange，`YYYY-MM-DD`）、学生（`StudentSelect`）、对象类型、动作、来源端（选项来自 `GET /api/meta/enums`）、操作人 ID（`el-input-number`）、备注关键字（`el-input`，`maxlength=100` + `clearable` + `show-word-limit`）；动作下拉按所选对象类型联动，切换对象类型时清空不匹配的动作；「查询」「重置」按钮。
+- **筛选栏**：日期范围（`el-date-picker` daterange，`YYYY-MM-DD`）、学生（`StudentSelect`）、对象类型、动作、来源端（选项来自 `POST /api/meta/enums`）、操作人 ID（`el-input-number`）、备注关键字（`el-input`，`maxlength=100` + `clearable` + `show-word-limit`）；动作下拉按所选对象类型联动，切换对象类型时清空不匹配的动作；「查询」「重置」按钮。
 - **列表与分页**：`.panel-fill` + `.table-scroll` + `el-table height="100%"` + 固定底部分页（`background`，`page-sizes=[10,20,50,100]`）；列含操作时间、学生、对象、动作、状态变化、备注 / `extra` 摘要 / 图片预览、操作人 · 来源端、档案操作。摘要统一走 `formatOperationExtra`（含改单价 `originalUnitPrice` / `newUnitPrice` → 「单价：¥x → ¥y」），不另写第二套文案。
 - **交互与异常**：查询带请求序号防竞态；筛选变化与分页条数变化重置 `page=1`；查询失败清空列表与总数、显示 `el-alert` 与空态重试提示；点击学生姓名或「档案」打开 `StudentDetailDrawer`，点击课次 / 收费单 / 退费单对象打开对应详情抽屉或弹窗；未挂账退款对象无独立详情，仅可跳学生档案。
 - **视觉**：颜色、字号、圆角、边框取 `--el-*` 或组件默认，不写裸 hex、`:deep()`、`!important`；组件尺寸全站 default。
@@ -2522,7 +2522,7 @@ export function useScheduleDraft() {
 | 5.5             | `src/views/admin/LessonsView.vue`、`src/views/admin/lessons/LessonDetailDrawer.vue`、`src/components/lesson/{CorrectLessonDialog,LessonNoteDialog}.vue`、`src/api/lesson.ts`、`src/types/lesson.ts`、`src/components/{StatusTag,OperationTimeline}.vue`、`src/composables/usePagination.ts`                                                                                                                                                                                                 | 课次列表筛选（月份/学生/学科/状态/含留痕/分页）、顺延待排虚拟行与留痕状态标签、详情抽屉、纠错弹窗（仅 已完成/部分上课 ↔ 请假）、课后记录补录/修改、操作记录                                                                                                                                                                                                                                                 |
 | 6.10            | `src/views/admin/ScheduleView.vue`、`src/views/admin/schedule/{StudentPool,ScheduleGrid,DeferredPool,DeferredConfirmDialog,ScheduleResultDialog}.vue`、`src/views/admin/schedule/useScheduleBoard.ts`、`src/composables/useScheduleDraft.ts`、`src/composables/__tests__/{useScheduleDraft.spec.ts,fixtures.ts}`、`src/api/schedule.ts`、`src/types/schedule.ts`、`src/utils/time.ts`、`src/components/{MonthSwitcher,StatusTag}.vue`                                                       | 学科选择器、学生池、月历网格、原生 HTML5 拖拽（池→格 ADD、格→格 MOVE、拖出 REMOVE、顺延待补→格 DEFER_MAKEUP、待补排入取消）、即时校验（一格一人/同学生同日重叠含跨学科）、可编辑范围（`grid.editable/day.editable` + 只读态）、`useScheduleDraft`（localStorage 恢复/清除/合并冲突项 + vitest）、冲突高亮与悬浮原因、保存前顺延清单确认弹窗、保存响应处理（`conflicts`、`SKIPPED_PAID`、`deferredSummary`） |
 | 7.1             | `src/views/admin/BillsView.vue`、`src/views/admin/RefundsView.vue`、`src/views/admin/billing/{BillDetailBlock,BillDetailDialog,RefundDetailDialog}.vue`、`src/api/billing.ts`、`src/types/billing.ts`、`src/utils/{money,billingText}.ts`、`src/components/{OpConfirmDialog,StudentSelect,StatusTag,OperationTimeline,ImageUpload}.vue`                                                                                                                                                     | 收费单列表（月份/学生/状态/分页）+ 展开明细（正常计费/往月补计/少上扣减负向行/合计）+ 标记已收（收款日期）/撤销收款弹窗；退费单列表 + 标记已退（到账日期）弹窗；未挂账退款面板（状态/学生筛选）+ 标记已转账弹窗；详情与操作记录                                                                                                                                                                             |
-| 7.2（前端部分） | `src/views/admin/DashboardView.vue`、`src/components/{StatCard,MonthSwitcher}.vue`、`src/api/dashboard.ts`、`src/types/dashboard.ts`、`src/utils/money.ts`                                                                                                                                                                                                                                                                                                                                  | 四张指标卡 + 月份切换；数据来自 `GET /api/dashboard/stats`；空月全 0 展示                                                                                                                                                                                                                                                                                                                                   |
+| 7.2（前端部分） | `src/views/admin/DashboardView.vue`、`src/components/{StatCard,MonthSwitcher}.vue`、`src/api/dashboard.ts`、`src/types/dashboard.ts`、`src/utils/money.ts`                                                                                                                                                                                                                                                                                                                                  | 四张指标卡 + 月份切换；数据来自 `POST /api/dashboard/stats`；空月全 0 展示                                                                                                                                                                                                                                                                                                                                   |
 | 7.4             | `src/views/workbench/WorkbenchView.vue`、`src/views/workbench/components/{TodayLessonsPanel,TodoPanel,MonthLessonsPanel,MissedLessonsPanel}.vue`、`src/components/lesson/{CompleteLessonDialog,PartialLessonDialog}.vue`、`src/components/{OpConfirmDialog,StatusTag}.vue`、`src/api/workbench.ts`、`src/api/lesson.ts`、`src/api/billing.ts`、`src/types/workbench.ts`、`src/utils/duration.ts`                                                                                            | 顶部三项指标；今日课表与三个操作弹窗（完成：课后记录+备注+图片；部分上课：实上小时+少上自动计算+折价≈+备注+图片；请假确认）；本月排课按学科切换（来自字典）；上月漏点页签与补点（三种操作）；未挂账退款待办已转账弹窗；未来日期只读（`operable=false`）；刷新联动                                                                                                                                           |
 | 8.3（前端部分） | `course-scheduling-web/vite.config.ts`（dev 代理）、`course-scheduling-web/nginx.conf`、`course-scheduling-web/package.json`（`pnpm build` → `course-scheduling-web/dist`）、`course-scheduling-web/.env.production`                                                                                                                                                                                                                                                                        | `pnpm build` 产物由 Nginx 静态托管，history 路由回退使 `/admin`、`/workbench` 可访问，`/api`、`/uploads` 反代到 `http://127.0.0.1:8080`                                                                                                                                                                                                                                                                     |
 

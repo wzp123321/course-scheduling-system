@@ -63,7 +63,7 @@ public abstract class IntegrationTestSupport extends ScheduleTestSupport {
             priceItems.add(map("subjectId", entry.getKey(), "unitPrice", entry.getValue()));
         }
         Map<String, Object> body = map("name", name, "gradeCode", "SENIOR_1", "prices", priceItems);
-        MvcResult result = postReq(teacherId, SOURCE_ADMIN, "/api/students",
+        MvcResult result = postReq(teacherId, SOURCE_ADMIN, "/api/students/create",
                 objectMapper.writeValueAsString(body));
         return dataOk(result);
     }
@@ -80,20 +80,12 @@ public abstract class IntegrationTestSupport extends ScheduleTestSupport {
      */
     protected JsonNode callWithCode(long teacherId, String method, String path, Object body, int expectedCode)
             throws Exception {
-        MockHttpServletRequestBuilder builder = switch (method) {
-            case "GET" -> get(path);
-            case "POST" -> post(path);
-            case "PUT" -> put(path);
-            case "DELETE" -> delete(path);
-            default -> throw new IllegalArgumentException("不支持的 HTTP 方法: " + method);
-        };
-        builder.header(HttpHeaders.AUTHORIZATION, bearer(teacherId));
-        if (!"GET".equals(method)) {
-            builder.header("X-Source-Client", SOURCE_ADMIN);
-            if (body != null) {
-                builder.contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8));
-            }
+        MockHttpServletRequestBuilder builder = post(path)
+                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
+                .header("X-Source-Client", SOURCE_ADMIN);
+        if (body != null) {
+            builder.contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(body).getBytes(StandardCharsets.UTF_8));
         }
         MvcResult result = mockMvc.perform(builder).andExpect(status().isOk()).andReturn();
         JsonNode root = jsonOf(result);

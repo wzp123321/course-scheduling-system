@@ -3,7 +3,7 @@ import type { DashboardStatsVO } from '@/types/dashboard'
 
 /** 看板接口（契约 §13.1 / frontend-design §3.5 端点 44）。返回值均为已解包 data。 */
 
-/** #44 GET /api/dashboard/stats 看板四项指标（month 必填，YYYY-MM） */
+/** #44 POST /api/dashboard/stats 看板四项指标（month 必填，YYYY-MM） */
 export function getDashboardStats(month: string): Promise<DashboardStatsVO> {
-  return request.get<DashboardStatsVO>('/dashboard/stats', { params: { month } })
+  return request.post<DashboardStatsVO>('/dashboard/stats', undefined, { params: { month } })
 }

@@ -85,13 +85,13 @@ describe('api/auth 契约', () => {
     )
 
     getMe()
-    expect(request.get).toHaveBeenCalledWith('/teachers/me')
+    expect(request.post).toHaveBeenCalledWith('/teachers/me', undefined)
 
     updateProfile({ name: '李老师', city: '北京' })
-    expect(request.put).toHaveBeenCalledWith('/teachers/me', { name: '李老师', city: '北京' })
+    expect(request.post).toHaveBeenCalledWith('/teachers/me/profile', { name: '李老师', city: '北京' })
 
     changePassword({ oldPassword: 'old-pass1', newPassword: 'new-pass1' })
-    expect(request.put).toHaveBeenCalledWith('/teachers/me/password', {
+    expect(request.post).toHaveBeenCalledWith('/teachers/me/password', {
       oldPassword: 'old-pass1',
       newPassword: 'new-pass1',
     })
@@ -101,17 +101,17 @@ describe('api/auth 契约', () => {
 describe('api/meta、subject、dashboard', () => {
   it('getEnums / listSubjects / getDashboardStats 的路径与参数', () => {
     getEnums()
-    expect(request.get).toHaveBeenCalledWith('/meta/enums')
+    expect(request.post).toHaveBeenCalledWith('/meta/enums', undefined)
 
     listSubjects()
-    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: undefined })
+    expect(request.post).toHaveBeenLastCalledWith('/subjects', undefined, { params: undefined })
     listSubjects({ enabledOnly: false })
-    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: undefined })
+    expect(request.post).toHaveBeenLastCalledWith('/subjects', undefined, { params: undefined })
     listSubjects({ enabledOnly: true })
-    expect(request.get).toHaveBeenLastCalledWith('/subjects', { params: { enabledOnly: true } })
+    expect(request.post).toHaveBeenLastCalledWith('/subjects', undefined, { params: { enabledOnly: true } })
 
     getDashboardStats('2027-02')
-    expect(request.get).toHaveBeenLastCalledWith('/dashboard/stats', { params: { month: '2027-02' } })
+    expect(request.post).toHaveBeenLastCalledWith('/dashboard/stats', undefined, { params: { month: '2027-02' } })
   })
 })
 
@@ -119,10 +119,10 @@ describe('api/student 契约', () => {
   it('列表 / 建档 / 详情 / 编辑路径与方法', () => {
     const query = { keyword: '张', page: 1, size: 20 }
     listStudents(query)
-    expect(request.get).toHaveBeenCalledWith('/students', { params: query })
+    expect(request.post).toHaveBeenCalledWith('/students', undefined, { params: query })
 
     createStudent({ name: '张伟', gradeCode: 'SENIOR_1', prices: [{ subjectId: 1, unitPrice: 20000 }] })
-    expect(request.post).toHaveBeenCalledWith('/students', {
+    expect(request.post).toHaveBeenCalledWith('/students/create', {
       name: '张伟',
       gradeCode: 'SENIOR_1',
       prices: [{ subjectId: 1, unitPrice: 20000 }],
@@ -130,13 +130,13 @@ describe('api/student 契约', () => {
 
     const config = { meta: { silentError: true } }
     getStudent(9, config)
-    expect(request.get).toHaveBeenCalledWith('/students/9', config)
+    expect(request.post).toHaveBeenCalledWith('/students/9', undefined, config)
 
     updateStudent(9, { name: '张伟', gradeCode: 'SENIOR_2' })
-    expect(request.put).toHaveBeenCalledWith('/students/9', { name: '张伟', gradeCode: 'SENIOR_2' })
+    expect(request.post).toHaveBeenCalledWith('/students/9/update', { name: '张伟', gradeCode: 'SENIOR_2' })
 
     updateStudentPrice(9, 2, { unitPrice: 18000 })
-    expect(request.put).toHaveBeenCalledWith('/students/9/prices/2', { unitPrice: 18000 })
+    expect(request.post).toHaveBeenCalledWith('/students/9/prices/2', { unitPrice: 18000 })
   })
 
   it('五类状态操作路径与请求体（复课含 prices）', () => {
@@ -157,7 +157,7 @@ describe('api/student 契约', () => {
 
   it('学生维度操作记录复用 oplog 路径', () => {
     listStudentOperationLogs(9, { page: 1, size: 10, objectType: 'LESSON' })
-    expect(request.get).toHaveBeenCalledWith('/students/9/operation-logs', {
+    expect(request.post).toHaveBeenCalledWith('/students/9/operation-logs', undefined, {
       params: { page: 1, size: 10, objectType: 'LESSON' },
     })
   })
@@ -173,7 +173,7 @@ describe('api/student 契约', () => {
       toDate: '2026-12-31',
       keyword: '收款',
     })
-    expect(request.get).toHaveBeenCalledWith('/operation-logs', {
+    expect(request.post).toHaveBeenCalledWith('/operation-logs', undefined, {
       params: {
         page: 1,
         size: 20,
@@ -191,11 +191,11 @@ describe('api/student 契约', () => {
 describe('api/lesson 契约', () => {
   it('列表 / 详情与 5 个动作端点', () => {
     listLessons({ month: '2027-02', status: 'PENDING' })
-    expect(request.get).toHaveBeenCalledWith('/lessons', { params: { month: '2027-02', status: 'PENDING' } })
+    expect(request.post).toHaveBeenCalledWith('/lessons', undefined, { params: { month: '2027-02', status: 'PENDING' } })
 
     const config = { meta: { silentError: true } }
     getLesson(7, config)
-    expect(request.get).toHaveBeenCalledWith('/lessons/7', config)
+    expect(request.post).toHaveBeenCalledWith('/lessons/7', undefined, config)
 
     completeLesson(7, { remark: '完成' })
     expect(request.post).toHaveBeenCalledWith('/lessons/7/complete', { remark: '完成' })
@@ -211,7 +211,7 @@ describe('api/lesson 契约', () => {
     createLessonNote(7, { content: '表现不错' })
     expect(request.post).toHaveBeenCalledWith('/lessons/7/note', { content: '表现不错' })
     updateLessonNote(7, { content: '修改后的内容' })
-    expect(request.put).toHaveBeenCalledWith('/lessons/7/note', { content: '修改后的内容' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/note/update', { content: '修改后的内容' })
   })
 })
 
@@ -220,7 +220,7 @@ describe('api/schedule 与 slot 契约', () => {
     const params = { subjectId: 1, month: '2027-02' }
     const config = { meta: { silentError: true } }
     getSchedule(params, config)
-    expect(request.get).toHaveBeenCalledWith('/schedule', { params, ...config })
+    expect(request.post).toHaveBeenCalledWith('/schedule', undefined, { params, ...config })
     expect(getScheduleGrid).toBe(getSchedule)
 
     const payload = {
@@ -234,32 +234,32 @@ describe('api/schedule 与 slot 契约', () => {
 
   it('时段列表 / 新增 / 编辑 / 删除 / 排序', () => {
     listSlots()
-    expect(request.get).toHaveBeenCalledWith('/slots')
+    expect(request.post).toHaveBeenCalledWith('/slots', undefined)
 
     createSlot({ name: '上午', startTime: '09:00', endTime: '10:30' })
-    expect(request.post).toHaveBeenCalledWith('/slots', { name: '上午', startTime: '09:00', endTime: '10:30' })
+    expect(request.post).toHaveBeenCalledWith('/slots/create', { name: '上午', startTime: '09:00', endTime: '10:30' })
 
     updateSlot(5, { name: '下午', startTime: '14:00', endTime: '15:30' })
-    expect(request.put).toHaveBeenCalledWith('/slots/5', { name: '下午', startTime: '14:00', endTime: '15:30' })
+    expect(request.post).toHaveBeenCalledWith('/slots/5', { name: '下午', startTime: '14:00', endTime: '15:30' })
 
     deleteSlot(5)
-    expect(request.delete).toHaveBeenCalledWith('/slots/5')
+    expect(request.post).toHaveBeenCalledWith('/slots/5/delete', undefined)
 
     sortSlots({ slotIds: [3, 1, 2] })
-    expect(request.put).toHaveBeenCalledWith('/slots/sort', { slotIds: [3, 1, 2] })
+    expect(request.post).toHaveBeenCalledWith('/slots/sort', { slotIds: [3, 1, 2] })
   })
 })
 
 describe('api/billing 契约', () => {
   it('收费单列表 / 详情 / 标记已收 / 撤销收款', () => {
     listBills({ month: '2027-02', status: 'UNPAID' })
-    expect(request.get).toHaveBeenCalledWith('/bills', { params: { month: '2027-02', status: 'UNPAID' } })
+    expect(request.post).toHaveBeenCalledWith('/bills', undefined, { params: { month: '2027-02', status: 'UNPAID' } })
 
     listBills()
-    expect(request.get).toHaveBeenLastCalledWith('/bills', { params: {} })
+    expect(request.post).toHaveBeenLastCalledWith('/bills', undefined, { params: {} })
 
     getBill(3)
-    expect(request.get).toHaveBeenCalledWith('/bills/3')
+    expect(request.post).toHaveBeenCalledWith('/bills/3', undefined)
 
     markBillPaid(3, { paidDate: '2027-02-05', remark: '现金', attachmentIds: [9] })
     expect(request.post).toHaveBeenCalledWith('/bills/3/mark-paid', {
@@ -274,10 +274,10 @@ describe('api/billing 契约', () => {
 
   it('退费单与未挂账退款（跨月，无月份过滤）', () => {
     listRefunds({ status: 'PENDING_REFUND', page: 2 })
-    expect(request.get).toHaveBeenCalledWith('/refunds', { params: { status: 'PENDING_REFUND', page: 2 } })
+    expect(request.post).toHaveBeenCalledWith('/refunds', undefined, { params: { status: 'PENDING_REFUND', page: 2 } })
 
     getRefund(4)
-    expect(request.get).toHaveBeenCalledWith('/refunds/4')
+    expect(request.post).toHaveBeenCalledWith('/refunds/4', undefined)
 
     markRefundRefunded(4, { refundDate: '2027-02-06', remark: '已转账' })
     expect(request.post).toHaveBeenCalledWith('/refunds/4/mark-refunded', {
@@ -286,7 +286,7 @@ describe('api/billing 契约', () => {
     })
 
     listRefundPendings({ status: 'PENDING' })
-    expect(request.get).toHaveBeenCalledWith('/refund-pendings', { params: { status: 'PENDING' } })
+    expect(request.post).toHaveBeenCalledWith('/refund-pendings', undefined, { params: { status: 'PENDING' } })
 
     transferRefundPending(6, { remark: '已转线下', attachmentIds: [3] })
     expect(request.post).toHaveBeenCalledWith('/refund-pendings/6/transfer', {
@@ -299,18 +299,18 @@ describe('api/billing 契约', () => {
 describe('api/workbench 契约', () => {
   it('overview / month-lessons / missed-lessons 查询参数透传', () => {
     getWorkbenchOverview()
-    expect(request.get).toHaveBeenCalledWith('/workbench/overview', { params: {} })
+    expect(request.post).toHaveBeenCalledWith('/workbench/overview', undefined, { params: {} })
 
     getWorkbenchOverview({ date: '2027-02-06' })
-    expect(request.get).toHaveBeenLastCalledWith('/workbench/overview', { params: { date: '2027-02-06' } })
+    expect(request.post).toHaveBeenLastCalledWith('/workbench/overview', undefined, { params: { date: '2027-02-06' } })
 
     getWorkbenchMonthLessons({ month: '2027-02', subjectId: 1, includeDead: true })
-    expect(request.get).toHaveBeenCalledWith('/workbench/month-lessons', {
+    expect(request.post).toHaveBeenCalledWith('/workbench/month-lessons', undefined, {
       params: { month: '2027-02', subjectId: 1, includeDead: true },
     })
 
     getWorkbenchMissedLessons({ month: '2027-01' })
-    expect(request.get).toHaveBeenCalledWith('/workbench/missed-lessons', { params: { month: '2027-01' } })
+    expect(request.post).toHaveBeenCalledWith('/workbench/missed-lessons', undefined, { params: { month: '2027-01' } })
   })
 })
 

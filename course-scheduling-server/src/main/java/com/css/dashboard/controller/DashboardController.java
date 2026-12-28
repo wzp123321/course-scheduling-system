@@ -7,6 +7,7 @@ import com.css.common.web.ApiResponse;
 import com.css.dashboard.service.DashboardService;
 import com.css.dashboard.vo.DashboardStatsVO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,7 +26,7 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
-    @GetMapping("/stats")
+    @PostMapping("/stats")
     public ApiResponse<DashboardStatsVO> stats(@CurrentTeacher LoginTeacher teacher,
                                                @RequestParam(name = "month") String month) {
         return ApiResponse.ok(dashboardService.stats(teacher.id(), MonthUtil.parseMonth(month.trim())));

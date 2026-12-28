@@ -292,8 +292,9 @@ public abstract class BillingTestSupport extends AbstractApiTest {
     }
 
     protected MvcResult getJson(long teacherId, String path, String... params) throws Exception {
-        MockHttpServletRequestBuilder builder = get(path)
-                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId));
+        MockHttpServletRequestBuilder builder = post(path)
+                .header(HttpHeaders.AUTHORIZATION, bearer(teacherId))
+                .header("X-Source-Client", "web-admin");
         for (int i = 0; i + 1 < params.length; i += 2) {
             builder.param(params[i], params[i + 1]);
         }

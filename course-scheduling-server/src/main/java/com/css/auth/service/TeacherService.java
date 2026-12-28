@@ -1,7 +1,9 @@
 package com.css.auth.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.auth.dto.ChangePasswordRequest;
+import com.css.auth.dto.DeleteTeacherRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
@@ -84,8 +86,30 @@ public class TeacherService {
                 .set(Teacher::getUpdatedAt, now));
     }
 
+    /**
+     * 注销当前教师账号：校验密码后软删除账号并自增令牌版本，使所有已签发 JWT 立即失效；
+     * 保留业务数据用于审计，手机号保持占用不可重复注册。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteMe(Long teacherId, DeleteTeacherRequest req) {
+        Teacher teacher = requireTeacher(teacherId);
+        if (!passwordEncoder.matches(req.password(), teacher.getPasswordHash())) {
+            throw BizException.of(ErrorCode.OLD_PASSWORD_WRONG);
+        }
+        LocalDateTime now = DateTimeUtil.now();
+        teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
+                .eq(Teacher::getId, teacherId)
+                .isNull(Teacher::getDeletedAt)
+                .set(Teacher::getDeletedAt, now)
+                .setSql("token_version = token_version + 1")
+                .set(Teacher::getUpdatedAt, now));
+    }
+
     private Teacher requireTeacher(Long teacherId) {
-        Teacher teacher = teacherId == null ? null : teacherMapper.selectById(teacherId);
+        Teacher teacher = teacherId == null ? null : teacherMapper.selectOne(
+                new LambdaQueryWrapper<Teacher>()
+                        .eq(Teacher::getId, teacherId)
+                        .isNull(Teacher::getDeletedAt));
         if (teacher == null) {
             throw BizException.notFound();
         }

@@ -30,6 +30,7 @@ import request, {
   UPLOAD_TIMEOUT,
   cleanParams,
   resetUnauthorizedNotified,
+  setTokenRefresher,
   setUnauthorizedHandler,
 } from '../request'
 import { ApiError } from '../error'
@@ -105,14 +106,14 @@ describe('api/request 请求拦截器', () => {
   it('有会话时注入 Authorization 与 X-Source-Client', async () => {
     saveAuth({ token: 't-abc', teacher: authTeacher })
     setClientArea('workbench')
-    await request.get('/anything')
+    await request.post('/anything', undefined)
     expect(lastConfig).not.toBeNull()
     expect(header(lastConfig!, 'Authorization')).toBe('Bearer t-abc')
     expect(header(lastConfig!, 'X-Source-Client')).toBe('web-workbench')
   })
 
   it('无会话时不注入 Authorization，但仍带 X-Source-Client', async () => {
-    await request.get('/anything')
+    await request.post('/anything', undefined)
     expect(header(lastConfig!, 'Authorization')).toBeUndefined()
     expect(header(lastConfig!, 'X-Source-Client')).toBe('web-admin')
   })
@@ -125,7 +126,7 @@ describe('api/request 请求拦截器', () => {
   })
 
   it('query 参数清理在请求真正发出前生效', async () => {
-    await request.get('/bills', { params: { month: '2027-02', studentId: undefined, status: '', page: 1 } })
+    await request.post('/bills', undefined, { params: { month: '2027-02', studentId: undefined, status: '', page: 1 } })
     expect(lastConfig!.params).toEqual({ month: '2027-02', page: 1 })
   })
 
@@ -165,17 +166,18 @@ describe('api/request 响应拦截器', () => {
     setClientArea('admin')
     resetUnauthorizedNotified()
     setUnauthorizedHandler(() => {})
+    setTokenRefresher(null)
     elMessage.error.mockClear()
   })
 
   it('code=0 时解包返回 data', async () => {
     installAdapter(okAdapter({ code: 0, message: 'ok', data: { id: 7, name: '数学' } }))
-    await expect(request.get('/subjects')).resolves.toEqual({ id: 7, name: '数学' })
+    await expect(request.post('/subjects', undefined)).resolves.toEqual({ id: 7, name: '数学' })
   })
 
   it('code!=0 时 reject ApiError 并统一弹出错误文案', async () => {
     installAdapter(okAdapter({ code: 40005, message: '图片超出大小限制', data: { maxMb: 5 } }))
-    await expect(request.get('/files/upload')).rejects.toMatchObject({
+    await expect(request.post('/files/upload', undefined)).rejects.toMatchObject({
       name: 'ApiError',
       code: 40005,
       message: '图片超出大小限制',
@@ -187,13 +189,13 @@ describe('api/request 响应拦截器', () => {
 
   it('silentError 抑制业务错误提示，但仍 reject', async () => {
     installAdapter(okAdapter({ code: 40401, message: '学生不存在', data: null }))
-    await expect(request.get('/students/1', { meta: { silentError: true } })).rejects.toBeInstanceOf(ApiError)
+    await expect(request.post('/students/1', undefined, { meta: { silentError: true } })).rejects.toBeInstanceOf(ApiError)
     expect(elMessage.error).not.toHaveBeenCalled()
   })
 
   it('响应体不是 { code, message } 结构时按 -1 处理并提示', async () => {
     installAdapter(okAdapter('<html>bad gateway</html>'))
-    await expect(request.get('/x')).rejects.toMatchObject({ code: -1, message: '请求失败，请稍后重试', httpStatus: 200 })
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, message: '请求失败，请稍后重试', httpStatus: 200 })
     expect(elMessage.error).toHaveBeenCalledWith('请求失败，请稍后重试')
   })
 
@@ -203,8 +205,8 @@ describe('api/request 响应拦截器', () => {
     saveAuth({ token: 't-abc', teacher: authTeacher })
     installAdapter(okAdapter({ code: 40101, message: '登录已失效', data: null }))
 
-    await expect(request.get('/a')).rejects.toMatchObject({ code: 40101 })
-    await expect(request.get('/b')).rejects.toMatchObject({ code: 40101 })
+    await expect(request.post('/a', undefined)).rejects.toMatchObject({ code: 40101 })
+    await expect(request.post('/b', undefined)).rejects.toMatchObject({ code: 40101 })
 
     expect(handler).toHaveBeenCalledTimes(2)
     expect(elMessage.error).toHaveBeenCalledTimes(1)
@@ -224,7 +226,7 @@ describe('api/request 响应拦截器', () => {
         config,
       })
     })
-    await expect(request.get('/x')).rejects.toMatchObject({ code: 40101, httpStatus: 401 })
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: 40101, httpStatus: 401 })
     expect(handler).toHaveBeenCalledTimes(1)
     expect(elMessage.error).toHaveBeenCalledWith('登录已失效，请重新登录')
   })
@@ -239,11 +241,11 @@ describe('api/request 响应拦截器', () => {
         config,
       })
     })
-    await expect(request.get('/x')).rejects.toMatchObject({ code: -1, httpStatus: 500, message: '请求失败（HTTP 500）' })
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, httpStatus: 500, message: '请求失败（HTTP 500）' })
     expect(elMessage.error).toHaveBeenCalledWith('请求失败（HTTP 500）')
     elMessage.error.mockClear()
 
-    await expect(request.get('/x', { meta: { silentError: true } })).rejects.toMatchObject({ httpStatus: 500 })
+    await expect(request.post('/x', undefined, { meta: { silentError: true } })).rejects.toMatchObject({ httpStatus: 500 })
     expect(elMessage.error).not.toHaveBeenCalled()
   })
 
@@ -251,14 +253,14 @@ describe('api/request 响应拦截器', () => {
     installAdapter(async (config) => {
       throw new AxiosError('timeout', 'ECONNABORTED', config)
     })
-    await expect(request.get('/x')).rejects.toMatchObject({ code: -1, message: '请求超时，请稍后重试' })
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, message: '请求超时，请稍后重试' })
     expect(elMessage.error).toHaveBeenCalledWith('请求超时，请稍后重试')
     elMessage.error.mockClear()
 
     installAdapter(async (config) => {
       throw new AxiosError('Network Error', 'ERR_NETWORK', config)
     })
-    await expect(request.get('/x')).rejects.toMatchObject({ code: -1, message: '网络异常，请检查网络后重试' })
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, message: '网络异常，请检查网络后重试' })
     expect(elMessage.error).toHaveBeenCalledWith('网络异常，请检查网络后重试')
   })
 
@@ -267,7 +269,7 @@ describe('api/request 响应拦截器', () => {
     installAdapter(async () => {
       throw Object.assign(canceled, { __CANCEL__: true })
     })
-    await expect(request.get('/x')).rejects.toBe(canceled)
+    await expect(request.post('/x', undefined)).rejects.toBe(canceled)
     expect(elMessage.error).not.toHaveBeenCalled()
   })
 
@@ -283,18 +285,52 @@ describe('api/request 响应拦截器', () => {
         config,
       })
     })
-    await expect(request.get('/x', { meta: { silentError: true } })).rejects.toMatchObject({ code: 40101 })
+    await expect(request.post('/x', undefined, { meta: { silentError: true } })).rejects.toMatchObject({ code: 40101 })
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
   it('clearAuthStorage 后再次 401 可重新提示（reset 节流标记）', async () => {
     saveAuth({ token: 't-abc', teacher: authTeacher })
     installAdapter(okAdapter({ code: 40101, message: '登录已失效', data: null }))
-    await expect(request.get('/a')).rejects.toBeInstanceOf(ApiError)
+    await expect(request.post('/a', undefined)).rejects.toBeInstanceOf(ApiError)
     expect(elMessage.error).toHaveBeenCalledTimes(1)
     resetUnauthorizedNotified()
     clearAuthStorage()
-    await expect(request.get('/a')).rejects.toBeInstanceOf(ApiError)
+    await expect(request.post('/a', undefined)).rejects.toBeInstanceOf(ApiError)
     expect(elMessage.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('40101 时换取新令牌并重放原请求成功，不清理会话', async () => {
+    const handler = vi.fn()
+    setUnauthorizedHandler(handler)
+    saveAuth({ token: 't-expired', teacher: authTeacher })
+    setTokenRefresher(async () => 't-fresh')
+    let calls = 0
+    installAdapter(async (config) => {
+      calls++
+      if (calls === 1) return okAdapter({ code: 40101, message: '登录已失效', data: null })(config)
+      return okAdapter({ code: 0, message: 'ok', data: { ok: true } })(config)
+    })
+
+    await expect(request.post('/a', undefined)).resolves.toEqual({ ok: true })
+    expect(calls).toBe(2)
+    expect(header(lastConfig!, 'Authorization')).toBe('Bearer t-fresh')
+    expect(handler).not.toHaveBeenCalled()
+    expect(loadAuth()?.token).toBe('t-expired')
+  })
+
+  it('并发 401 共享一次令牌刷新，刷新失败才清会话跳登录', async () => {
+    const handler = vi.fn()
+    setUnauthorizedHandler(handler)
+    saveAuth({ token: 't-expired', teacher: authTeacher })
+    const refresher = vi.fn().mockResolvedValue(null)
+    setTokenRefresher(refresher)
+    installAdapter(okAdapter({ code: 40101, message: '登录已失效', data: null }))
+
+    const results = await Promise.allSettled([request.post('/a', undefined), request.post('/b', undefined)])
+    expect(results.every((r) => r.status === 'rejected')).toBe(true)
+    expect(refresher).toHaveBeenCalledTimes(1)
+    expect(handler).toHaveBeenCalledTimes(2)
+    expect(loadAuth()).toBeNull()
   })
 })

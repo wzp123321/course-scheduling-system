@@ -43,7 +43,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
 
     @Test
     void metaWithoutTokenReturnsHttp401AndCode40101() throws Exception {
-        mockMvc.perform(get("/api/meta/enums"))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().string(containsString("\"code\":40101")))
@@ -55,7 +55,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
     @Test
     void tamperedExpiredOrMalformedTokenReturns401() throws Exception {
         // 篡改签名
-        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, bearer() + "x"))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer() + "x"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
@@ -64,22 +64,22 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
         expiredProps.setSecret(TEST_SECRET);
         expiredProps.setExpireMinutes(-1);
         String expiredToken = new JwtTokenProvider(expiredProps).generate(1L, PHONE);
-        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
         // 非 Bearer / 乱码令牌
-        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
-        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, "Basic abc"))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Basic abc"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }
 
     @Test
     void metaWithValidJwtReturnsAllDictionaries() throws Exception {
-        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, bearer()))
+        mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.message").value("ok"))
@@ -119,7 +119,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
 
     @Test
     void metaDictionaryKeysFollowContractOrder() throws Exception {
-        MvcResult result = mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, bearer()))
+        MvcResult result = mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andReturn();
         ObjectMapper mapper = new ObjectMapper();
@@ -138,7 +138,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
 
     @Test
     void currentTeacherResolvedFromJwt() throws Exception {
-        mockMvc.perform(get("/api/test/probe/me").header(HttpHeaders.AUTHORIZATION, bearer()))
+        mockMvc.perform(post("/api/test/probe/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.teacherId").value(1))
@@ -168,12 +168,10 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
                     .andExpect(jsonPath("$.code").value(40003));
         }
         // PUT / DELETE / PATCH 同样要求
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/test/probe/echo")
-                        .header(HttpHeaders.AUTHORIZATION, bearer()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(40003));
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/test/probe/echo")
-                        .header(HttpHeaders.AUTHORIZATION, bearer()))
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/test/probe/echo")
+                        .header(HttpHeaders.AUTHORIZATION, bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"a\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/test/probe/echo")
@@ -242,7 +240,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
 
     @Test
     void bizExceptionMapsToHttp200WithErrorCode() throws Exception {
-        mockMvc.perform(get("/api/test/probe/biz").header(HttpHeaders.AUTHORIZATION, bearer()))
+        mockMvc.perform(post("/api/test/probe/biz").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40401))
                 .andExpect(jsonPath("$.message").value("学生不存在"))

@@ -1,6 +1,6 @@
 import { request } from './request'
 import { ApiError } from './error'
-import { handleUnauthorizedResponse } from './request'
+import { handleUnauthorizedResponse, refreshAccessToken } from './request'
 import { getToken } from '@/utils/tokenStorage'
 import { getSourceClient } from '@/utils/sourceClient'
 import type { PageResult } from '@/types/common'
@@ -24,7 +24,7 @@ import type {
 /* ------------------------------ 普通接口 ------------------------------ */
 
 export function getAgentStatus(area: 'admin' | 'workbench'): Promise<AgentStatusVO> {
-  return request.get<AgentStatusVO>('/agent/status', { params: { area }, meta: { silentError: true } })
+  return request.post<AgentStatusVO>('/agent/status', undefined, { params: { area }, meta: { silentError: true } })
 }
 
 export function listAgentConversations(query: {
@@ -32,7 +32,7 @@ export function listAgentConversations(query: {
   page?: number
   size?: number
 }): Promise<PageResult<AgentConversationSummaryVO>> {
-  return request.get<PageResult<AgentConversationSummaryVO>>('/agent/conversations', {
+  return request.post<PageResult<AgentConversationSummaryVO>>('/agent/conversations', undefined, {
     params: query,
     meta: { silentError: true },
   })
@@ -42,7 +42,7 @@ export function getAgentConversation(
   id: number,
   query?: { messagePage?: number; messageSize?: number; actionPage?: number; actionSize?: number },
 ): Promise<AgentConversationDetailVO> {
-  return request.get<AgentConversationDetailVO>(`/agent/conversations/${id}`, {
+  return request.post<AgentConversationDetailVO>(`/agent/conversations/${id}`, undefined, {
     params: {
       messagePage: query?.messagePage ?? 1,
       messageSize: query?.messageSize ?? 30,
@@ -70,11 +70,11 @@ export function cancelAgentRun(runId: number): Promise<AgentRunVO> {
 }
 
 export function getAgentRun(runId: number): Promise<AgentRunDetailVO> {
-  return request.get<AgentRunDetailVO>(`/agent/runs/${runId}`, { meta: { silentError: true } })
+  return request.post<AgentRunDetailVO>(`/agent/runs/${runId}`, undefined, { meta: { silentError: true } })
 }
 
 export function getAgentAction(actionId: number): Promise<AgentActionVO> {
-  return request.get<AgentActionVO>(`/agent/actions/${actionId}`, { meta: { silentError: true } })
+  return request.post<AgentActionVO>(`/agent/actions/${actionId}`, undefined, { meta: { silentError: true } })
 }
 
 /** 确认请求体必须只含 expectedRevision（字面量，不展开 action/preview/金额/日期） */
@@ -281,33 +281,39 @@ export async function streamAgentRunEvents(runId: number, options: AgentStreamOp
     handleUnauthorizedResponse()
     throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
   }
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
-    Accept: 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    'X-Source-Client': getSourceClient(),
-  }
-  if (typeof options.lastEventId === 'number' && options.lastEventId > 0) {
-    headers['Last-Event-ID'] = String(Math.floor(options.lastEventId))
+  async function openStream(accessToken: string): Promise<Response> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'X-Source-Client': getSourceClient(),
+    }
+    if (typeof options.lastEventId === 'number' && options.lastEventId > 0) {
+      headers['Last-Event-ID'] = String(Math.floor(options.lastEventId))
+    }
+    try {
+      return await fetch(sseUrl(runId), {
+        method: 'POST',
+        headers,
+        signal: options.signal,
+        cache: 'no-store',
+        credentials: 'same-origin',
+      })
+    } catch (err) {
+      if (isAbortError(err)) throw err
+      throw new AgentSseUnavailableError('事件流连接失败', { network: true })
+    }
   }
 
-  let response: Response
-  try {
-    response = await fetch(sseUrl(runId), {
-      method: 'GET',
-      headers,
-      signal: options.signal,
-      cache: 'no-store',
-      credentials: 'same-origin',
-    })
-  } catch (err) {
-    if (isAbortError(err)) throw err
-    throw new AgentSseUnavailableError('事件流连接失败', { network: true })
-  }
-
+  let response = await openStream(token)
   if (response.status === 401) {
-    handleUnauthorizedResponse()
-    throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
+    // 令牌过期先静默换发一次再重连事件流；刷新失败才清会话跳登录
+    const refreshed = await refreshAccessToken()
+    if (refreshed) response = await openStream(refreshed)
+    if (response.status === 401) {
+      handleUnauthorizedResponse()
+      throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
+    }
   }
 
   const contentType = (response.headers.get('content-type') || '').toLowerCase()
