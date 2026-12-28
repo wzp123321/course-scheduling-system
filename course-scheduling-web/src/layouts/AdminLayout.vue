@@ -33,7 +33,7 @@ interface MenuGroup {
   items: MenuItem[]
 }
 
-/** 侧栏菜单分组（工作台与管理后台由顶栏切换器统一切换） */
+/** 侧栏菜单分组（工作台与管理后台由侧栏底部切换器统一切换） */
 const MENU_GROUPS: MenuGroup[] = [
   {
     group: '教务',
@@ -101,7 +101,10 @@ onBeforeUnmount(() => {
           </el-menu-item>
         </template>
       </el-menu>
-      <div class="aside-foot">当前城市：{{ auth.teacher?.city || '未填写' }}</div>
+      <div class="aside-foot">
+        <span class="aside-foot-city">当前城市：{{ auth.teacher?.city || '未填写' }}</span>
+        <AppSwitcher icon-only />
+      </div>
     </el-aside>
 
     <el-container direction="vertical" style="min-width: 0">
@@ -110,7 +113,6 @@ onBeforeUnmount(() => {
           <div class="hd-title">{{ pageTitle }}</div>
         </div>
         <div class="hd-right">
-          <AppSwitcher />
           <span class="hd-date">{{ todayLabel }}</span>
           <AccountMenu />
         </div>

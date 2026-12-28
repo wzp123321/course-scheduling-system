@@ -53,6 +53,40 @@ const ElOption = defineComponent({
     return () => h('option', { value: props.value }, props.label)
   },
 })
+const ElButton = defineComponent({
+  name: 'ElButton',
+  props: { disabled: Boolean, loading: Boolean },
+  emits: ['click'],
+  setup(props, { slots, emit }) {
+    return () =>
+      h(
+        'button',
+        { type: 'button', disabled: props.disabled || props.loading, onClick: (event: MouseEvent) => emit('click', event) },
+        slots.default?.(),
+      )
+  },
+})
+const ElPagination = defineComponent({
+  name: 'ElPagination',
+  props: { currentPage: Number, pageSize: Number, total: Number, disabled: Boolean },
+  emits: ['update:currentPage', 'current-change'],
+  setup(props, { emit }) {
+    return () => {
+      const count = Math.max(1, Math.ceil((props.total ?? 0) / (props.pageSize ?? 10)))
+      const go = (page: number) => {
+        emit('update:currentPage', page)
+        emit('current-change', page)
+      }
+      return h('div', { class: 'el-pagination-stub' }, [
+        h('button', { type: 'button', 'aria-label': '上一页', disabled: (props.currentPage ?? 1) <= 1, onClick: () => go((props.currentPage ?? 1) - 1) }, '上一页'),
+        ...Array.from({ length: count }, (_, index) =>
+          h('button', { type: 'button', key: index, onClick: () => go(index + 1) }, String(index + 1)),
+        ),
+        h('button', { type: 'button', 'aria-label': '下一页', disabled: (props.currentPage ?? 1) >= count, onClick: () => go((props.currentPage ?? 1) + 1) }, '下一页'),
+      ])
+    }
+  },
+})
 
 function makeStudent(overrides: Partial<WorkbenchStudentVO> = {}): WorkbenchStudentVO {
   return {
@@ -97,7 +131,7 @@ async function mountDirectory() {
     attachTo: document.body,
     global: {
       plugins: [pinia, router],
-      components: { ElIcon, ElInput, ElSelect, ElOption },
+      components: { ElIcon, ElInput, ElSelect, ElOption, ElButton, ElPagination },
       directives: {
         loading: {
           mounted(el: HTMLElement, binding: { value: unknown }) {
@@ -201,7 +235,7 @@ describe('views/workbench/components/StudentsDirectory', () => {
     workbenchApi.listWorkbenchStudents.mockRejectedValueOnce(new Error('boom'))
     const { wrapper: view } = await mountDirectory()
     expect(view.find('.sd-error').text()).toContain('学生目录加载失败')
-    await view.find('.sd-retry').trigger('click')
+    await view.find('.sd-error button').trigger('click')
     await settle()
     expect(view.find('.sd-error').exists()).toBe(false)
     expect(view.findAll('.sd-table tbody tr')).toHaveLength(2)

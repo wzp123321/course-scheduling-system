@@ -1,5 +1,6 @@
 package com.css.common.security;
 
+import com.css.auth.mapper.TeacherMapper;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -15,8 +16,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 解析 Authorization: Bearer &lt;jwt&gt; → SecurityContext（principal 为 LoginTeacher）。
- * 失败/缺失不抛异常、清空上下文，由 RestAuthenticationEntryPoint 统一输出 HTTP 401 + 40101。
+ * 解析 Authorization: Bearer &lt;jwt&gt; → 校验教师账号仍存在 → SecurityContext（principal 为 LoginTeacher）。
+ * 失败/缺失/账号已不存在时不抛异常、清空上下文，由 RestAuthenticationEntryPoint 统一输出 HTTP 401 + 40101。
  * 注意：不注册为 @Component，避免被 Servlet 容器重复注册为 Filter。
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -24,9 +25,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TeacherMapper teacherMapper;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, TeacherMapper teacherMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.teacherMapper = teacherMapper;
     }
 
     @Override
@@ -37,10 +40,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length()).trim();
             try {
                 LoginTeacher loginTeacher = jwtTokenProvider.parse(token);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(loginTeacher, null, List.of());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                // JWT 只证明「令牌曾被签发」，不能证明账号现在仍存在；已删除账号的旧令牌必须失效。
+                if (teacherMapper.selectExistingId(loginTeacher.id()) != null) {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(loginTeacher, null, List.of());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    SecurityContextHolder.clearContext();
+                }
             } catch (JwtException | IllegalArgumentException ex) {
                 SecurityContextHolder.clearContext();
             }

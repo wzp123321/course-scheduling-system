@@ -2,6 +2,7 @@ package com.css.student;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.css.auth.mapper.TeacherMapper;
 import com.css.billing.entity.Bill;
 import com.css.billing.entity.BillItem;
 import com.css.billing.mapper.BillItemMapper;
@@ -19,6 +20,7 @@ import com.css.student.mapper.StudentPriceMapper;
 import com.css.subject.entity.Subject;
 import com.css.subject.mapper.SubjectMapper;
 import com.css.support.AbstractApiTest;
+import com.css.support.TestAuthFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,9 +92,13 @@ class StudentApiTest extends AbstractApiTest {
     @Autowired
     private BillItemMapper billItemMapper;
 
+    @Autowired
+    private TeacherMapper teacherMapper;
+
     // ------------------------------------------------------------------ helpers
 
     private String bearer(long teacherId) {
+        TestAuthFixtures.ensureTeacher(teacherMapper, teacherId);
         return "Bearer " + jwtTokenProvider.generate(teacherId, "1370000" + teacherId);
     }
 

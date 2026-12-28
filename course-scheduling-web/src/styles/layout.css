@@ -168,12 +168,32 @@ body {
   width: 15px;
 }
 .aside-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
   padding: 10px 16px 12px;
   border-top: 1px solid var(--css-sidebar-hover);
   font-size: 11px;
   color: var(--el-text-color-secondary);
   line-height: 1.6;
+}
+.aside-foot-city {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aside-foot :deep(.app-switcher-icon) {
+  color: var(--css-sidebar-text);
+  border-color: var(--css-sidebar-hover);
+  background: transparent;
+}
+.aside-foot :deep(.app-switcher-icon:hover) {
+  color: var(--el-bg-color);
+  border-color: var(--el-color-primary-light-5);
+  background: var(--css-sidebar-hover);
 }
 
 .header {

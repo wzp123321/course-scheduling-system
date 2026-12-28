@@ -93,6 +93,77 @@ const ElDrawer = defineComponent({
         : null
   },
 })
+const ElButton = defineComponent({
+  name: 'ElButton',
+  props: { disabled: Boolean, loading: Boolean },
+  emits: ['click'],
+  setup(props, { slots, emit }) {
+    return () =>
+      h(
+        'button',
+        {
+          type: 'button',
+          disabled: props.disabled || props.loading,
+          onClick: (event: MouseEvent) => emit('click', event),
+        },
+        slots.default?.(),
+      )
+  },
+})
+const ElButtonGroup = defineComponent({
+  name: 'ElButtonGroup',
+  setup(_, { slots }) {
+    return () => h('div', { class: 'el-button-group' }, slots.default?.())
+  },
+})
+const ElPagination = defineComponent({
+  name: 'ElPagination',
+  props: { currentPage: Number, pageSize: Number, total: Number, disabled: Boolean },
+  emits: ['update:currentPage', 'current-change'],
+  setup(props, { emit }) {
+    return () => {
+      const count = Math.max(1, Math.ceil((props.total ?? 0) / (props.pageSize ?? 10)))
+      const go = (page: number) => {
+        emit('update:currentPage', page)
+        emit('current-change', page)
+      }
+      return h('div', { class: 'el-pagination-stub' }, [
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-label': '上一页',
+            disabled: props.disabled || (props.currentPage ?? 1) <= 1,
+            onClick: () => go((props.currentPage ?? 1) - 1),
+          },
+          '上一页',
+        ),
+        ...Array.from({ length: count }, (_, index) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              key: index,
+              class: { active: props.currentPage === index + 1 },
+              onClick: () => go(index + 1),
+            },
+            String(index + 1),
+          ),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-label': '下一页',
+            disabled: props.disabled || (props.currentPage ?? 1) >= count,
+            onClick: () => go((props.currentPage ?? 1) + 1),
+          },
+          '下一页',
+        ),
+      ])
+    }
+  },
+})
 
 const TodayLessonsPanel = defineComponent({
   name: 'TodayLessonsPanel',
@@ -170,7 +241,8 @@ const AttentionPanel = defineComponent({
 })
 const AttendancePanel = defineComponent({
   name: 'AttendancePanel',
-  props: { initialMonth: String },
+  props: { month: String },
+  emits: ['update:month'],
   setup() {
     return () => h('div', { class: 'attendance-panel-stub' })
   },
@@ -369,7 +441,7 @@ async function mountWorkbench(path = '/workbench') {
     attachTo: document.body,
     global: {
       plugins: [pinia, router],
-      components: { ElIcon, ElSelect, ElOption, ElDrawer },
+      components: { ElIcon, ElSelect, ElOption, ElDrawer, ElButton, ElButtonGroup, ElPagination },
       stubs: {
         TodayLessonsPanel,
         MonthLessonsPanel,
@@ -504,8 +576,32 @@ describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
     const { wrapper } = await mountWorkbench('/workbench?view=detail-attendance')
     const panel = wrapper.findComponent(AttendancePanel)
     expect(panel.exists()).toBe(true)
-    expect(panel.props('initialMonth')).toBe(MONTH)
+    expect(panel.props('month')).toBe(MONTH)
     expect(wrapper.find('.wbv-detail-card').text()).toContain('上课情况')
+  })
+
+  it('上课情况月份由月度明细统一控制，面板上报月份后不重建并刷新概况', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-attendance')
+    const panel = wrapper.findComponent(AttendancePanel)
+    const instance = panel.vm
+    panel.vm.$emit('update:month', '2027-01')
+    await settle()
+    expect(wrapper.findComponent(AttendancePanel).props('month')).toBe('2027-01')
+    expect(wrapper.findComponent(AttendancePanel).vm).toBe(instance)
+    expect(workbenchApi.getWorkbenchMonthSummary).toHaveBeenLastCalledWith({ month: '2027-01' })
+  })
+
+  it('今日没有待处理事项时收起右侧栏，今日课表独立占满宽度', async () => {
+    workbenchApi.getWorkbenchOverview.mockResolvedValue(
+      makeOverview({
+        stats: { todayLessonCount: 3, monthPendingCount: 2, todoCount: 0, missedCount: 0 },
+        todos: [],
+      }),
+    )
+    const { wrapper } = await mountWorkbench()
+    expect(wrapper.find('.attention-panel-stub').exists()).toBe(false)
+    expect(wrapper.find('.wbv-today-grid').classes()).not.toContain('has-aside')
+    expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)
   })
 
   it('学生与课程：路由落到快捷目录', async () => {

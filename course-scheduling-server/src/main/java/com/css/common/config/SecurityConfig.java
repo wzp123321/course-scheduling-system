@@ -1,5 +1,6 @@
 package com.css.common.config;
 
+import com.css.auth.mapper.TeacherMapper;
 import com.css.common.security.JwtAuthenticationFilter;
 import com.css.common.security.JwtTokenProvider;
 import com.css.common.security.RestAuthenticationEntryPoint;
@@ -29,10 +30,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TeacherMapper teacherMapper;
     private final ObjectMapper objectMapper;
 
-    public SecurityConfig(JwtTokenProvider jwtTokenProvider, ObjectMapper objectMapper) {
+    public SecurityConfig(JwtTokenProvider jwtTokenProvider, TeacherMapper teacherMapper, ObjectMapper objectMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.teacherMapper = teacherMapper;
         this.objectMapper = objectMapper;
     }
 
@@ -44,7 +47,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // 过滤器在 SecurityConfig 内 new 实例（不加 @Component），避免被 Servlet 容器重复注册
-        JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtTokenProvider);
+        JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtTokenProvider, teacherMapper);
         SourceClientFilter sourceClientFilter = new SourceClientFilter(objectMapper);
         RestAuthenticationEntryPoint authenticationEntryPoint = new RestAuthenticationEntryPoint(objectMapper);
 

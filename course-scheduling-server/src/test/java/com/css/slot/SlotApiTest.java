@@ -1,10 +1,12 @@
 package com.css.slot;
 
+import com.css.auth.mapper.TeacherMapper;
 import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonMapper;
 import com.css.slot.entity.Slot;
 import com.css.slot.mapper.SlotMapper;
 import com.css.support.AbstractApiTest;
+import com.css.support.TestAuthFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +48,11 @@ class SlotApiTest extends AbstractApiTest {
     @Autowired
     private LessonMapper lessonMapper;
 
+    @Autowired
+    private TeacherMapper teacherMapper;
+
     private String bearer(long teacherId) {
+        TestAuthFixtures.ensureTeacher(teacherMapper, teacherId);
         return "Bearer " + jwtTokenProvider.generate(teacherId, "1390000" + teacherId);
     }
 

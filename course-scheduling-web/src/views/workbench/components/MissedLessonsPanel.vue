@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { WorkbenchLessonVO, WorkbenchMissedLessonsVO } from '@/types/workbench'
 import { shortDate } from '@/utils/date'
 import { formatSlotRange } from '@/utils/time'
+import LessonActionButtons from '@/components/LessonActionButtons.vue'
 
 /** 上月漏点：服务端对上月 PENDING 放行补点，补点后不再出现在列表。 */
 const props = defineProps<{
@@ -68,12 +69,13 @@ function timeRange(lesson: WorkbenchLessonVO): string {
       </el-table-column>
       <el-table-column label="操作" min-width="162" align="right">
         <template #default="{ row }">
-          <div v-if="row.operable" class="ml-actions">
-            <el-button link type="primary" class="ml-action primary" @click="emit('complete', row)">完成</el-button>
-            <el-button link class="ml-action" @click="emit('partial', row)">部分上课</el-button>
-            <el-button link class="ml-action quiet" @click="emit('leave', row)">请假</el-button>
-          </div>
-          <span v-else class="ml-note">{{ row.status === 'PENDING' ? '未到操作范围' : '—' }}</span>
+          <LessonActionButtons
+            :operable="row.operable"
+            @complete="emit('complete', row)"
+            @partial="emit('partial', row)"
+            @leave="emit('leave', row)"
+          />
+          <span v-if="!row.operable" class="ml-note">{{ row.status === 'PENDING' ? '未到操作范围' : '—' }}</span>
         </template>
       </el-table-column>
     </el-table>

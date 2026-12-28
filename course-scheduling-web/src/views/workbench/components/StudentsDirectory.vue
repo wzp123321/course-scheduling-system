@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, Plus, Search } from '@element-plus/icons-vue'
+import { Plus, Search } from '@element-plus/icons-vue'
 import { listWorkbenchStudents } from '@/api/workbench'
 import type { WorkbenchStudentVO } from '@/types/workbench'
 import type { StudentDetailVO } from '@/types/student'
@@ -25,7 +25,6 @@ const drawerStudentId = ref<number | null>(null)
 let seq = 0
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const hasFilter = computed(() => keyword.value.trim() !== '' || status.value !== '')
 
 async function load(page = pageNo.value): Promise<void> {
@@ -182,7 +181,7 @@ void load(1)
 
       <div v-if="error" class="sd-error">
         <span>学生目录加载失败，请稍后重试</span>
-        <button type="button" class="sd-retry" :disabled="loading" @click="retry">重试</button>
+        <el-button link type="primary" :loading="loading" @click="retry">重试</el-button>
       </div>
 
       <div v-else v-loading="loading" class="sd-table-wrap">
@@ -264,27 +263,15 @@ void load(1)
 
       <div v-if="!error" class="sd-pager">
         <span>共 {{ total }} 位 · 第 {{ pageNo }} 页</span>
-        <div class="sd-pager-btns">
-          <button
-            type="button"
-            class="sd-page-btn"
-            aria-label="上一页"
-            :disabled="pageNo <= 1 || loading"
-            @click="load(pageNo - 1)"
-          >
-            <el-icon><ArrowLeft /></el-icon>
-          </button>
-          <span class="sd-page-current">{{ pageNo }}</span>
-          <button
-            type="button"
-            class="sd-page-btn"
-            aria-label="下一页"
-            :disabled="pageNo >= totalPages || loading"
-            @click="load(pageNo + 1)"
-          >
-            <el-icon><ArrowRight /></el-icon>
-          </button>
-        </div>
+        <el-pagination
+          v-model:current-page="pageNo"
+          :page-size="PAGE_SIZE"
+          :total="total"
+          :disabled="loading"
+          background
+          layout="prev, pager, next"
+          @current-change="load"
+        />
       </div>
     </section>
 
@@ -302,7 +289,7 @@ void load(1)
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 .sd-head {
   display: flex;
@@ -313,13 +300,13 @@ void load(1)
 .sd-head h1 {
   margin: 0;
   color: var(--wbv-text, #252a31);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
 .sd-head p {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
   line-height: 1.5;
@@ -355,8 +342,8 @@ void load(1)
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 58px;
-  padding: 12px 20px;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 .sd-toolbar-left {
   display: flex;
@@ -386,22 +373,13 @@ void load(1)
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin: 0 20px 16px;
+  margin: 0 12px 10px;
   padding: 10px 14px;
-  border: 1px solid #ead0d4;
+  border: 1px solid var(--el-color-danger-light-7);
   border-radius: 6px;
-  background: #fff8f8;
-  color: #a34454;
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
   font-size: 12px;
-}
-.sd-retry {
-  padding: 2px 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 .sd-table-wrap {
   min-height: 220px;
@@ -415,11 +393,11 @@ void load(1)
 }
 .sd-table th,
 .sd-table td {
-  padding: 0 15px;
+  padding: 0 12px;
   text-align: left;
 }
 .sd-table th {
-  height: 38px;
+  height: 36px;
   border-top: 1px solid var(--wbv-line-soft, #efede8);
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   background: #fbfbf8;
@@ -429,8 +407,8 @@ void load(1)
   white-space: nowrap;
 }
 .sd-table td {
-  padding-top: 11px;
-  padding-bottom: 11px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
@@ -575,48 +553,17 @@ void load(1)
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 13px 20px;
+  padding: 8px 12px;
   border-top: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-3, #9a9b96);
   font-size: 11px;
 }
-.sd-pager-btns {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  /* 浮动助手固定在视口右下；为翻页按钮留出让位，避免被它挡住。 */
+.sd-pager > .el-pagination {
+  /* 浮动助手固定在视口右下；分页靠右时留出让位，避免被它挡住。 */
   margin-right: 68px;
 }
-.sd-page-btn {
-  display: inline-grid;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid var(--wbv-line, #e7e5df);
-  border-radius: 4px;
-  background: #fff;
-  color: var(--wbv-text-2, #656c75);
-  cursor: pointer;
-}
-.sd-page-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.sd-page-current {
-  display: inline-grid;
-  width: 25px;
-  height: 25px;
-  place-items: center;
-  border-radius: 4px;
-  background: #eaf0fb;
-  color: #255fbf;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
 .sd-add:focus-visible,
-.sd-action:focus-visible,
-.sd-page-btn:focus-visible {
+.sd-action:focus-visible {
   outline: 2px solid var(--el-color-primary-light-5);
   outline-offset: 2px;
 }

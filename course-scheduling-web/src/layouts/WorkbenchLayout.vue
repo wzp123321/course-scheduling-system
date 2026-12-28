@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
   height: 46px;
   flex: 0 0 46px;
   align-items: center;
-  padding: 0 34px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--wbv-line);
   background: var(--wbv-bg);
 }
@@ -309,12 +309,12 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 22px 34px 32px;
+  padding: 12px 16px 16px;
 }
 .wbv-view {
   width: 100%;
-  max-width: 1260px;
-  margin: 0 auto;
+  height: 100%;
+  min-width: 0;
 }
 
 @media (max-width: 1100px) {
@@ -322,10 +322,10 @@ onBeforeUnmount(() => {
     grid-template-columns: 190px minmax(0, 1fr);
   }
   .wbv-main {
-    padding: 18px 24px 28px;
+    padding: 10px 12px 12px;
   }
   .wbv-topbar {
-    padding: 0 24px;
+    padding: 0 12px;
   }
 }
 </style>
