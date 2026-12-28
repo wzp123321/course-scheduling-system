@@ -141,7 +141,7 @@ function makePinia(withTeacher = true) {
 }
 
 describe('layouts/AdminLayout', () => {
-  it('渲染侧栏菜单分组、当前页标题、城市与日期，顶栏不再显示说明文字', async () => {
+  it('渲染侧栏菜单分组、当前页标题、城市与日期，切换器固定在左下角菜单底部', async () => {
     const router = makeAdminRouter()
     await router.push('/admin/bills')
     await router.isReady()
@@ -175,6 +175,13 @@ describe('layouts/AdminLayout', () => {
     expect(wrapper.find('.aside-foot').text()).toBe('当前城市：北京')
     expect(wrapper.find('.hd-date').text()).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日]$/)
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/admin/bills')
+    const switcher = wrapper.findComponent({ name: 'AppSwitcher' })
+    expect(switcher.exists()).toBe(true)
+    expect(switcher.props('iconOnly')).toBe(true)
+    expect(wrapper.find('.aside-foot .app-switcher-icon').exists()).toBe(true)
+    expect(wrapper.find('.aside-foot .app-switcher').exists()).toBe(false)
+    expect(wrapper.find('.header .app-switcher').exists()).toBe(false)
+    expect(wrapper.find('.header .app-switcher-icon').exists()).toBe(false)
   })
 
   it('教师城市为空时显示「未填写」', async () => {

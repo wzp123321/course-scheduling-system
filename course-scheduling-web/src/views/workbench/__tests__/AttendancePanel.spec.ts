@@ -16,7 +16,7 @@ const ElButton = defineComponent({
   name: 'ElButton',
   emits: ['click'],
   setup(_, { slots, emit }) {
-    return () => h('button', { onClick: () => emit('click') }, slots.default?.())
+    return () => h('button', { onClick: (event: MouseEvent) => emit('click', event) }, slots.default?.())
   },
 })
 const ElDatePicker = defineComponent({ name: 'ElDatePicker', render: () => h('div') })
@@ -152,6 +152,11 @@ describe('views/workbench AttendancePanel 上课情况', () => {
     expect(summaryCard(wrapper, '实上')).toContain('3.5 小时')
     expect(summaryCard(wrapper, '少上')).toContain('0.5 小时')
     expect(summaryCard(wrapper, '顺延已上')).toContain('1节')
+    // 主界面默认只展示核心数字；已到课 / 未到课收在“完整汇总”展开层。
+    expect(wrapper.find('.attendance-summary-list').text()).not.toContain('已到课')
+    expect(wrapper.find('.attendance-summary-more').text()).toContain('完整汇总')
+    expect(summaryCard(wrapper, '已到课')).toContain('2节')
+    expect(summaryCard(wrapper, '未到课')).toContain('1节')
 
     await wrapper.find('[data-attendance-lesson="102"]').trigger('click')
     // 抽屉以固定详情展示，测试环境用 stub 保留实际 AttendanceDetail 的具名插槽内容。
@@ -159,7 +164,7 @@ describe('views/workbench AttendancePanel 上课情况', () => {
     wrapper.unmount()
   })
 
-  it('历史待补可展开原月份并切换查询，未补待排不提供补课跳转', async () => {
+  it('顺延明细收在抽屉；历史待补可展开原月份并切换查询，未补待排不提供补课跳转', async () => {
     const next = data({
       month: '2026-11',
       lessons: [],
@@ -179,6 +184,9 @@ describe('views/workbench AttendancePanel 上课情况', () => {
     workbenchApi.getWorkbenchAttendance.mockReset().mockResolvedValueOnce(data()).mockResolvedValue(next)
     const wrapper = mount(AttendancePanel, options())
     await flushPromises()
+    expect(wrapper.find('.attendance-deferrals').exists()).toBe(false)
+    expect(wrapper.find('.attendance-summary-list').text()).not.toContain('历史遗留')
+    await wrapper.find('.attendance-deferral-entry').trigger('click')
     const toggle = wrapper.findAll('button').find((node) => node.text().includes('查看原月份'))
     expect(toggle).toBeTruthy()
     expect(wrapper.text()).toContain('还有 2 条更早月份')
@@ -188,10 +196,83 @@ describe('views/workbench AttendancePanel 上课情况', () => {
     await monthEntry!.trigger('click')
     await flushPromises()
     expect(workbenchApi.getWorkbenchAttendance).toHaveBeenLastCalledWith({ month: '2026-11' })
+    expect(wrapper.emitted('update:month')).toEqual([['2026-11']])
     expect(wrapper.text()).toContain('2026-11 上课情况')
+    expect(wrapper.find('.attendance-deferrals').exists()).toBe(false)
+    await wrapper.find('.attendance-deferral-entry').trigger('click')
     expect(wrapper.text()).toContain('尚未安排已上的补课')
     expect(wrapper.findAll('button').some((node) => node.text().includes('查看补课'))).toBe(false)
     expect(wrapper.findAll('.attendance-card')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('外部月份变化会按新月份重新查询，不需要重建面板', async () => {
+    const wrapper = mount(AttendancePanel, { ...options(), props: { month: '2026-12' } })
+    await flushPromises()
+    expect(workbenchApi.getWorkbenchAttendance).toHaveBeenLastCalledWith({ month: '2026-12' })
+
+    await wrapper.setProps({ month: '2027-01' })
+    await flushPromises()
+    expect(workbenchApi.getWorkbenchAttendance).toHaveBeenLastCalledWith({ month: '2027-01' })
+    wrapper.unmount()
+  })
+
+  it('查看补课跳到补课月份并可返回原月份，月份变更通过 update:month 上抛', async () => {
+    const item = row(
+      { id: 301, lessonDate: null, status: 'DEFERRED_SCHEDULED', statusLabel: '已排待上', isMakeup: true },
+      { state: 'STRUCTURED', type: 'ILLNESS', typeLabel: '生病', detail: '发烧' },
+    )
+    item.makeup = {
+      lessonId: 401,
+      lessonDate: '2027-01-06',
+      slotName: '上午',
+      slotStart: '09:00:00',
+      slotEnd: '11:00:00',
+      status: 'COMPLETED',
+    }
+    const december = data({
+      deferrals: {
+        items: [item],
+        currentPendingCount: 0,
+        currentScheduledCount: 1,
+        historyPendingCount: 0,
+        historyPendingMonths: [],
+      },
+    })
+    const january = data({
+      month: '2027-01',
+      today: '2027-01-10',
+      lessons: [],
+      slots: [],
+      deferrals: {
+        items: [],
+        currentPendingCount: 0,
+        currentScheduledCount: 0,
+        historyPendingCount: 0,
+        historyPendingMonths: [],
+      },
+    })
+    workbenchApi.getWorkbenchAttendance.mockReset()
+      .mockResolvedValueOnce(december)
+      .mockResolvedValueOnce(january)
+      .mockResolvedValue(december)
+    const wrapper = mount(AttendancePanel, options())
+    await flushPromises()
+
+    await wrapper.find('.attendance-deferral-entry').trigger('click')
+    const makeupButton = wrapper.findAll('button').find((node) => node.text().includes('查看补课'))
+    expect(makeupButton).toBeTruthy()
+    await makeupButton!.trigger('click')
+    await flushPromises()
+    expect(workbenchApi.getWorkbenchAttendance).toHaveBeenLastCalledWith({ month: '2027-01' })
+    expect(wrapper.emitted('update:month')?.at(-1)).toEqual(['2027-01'])
+    expect(wrapper.find('.attendance-return').text()).toContain('返回原月份 2026-12')
+
+    await wrapper.find('.attendance-return button').trigger('click')
+    await flushPromises()
+    expect(workbenchApi.getWorkbenchAttendance).toHaveBeenLastCalledWith({ month: '2026-12' })
+    expect(wrapper.emitted('update:month')?.at(-1)).toEqual(['2026-12'])
+    expect(wrapper.find('.attendance-return').exists()).toBe(false)
     wrapper.unmount()
   })
 })

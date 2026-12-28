@@ -30,11 +30,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TeacherMapper teacherMapper;
     private final ObjectMapper objectMapper;
     private final TeacherMapper teacherMapper;
 
     public SecurityConfig(JwtTokenProvider jwtTokenProvider, ObjectMapper objectMapper, TeacherMapper teacherMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.teacherMapper = teacherMapper;
         this.objectMapper = objectMapper;
         this.teacherMapper = teacherMapper;
     }

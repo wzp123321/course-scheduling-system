@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成备课排课系统演示数据 SQL（追加式，ID 从 100 起，按教师隔离）。
+"""生成备课排课系统 v1.0（css_ 新表）演示数据 SQL（追加式，ID 从 100 起，按教师隔离）。
 
 用法：python docs/seed/generate_demo_data.py <teacherId> > docs/seed/demo_data.sql
 例：  python docs/seed/generate_demo_data.py 2 > docs/seed/demo_data.sql
@@ -11,6 +11,8 @@ refund_pending/slot/attachment）写入指定 teacherId；无 teacher_id 的表
 """
 import sys
 from collections import defaultdict
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 TEACHER_ID = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 
@@ -24,7 +26,7 @@ SLOTS = {
 }
 SLOT_IDS = [200, 201, 202, 203, 204, 205]
 MONTH_DAYS = {"2026-11": 30, "2026-12": 31, "2027-01": 31}
-TODAY = "2026-12-22"
+TODAY = "2026-12-28"
 
 rows = defaultdict(list)
 used = defaultdict(set)
@@ -46,8 +48,12 @@ def val(x):
 
 
 def add(table, **kw):
-    rows[table].append(kw)
-    return kw
+    renamed = {
+        {"created_at": "create_time", "updated_at": "update_time"}.get(k, k): v
+        for k, v in kw.items()
+    }
+    rows[table].append(renamed)
+    return renamed
 
 
 def alloc(month, slot_id, pool):
@@ -176,7 +182,8 @@ STUDENT_NAMES = [
     "孙浩然", "马欣妍", "朱晨曦", "胡若溪", "郭明轩", "何静怡", "高梓萱", "林沐阳",
     "罗可欣", "郑书瑶", "梁俊熙", "谢雨欣", "宋佳宁", "唐子涵", "韩乐言", "冯思齐",
 ]
-GRADES = ["小三", "小四", "小五", "小六", "初一", "初二", "初三", "高一", "高二", "高三"]
+GRADES = ["PRIMARY_3", "PRIMARY_4", "PRIMARY_5", "PRIMARY_6", "JUNIOR_1",
+          "JUNIOR_2", "JUNIOR_3", "SENIOR_1", "SENIOR_2", "SENIOR_3"]
 PRICES = [20000, 18000, 22000, 25000, 20000, 20000, 18000, 22000]
 
 # ---------------------------------------------------------------- 学生 / 课程 / 单价
@@ -191,7 +198,7 @@ for i, name in enumerate(STUDENT_NAMES):
         status = "WITHDRAWN"
     price = 24000 if sid == 119 else PRICES[i % len(PRICES)]
     add("student", id=sid, name=name, gender="MALE" if i % 2 == 0 else "FEMALE",
-        grade=GRADES[i % len(GRADES)], address="上海市浦东新区世纪大道 %d 号" % (100 + i * 7),
+        grade_code=GRADES[i % len(GRADES)], address="上海市浦东新区世纪大道 %d 号" % (100 + i * 7),
         parent_name=name[0] + "女士" if i % 2 else name[0] + "先生",
         parent_phone="138%08d" % (10000000 + i), school="上海市第 %d 中学" % (i + 1),
         remark=("暂停中，恢复后顺延补课" if status == "PAUSED" else
@@ -545,9 +552,9 @@ for t in ["attachment", "operation_log", "refund_pending", "refund_item", "refun
           "bill_deduction", "bill_item", "bill", "lesson_note", "lesson", "slot",
           "course", "student_price", "student"]:
     if t == "slot":
-        out.append("DELETE FROM `slot` WHERE id >= 200;")
+        out.append("DELETE FROM `css_slot` WHERE id >= 200;")
     else:
-        out.append("DELETE FROM `%s` WHERE id >= 100;" % t)
+        out.append("DELETE FROM `css_%s` WHERE id >= 100;" % t)
 out.append("SET FOREIGN_KEY_CHECKS = 1;")
 out.append("")
 for t in TABLE_ORDER:
@@ -556,14 +563,14 @@ for t in TABLE_ORDER:
     cols = list(rows[t][0].keys())
     out.append("-- %s: %d rows" % (t, len(rows[t])))
     for r in rows[t]:
-        out.append("INSERT INTO `%s` (%s) VALUES (%s);" % (
+        out.append("INSERT INTO `css_%s` (%s) VALUES (%s);" % (
             t, ", ".join("`%s`" % c for c in cols),
             ", ".join(val(r.get(c)) for c in cols)))
     out.append("")
-out.append("ALTER TABLE `student` AUTO_INCREMENT = 200;")
-out.append("ALTER TABLE `lesson` AUTO_INCREMENT = 3000;")
-out.append("ALTER TABLE `bill` AUTO_INCREMENT = 2000;")
-out.append("ALTER TABLE `operation_log` AUTO_INCREMENT = 3000;")
+out.append("ALTER TABLE `css_student` AUTO_INCREMENT = 200;")
+out.append("ALTER TABLE `css_lesson` AUTO_INCREMENT = 3000;")
+out.append("ALTER TABLE `css_bill` AUTO_INCREMENT = 2000;")
+out.append("ALTER TABLE `css_operation_log` AUTO_INCREMENT = 3000;")
 sys.stdout.write("\n".join(out) + "\n")
 
 summary = {t: len(rows[t]) for t in TABLE_ORDER}

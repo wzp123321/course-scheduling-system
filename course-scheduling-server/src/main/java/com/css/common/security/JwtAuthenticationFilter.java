@@ -17,8 +17,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 解析 Authorization: Bearer &lt;jwt&gt; → SecurityContext（principal 为 LoginTeacher）。
- * 失败/缺失不抛异常、清空上下文，由 RestAuthenticationEntryPoint 统一输出 HTTP 401 + 40101。
+ * 解析 Authorization: Bearer &lt;jwt&gt; → 校验教师账号仍存在 → SecurityContext（principal 为 LoginTeacher）。
+ * 失败/缺失/账号已不存在时不抛异常、清空上下文，由 RestAuthenticationEntryPoint 统一输出 HTTP 401 + 40101。
  * 注意：不注册为 @Component，避免被 Servlet 容器重复注册为 Filter。
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

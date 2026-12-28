@@ -10,7 +10,7 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { ArrowLeft, ArrowRight } from "@element-plus/icons-vue";
+import { ArrowRight } from "@element-plus/icons-vue";
 import { getPaidMonthBills, transferRefundPending } from "@/api/billing";
 import { ApiError } from "@/api/error";
 import { cleanParams } from "@/api/request";
@@ -56,6 +56,7 @@ import {
 import { formatYuan } from "@/utils/money";
 import AttentionPanel from "./components/AttentionPanel.vue";
 import AttendancePanel from "./components/AttendancePanel.vue";
+import MonthSwitcher from "@/components/MonthSwitcher.vue";
 import MissedLessonsPanel from "./components/MissedLessonsPanel.vue";
 import MonthLessonsPanel from "./components/MonthLessonsPanel.vue";
 import TodayLessonsPanel from "./components/TodayLessonsPanel.vue";
@@ -176,6 +177,15 @@ const attentionPendingLessons = computed(() =>
       (!overview.value?.date || l.lessonDate <= overview.value.date),
   ),
 );
+const attentionTotal = computed(
+  () =>
+    attentionPendingCount.value +
+    missedCount.value +
+    (overview.value?.todos?.length ?? 0),
+);
+const showAttentionAside = computed(
+  () => overviewLoading.value || attentionPendingLoading.value || attentionTotal.value > 0,
+);
 
 const isSelectedToday = computed(
   () => !selectedDate.value || selectedDate.value === todayStr(),
@@ -226,15 +236,6 @@ const billCountBadge = computed(() => {
     return summary.value.receivedCount;
   return "—";
 });
-const monthTotalPages = computed(() =>
-  Math.max(1, Math.ceil((monthData.value?.total ?? 0) / PAGE_SIZE)),
-);
-const billTotalPages = computed(() =>
-  Math.max(1, Math.ceil((billData.value?.total ?? 0) / PAGE_SIZE)),
-);
-const missedTotalPages = computed(() =>
-  Math.max(1, Math.ceil((missedData.value?.total ?? 0) / PAGE_SIZE)),
-);
 const billRows = computed(() =>
   billData.value?.month === selectedMonth.value ? billData.value.bills : [],
 );
@@ -414,11 +415,6 @@ function setSelectedMonth(month: string): void {
   billError.value = false;
   monthPage.value = 1;
   billPage.value = 1;
-}
-
-function shiftMonth(delta: number): void {
-  const base = selectedMonth.value || currentMonth();
-  setSelectedMonth(addMonths(base, delta));
 }
 
 async function setView(view: "today" | "overview" | DetailView | "students"): Promise<void> {
@@ -775,7 +771,7 @@ watch(
 </script>
 
 <template>
-  <div class="wbv-page">
+  <div class="wbv-page" :class="{ 'is-attendance': activeView === 'detail' && detailTab === 'attendance' }">
     <!-- 今日课程 -->
     <template v-if="activeView === 'today'">
       <header class="wbv-head">
@@ -809,17 +805,15 @@ watch(
 
       <div v-if="overviewError && !overview" class="wbv-error">
         <span>工作台数据加载失败，今日课表暂不可用</span>
-        <button type="button" class="wbv-retry" :disabled="overviewLoading" @click="loadOverview">
-          {{ overviewLoading ? "加载中…" : "重试" }}
-        </button>
+        <el-button link type="primary" :loading="overviewLoading" @click="loadOverview">重试</el-button>
       </div>
 
       <template v-else>
         <div v-if="overviewError" class="wbv-error">
           <span>今日数据刷新失败，可能不是最新结果</span>
-          <button type="button" class="wbv-retry" :disabled="overviewLoading" @click="loadOverview">重试</button>
+          <el-button link type="primary" :loading="overviewLoading" @click="loadOverview">重试</el-button>
         </div>
-        <div class="wbv-today-grid">
+        <div class="wbv-today-grid" :class="{ 'has-aside': showAttentionAside }">
           <div ref="todayPanelRef" class="wbv-today-main">
             <TodayLessonsPanel
               :lessons="todayLessons"
@@ -832,7 +826,7 @@ watch(
               @leave="openLeave"
             />
           </div>
-          <aside class="wbv-today-aside">
+          <aside v-if="showAttentionAside" class="wbv-today-aside">
             <AttentionPanel
               :pending-lessons="attentionPendingLessons"
               :pending-count="attentionPendingCount"
@@ -855,13 +849,7 @@ watch(
       <header class="wbv-head">
         <div>
           <div class="wbv-month-heading">
-            <button type="button" class="wbv-month-nav" aria-label="上个月" @click="shiftMonth(-1)">
-              <el-icon><ArrowLeft /></el-icon>
-            </button>
-            <h1>{{ monthLabelText }}</h1>
-            <button type="button" class="wbv-month-nav" aria-label="下个月" @click="shiftMonth(1)">
-              <el-icon><ArrowRight /></el-icon>
-            </button>
+            <MonthSwitcher v-model="selectedMonth" />
           </div>
           <p class="wbv-sub">已上节数按课程日期归属，实收按实际收款日期归属</p>
         </div>
@@ -872,7 +860,7 @@ watch(
 
       <div v-if="summaryError" class="wbv-error">
         <span>月度概况加载失败，请稍后重试</span>
-        <button type="button" class="wbv-retry" :disabled="summaryLoading" @click="loadSummary">重试</button>
+        <el-button link type="primary" :loading="summaryLoading" @click="loadSummary">重试</el-button>
       </div>
 
       <div v-loading="summaryLoading" class="wbv-overview-body">
@@ -968,13 +956,7 @@ watch(
       <header class="wbv-head">
         <div>
           <div class="wbv-month-heading">
-            <button type="button" class="wbv-month-nav" aria-label="上个月" @click="shiftMonth(-1)">
-              <el-icon><ArrowLeft /></el-icon>
-            </button>
-            <h1>{{ monthLabelText }}</h1>
-            <button type="button" class="wbv-month-nav" aria-label="下个月" @click="shiftMonth(1)">
-              <el-icon><ArrowRight /></el-icon>
-            </button>
+            <MonthSwitcher v-model="selectedMonth" />
           </div>
           <p class="wbv-sub">查找这个月的课程，或查看收款明细</p>
         </div>
@@ -1054,14 +1036,9 @@ watch(
 
           <div v-if="monthError" class="wbv-error wbv-error-inset">
             <span>课程明细加载失败，请稍后重试</span>
-            <button
-              type="button"
-              class="wbv-retry"
-              :disabled="monthLoading"
-              @click="loadMonthLessons(monthPage)"
-            >
+            <el-button link type="primary" :loading="monthLoading" @click="loadMonthLessons(monthPage)">
               重试
-            </button>
+            </el-button>
           </div>
           <template v-else>
             <MonthLessonsPanel
@@ -1074,27 +1051,15 @@ watch(
             />
             <div class="wbv-pager">
               <span>共 {{ monthData?.total ?? 0 }} 条 · 第 {{ monthPage }} 页</span>
-              <div class="wbv-pager-btns">
-                <button
-                  type="button"
-                  class="wbv-page-btn"
-                  aria-label="上一页"
-                  :disabled="monthPage <= 1 || monthLoading"
-                  @click="loadMonthLessons(monthPage - 1)"
-                >
-                  <el-icon><ArrowLeft /></el-icon>
-                </button>
-                <span class="wbv-page-current">{{ monthPage }}</span>
-                <button
-                  type="button"
-                  class="wbv-page-btn"
-                  aria-label="下一页"
-                  :disabled="monthPage >= monthTotalPages || monthLoading"
-                  @click="loadMonthLessons(monthPage + 1)"
-                >
-                  <el-icon><ArrowRight /></el-icon>
-                </button>
-              </div>
+              <el-pagination
+                v-model:current-page="monthPage"
+                :page-size="PAGE_SIZE"
+                :total="monthData?.total ?? 0"
+                :disabled="monthLoading"
+                background
+                layout="prev, pager, next"
+                @current-change="loadMonthLessons"
+              />
             </div>
           </template>
         </div>
@@ -1110,14 +1075,9 @@ watch(
 
           <div v-if="billError" class="wbv-error wbv-error-inset">
             <span>收费明细加载失败，请稍后重试</span>
-            <button
-              type="button"
-              class="wbv-retry"
-              :disabled="billLoading"
-              @click="loadMonthBills(billPage)"
-            >
+            <el-button link type="primary" :loading="billLoading" @click="loadMonthBills(billPage)">
               重试
-            </button>
+            </el-button>
           </div>
           <template v-else>
             <div v-loading="billLoading" class="wbv-bill-wrap">
@@ -1171,27 +1131,15 @@ watch(
                   · 合计 {{ formatYuan(billData.totalAmount) }}</template
                 >
               </span>
-              <div class="wbv-pager-btns">
-                <button
-                  type="button"
-                  class="wbv-page-btn"
-                  aria-label="上一页"
-                  :disabled="billPage <= 1 || billLoading"
-                  @click="loadMonthBills(billPage - 1)"
-                >
-                  <el-icon><ArrowLeft /></el-icon>
-                </button>
-                <span class="wbv-page-current">{{ billPage }}</span>
-                <button
-                  type="button"
-                  class="wbv-page-btn"
-                  aria-label="下一页"
-                  :disabled="billPage >= billTotalPages || billLoading"
-                  @click="loadMonthBills(billPage + 1)"
-                >
-                  <el-icon><ArrowRight /></el-icon>
-                </button>
-              </div>
+              <el-pagination
+                v-model:current-page="billPage"
+                :page-size="PAGE_SIZE"
+                :total="billData?.total ?? 0"
+                :disabled="billLoading"
+                background
+                layout="prev, pager, next"
+                @current-change="loadMonthBills"
+              />
             </div>
           </template>
         </div>
@@ -1199,7 +1147,11 @@ watch(
         <!-- 上课情况：保留原工作台能力，作为月度明细的第三类记录 -->
         <div v-else class="wbv-attendance-wrap">
           <!-- 等概况带回服务端月份后再挂载，避免直达该视图时先发一次无月份的请求。 -->
-          <AttendancePanel v-if="selectedMonth" :key="selectedMonth" :initial-month="selectedMonth" />
+          <AttendancePanel
+            v-if="selectedMonth"
+            :month="selectedMonth"
+            @update:month="setSelectedMonth"
+          />
         </div>
       </section>
     </template>
@@ -1221,14 +1173,9 @@ watch(
         </p>
         <div v-if="missedError" class="wbv-error">
           <span>上月漏点加载失败，请稍后重试</span>
-          <button
-            type="button"
-            class="wbv-retry"
-            :disabled="missedLoading"
-            @click="loadMissedLessons(missedPage)"
-          >
+          <el-button link type="primary" :loading="missedLoading" @click="loadMissedLessons(missedPage)">
             重试
-          </button>
+          </el-button>
         </div>
         <template v-else>
           <MissedLessonsPanel
@@ -1241,27 +1188,15 @@ watch(
           />
           <div class="wbv-pager wbv-drawer-pager">
             <span>共 {{ missedData?.total ?? 0 }} 条 · 第 {{ missedPage }} 页</span>
-            <div class="wbv-pager-btns">
-              <button
-                type="button"
-                class="wbv-page-btn"
-                aria-label="上一页"
-                :disabled="missedPage <= 1 || missedLoading"
-                @click="loadMissedLessons(missedPage - 1)"
-              >
-                <el-icon><ArrowLeft /></el-icon>
-              </button>
-              <span class="wbv-page-current">{{ missedPage }}</span>
-              <button
-                type="button"
-                class="wbv-page-btn"
-                aria-label="下一页"
-                :disabled="missedPage >= missedTotalPages || missedLoading"
-                @click="loadMissedLessons(missedPage + 1)"
-              >
-                <el-icon><ArrowRight /></el-icon>
-              </button>
-            </div>
+            <el-pagination
+              v-model:current-page="missedPage"
+              :page-size="PAGE_SIZE"
+              :total="missedData?.total ?? 0"
+              :disabled="missedLoading"
+              background
+              layout="prev, pager, next"
+              @current-change="loadMissedLessons"
+            />
           </div>
         </template>
       </div>
@@ -1302,7 +1237,7 @@ watch(
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 .wbv-head {
   display: flex;
@@ -1314,13 +1249,13 @@ watch(
 .wbv-head h1 {
   margin: 0;
   color: var(--wbv-text, #252a31);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
 .wbv-sub {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
   line-height: 1.5;
@@ -1381,9 +1316,7 @@ watch(
 }
 .wbv-month-nav:focus-visible,
 .wbv-text-cta:focus-visible,
-.wbv-retry:focus-visible,
 .wbv-row-link:focus-visible,
-.wbv-page-btn:focus-visible,
 .wbv-subtab:focus-visible {
   outline: 2px solid var(--el-color-primary-light-5);
   outline-offset: 2px;
@@ -1409,35 +1342,24 @@ watch(
   justify-content: space-between;
   gap: 14px;
   padding: 10px 14px;
-  border: 1px solid #ead0d4;
+  border: 1px solid var(--el-color-danger-light-7);
   border-radius: 6px;
-  background: #fff8f8;
-  color: #a34454;
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
   font-size: 12px;
 }
 .wbv-error-inset {
-  margin: 0 20px 16px;
-}
-.wbv-retry {
-  padding: 2px 4px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.wbv-retry:disabled {
-  opacity: 0.55;
-  cursor: default;
+  margin: 0 12px 10px;
 }
 .wbv-today-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
+}
+.wbv-today-grid.has-aside {
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
 .wbv-today-main,
 .wbv-today-aside {
@@ -1460,21 +1382,20 @@ watch(
 .wbv-overview-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  min-height: 220px;
+  gap: 12px;
 }
 .wbv-summary-band {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  padding: 22px 24px;
+  padding: 12px 16px;
 }
 .wbv-sum-cell {
   min-width: 0;
-  padding-right: 24px;
+  padding-right: 16px;
 }
 .wbv-sum-cell + .wbv-sum-cell {
   padding-right: 0;
-  padding-left: 28px;
+  padding-left: 16px;
   border-left: 1px solid var(--wbv-line-soft, #efede8);
 }
 .wbv-sum-label {
@@ -1482,9 +1403,9 @@ watch(
   font-size: 12px;
 }
 .wbv-sum-value {
-  margin-top: 10px;
+  margin-top: 4px;
   color: var(--wbv-text, #252a31);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -1498,10 +1419,10 @@ watch(
   letter-spacing: 0;
 }
 .wbv-sum-value.wbv-sum-money {
-  font-size: 32px;
+  font-size: 26px;
 }
 .wbv-sum-meta {
-  margin: 10px 0 0;
+  margin: 4px 0 0;
   color: var(--wbv-text-3, #9a9b96);
   font-size: 11px;
   line-height: 1.5;
@@ -1515,7 +1436,7 @@ watch(
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 20px 14px;
+  padding: 12px 14px 10px;
 }
 .wbv-history-head h2 {
   margin: 0 0 4px;
@@ -1541,7 +1462,7 @@ watch(
 }
 .wbv-history-table th,
 .wbv-history-table td {
-  padding: 0 20px;
+  padding: 0 14px;
   text-align: left;
 }
 .wbv-history-table th {
@@ -1554,8 +1475,8 @@ watch(
   font-weight: 500;
 }
 .wbv-history-table td {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
@@ -1609,7 +1530,7 @@ watch(
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  padding: 12px 20px 14px;
+  padding: 8px 14px 10px;
   border-top: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-3, #9a9b96);
   font-size: 11px;
@@ -1628,17 +1549,17 @@ watch(
   align-items: stretch;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 20px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
 }
 .wbv-subtabs {
   display: flex;
   align-items: stretch;
-  gap: 22px;
+  gap: 18px;
 }
 .wbv-subtab {
   position: relative;
-  padding: 15px 2px 13px;
+  padding: 9px 2px 8px;
   border: 0;
   background: transparent;
   color: var(--wbv-text-2, #656c75);
@@ -1679,15 +1600,15 @@ watch(
   white-space: nowrap;
 }
 .wbv-detail-panel {
-  min-height: 280px;
+  min-width: 0;
 }
 .wbv-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 58px;
-  padding: 12px 20px;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 .wbv-toolbar-left {
   display: flex;
@@ -1708,48 +1629,14 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 13px 20px;
+  padding: 8px 12px;
   border-top: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-3, #9a9b96);
   font-size: 11px;
 }
-.wbv-pager-btns {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  /* 浮动助手固定在视口右下；为末页按钮留出让位，避免被它挡住。 */
+.wbv-pager > .el-pagination {
+  /* 浮动助手固定在视口右下；分页靠右时留出让位，避免被它挡住。 */
   margin-right: 68px;
-}
-.wbv-page-btn {
-  display: inline-grid;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid var(--wbv-line, #e7e5df);
-  border-radius: 4px;
-  background: #fff;
-  color: var(--wbv-text-2, #656c75);
-  cursor: pointer;
-}
-.wbv-page-btn:hover:not(:disabled) {
-  border-color: var(--el-color-primary-light-5);
-  color: #255fbf;
-}
-.wbv-page-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.wbv-page-current {
-  display: inline-grid;
-  width: 25px;
-  height: 25px;
-  place-items: center;
-  border-radius: 4px;
-  background: #eaf0fb;
-  color: #255fbf;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* 收费明细 */
@@ -1765,11 +1652,11 @@ watch(
 }
 .wbv-bill-table th,
 .wbv-bill-table td {
-  padding: 0 20px;
+  padding: 0 12px;
   text-align: left;
 }
 .wbv-bill-table th {
-  height: 38px;
+  height: 36px;
   border-top: 1px solid var(--wbv-line-soft, #efede8);
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   background: #fbfbf8;
@@ -1778,8 +1665,8 @@ watch(
   font-weight: 500;
 }
 .wbv-bill-table td {
-  padding-top: 11px;
-  padding-bottom: 11px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
@@ -1854,6 +1741,31 @@ watch(
 }
 .wbv-attendance-wrap {
   min-width: 0;
+}
+
+/* 上课情况：整页占满一屏，只有月网格滚动 */
+.wbv-page.is-attendance {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.wbv-page.is-attendance > .wbv-head {
+  flex: 0 0 auto;
+}
+.wbv-page.is-attendance > .wbv-detail-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.wbv-page.is-attendance .wbv-detail-top {
+  flex: 0 0 auto;
+}
+.wbv-page.is-attendance .wbv-attendance-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* 上月漏点抽屉 */

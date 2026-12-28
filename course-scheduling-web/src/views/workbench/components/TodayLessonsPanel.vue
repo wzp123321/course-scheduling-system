@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { WorkbenchLessonVO } from '@/types/workbench'
+import LessonActionButtons from '@/components/LessonActionButtons.vue'
 
 /**
  * 今日课表：按时间排列，完成后收起操作，只把还能办理的课次留出按钮。
@@ -109,12 +110,14 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
         </div>
 
         <div class="tl-actions">
-          <template v-if="lesson.operable">
-            <el-button size="small" type="primary" class="tl-btn" @click="emit('complete', lesson)">完成</el-button>
-            <el-button size="small" class="tl-btn tl-btn-outline" @click="emit('partial', lesson)">部分上课</el-button>
-            <el-button link class="tl-quiet" @click="emit('leave', lesson)">请假</el-button>
-          </template>
-          <span v-else-if="lesson.status === 'PENDING'" class="tl-note">未到操作范围</span>
+          <LessonActionButtons
+            :operable="lesson.operable"
+            emphasized
+            @complete="emit('complete', lesson)"
+            @partial="emit('partial', lesson)"
+            @leave="emit('leave', lesson)"
+          />
+          <span v-if="!lesson.operable && lesson.status === 'PENDING'" class="tl-note">未到操作范围</span>
         </div>
       </article>
     </div>
@@ -136,7 +139,7 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  padding: 18px 20px 15px;
+  padding: 12px 14px 10px;
 }
 .tl-head h2 {
   margin: 0 0 4px;
@@ -188,8 +191,8 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   grid-template-columns: 58px minmax(160px, 1fr) 102px auto;
   align-items: center;
   column-gap: 16px;
-  min-height: 76px;
-  padding: 12px 20px;
+  min-height: 64px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--wbv-line-soft, #efede8);
   transition: background 0.15s;
 }

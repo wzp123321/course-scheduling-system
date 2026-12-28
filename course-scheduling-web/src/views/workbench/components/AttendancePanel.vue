@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getWorkbenchAttendance } from '@/api/workbench'
 import { cleanParams } from '@/api/request'
 import StudentSelect from '@/components/StudentSelect.vue'
@@ -22,15 +22,16 @@ interface HoverState {
   top: number
 }
 
-/** 工作台月度明细传入已选月份；不传时保持原行为（服务端当月）。 */
+/** 月份由月度明细统一控制；不传时保持原行为（服务端当月）。 */
 const props = withDefaults(
   defineProps<{
-    initialMonth?: string
+    month?: string
   }>(),
-  { initialMonth: '' },
+  { month: '' },
 )
+const emit = defineEmits<{ (e: 'update:month', value: string): void }>()
 
-const month = ref(props.initialMonth)
+const month = ref(props.month)
 const studentId = ref<number | null>(null)
 const data = ref<AttendanceMonthVO | null>(null)
 const loading = ref(false)
@@ -39,6 +40,7 @@ const loaded = ref(false)
 const locatedLessonId = ref<number | null>(null)
 const returnMonth = ref<string | null>(null)
 const historyExpanded = ref(false)
+const deferralsOpen = ref(false)
 let seq = 0
 
 const monthText = computed(() => data.value?.month ?? month.value)
@@ -134,6 +136,20 @@ const summaryCards = computed(() => {
     { label: '顺延已上', value: s.makeupAttendedCount, unit: '节' },
   ]
 })
+const coreSummary = computed(() =>
+  summaryCards.value.filter((card) => card.label !== '已到课' && card.label !== '未到课'),
+)
+const hasDeferrals = computed(() => {
+  const d = data.value?.deferrals
+  if (!d) return false
+  return (
+    d.items.length > 0 ||
+    d.currentPendingCount > 0 ||
+    d.currentScheduledCount > 0 ||
+    d.historyPendingCount > 0 ||
+    completedMakeupCount.value > 0
+  )
+})
 
 async function load(): Promise<void> {
   const my = ++seq
@@ -160,10 +176,43 @@ onMounted(() => {
   void load()
 })
 
+watch(
+  () => props.month,
+  (next) => {
+    if (!next || next === month.value) return
+    month.value = next
+    resetMonthView()
+    void load()
+  },
+)
+
+/** 下拉筛选或「返回原月份」时清掉临时定位状态，但保留用户选择的月份。 */
+function resetMonthView(): void {
+  data.value = null
+  returnMonth.value = null
+  locatedLessonId.value = null
+  historyExpanded.value = false
+  deferralsOpen.value = false
+  hideHoverNow()
+}
+
+/** 面板内的月份跳转先本地生效并通知父级；父级回传同一月份时不会重复请求。 */
+async function switchMonth(target: string): Promise<void> {
+  if (target === month.value) return
+  month.value = target
+  data.value = null
+  historyExpanded.value = false
+  deferralsOpen.value = false
+  hideHoverNow()
+  emit('update:month', target)
+  await load()
+}
+
 async function onFilterChange(): Promise<void> {
   returnMonth.value = null
   locatedLessonId.value = null
   historyExpanded.value = false
+  deferralsOpen.value = false
   hideHoverNow()
   await load()
 }
@@ -180,28 +229,22 @@ async function goMakeup(item: AttendanceLessonVO): Promise<void> {
   if (!m || !isDoneMakeup(item) || !m.lessonDate) return
   returnMonth.value = monthText.value
   locatedLessonId.value = m.lessonId
-  month.value = m.lessonDate.slice(0, 7)
-  hideHoverNow()
-  await load()
+  await switchMonth(m.lessonDate.slice(0, 7))
   await scrollLocated()
 }
 
 async function backToOriginal(): Promise<void> {
   const target = returnMonth.value
   if (!target) return
-  month.value = target
   returnMonth.value = null
   locatedLessonId.value = null
-  await load()
+  await switchMonth(target)
 }
 
 async function jumpToPendingMonth(target: string): Promise<void> {
-  month.value = target
   returnMonth.value = null
   locatedLessonId.value = null
-  historyExpanded.value = false
-  hideHoverNow()
-  await load()
+  await switchMonth(target)
 }
 
 /* 悬停详情：延迟约 250ms 出现，卡片自身可进入并保持；点击 / 键盘 / 触摸固定到抽屉。 */
@@ -277,23 +320,26 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="attendance-panel">
-    <div class="attendance-filters">
-      <el-date-picker
-        v-model="month"
-        type="month"
-        value-format="YYYY-MM"
-        format="YYYY年MM月"
-        placeholder="默认当前月"
-        clearable
-        :disabled="loading"
-        style="width: 160px"
-        @change="onFilterChange"
-      />
-      <div class="attendance-student-filter">
-        <StudentSelect v-model="studentId" placeholder="全部学生" :disabled="loading" @change="onFilterChange" />
+    <div class="attendance-toolbar">
+      <div class="attendance-filters">
+        <div class="attendance-student-filter">
+          <StudentSelect v-model="studentId" placeholder="全部学生" :disabled="loading" @change="onFilterChange" />
+        </div>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <span v-if="loaded && !error && data" class="attendance-month-label">{{ data.month }} 上课情况</span>
       </div>
-      <el-button :loading="loading" @click="load">刷新</el-button>
-      <span v-if="loaded && !error && data" class="attendance-month-label">{{ data.month }} 上课情况</span>
+      <div v-if="loaded && !error && data" class="attendance-tools">
+        <span v-if="data.deferrals.historyPendingCount > 0" class="attendance-history-hint">
+          历史待补 {{ data.deferrals.historyPendingCount }} 条
+        </span>
+        <button v-if="hasDeferrals" type="button" class="attendance-deferral-entry" @click="deferralsOpen = true">
+          <strong>顺延待补</strong>
+          <span>
+            待排 {{ data.deferrals.currentPendingCount }} · 已排待上 {{ data.deferrals.currentScheduledCount }} · 已补
+            {{ completedMakeupCount }}
+          </span>
+        </button>
+      </div>
     </div>
 
     <div v-if="loading" class="attendance-state" role="status">正在加载上课情况…</div>
@@ -308,79 +354,27 @@ onBeforeUnmount(() => {
         <el-button size="small" text type="primary" @click="backToOriginal">返回原月份 {{ returnMonth }}</el-button>
       </div>
 
-      <div class="attendance-summary">
-        <div v-for="card in summaryCards" :key="card.label" class="attendance-summary-card">
-          <span class="attendance-summary-label">{{ card.label }}</span>
-          <strong class="attendance-summary-value">{{ card.value }}<small v-if="card.unit">{{ card.unit }}</small></strong>
+      <div v-if="summaryCards.length" class="attendance-summary-line">
+        <div class="attendance-summary-list" aria-label="月度核心数字">
+          <span v-for="card in coreSummary" :key="card.label" class="attendance-summary-item">
+            <span class="attendance-summary-label">{{ card.label }}</span>
+            <strong class="attendance-summary-value">{{ card.value }}<small v-if="card.unit">{{ card.unit }}</small></strong>
+          </span>
         </div>
+        <details class="attendance-summary-more">
+          <summary>完整汇总</summary>
+          <div class="attendance-summary attendance-summary-full">
+            <div v-for="card in summaryCards" :key="`full-${card.label}`" class="attendance-summary-card">
+              <span class="attendance-summary-label">{{ card.label }}</span>
+              <strong class="attendance-summary-value">{{ card.value }}<small v-if="card.unit">{{ card.unit }}</small></strong>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div v-if="!data.lessons.length && !data.deferrals.items.length && !data.slots.length" class="attendance-empty">
         本月暂无有日期的上课记录，也没有本月顺延记录。
       </div>
-
-      <section class="attendance-deferrals">
-        <div class="attendance-section-head">
-          <strong>顺延待补</strong>
-          <span class="attendance-count-pill">本月待排 {{ data.deferrals.currentPendingCount }}</span>
-          <span class="attendance-count-pill">本月已排待上 {{ data.deferrals.currentScheduledCount }}</span>
-          <span class="attendance-count-pill">本月已补 {{ completedMakeupCount }}</span>
-        </div>
-        <div v-if="data.deferrals.historyPendingCount > 0" class="attendance-history-warning">
-          <span>历史遗留：还有 {{ data.deferrals.historyPendingCount }} 条更早月份的顺延待排未处理。</span>
-          <el-button
-            size="small"
-            text
-            type="warning"
-            :aria-expanded="historyExpanded"
-            @click="historyExpanded = !historyExpanded"
-          >
-            {{ historyExpanded ? '收起原月份' : '查看原月份' }}
-          </el-button>
-          <div v-if="historyExpanded" class="attendance-history-months">
-            <el-button
-              v-for="entry in data.deferrals.historyPendingMonths"
-              :key="entry.month"
-              size="small"
-              plain
-              @click="jumpToPendingMonth(entry.month)"
-            >
-              {{ entry.month }} · 待补 {{ entry.count }} 条
-            </el-button>
-          </div>
-        </div>
-        <div v-if="!data.deferrals.items.length" class="attendance-muted">本月没有新增顺延记录</div>
-        <div
-          v-for="item in data.deferrals.items"
-          :key="`defer-${item.lesson.id}`"
-          class="attendance-deferral-row"
-          tabindex="0"
-          role="button"
-          @click="openPinned(item, $event)"
-          @keydown.enter.prevent="openPinned(item, $event)"
-          @keydown.space.prevent="openPinned(item, $event)"
-        >
-          <div class="attendance-deferral-main">
-            <strong>{{ item.lesson.studentName }}</strong>
-            <span>{{ item.lesson.subjectName }}</span>
-            <span class="attendance-pill">{{ item.lesson.status === 'DEFERRED_SCHEDULED' ? '已排待上' : '待排' }}</span>
-            <span class="attendance-muted">原日期：{{ item.originalDate || '原日期未知' }}</span>
-          </div>
-          <div class="attendance-deferral-reason">{{ item.reason.state === 'NONE' ? '未找到原因记录' : reasonShort(item) }}</div>
-          <el-button
-            v-if="isDoneMakeup(item)"
-            size="small"
-            type="primary"
-            plain
-            @click.stop="goMakeup(item)"
-          >
-            已补 {{ item.makeup?.lessonDate }} · 查看补课
-          </el-button>
-          <span v-else class="attendance-muted">
-            {{ item.makeup ? `已排待上 ${item.makeup.lessonDate}，尚未完成` : '尚未安排已上的补课' }}
-          </span>
-        </div>
-      </section>
 
       <div v-if="data.slots.length" class="attendance-grid-scroll">
         <table class="attendance-grid">
@@ -476,94 +470,258 @@ onBeforeUnmount(() => {
       >
         <AttendanceDetail v-if="pinned" :item="pinned" :trails="pinnedTrails" />
       </el-drawer>
+      <el-drawer v-model="deferralsOpen" title="顺延待补" size="600px" append-to-body>
+        <section v-if="data" class="attendance-deferrals">
+          <div class="attendance-section-head">
+            <strong>顺延待补</strong>
+            <span class="attendance-count-pill">本月待排 {{ data.deferrals.currentPendingCount }}</span>
+            <span class="attendance-count-pill">本月已排待上 {{ data.deferrals.currentScheduledCount }}</span>
+            <span class="attendance-count-pill">本月已补 {{ completedMakeupCount }}</span>
+          </div>
+          <div v-if="data.deferrals.historyPendingCount > 0" class="attendance-history-warning">
+            <span>历史遗留：还有 {{ data.deferrals.historyPendingCount }} 条更早月份的顺延待排未处理。</span>
+            <el-button
+              size="small"
+              text
+              type="warning"
+              :aria-expanded="historyExpanded"
+              @click="historyExpanded = !historyExpanded"
+            >
+              {{ historyExpanded ? '收起原月份' : '查看原月份' }}
+            </el-button>
+            <div v-if="historyExpanded" class="attendance-history-months">
+              <el-button
+                v-for="entry in data.deferrals.historyPendingMonths"
+                :key="entry.month"
+                size="small"
+                plain
+                @click="jumpToPendingMonth(entry.month)"
+              >
+                {{ entry.month }} · 待补 {{ entry.count }} 条
+              </el-button>
+            </div>
+          </div>
+          <div v-if="!data.deferrals.items.length" class="attendance-muted">本月没有新增顺延记录</div>
+          <div
+            v-for="item in data.deferrals.items"
+            :key="`defer-${item.lesson.id}`"
+            class="attendance-deferral-row"
+            tabindex="0"
+            role="button"
+            @click="openPinned(item, $event)"
+            @keydown.enter.prevent="openPinned(item, $event)"
+            @keydown.space.prevent="openPinned(item, $event)"
+          >
+            <div class="attendance-deferral-main">
+              <strong>{{ item.lesson.studentName }}</strong>
+              <span>{{ item.lesson.subjectName }}</span>
+              <span class="attendance-pill">{{ item.lesson.status === 'DEFERRED_SCHEDULED' ? '已排待上' : '待排' }}</span>
+              <span class="attendance-muted">原日期：{{ item.originalDate || '原日期未知' }}</span>
+            </div>
+            <div class="attendance-deferral-reason">{{ item.reason.state === 'NONE' ? '未找到原因记录' : reasonShort(item) }}</div>
+            <el-button
+              v-if="isDoneMakeup(item)"
+              size="small"
+              type="primary"
+              plain
+              @click.stop="goMakeup(item)"
+            >
+              已补 {{ item.makeup?.lessonDate }} · 查看补课
+            </el-button>
+            <span v-else class="attendance-muted">
+              {{ item.makeup ? `已排待上 ${item.makeup.lessonDate}，尚未完成` : '尚未安排已上的补课' }}
+            </span>
+          </div>
+        </section>
+      </el-drawer>
     </Teleport>
   </div>
 </template>
 
 <style scoped>
 .attendance-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.attendance-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
 }
 .attendance-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 8px 10px;
 }
 .attendance-student-filter {
-  width: 190px;
+  width: 180px;
 }
 .attendance-month-label {
-  color: #4e5969;
-  font-size: 13px;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.attendance-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.attendance-deferral-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.attendance-deferral-entry strong {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+.attendance-deferral-entry:hover {
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+}
+.attendance-history-hint {
+  color: var(--el-color-warning);
+  font-size: 12px;
 }
 .attendance-state {
+  flex: 1 1 auto;
   min-height: 180px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #4e5969;
-  background: #fff;
+  color: var(--el-text-color-regular);
+  background: var(--el-bg-color);
   border-radius: 8px;
 }
 .attendance-error {
-  color: #d03050;
+  color: var(--el-color-danger);
 }
 .attendance-return {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   padding: 8px 12px;
-  background: #e8f3ff;
+  background: var(--el-color-primary-light-9);
   border-radius: 6px;
   font-size: 13px;
+}
+.attendance-summary-line {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.attendance-summary-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+}
+.attendance-summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.attendance-summary-item .attendance-summary-value {
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.attendance-summary-more {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--el-color-primary);
+  font-size: 12px;
+}
+.attendance-summary-more[open] {
+  flex-basis: 100%;
+}
+.attendance-summary-more > summary {
+  padding: 1px 2px;
+  cursor: pointer;
+  list-style: none;
+  text-align: right;
+  white-space: nowrap;
+}
+.attendance-summary-more > summary::-webkit-details-marker {
+  display: none;
+}
+.attendance-summary-full {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  background: var(--el-bg-color);
 }
 .attendance-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   gap: 8px;
-  margin-bottom: 14px;
 }
 .attendance-summary-card {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
   border-radius: 8px;
 }
 .attendance-summary-label {
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .attendance-summary-value {
   font-size: 18px;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
 }
 .attendance-summary-value small {
   margin-left: 3px;
   font-size: 12px;
   font-weight: 400;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
 }
 .attendance-empty {
-  padding: 16px;
-  margin-bottom: 12px;
-  color: #86909c;
-  background: #fff;
+  flex: 0 0 auto;
+  padding: 12px;
+  margin-bottom: 8px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-bg-color);
   border-radius: 8px;
   font-size: 13px;
 }
 .attendance-deferrals {
-  padding: 12px;
-  margin-bottom: 14px;
-  background: #fff;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
+  padding: 0;
 }
 .attendance-section-head {
   display: flex;
@@ -577,8 +735,8 @@ onBeforeUnmount(() => {
   padding: 1px 8px;
   border-radius: 10px;
   font-size: 12px;
-  color: #4e5969;
-  background: #f2f3f5;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-light);
 }
 .attendance-history-warning {
   display: flex;
@@ -587,9 +745,9 @@ onBeforeUnmount(() => {
   gap: 4px 8px;
   margin-bottom: 8px;
   padding: 7px 10px;
-  color: #ad4e00;
-  background: #fff7e8;
-  border: 1px solid #ffd591;
+  color: var(--el-color-warning);
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-5);
   border-radius: 6px;
   font-size: 13px;
 }
@@ -601,7 +759,7 @@ onBeforeUnmount(() => {
   padding-top: 4px;
 }
 .attendance-muted {
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .attendance-deferral-row {
@@ -610,11 +768,11 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px 12px;
   padding: 8px 4px;
-  border-top: 1px solid #f2f3f5;
+  border-top: 1px solid var(--el-fill-color-light);
   outline: none;
 }
 .attendance-deferral-row:focus-visible {
-  box-shadow: 0 0 0 2px #94bfff;
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-5);
   border-radius: 4px;
 }
 .attendance-deferral-main {
@@ -626,16 +784,17 @@ onBeforeUnmount(() => {
 .attendance-deferral-reason {
   flex: 1 1 220px;
   min-width: 0;
-  color: #8a4b00;
+  color: var(--el-color-warning-dark-2);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .attendance-grid-scroll {
-  max-height: 68vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
   border-radius: 8px;
 }
 .attendance-grid {
@@ -648,24 +807,24 @@ onBeforeUnmount(() => {
 }
 .attendance-grid th,
 .attendance-grid td {
-  border-right: 1px solid #f0f2f5;
-  border-bottom: 1px solid #f0f2f5;
+  border-right: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
   vertical-align: top;
 }
 .attendance-slot-head {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 8px 6px;
-  background: #f7f8fa;
-  color: #1d2129;
+  padding: 6px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
   font-weight: 600;
   text-align: center;
 }
 .attendance-slot-head small {
   display: block;
   font-weight: 400;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-size: 11px;
   margin-top: 2px;
 }
@@ -673,15 +832,15 @@ onBeforeUnmount(() => {
   position: sticky;
   left: 0;
   z-index: 1;
-  width: 88px;
-  padding: 8px;
-  background: #f7f8fa;
+  width: 82px;
+  padding: 6px 8px;
+  background: var(--el-fill-color-light);
   text-align: left;
   font-weight: 500;
-  color: #4e5969;
+  color: var(--el-text-color-regular);
 }
 .attendance-date-col small {
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-weight: 400;
   font-size: 11px;
 }
@@ -690,67 +849,67 @@ onBeforeUnmount(() => {
   z-index: 4;
 }
 .attendance-today .attendance-date-col {
-  background: #e8f3ff;
-  color: #165dff;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
 }
 .attendance-today td {
-  background: #f7fbff;
+  background: var(--el-color-primary-light-9);
 }
 .attendance-weekend .attendance-date-col {
-  color: #86909c;
+  color: var(--el-text-color-secondary);
 }
 .attendance-weekend td {
-  background: #fafafa;
+  background: var(--el-fill-color-lighter);
 }
 .attendance-today-tag {
   display: inline-block;
   margin-left: 2px;
   padding: 0 4px;
   border-radius: 3px;
-  background: #165dff;
-  color: #fff;
+  background: var(--el-color-primary);
+  color: var(--el-color-white);
   font-size: 10px;
   font-weight: 400;
   vertical-align: middle;
 }
 .attendance-cell {
-  padding: 5px;
-  height: 54px;
+  padding: 4px;
+  height: 42px;
 }
 .attendance-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 7px;
-  margin-bottom: 5px;
-  border: 1px solid #c9e2ff;
+  gap: 1px;
+  padding: 4px 6px;
+  margin-bottom: 4px;
+  border: 1px solid var(--el-color-primary-light-7);
   border-radius: 6px;
-  background: #f0f7ff;
+  background: var(--el-color-primary-light-9);
   outline: none;
   cursor: pointer;
-  min-height: 38px;
+  min-height: 32px;
 }
 .attendance-card:last-child {
   margin-bottom: 0;
 }
 .attendance-card:hover,
 .attendance-card:focus-visible {
-  border-color: #165dff;
-  box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.12);
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-8);
 }
 .attendance-card-located {
-  border-color: #ff7d00;
-  box-shadow: 0 0 0 2px rgba(255, 125, 0, 0.22);
+  border-color: var(--el-color-warning);
+  box-shadow: 0 0 0 2px var(--el-color-warning-light-7);
 }
 .attendance-card-paused {
-  background: #fff7e8;
-  border-color: #ffd591;
+  background: var(--el-color-warning-light-9);
+  border-color: var(--el-color-warning-light-5);
 }
 .attendance-card-trail {
   background: transparent;
-  border: 1px dashed #c9cdd4;
-  color: #86909c;
+  border: 1px dashed var(--el-border-color);
+  color: var(--el-text-color-secondary);
 }
 .attendance-card-name {
   font-weight: 600;
@@ -758,26 +917,26 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .attendance-card-subject {
-  color: #4e5969;
+  color: var(--el-text-color-regular);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .attendance-card-result {
   font-size: 13px;
   font-weight: 500;
-  color: #165dff;
+  color: var(--el-color-primary);
 }
 .attendance-card-paused .attendance-card-result {
-  color: #ad4e00;
+  color: var(--el-color-warning);
 }
 .attendance-card-trail .attendance-card-result {
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   font-weight: 400;
 }
 .attendance-card-reason {
   font-size: 11px;
   line-height: 1.5;
-  color: #8a4b00;
+  color: var(--el-color-warning-dark-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -786,7 +945,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .attendance-card-reason.attendance-missing {
-  color: #d03050;
+  color: var(--el-color-danger);
 }
 .attendance-card-thumbs {
   display: flex;
@@ -798,18 +957,18 @@ onBeforeUnmount(() => {
   width: 28px;
   height: 28px;
   border-radius: 3px;
-  border: 1px solid #ffd591;
+  border: 1px solid var(--el-color-warning-light-5);
 }
 .attendance-card-noimage {
   font-size: 10px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
 }
 .attendance-makeup-badge {
   display: inline-block;
   padding: 0 5px;
   border-radius: 3px;
-  background: #00a870;
-  color: #fff;
+  background: var(--el-color-success);
+  color: var(--el-color-white);
   font-size: 10px;
   line-height: 16px;
   font-weight: 500;
@@ -828,10 +987,10 @@ onBeforeUnmount(() => {
   max-height: 420px;
   overflow: auto;
   padding: 12px;
-  background: #fff;
-  border: 1px solid #e5e6eb;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(29, 33, 41, 0.16);
+  box-shadow: var(--el-box-shadow-light);
 }
 @media (max-width: 720px) {
   .attendance-filters {
@@ -842,9 +1001,6 @@ onBeforeUnmount(() => {
   }
   .attendance-hover-card {
     display: none;
-  }
-  .attendance-grid-scroll {
-    max-height: 62vh;
   }
 }
 </style>

@@ -6,10 +6,13 @@ import com.css.support.AbstractApiTest;
 import com.css.support.ProbeConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.ArrayList;
@@ -36,6 +39,17 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
 
     private static final String PHONE = "13800138000";
     private static final String TEST_SECRET = "test-secret-test-secret-test-secret-0123456789";
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void seedTeacher() {
+        jdbcTemplate.update("""
+                INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city, profile_completed)
+                VALUES (1, ?, '$2a$10$Df5ThKNXLRG.f5kxNWBaOu022zDjWehd.8aT5QHENUjzmtQQC8fWy', '测试老师', '杭州', 1)
+                """, PHONE);
+    }
 
     private String bearer() {
         return "Bearer " + jwtTokenProvider.generate(1L, PHONE);
@@ -73,6 +87,27 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
         mockMvc.perform(post("/api/meta/enums").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Basic abc"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
+    void deletedTeacherTokenAndNeverExistedTeacherTokenAreRejected() throws Exception {
+        String existingToken = bearer();
+        mockMvc.perform(get("/api/test/probe/me").header(HttpHeaders.AUTHORIZATION, existingToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teacherId").value(1));
+
+        jdbcTemplate.update("DELETE FROM css_teacher WHERE id = 1");
+        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, existingToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+        mockMvc.perform(get("/api/test/probe/me").header(HttpHeaders.AUTHORIZATION, existingToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+
+        String ghostToken = "Bearer " + jwtTokenProvider.generate(999999L, "13900000000");
+        mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, ghostToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }
@@ -253,7 +288,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
         mockMvc.perform(post("/api/auth/login")
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"13800138000\",\"password\":\"password1\"}"))
+                        .content("{\"phone\":\"13900000000\",\"password\":\"password1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40102));
 
@@ -267,7 +302,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
         // 公开写接口同样校验 X-Source-Client（缺省 → 40003）
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"13800138000\",\"password\":\"password1\"}"))
+                        .content("{\"phone\":\"13900000000\",\"password\":\"password1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
 

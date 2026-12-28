@@ -20,6 +20,7 @@ import com.css.common.log.OperationLogMapper;
 import com.css.common.log.entity.Attachment;
 import com.css.common.log.vo.OperationLogRow;
 import com.css.common.util.DateTimeUtil;
+import com.css.support.TestAuthFixtures;
 import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonMapper;
 import com.css.student.entity.Course;
@@ -273,6 +274,7 @@ public abstract class BillingTestSupport extends AbstractApiTest {
     // ------------------------------------------------------------------ HTTP/断言
 
     protected String bearer(long teacherId) {
+        TestAuthFixtures.ensureTeacher(teacherMapper, teacherId);
         return "Bearer " + jwtTokenProvider.generate(teacherId, "1370000" + teacherId);
     }
 

@@ -102,6 +102,19 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 - 如本机连接不是上述默认值，改 `course-scheduling-server/src/main/resources/application-dev.yml` 的 `spring.datasource.*`，或按「配置覆盖」用环境变量覆盖。
 - 测试会自动清理并重建 `course_scheduling_test`，请勿把测试库指向真实业务库。
 
+### 本地演示数据
+
+空库按上面脚本建表后，可导入新表（`css_`）演示数据：
+
+```bash
+mysql -h127.0.0.1 -P3306 -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < docs/seed/demo_teacher.sql
+mysql -h127.0.0.1 -P3306 -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < docs/seed/demo_data.sql
+```
+
+- 演示账号：`13800138000` / `password1`（仅本地开发库）。
+- 演示数据归属 `css_teacher.id = 1`，覆盖学生、课程、时段、课次、账单、退费、操作记录等场景；导入会先删除 `id >= 100` 的同表演示数据（时段为 `id >= 200`）。
+- 修改场景日期或数据量后可重新生成：`python docs/seed/generate_demo_data.py 1 > docs/seed/demo_data.sql`。
+
 ## 配置覆盖
 
 后端按 Spring Profile 区分环境，**同一份 jar，启动时用 `SPRING_PROFILES_ACTIVE` 选择**：
