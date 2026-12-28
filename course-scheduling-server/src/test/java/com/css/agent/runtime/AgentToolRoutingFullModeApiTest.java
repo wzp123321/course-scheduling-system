@@ -112,10 +112,10 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
         // 接口 default 流式重载在 Mockito mock 上不会自动执行，模拟真实实现委托非流式 stub
         doAnswer(inv -> modelClient.complete(inv.getArgument(0)))
                 .when(modelClient).complete(any(), any());
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2全量模式测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2全量模式测试教师', '')",
                 TEACHER, PHONE);
         cleaner.cleanByTeacher(TEACHER);
-        subjectId = jdbcTemplate.queryForObject("SELECT id FROM subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
+        subjectId = jdbcTemplate.queryForObject("SELECT id FROM css_subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
         assertNotNull(subjectId, "测试库需存在已启用学科");
     }
 
@@ -166,7 +166,7 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
                 "full 模式下发的工具名清单必须等于 forArea(area) 名称序");
 
         String routeJson = jdbcTemplate.queryForObject(
-                "SELECT tool_route_json FROM agent_run WHERE id = ?", String.class, run.getId());
+                "SELECT tool_route_json FROM css_agent_run WHERE id = ?", String.class, run.getId());
         assertNotNull(routeJson, "full 模式成功步骤必须写入 tool_route_json");
         JsonNode route = objectMapper.readTree(routeJson);
         assertEquals(1, route.path("version").asInt());
@@ -227,7 +227,7 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
         assertNoCandidateInjected(request, "全量模式过期候选甲");
 
         Map<String, Object> action = jdbcTemplate.queryForMap(
-                "SELECT kind, status, mode, target_id FROM agent_action WHERE run_id = ?", run.getId());
+                "SELECT kind, status, mode, target_id FROM css_agent_action WHERE run_id = ?", run.getId());
         assertEquals("STUDENT_UPDATE", action.get("kind"));
         assertEquals("PROPOSED", action.get("status"));
         assertEquals("EXECUTABLE", action.get("mode"));
@@ -235,16 +235,16 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
         assertEquals("原备注", studentService.detail(TEACHER, target.id()).remark(), "动作预览不得直接修改业务数据");
 
         String toolStatus = jdbcTemplate.queryForObject(
-                "SELECT status FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT status FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, run.getId(), "prepare_student_update");
         assertEquals("SUCCEEDED", toolStatus, "真实执行器不得以 CANDIDATE_NOT_ALLOWED 拒绝该引用");
         String toolErrorCode = jdbcTemplate.queryForObject(
-                "SELECT error_code FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT error_code FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, run.getId(), "prepare_student_update");
         assertNull(toolErrorCode);
 
         String routeJson = jdbcTemplate.queryForObject(
-                "SELECT tool_route_json FROM agent_run WHERE id = ?", String.class, run.getId());
+                "SELECT tool_route_json FROM css_agent_run WHERE id = ?", String.class, run.getId());
         assertNotNull(routeJson);
         JsonNode calls = objectMapper.readTree(routeJson).path("calls");
         assertEquals(1, calls.size());
@@ -388,7 +388,7 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
 
     private int countActions(long runId) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_action WHERE run_id = ?", Integer.class, runId);
+                "SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", Integer.class, runId);
         return count == null ? 0 : count;
     }
 }

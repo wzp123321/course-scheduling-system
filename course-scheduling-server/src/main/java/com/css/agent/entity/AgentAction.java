@@ -2,6 +2,7 @@ package com.css.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
  * traceId 固定并写入确认执行产生的 operation_log.trace_id。
  */
 @Data
-@TableName("agent_action")
+@TableName("css_agent_action")
 public class AgentAction {
 
     @TableId(type = IdType.AUTO)
@@ -59,5 +60,6 @@ public class AgentAction {
 
     private String traceId;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 }

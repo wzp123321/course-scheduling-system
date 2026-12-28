@@ -22,7 +22,15 @@ interface HoverState {
   top: number
 }
 
-const month = ref('')
+/** 工作台月度明细传入已选月份；不传时保持原行为（服务端当月）。 */
+const props = withDefaults(
+  defineProps<{
+    initialMonth?: string
+  }>(),
+  { initialMonth: '' },
+)
+
+const month = ref(props.initialMonth)
 const studentId = ref<number | null>(null)
 const data = ref<AttendanceMonthVO | null>(null)
 const loading = ref(false)
@@ -78,6 +86,12 @@ function cellItems(date: string, slot: AttendanceSlotVO): AttendanceLessonVO[] {
   const group = cells.value.get(`${date}|${slotKey(slot)}`)
   if (!group) return []
   return group.live.length ? group.live : group.trails
+}
+/** 同格被隐藏的留痕课次，进详情展示 */
+function cellTrails(date: string, slot: AttendanceSlotVO, item: AttendanceLessonVO): AttendanceLessonVO[] {
+  const group = cells.value.get(`${date}|${slotKey(slot)}`)
+  if (!group || !group.live.includes(item)) return []
+  return group.trails
 }
 function statusText(item: AttendanceLessonVO): string {
   const l = item.lesson
@@ -242,11 +256,13 @@ function onCardLeave(): void {
 }
 
 const pinned = ref<AttendanceLessonVO | null>(null)
+const pinnedTrails = ref<AttendanceLessonVO[]>([])
 const drawerOpen = ref(false)
 let lastTrigger: HTMLElement | null = null
-function openPinned(item: AttendanceLessonVO, event?: Event): void {
+function openPinned(item: AttendanceLessonVO, event?: Event, trails: AttendanceLessonVO[] = []): void {
   hideHoverNow()
   pinned.value = item
+  pinnedTrails.value = trails
   lastTrigger = ((event?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null)) ?? null
   drawerOpen.value = true
 }
@@ -401,9 +417,9 @@ onBeforeUnmount(() => {
                   tabindex="0"
                   role="button"
                   :aria-label="`${item.lesson.studentName} ${item.lesson.subjectName} ${statusText(item)}，查看详情`"
-                  @click="openPinned(item, $event)"
-                  @keydown.enter.prevent="openPinned(item, $event)"
-                  @keydown.space.prevent="openPinned(item, $event)"
+                  @click="openPinned(item, $event, cellTrails(day.date, slot, item))"
+                  @keydown.enter.prevent="openPinned(item, $event, cellTrails(day.date, slot, item))"
+                  @keydown.space.prevent="openPinned(item, $event, cellTrails(day.date, slot, item))"
                   @mouseenter="scheduleHover(item, $event)"
                   @mouseleave="onTriggerLeave"
                 >
@@ -458,7 +474,7 @@ onBeforeUnmount(() => {
         :destroy-on-close="false"
         @closed="onDrawerClosed"
       >
-        <AttendanceDetail v-if="pinned" :item="pinned" />
+        <AttendanceDetail v-if="pinned" :item="pinned" :trails="pinnedTrails" />
       </el-drawer>
     </Teleport>
   </div>

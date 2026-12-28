@@ -105,13 +105,13 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作测试教师', '')",
                 TEACHER, PHONE);
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作并发测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作并发测试教师', '')",
                 TEACHER_B, PHONE_B);
         cleaner.cleanByTeacher(TEACHER);
         cleaner.cleanByTeacher(TEACHER_B);
-        subjectId = jdbcTemplate.queryForObject("SELECT id FROM subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
+        subjectId = jdbcTemplate.queryForObject("SELECT id FROM css_subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
         assertNotNull(subjectId);
 
         AgentConversation conversation = new AgentConversation();
@@ -148,7 +148,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
         Prepared ready = prepare("prepare_student_create", AgentArea.ADMIN, args);
         assertEquals("PROPOSED", ready.vo().getStatus());
         assertEquals("EXECUTABLE", ready.vo().getMode());
-        assertEquals(TEACHER, jdbcTemplate.queryForObject("SELECT teacher_id FROM agent_action WHERE id = ?",
+        assertEquals(TEACHER, jdbcTemplate.queryForObject("SELECT teacher_id FROM css_agent_action WHERE id = ?",
                 Long.class, ready.id()));
         assertEquals(0, studentCount(TEST_NAME));
 
@@ -205,7 +205,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
         assertEquals("PROPOSED", wrong.getAction().getStatus());
         assertEquals(0, studentCount("动作集成过期生"));
 
-        jdbcTemplate.update("UPDATE agent_action SET expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?", ready.id());
+        jdbcTemplate.update("UPDATE css_agent_action SET expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?", ready.id());
         AgentActionConfirmOutcome expired = confirm(ready);
         assertFalse(expired.isSuccess());
         assertEquals(ErrorCode.AGENT_ACTION_EXPIRED, expired.getErrorCode());
@@ -218,7 +218,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
         JsonNode args = objectMapper.readTree("{\"name\":\"动作集成漂移生\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
         Prepared ready = prepare("prepare_student_create", AgentArea.ADMIN, args);
-        jdbcTemplate.update("UPDATE agent_action SET impact_digest = REPEAT('0', 64) WHERE id = ?", ready.id());
+        jdbcTemplate.update("UPDATE css_agent_action SET impact_digest = REPEAT('0', 64) WHERE id = ?", ready.id());
 
         AgentActionConfirmOutcome stale = confirm(ready);
         assertFalse(stale.isSuccess());
@@ -274,7 +274,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
     void concurrentSharedStudentUpdateByTwoTeachersLocksBeforeRecomputeAndLoserIsStale() throws Exception {
         StudentDetailVO student = createStudent("动作集成共享学生");
         // 同一学生可被两位教师经 course 共享；这里为教师 B 增加一条课程关系（round=2 避开全局唯一键）。
-        jdbcTemplate.update("INSERT INTO course (teacher_id, student_id, subject_id, status, round) "
+        jdbcTemplate.update("INSERT INTO css_course (teacher_id, student_id, subject_id, status, round) "
                 + "VALUES (?, ?, ?, 'ACTIVE', 2)", TEACHER_B, student.id(), subjectId);
         ContextIds bCtx = createContext(TEACHER_B, "动作并发教师B");
         JsonNode argsA = objectMapper.readTree("{\"studentId\":" + student.id() + ",\"remark\":\"教师A修改\"}");
@@ -321,11 +321,11 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
             assertEquals("STALE", actionService.getOwnedVO(TEACHER_B, actionB.id()).getStatus());
             assertEquals("教师A修改", studentService.detail(TEACHER, student.id()).remark());
             assertEquals("教师A修改", jdbcTemplate.queryForObject(
-                    "SELECT remark FROM student WHERE id = ?", String.class, student.id()));
+                    "SELECT remark FROM css_student WHERE id = ?", String.class, student.id()));
         } finally {
             releaseA.countDown();
             pool.shutdownNow();
-            jdbcTemplate.update("DELETE FROM course WHERE teacher_id = ? AND student_id = ?", TEACHER_B, student.id());
+            jdbcTemplate.update("DELETE FROM css_course WHERE teacher_id = ? AND student_id = ?", TEACHER_B, student.id());
             cleaner.cleanByTeacher(TEACHER_B);
         }
     }
@@ -349,12 +349,12 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
     }
 
     private int studentCount(String name) {
-        Integer n = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM student WHERE name = ?", Integer.class, name);
+        Integer n = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM css_student WHERE name = ?", Integer.class, name);
         return n == null ? 0 : n;
     }
 
     private int messageCount(String role, long actionId) {
-        Integer n = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_message WHERE role = ? AND action_id = ?",
+        Integer n = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM css_agent_message WHERE role = ? AND action_id = ?",
                 Integer.class, role, actionId);
         return n == null ? 0 : n;
     }

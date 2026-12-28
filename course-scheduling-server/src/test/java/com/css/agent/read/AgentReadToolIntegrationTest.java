@@ -9,7 +9,8 @@ import com.css.agent.tool.ToolCall;
 import com.css.agent.tool.ToolErrorCode;
 import com.css.agent.tool.ToolOutcome;
 import com.css.agent.tool.ToolType;
-import com.css.support.CleanMigrateFlywayConfig;
+import com.css.support.TestDatabaseInitializer;
+import org.springframework.test.context.ContextConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 只读工具集成测试（tasks 3.2–3.4）：真实 MySQL 独立测试库 + 真实 Service/Mapper，经 AgentToolCallExecutor 调用。
- * <p>独立库 course_scheduling_test_w2_tools 避免与其他 lane 的 clean-migrate 测试相互清库。</p>
+ * <p>独立库 course_scheduling_test_w2_tools 避免与其他集成测试相互清库。</p>
  */
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(properties = {
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&createDatabaseIfNotExist=true"
 })
 @ActiveProfiles("test")
-@Import(CleanMigrateFlywayConfig.class)
+@ContextConfiguration(initializers = TestDatabaseInitializer.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentReadToolIntegrationTest {
 
@@ -73,28 +74,28 @@ class AgentReadToolIntegrationTest {
         current = YearMonth.now(zone);
         previous = current.minusMonths(1);
         // 幂等清理
-        for (String table : List.of("agent_tool_call")) {
+        for (String table : List.of("css_agent_tool_call")) {
             jdbc.update("DELETE FROM " + table + " WHERE run_id IN (9901,9999)");
         }
-        jdbc.update("DELETE FROM lesson_note WHERE lesson_id BETWEEN 9500 AND 9599");
-        jdbc.update("DELETE FROM operation_log WHERE id BETWEEN 9700 AND 9799");
-        jdbc.update("DELETE FROM refund_pending WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM refund_item WHERE refund_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM refund WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM bill_deduction WHERE bill_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM bill_item WHERE bill_id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM bill WHERE id BETWEEN 9600 AND 9699");
-        jdbc.update("DELETE FROM lesson WHERE id BETWEEN 9500 AND 9599");
-        jdbc.update("DELETE FROM student_price WHERE student_id BETWEEN 9100 AND 9299");
-        jdbc.update("DELETE FROM course WHERE id BETWEEN 9300 AND 9399");
-        jdbc.update("DELETE FROM slot WHERE id BETWEEN 9400 AND 9499");
-        jdbc.update("DELETE FROM student WHERE id BETWEEN 9100 AND 9299");
-        jdbc.update("DELETE FROM teacher WHERE id IN (9001,9002)");
-        jdbc.update("DELETE FROM subject WHERE id = 9300");
+        jdbc.update("DELETE css_lesson_note WHERE lesson_id BETWEEN 9500 AND 9599");
+        jdbc.update("DELETE css_operation_log WHERE id BETWEEN 9700 AND 9799");
+        jdbc.update("DELETE css_refund_pending WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_refund_item WHERE refund_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_refund WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_bill_deduction WHERE bill_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_bill_item WHERE bill_id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_bill WHERE id BETWEEN 9600 AND 9699");
+        jdbc.update("DELETE css_lesson WHERE id BETWEEN 9500 AND 9599");
+        jdbc.update("DELETE css_student_price WHERE student_id BETWEEN 9100 AND 9299");
+        jdbc.update("DELETE css_course WHERE id BETWEEN 9300 AND 9399");
+        jdbc.update("DELETE css_slot WHERE id BETWEEN 9400 AND 9499");
+        jdbc.update("DELETE css_student WHERE id BETWEEN 9100 AND 9299");
+        jdbc.update("DELETE css_teacher WHERE id IN (9001,9002)");
+        jdbc.update("DELETE css_subject WHERE id = 9300");
 
-        jdbc.update("INSERT INTO subject (id, name, enabled, sort_order) VALUES (9300, 'w2工具测试学科', 1, 99)");
-        jdbc.update("INSERT INTO teacher (id, phone, password_hash, name) VALUES (9001, '13900009001', 'x', '工具测试老师')");
-        jdbc.update("INSERT INTO teacher (id, phone, password_hash, name) VALUES (9002, '13900009002', 'x', '其他老师')");
+        jdbc.update("INSERT css_subject (id, name, enabled, sort_order) VALUES (9300, 'w2工具测试学科', 1, 99)");
+        jdbc.update("INSERT css_teacher (id, phone, password_hash, name) VALUES (9001, '13900009001', 'x', '工具测试老师')");
+        jdbc.update("INSERT css_teacher (id, phone, password_hash, name) VALUES (9002, '13900009002', 'x', '其他老师')");
 
         insertStudent(9101, "王小明", "MALE", "SENIOR_1", "北京市朝阳区建国路88号", "王爸爸", "13812341234", "第一中学",
                 "内部备注：王小明需要多关注数学", "ACTIVE");
@@ -111,11 +112,11 @@ class AgentReadToolIntegrationTest {
         insertCourse(9305, 9002, 9202);
         for (long sid : new long[]{9101, 9102, 9103, 9201}) {
             int price = sid == 9101 ? 10000 : sid == 9102 ? 12000 : sid == 9103 ? 8000 : 9000;
-            jdbc.update("INSERT INTO student_price (student_id, subject_id, unit_price) VALUES (?, ?, ?)", sid, SUBJECT, price);
+            jdbc.update("INSERT css_student_price (student_id, subject_id, unit_price) VALUES (?, ?, ?)", sid, SUBJECT, price);
         }
-        jdbc.update("INSERT INTO slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9401, 9001, '上午', '08:00:00', '10:00:00', 1)");
-        jdbc.update("INSERT INTO slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9402, 9001, '下午', '14:00:00', '16:00:00', 2)");
-        jdbc.update("INSERT INTO slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9403, 9002, '其他老师时段', '09:00:00', '11:00:00', 1)");
+        jdbc.update("INSERT css_slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9401, 9001, '上午', '08:00:00', '10:00:00', 1)");
+        jdbc.update("INSERT css_slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9402, 9001, '下午', '14:00:00', '16:00:00', 2)");
+        jdbc.update("INSERT css_slot (id, teacher_id, name, start_time, end_time, sort_order) VALUES (9403, 9002, '其他老师时段', '09:00:00', '11:00:00', 1)");
 
         String cm = current.toString();
         String pm = previous.toString();
@@ -135,49 +136,49 @@ class AgentReadToolIntegrationTest {
         insertLesson(9591, 9002, 9201, 9304, current.atDay(5).toString(), 9403L, "其他老师时段", "09:00:00", "11:00:00", 120, "PENDING", null, 0, cm);
 
         String longContent = "课堂表现：" + "认真听讲积极举手回答问题".repeat(40);
-        jdbc.update("INSERT INTO lesson_note (id, lesson_id, content, homework, feedback) VALUES (9701, 9501, ?, '作业：完成练习册第10页', '反馈：进步明显')", longContent);
-        jdbc.update("INSERT INTO lesson_note (id, lesson_id, content, homework, feedback) VALUES (9702, 9591, '其他老师备注原文', '', '')");
+        jdbc.update("INSERT css_lesson_note (id, lesson_id, content, homework, feedback) VALUES (9701, 9501, ?, '作业：完成练习册第10页', '反馈：进步明显')", longContent);
+        jdbc.update("INSERT css_lesson_note (id, lesson_id, content, homework, feedback) VALUES (9702, 9591, '其他老师备注原文', '', '')");
 
-        jdbc.update("INSERT INTO bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9601, 9001, 9101, ?, 27500, 'UNPAID', NULL, '收费单备注原文')", cm);
-        jdbc.update("INSERT INTO bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9602, 9001, 9103, ?, 8000, 'PAID', ?, '已收备注原文')", pm, previous.atDay(15).toString());
-        jdbc.update("INSERT INTO bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9603, 9001, 9102, ?, 0, 'CANCELLED', NULL, '取消备注原文')", cm);
-        jdbc.update("INSERT INTO bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9691, 9002, 9201, ?, 9000, 'UNPAID', NULL, '其他老师收费单备注')", cm);
-        jdbc.update("INSERT INTO bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9801, 9601, 9300, 'NORMAL', ?, 2, 10000, 20000)", pm);
-        jdbc.update("INSERT INTO bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9802, 9601, 9300, 'NORMAL', ?, 1, 10000, 10000)", cm);
-        jdbc.update("INSERT INTO bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9803, 9602, 9300, 'NORMAL', ?, 1, 8000, 8000)", pm);
-        jdbc.update("INSERT INTO bill_deduction (id, bill_id, lesson_id, student_id, subject_id, source_month, short_minutes, planned_minutes, deduction_amount) VALUES (9811, 9601, 9511, 9101, 9300, ?, 30, 120, 2500)", pm);
+        jdbc.update("INSERT css_bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9601, 9001, 9101, ?, 27500, 'UNPAID', NULL, '收费单备注原文')", cm);
+        jdbc.update("INSERT css_bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9602, 9001, 9103, ?, 8000, 'PAID', ?, '已收备注原文')", pm, previous.atDay(15).toString());
+        jdbc.update("INSERT css_bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9603, 9001, 9102, ?, 0, 'CANCELLED', NULL, '取消备注原文')", cm);
+        jdbc.update("INSERT css_bill (id, teacher_id, student_id, month, total_amount, status, paid_date, remark) VALUES (9691, 9002, 9201, ?, 9000, 'UNPAID', NULL, '其他老师收费单备注')", cm);
+        jdbc.update("INSERT css_bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9801, 9601, 9300, 'NORMAL', ?, 2, 10000, 20000)", pm);
+        jdbc.update("INSERT css_bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9802, 9601, 9300, 'NORMAL', ?, 1, 10000, 10000)", cm);
+        jdbc.update("INSERT css_bill_item (id, bill_id, subject_id, item_type, source_month, lesson_count, unit_price, subtotal) VALUES (9803, 9602, 9300, 'NORMAL', ?, 1, 8000, 8000)", pm);
+        jdbc.update("INSERT css_bill_deduction (id, bill_id, lesson_id, student_id, subject_id, source_month, short_minutes, planned_minutes, deduction_amount) VALUES (9811, 9601, 9511, 9101, 9300, ?, 30, 120, 2500)", pm);
 
-        jdbc.update("INSERT INTO refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9651, 9001, 9103, 9602, 3000, 'PENDING_REFUND', NULL, '退费备注原文')");
-        jdbc.update("INSERT INTO refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9652, 9001, 9101, 9601, 1000, 'REFUNDED', ?, '退费备注原文2')", current.atDay(10).toString());
-        jdbc.update("INSERT INTO refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9692, 9002, 9201, 9691, 500, 'PENDING_REFUND', NULL, '其他老师退费备注')");
-        jdbc.update("INSERT INTO refund_item (id, refund_id, subject_id, lesson_count, unit_price, subtotal) VALUES (9851, 9651, 9300, 1, 3000, 3000)");
-        jdbc.update("INSERT INTO refund_item (id, refund_id, subject_id, lesson_count, unit_price, subtotal) VALUES (9852, 9652, 9300, 1, 1000, 1000)");
+        jdbc.update("INSERT css_refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9651, 9001, 9103, 9602, 3000, 'PENDING_REFUND', NULL, '退费备注原文')");
+        jdbc.update("INSERT css_refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9652, 9001, 9101, 9601, 1000, 'REFUNDED', ?, '退费备注原文2')", current.atDay(10).toString());
+        jdbc.update("INSERT css_refund (id, teacher_id, student_id, bill_id, total_amount, status, refund_date, remark) VALUES (9692, 9002, 9201, 9691, 500, 'PENDING_REFUND', NULL, '其他老师退费备注')");
+        jdbc.update("INSERT css_refund_item (id, refund_id, subject_id, lesson_count, unit_price, subtotal) VALUES (9851, 9651, 9300, 1, 3000, 3000)");
+        jdbc.update("INSERT css_refund_item (id, refund_id, subject_id, lesson_count, unit_price, subtotal) VALUES (9852, 9652, 9300, 1, 1000, 1000)");
 
-        jdbc.update("INSERT INTO refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9661, 9001, 9101, 9506, ?, 1500, 'PENDING', NULL, '未挂账备注原文')", cm);
-        jdbc.update("INSERT INTO refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9662, 9001, 9102, 9512, ?, 1200, 'PROCESSED', NOW(), '未挂账备注2')", pm);
-        jdbc.update("INSERT INTO refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9663, 9002, 9201, 9591, ?, 700, 'PENDING', NULL, '其他老师未挂账备注')", cm);
+        jdbc.update("INSERT css_refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9661, 9001, 9101, 9506, ?, 1500, 'PENDING', NULL, '未挂账备注原文')", cm);
+        jdbc.update("INSERT css_refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9662, 9001, 9102, 9512, ?, 1200, 'PROCESSED', NOW(), '未挂账备注2')", pm);
+        jdbc.update("INSERT css_refund_pending (id, teacher_id, student_id, source_lesson_id, source_month, amount, status, processed_at, remark) VALUES (9663, 9002, 9201, 9591, ?, 700, 'PENDING', NULL, '其他老师未挂账备注')", cm);
 
-        jdbc.update("INSERT INTO operation_log (id, teacher_id, student_id, object_type, object_id, action, from_status, to_status, remark, extra, actor_id, source_client) VALUES (9751, 9001, 9101, 'LESSON', 9501, 'LESSON_COMPLETE', 'PENDING', 'COMPLETED', '操作备注原文不应默认返回', '{\"x\":1}', 9001, 'web-admin')");
-        jdbc.update("INSERT INTO operation_log (id, teacher_id, student_id, object_type, object_id, action, from_status, to_status, remark, extra, actor_id, source_client) VALUES (9752, 9001, 9101, 'BILL', 9601, 'BILL_MARK_PAID', 'UNPAID', 'PAID', '收费操作备注原文', NULL, 9001, 'web-admin')");
-        jdbc.update("INSERT INTO operation_log (id, teacher_id, student_id, object_type, object_id, action, remark, actor_id, source_client) VALUES (9753, 9002, 9201, 'LESSON', 9591, 'LESSON_CREATE', '其他老师操作备注', 9002, 'web-admin')");
+        jdbc.update("INSERT css_operation_log (id, teacher_id, student_id, object_type, object_id, action, from_status, to_status, remark, extra, actor_id, source_client) VALUES (9751, 9001, 9101, 'LESSON', 9501, 'LESSON_COMPLETE', 'PENDING', 'COMPLETED', '操作备注原文不应默认返回', '{\"x\":1}', 9001, 'web-admin')");
+        jdbc.update("INSERT css_operation_log (id, teacher_id, student_id, object_type, object_id, action, from_status, to_status, remark, extra, actor_id, source_client) VALUES (9752, 9001, 9101, 'BILL', 9601, 'BILL_MARK_PAID', 'UNPAID', 'PAID', '收费操作备注原文', NULL, 9001, 'web-admin')");
+        jdbc.update("INSERT css_operation_log (id, teacher_id, student_id, object_type, object_id, action, remark, actor_id, source_client) VALUES (9753, 9002, 9201, 'LESSON', 9591, 'LESSON_CREATE', '其他老师操作备注', 9002, 'web-admin')");
     }
 
     private void insertStudent(long id, String name, String gender, String grade, String address, String parentName,
                                String parentPhone, String school, String remark, String status) {
-        jdbc.update("INSERT INTO student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
+        jdbc.update("INSERT css_student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, name, gender, grade, address, parentName, parentPhone, school, remark, status);
     }
 
     private void insertCourse(long id, long teacherId, long studentId) {
-        jdbc.update("INSERT INTO course (id, teacher_id, student_id, subject_id, status, round) VALUES (?, ?, ?, ?, 'ACTIVE', 1)",
+        jdbc.update("INSERT css_course (id, teacher_id, student_id, subject_id, status, round) VALUES (?, ?, ?, ?, 'ACTIVE', 1)",
                 id, teacherId, studentId, SUBJECT);
     }
 
     private void insertLesson(long id, long teacherId, long studentId, long courseId, String date, Long slotId,
                               String slotName, String start, String end, int planned, String status, Long billId,
                               int pausedPending, String belongMonth) {
-        jdbc.update("INSERT INTO lesson (id, teacher_id, student_id, course_id, lesson_date, slot_id, slot_name, slot_start, slot_end, "
+        jdbc.update("INSERT css_lesson (id, teacher_id, student_id, course_id, lesson_date, slot_id, slot_name, slot_start, slot_end, "
                         + "planned_minutes, status, bill_id, paused_pending, belong_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, teacherId, studentId, courseId, date, slotId, slotName, start, end, planned, status, billId,
                 pausedPending, belongMonth);
@@ -307,9 +308,9 @@ class AgentReadToolIntegrationTest {
 
     @Test
     void teachingReadToolsComputeFromRealServicesAndRespectScope() throws Exception {
-        int logCountBefore = jdbc.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class);
-        int lessonCountBefore = jdbc.queryForObject("SELECT COUNT(*) FROM lesson", Integer.class);
-        int billCountBefore = jdbc.queryForObject("SELECT COUNT(*) FROM bill", Integer.class);
+        int logCountBefore = jdbc.queryForObject("SELECT COUNT(*) css_operation_log", Integer.class);
+        int lessonCountBefore = jdbc.queryForObject("SELECT COUNT(*) css_lesson", Integer.class);
+        int billCountBefore = jdbc.queryForObject("SELECT COUNT(*) css_bill", Integer.class);
         JsonNode slots = ok("slot_list", "{}");
         assertEquals(2, slots.get("total").asInt());
         assertEquals("上午", slots.get("list").get(0).get("name").asText());
@@ -397,9 +398,9 @@ class AgentReadToolIntegrationTest {
         assertEquals(9504, deferred.get("list").get(0).get("id").asInt());
 
         // 只读工具不写业务表，也不追加操作日志（仅写 agent_tool_call 审计）
-        assertEquals(logCountBefore, jdbc.queryForObject("SELECT COUNT(*) FROM operation_log", Integer.class));
-        assertEquals(lessonCountBefore, jdbc.queryForObject("SELECT COUNT(*) FROM lesson", Integer.class));
-        assertEquals(billCountBefore, jdbc.queryForObject("SELECT COUNT(*) FROM bill", Integer.class));
+        assertEquals(logCountBefore, jdbc.queryForObject("SELECT COUNT(*) css_operation_log", Integer.class));
+        assertEquals(lessonCountBefore, jdbc.queryForObject("SELECT COUNT(*) css_lesson", Integer.class));
+        assertEquals(billCountBefore, jdbc.queryForObject("SELECT COUNT(*) css_bill", Integer.class));
     }
 
     // ------------------------------------------------------------------ finance
@@ -483,11 +484,11 @@ class AgentReadToolIntegrationTest {
         assertEquals(ToolErrorCode.OBJECT_NOT_FOUND, otherLesson.error().code());
 
         // 审计：成功调用只留 digest/对象 ID/数据类别，绝不存原文
-        jdbc.update("DELETE FROM agent_tool_call WHERE run_id = 9901");
+        jdbc.update("DELETE css_agent_tool_call WHERE run_id = 9901");
         ToolOutcome sensitive = call("student_contact_get", "{\"studentId\":9101,\"fields\":[\"PARENT_PHONE\",\"ADDRESS\"]}");
         assertTrue(sensitive.ok());
         Map<String, Object> row = jdbc.queryForMap(
-                "SELECT tool_name, tool_type, tool_group, status, arguments_digest, object_ids_json, data_categories, error_code, duration_ms, finished_at FROM agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
+                "SELECT tool_name, tool_type, tool_group, status, arguments_digest, object_ids_json, data_categories, error_code, duration_ms, finished_at css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
         assertEquals("student_contact_get", row.get("tool_name"));
         assertEquals("READ_ONLY", row.get("tool_type"));
         assertEquals("STUDENT", row.get("tool_group"));
@@ -503,17 +504,17 @@ class AgentReadToolIntegrationTest {
         // 参数非法（未知字段 teacherId）→ INVALID_ARGUMENTS 且无敏感内容
         assertError("student_get", "{\"studentId\":9101,\"teacherId\":9002}", ToolErrorCode.INVALID_ARGUMENTS);
         Map<String, Object> failedRow = jdbc.queryForMap(
-                "SELECT status, error_code, tool_name, data_categories FROM agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
+                "SELECT status, error_code, tool_name, data_categories css_agent_tool_call WHERE run_id = 9901 ORDER BY id DESC LIMIT 1");
         assertEquals("FAILED", failedRow.get("status"));
         assertEquals("INVALID_ARGUMENTS", failedRow.get("error_code"));
         assertEquals("student_get", failedRow.get("tool_name"));
 
         // 未知工具不审计、不执行
-        int before = jdbc.queryForObject("SELECT COUNT(*) FROM agent_tool_call WHERE run_id = 9999", Integer.class);
+        int before = jdbc.queryForObject("SELECT COUNT(*) css_agent_tool_call WHERE run_id = 9999", Integer.class);
         ToolOutcome unknown = call(TEACHER, 9999L, "no_such_tool", "{}");
         assertFalse(unknown.ok());
         assertEquals(ToolErrorCode.UNKNOWN_TOOL, unknown.error().code());
-        int after = jdbc.queryForObject("SELECT COUNT(*) FROM agent_tool_call WHERE run_id = 9999", Integer.class);
+        int after = jdbc.queryForObject("SELECT COUNT(*) css_agent_tool_call WHERE run_id = 9999", Integer.class);
         assertEquals(before, after);
 
         // 注册表已包含只读工具，且 PREPARE/GUIDE 之外的 READ_ONLY 均通过 schema 校验

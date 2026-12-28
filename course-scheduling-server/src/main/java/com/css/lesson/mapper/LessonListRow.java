@@ -49,14 +49,14 @@ public class LessonListRow {
 
     private Long originLessonId;
 
-    /** 来源课次日期（LEFT JOIN lesson origin 取 lesson_date）。 */
+    /** 来源课次日期（LEFT JOIN css_lesson origin 取 lesson_date）。 */
     private LocalDate originLessonDate;
 
     private LocalDate deferredFromDate;
 
     private Long billId;
 
-    /** 收费单月份 YYYY-MM（LEFT JOIN bill 取 month）。 */
+    /** 收费单月份 YYYY-MM（LEFT JOIN css_bill 取 month）。 */
     private String billMonth;
 
     private String deductionState;

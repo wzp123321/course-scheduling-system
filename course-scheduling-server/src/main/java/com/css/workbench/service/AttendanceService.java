@@ -398,10 +398,6 @@ public class AttendanceService {
         return candidate != null && (previous == null || candidate > previous);
     }
 
-    private static int toInt(Long value) {
-        return value == null || value <= 0 ? 0 : (int) Math.min(value, Integer.MAX_VALUE);
-    }
-
     private static LocalDate originalDate(Lesson lesson, Map<Long, Lesson> lessons) {
         if (lesson == null) {
             return null;

@@ -6,10 +6,13 @@ import com.css.common.util.MonthUtil;
 import com.css.common.web.ApiResponse;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
+import com.css.common.web.PageResult;
 import com.css.workbench.service.WorkbenchService;
 import com.css.workbench.vo.WorkbenchLessonListVO;
 import com.css.workbench.vo.WorkbenchMissedVO;
+import com.css.workbench.vo.WorkbenchMonthSummaryVO;
 import com.css.workbench.vo.WorkbenchOverviewVO;
+import com.css.workbench.vo.WorkbenchStudentVO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,6 +66,25 @@ public class WorkbenchController {
                                                         @RequestParam(name = "page", required = false, defaultValue = "1") int page,
                                                         @RequestParam(name = "size", required = false, defaultValue = "20") int size) {
         return ApiResponse.ok(workbenchService.missedLessonsPage(teacher.id(), parseMonth(month), page, size));
+    }
+
+    /** 月度小结：已上/已排按 lesson_date、实收按 paid_date 归属所选月，trend 近 6 个月。 */
+    @GetMapping("/month-summary")
+    public ApiResponse<WorkbenchMonthSummaryVO> monthSummary(
+            @CurrentTeacher LoginTeacher teacher,
+            @RequestParam(name = "month", required = false) String month) {
+        return ApiResponse.ok(workbenchService.monthSummary(teacher.id(), parseMonth(month)));
+    }
+
+    /** 工作台学生精简目录：分页与筛选沿用学生列表，额外附带最近已上课次。 */
+    @GetMapping("/students")
+    public ApiResponse<PageResult<WorkbenchStudentVO>> students(
+            @CurrentTeacher LoginTeacher teacher,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "page", required = false, defaultValue = "1") int page,
+            @RequestParam(name = "size", required = false, defaultValue = "20") int size) {
+        return ApiResponse.ok(workbenchService.students(teacher.id(), keyword, status, page, size));
     }
 
     /** 空串按未提供处理；格式非法抛 40002。默认服务端今天由 service 决定。 */

@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 操作记录查询测试（tasks 4.2）：
- * - OperationLogService.pageByStudent：只返回本人该学生记录、倒序（created_at DESC, id DESC）、分页形状、
+ * - OperationLogService.pageByStudent：只返回本人该学生记录、倒序（create_time DESC, id DESC）、分页形状、
  *   objectType 过滤、中文标签（对象类型/动作/from-to 状态/来源端）、extra 解析（失败置 null）、附件 url；
  * - OperationLogService.listByObject：按对象倒序、teacher 隔离；
  * - OperationLogController：GET /api/students/{id}/operation-logs（200、40401、401、objectType 非法 40001）。
@@ -112,7 +112,7 @@ class OperationLogQueryTest extends AbstractApiTest {
         assertEquals(20, result.size());
         List<OperationLogVO> list = result.list();
         assertEquals(5, list.size());
-        // 倒序：created_at DESC, id DESC
+        // 倒序：create_time DESC, id DESC
         assertEquals(List.of(l5, l4, l3, l2, l1), list.stream().map(OperationLogVO::id).toList());
 
         // L5：STUDENT 暂停（web-workbench）

@@ -69,7 +69,7 @@ public class AgentRetentionJob {
     }
 
     /**
-     * 按 cutoff 清理（会话 updated_at < cutoff 且未清理；run created_at < cutoff 且非 RUNNING）。
+     * 按 cutoff 清理（会话 update_time < cutoff 且未清理；run create_time < cutoff 且非 RUNNING）。
      * 仅触碰 agent_* 表；重复执行幂等（已清理的行不会再次变化）。
      */
     public PurgeResult purge(LocalDateTime cutoff) {

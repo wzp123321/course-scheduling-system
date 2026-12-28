@@ -1,0 +1,380 @@
+{
+  "base": "http://127.0.0.1:5173/",
+  "checks": [
+    {
+      "item": "1.默认今日课程：左侧四入口/顶部无旧标签页/今日课表与精简待处理",
+      "pass": true,
+      "evidence": {
+        "url": "/workbench",
+        "nav": [
+          "今日课程",
+          "月度概况",
+          "月度明细",
+          "学生与课程"
+        ],
+        "todayRows": 4,
+        "actions": [
+          "",
+          "",
+          "完成 部分上课 请假",
+          "完成 部分上课 请假"
+        ],
+        "attention": "24 项",
+        "attentionRows": [
+          "本月漏记 待补学生01 · 12月24日 1 节",
+          "本月漏记 待补学生02 · 12月23日 1 节",
+          "上月漏点 漏点学生01 · 11月28日 1 节",
+          "上月漏点 漏点学生02 · 11月27日 1 节",
+          "未挂账退款 张三 · 语文 ¥80",
+          "未挂账退款 李四 · 语文 ¥100"
+        ],
+        "errors": [],
+        "docOverflowX": false,
+        "mainOverflowX": false
+      }
+    },
+    {
+      "item": "2.底部老师身份 + 唯一图标切换按钮（无文字分段切换）",
+      "pass": true,
+      "evidence": {
+        "iconCount": 1,
+        "segmentedCount": 0,
+        "title": "切换到管理后台",
+        "aria": "切换到管理后台",
+        "account": "林\n林老师",
+        "sideRect": {
+          "x": 0,
+          "y": 0,
+          "w": 216,
+          "h": 900
+        },
+        "accountRect": {
+          "x": 12,
+          "y": 838,
+          "w": 191,
+          "h": 48
+        }
+      }
+    },
+    {
+      "item": "3.老师身份菜单保留修改密码/退出登录",
+      "pass": true,
+      "evidence": {
+        "menu": "修改密码\n退出登录"
+      }
+    },
+    {
+      "item": "4.今日课的「完成」仍打开原有办理弹窗",
+      "pass": true,
+      "evidence": {
+        "dialogs": [
+          "完成课次 王五 · 语文 · 2026-12-25 10:00-11:00 · 计划 1 小时 课后记录（选填） 0 / 500 作业（选填） 0 / 200 反馈（选填） 0 / 300 备注（选填） 0 / 500 图片（选填） 最多 3 张，单张不超过 5 MB 取消 确认完成"
+        ]
+      }
+    },
+    {
+      "item": "5.「未挂账退款」仍打开原有确认弹窗，不绕过确认",
+      "pass": true,
+      "evidence": {
+        "dialogs": [
+          "未挂账退款 · 已转账 张三 · 语文 · 2026年11月 折价 ¥80 备注（选填） 0 / 500 图片（选填） 最多 3 张，单张不超过 5 MB 取消 确认已转账"
+        ]
+      }
+    },
+    {
+      "item": "6.「上月漏点」抽屉沿用补记列表与分页，并有完成/部分上课/请假入口",
+      "pass": true,
+      "evidence": {
+        "drawerRows": 10,
+        "drawers": [
+          "上月漏点补记 上月漏点仍可按完成、部分上课或请假补记；补齐后会自动从列表移除，并重新进入月度统计。 日期 / 时段 学生 学科 状态 操作 11月28日 09:00-10:00 漏点学生01 顺延 语"
+        ],
+        "pager": ""
+      }
+    },
+    {
+      "item": "7.「查看本月」进入课程明细：默认按所选月加载 10 条/页，计数与三标签可见",
+      "pass": true,
+      "evidence": {
+        "tabs": [
+          "课程明细 24",
+          "收费明细 3",
+          "上课情况"
+        ],
+        "rows": 10,
+        "pager": "共 24 条 · 第 1 页\n1",
+        "firstRows": [
+          "12月25日 08:00-09:00 张 张三 语文 已完成 —",
+          "12月25日 09:00-10:00 李 李四 数学 部分上课 实上 45 分钟 · 少上 15 分钟 —",
+          "12月25日 10:00-11:00 王 王五 语文 待上课 待记录 完成 部分上课 请假"
+        ]
+      }
+    },
+    {
+      "item": "8.课程明细分页翻页到第2/3页，末页4条并禁用下一页",
+      "pass": true,
+      "evidence": {
+        "page2Rows": 10,
+        "page3Rows": 4,
+        "pager": "共 24 条 · 第 3 页\n3"
+      }
+    },
+    {
+      "item": "9.收费明细按收款日期展示：账单月份独立成列，合计来自全部匹配收费单",
+      "pass": true,
+      "evidence": {
+        "rows": 3,
+        "rowTexts": [
+          "张 张三 2026-11 2026-12-05 ¥1,080 已收 查看收费单",
+          "李 李四 2026-12 2026-12-12 ¥600 已收 查看收费单",
+          "王 王五 2026-12 2026-12-18 ¥660 已收 查看收费单"
+        ],
+        "pager": "共 3 笔 · 合计 ¥2,340\n1",
+        "notes": [
+          "收款日期在 2026年12月 的已收收费单",
+          "共 3 笔"
+        ]
+      }
+    },
+    {
+      "item": "10.收费单「查看」打开既有只读详情，不发写请求",
+      "pass": true,
+      "evidence": {
+        "dialogs": [
+          "收费单详情 月份 2026年11月 学生 张三 状态 已收 收款日期 2026-12-05 金额 ¥1,080 备注 2026 年 12 月课时费 收费明细 语文 · 新课 · 9 节 × ¥120（单价快照） ¥1,080 合计 ¥1,080 操作记录 暂无操作记录"
+        ],
+        "bills501Calls": 1
+      }
+    },
+    {
+      "item": "11.月度明细保留「上课情况」，沿用原网格并按所选月份 2026-12 请求",
+      "pass": true,
+      "evidence": {
+        "label": "2026-12 上课情况",
+        "cards": 3,
+        "summary": [
+          "已上 1节",
+          "部分上课 1节",
+          "请假 0节",
+          "暂停待排 0节",
+          "待上 1节",
+          "已到课 2节",
+          "未到课 1节",
+          "实上 1.75 小时",
+          "少上 0.25 小时",
+          "顺延已上 0节"
+        ]
+      }
+    },
+    {
+      "item": "12.月度概况：已上14节/实收¥2,340，6个月对照表且没有明细大表",
+      "pass": true,
+      "evidence": {
+        "taught": "14节",
+        "money": "¥2,340",
+        "meta": [
+          "已排 24 节 · 其中部分上课 1 节",
+          "3 笔已收 · 收款日期在 12月"
+        ],
+        "trendRows": [
+          "2026-12本月 14 节 ¥2,340",
+          "2026-11 12 节 ¥2,000",
+          "2026-10 13 节 ¥2,100",
+          "2026-09 11 节 ¥1,800",
+          "2026-08 12 节 ¥1,900",
+          "2026-07 9 节 ¥1,400"
+        ],
+        "bodyOverflowX": false
+      }
+    },
+    {
+      "item": "13.月度概况切换月份：按月重新查询，趋势窗口随之切换",
+      "pass": true,
+      "evidence": {
+        "calls": 2,
+        "lastQuery": {
+          "month": [
+            "2026-11"
+          ]
+        },
+        "heading": "2026年11月",
+        "lastTrend": "2026-06 0 节 ¥0"
+      }
+    },
+    {
+      "item": "14.课程明细按学科筛选：携带 subjectId 重新查询，列表与总数同步",
+      "pass": true,
+      "evidence": {
+        "lastQuery": {
+          "month": [
+            "2026-12"
+          ],
+          "subjectId": [
+            "1"
+          ],
+          "includeDead": [
+            "false"
+          ],
+          "page": [
+            "1"
+          ],
+          "size": [
+            "10"
+          ]
+        },
+        "pager": "共 12 条 · 第 1 页\n1",
+        "toolbar": "语文 共 12 节 每节计 1 条 · 按日期倒序"
+      }
+    },
+    {
+      "item": "15.学生与课程目录：首屏10条/共14人，含学科、分项收费、最近已上、状态与操作",
+      "pass": true,
+      "evidence": {
+        "rows": 10,
+        "pager": "共 14 位 · 第 1 页\n1",
+        "rowText": "学生\t学科\t收费标准\t最近一次已上\t学生状态\t操作\n\n张\n张明\n\t\n语文\n数学\n\t\n¥120 / 节\n¥150 / 节\n\t\n12月18日\n部分上课\n\t\n在读\t\n查看档案\n排课\n\n\n李\n李晴\n\t\n语文\n\t\n¥130 / 节\n\t\n12月17日\n已完成\n\t\n在读\t\n查看档案\n排课\n\n\n王\n王浩\n\t\n语文\n\t\n¥130 / 节\n\t\n12月16日\n已完成\n\t\n暂停\t\n查看档案\n排课\n复课\n\n\n赵\n赵敏\n\t\n语文\n数学\n\t\n¥120 / 节\n¥150 / 节\n\t\n12月15日\n已完成\n\t\n在读\t\n查看档案\n排课\n\n\n陈\n陈晨\n\t\n语文\n\t\n¥130 / 节\n\t\n12",
+        "mainOverflowX": false
+      }
+    },
+    {
+      "item": "16.学生姓名搜索：防抖查询会携带 keyword，总数与列表同步为2位",
+      "pass": true,
+      "evidence": {
+        "query": {
+          "keyword": [
+            "张"
+          ],
+          "page": [
+            "1"
+          ],
+          "size": [
+            "10"
+          ]
+        },
+        "rows": 2,
+        "pager": "共 2 位 · 第 1 页\n1"
+      }
+    },
+    {
+      "item": "17.「查看档案」打开既有学生详情抽屉，真实读取详情与课次 tab",
+      "pass": true,
+      "evidence": {
+        "drawerCount": 1,
+        "profileText": "张明\n在读\n编辑资料\n关闭\n年级\t五年级\t在读状态\t在读\n性别\t男\t家长联系人\t家长张\n家长电话\t13800000000\t就读学校\t实验小学\n家庭住址\t北京市海淀区\t备注\t—\n收费标准\t\n语文 ¥120/节\n改价\n数学 ¥150/节\n改价\n\n课程\t\n语文 · 在读 · 第 1 轮\n已上 12 节（完成 10 · 部分 2）· 待上 3 节（暂停待排 0）· "
+      }
+    },
+    {
+      "item": "18.学生状态筛选：选「暂停」带 status=PAUSED 查询，只剩暂停学生",
+      "pass": true,
+      "evidence": {
+        "query": {
+          "status": [
+            "PAUSED"
+          ],
+          "page": [
+            "1"
+          ],
+          "size": [
+            "10"
+          ]
+        },
+        "rows": 2,
+        "pager": "共 2 位 · 第 1 页\n1",
+        "tableText": "学生\t学科\t收费标准\t最近一次已上\t学生状态\t操作\n\n王\n王浩\n\t\n语文\n\t\n¥130 / 节\n\t\n12月16日\n已完成\n\t\n暂停\t\n查看档案\n排课\n复课\n\n\n吴\n吴桐\n\t\n语文\n\t\n¥130 / 节\n\t\n12月11日\n已完成\n\t\n暂停\t\n查看档案\n排课\n复课"
+      }
+    },
+    {
+      "item": "19.学生目录分页：第2页4条并禁用下一页",
+      "pass": true,
+      "evidence": {
+        "rows": 4,
+        "pager": "共 14 位 · 第 2 页\n2"
+      }
+    },
+    {
+      "item": "20.工作台五个视图走查期间无 console.error / pageerror",
+      "pass": true,
+      "evidence": {
+        "errors": []
+      }
+    },
+    {
+      "item": "21.工作台底部唯一图标真实切到管理后台，管理端仍是原两段切换",
+      "pass": true,
+      "evidence": {
+        "before": "http://127.0.0.1:5173/workbench?view=students",
+        "after": "http://127.0.0.1:5173/admin/analytics",
+        "segmented": 1,
+        "icon": 0,
+        "labels": [
+          "工作台",
+          "管理后台"
+        ]
+      }
+    },
+    {
+      "item": "22.管理端切回工作台是真实导航，侧栏重新出现",
+      "pass": true,
+      "evidence": {
+        "url": "http://127.0.0.1:5173/workbench",
+        "navCount": 4
+      }
+    },
+    {
+      "item": "23.助手月度引导仍定位到课程明细目标行，并清理 intent 参数",
+      "pass": true,
+      "evidence": {
+        "url": "/workbench?view=detail-course",
+        "guidedRows": 1,
+        "guidedText": "12月16日\n09:00-10:00\n\t\n已\n已学学生01\n\t\n语文\n\t\n已完成\n\t\n—",
+        "pager": "共 24 条 · 第 2 页\n2",
+        "active": "课程明细 24"
+      }
+    },
+    {
+      "item": "24.1100px 窄桌面：侧栏与内容不横向溢出，课程明细仍可读",
+      "pass": true,
+      "evidence": {
+        "docOverflowX": false,
+        "mainOverflowX": false,
+        "mainRect": {
+          "x": 190,
+          "y": 46,
+          "w": 910,
+          "h": 754
+        },
+        "sideRect": {
+          "x": 0,
+          "y": 0,
+          "w": 190,
+          "h": 800
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\01-today-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\01-today-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\02-complete-dialog.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\03-missed-drawer.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\04-detail-course-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\05-detail-course-page3-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\06-detail-bills-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\07-bill-detail-dialog.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\08-detail-attendance-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\09-overview-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\10-overview-prev-month-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\11-students-1440.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\12-students-search-zhang.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\13-student-profile-drawer.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\14-students-paused.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\15-admin-switcher.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\16-guided-monthly.png",
+    "D:\\workspace\\private\\person-github\\course-scheduling-system\\.sdd\\workbench-view-tabs-redesign\\runtime\\shots\\17-narrow-1100.png"
+  ],
+  "errors_workbench": [],
+  "notes": [],
+  "failed": [],
+  "passed": 24,
+  "total": 24
+}

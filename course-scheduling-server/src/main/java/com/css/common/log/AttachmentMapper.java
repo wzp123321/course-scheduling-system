@@ -17,14 +17,14 @@ public interface AttachmentMapper extends BaseMapper<Attachment> {
 
     /**
      * 绑定附件到操作记录：仅更新「属于该教师且尚未绑定」的附件。
-     * <p>SQL: UPDATE attachment SET log_id=#{logId} WHERE id IN (...) AND teacher_id=#{teacherId} AND log_id IS NULL</p>
+     * <p>SQL: UPDATE css_attachment SET log_id=#{logId} WHERE id IN (...) AND teacher_id=#{teacherId} AND log_id IS NULL</p>
      * 调用方比较影响行数与去重后的 id 数：不相等说明存在不存在/非本人/已绑定的附件 → 40401 并回滚外层事务。
      *
      * @return 实际绑定成功的行数
      */
     @Update("""
             <script>
-            UPDATE attachment
+            UPDATE css_attachment
             SET log_id = #{logId}
             WHERE id IN
             <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
@@ -41,8 +41,8 @@ public interface AttachmentMapper extends BaseMapper<Attachment> {
      */
     @Select("""
             <script>
-            SELECT id, teacher_id, log_id, url, original_name, content_type, size_bytes, created_at
-            FROM attachment
+            SELECT id, teacher_id, log_id, url, original_name, content_type, size_bytes, create_time AS created_at
+            FROM css_attachment
             WHERE log_id IN
             <foreach collection="logIds" item="logId" open="(" separator="," close=")">#{logId}</foreach>
             ORDER BY id ASC

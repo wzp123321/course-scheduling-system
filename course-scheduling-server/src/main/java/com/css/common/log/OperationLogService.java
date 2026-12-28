@@ -8,6 +8,7 @@ import com.css.common.enums.RefundPendingStatus;
 import com.css.common.enums.RefundStatus;
 import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
+import com.css.common.dict.DictItemVO;
 import com.css.common.dict.DictService;
 import com.css.common.dict.DictType;
 import com.css.common.log.entity.Attachment;
@@ -74,7 +75,7 @@ public class OperationLogService {
 
     /**
      * 按学生维度合并查询操作记录（倒序分页）。
-     * <p>学生存在性与归属先经 OperationLogMapper 自定义 SQL 校验（student JOIN course 限定 teacher_id），
+     * <p>学生存在性与归属先经 OperationLogMapper 自定义 SQL 校验（css_student 限定 teacher_id），
      * 不存在或跨教师统一 40401；common 包不依赖 student 业务包。</p>
      */
     public PageResult<OperationLogVO> pageByStudent(Long studentId, Long teacherId, OperationObjectType filter,
@@ -165,14 +166,19 @@ public class OperationLogService {
                         .add(new AttachmentVO(attachment.getId(), attachment.getUrl()));
             }
         }
+        Map<String, String> reasonLabels = new HashMap<>();
+        for (DictItemVO item : dictService.items(DictType.ATTENDANCE_REASON)) {
+            reasonLabels.put(item.code(), item.label());
+        }
         List<OperationLogVO> result = new ArrayList<>(rows.size());
         for (OperationLogRow row : rows) {
-            result.add(toVO(row, attachmentMap.getOrDefault(row.getId(), List.of())));
+            result.add(toVO(row, attachmentMap.getOrDefault(row.getId(), List.of()), reasonLabels));
         }
         return result;
     }
 
-    private OperationLogVO toVO(OperationLogRow row, List<AttachmentVO> attachments) {
+    private OperationLogVO toVO(OperationLogRow row, List<AttachmentVO> attachments,
+                               Map<String, String> reasonLabels) {
         String objectType = row.getObjectType();
         return new OperationLogVO(
                 row.getId(),
@@ -198,7 +204,7 @@ public class OperationLogService {
                 row.getCreatedAt(),
                 row.getReasonType(),
                 row.getReasonType() == null ? null
-                        : dictService.labelOf(DictType.ATTENDANCE_REASON, row.getReasonType()),
+                        : reasonLabels.getOrDefault(row.getReasonType(), row.getReasonType()),
                 row.getReasonDetail(),
                 row.getReasonSourceLogId());
     }

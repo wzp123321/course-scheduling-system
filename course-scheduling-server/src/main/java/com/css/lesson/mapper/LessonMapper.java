@@ -21,15 +21,16 @@ public interface LessonMapper extends BaseMapper<Lesson> {
                    l.lesson_date, l.slot_id, l.slot_name, l.slot_start, l.slot_end, l.planned_minutes,
                    l.actual_minutes, l.short_minutes, l.status, l.paused_pending, l.origin_type, l.origin_lesson_id,
                    ol.lesson_date AS origin_lesson_date, l.deferred_from_date, l.bill_id, b.month AS bill_month,
-                   l.deduction_state, l.deduction_amount, l.belong_month, l.remark, l.created_at, l.updated_at,
+                   l.deduction_state, l.deduction_amount, l.belong_month, l.remark,
+                   l.create_time AS created_at, l.update_time AS updated_at,
                    (n.id IS NOT NULL) AS has_note
-            FROM lesson l
-            JOIN student s ON s.id = l.student_id
-            JOIN course c ON c.id = l.course_id
-            LEFT JOIN subject sub ON sub.id = c.subject_id
-            LEFT JOIN bill b ON b.id = l.bill_id
-            LEFT JOIN lesson ol ON ol.id = l.origin_lesson_id
-            LEFT JOIN lesson_note n ON n.lesson_id = l.id
+            FROM css_lesson l
+            JOIN css_student s ON s.id = l.student_id
+            JOIN css_course c ON c.id = l.course_id
+            LEFT JOIN css_subject sub ON sub.id = c.subject_id
+            LEFT JOIN css_bill b ON b.id = l.bill_id
+            LEFT JOIN css_lesson ol ON ol.id = l.origin_lesson_id
+            LEFT JOIN css_lesson_note n ON n.lesson_id = l.id
             WHERE l.teacher_id = #{q.teacherId}
             <if test="q.lessonId != null"> AND l.id = #{q.lessonId}</if>
             <if test="q.monthStart != null"> AND l.lesson_date &gt;= #{q.monthStart} AND l.lesson_date &lt;= #{q.monthEnd}</if>
@@ -73,6 +74,7 @@ public interface LessonMapper extends BaseMapper<Lesson> {
     /**
      * 锁定并重新读取当前课次行：必须在持有教师锁之后调用，读到的是锁内最新状态。
      */
-    @Select("SELECT * FROM lesson WHERE id = #{lessonId} AND teacher_id = #{teacherId} FOR UPDATE")
+    @Select("SELECT *, create_time AS created_at, update_time AS updated_at FROM css_lesson "
+            + "WHERE id = #{lessonId} AND teacher_id = #{teacherId} FOR UPDATE")
     Lesson selectForUpdate(@Param("lessonId") Long lessonId, @Param("teacherId") Long teacherId);
 }

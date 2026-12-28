@@ -134,7 +134,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
                 .when(modelClient).complete(any(), any());
         reset(toolExecutor);
         for (long id : new long[]{TEACHER_A, TEACHER_B}) {
-            jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2测试教师', '')",
+            jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2测试教师', '')",
                     id, "138000" + (id % 100000));
         }
         cleaner.cleanByTeacher(TEACHER_A);
@@ -373,7 +373,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         ObjectNode oldEventPayload = objectMapper.createObjectNode();
         oldEventPayload.put("note", "old");
         eventService.append(oldRun.getId(), "run.started", oldEventPayload);
-        jdbcTemplate.update("INSERT INTO agent_tool_call (run_id, provider_call_id, tool_name, tool_type, tool_group, status) "
+        jdbcTemplate.update("INSERT INTO css_agent_tool_call (run_id, provider_call_id, tool_name, tool_type, tool_group, status) "
                 + "VALUES (?, 'prov-old-1', 'student_search', 'READ_ONLY', 'STUDENT', 'SUCCEEDED')", oldRun.getId());
         AgentAction terminalAction = insertAction(oldRun.getId(), oldConversation.getId(), teacherId,
                 "EXECUTABLE", "SUCCEEDED", "STUDENT_UPDATE");
@@ -387,8 +387,8 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         terminalUpdate.setTraceId(retainedTrace);
         actionMapper.updateById(terminalUpdate);
         // 同一 trace 的既有业务日志必须在保留期清理后仍在，并能反查动作审计字段。
-        jdbcTemplate.update("INSERT INTO operation_log (teacher_id, student_id, object_type, object_id, action, "
-                        + "from_status, to_status, remark, actor_id, source_client, trace_id, created_at) "
+        jdbcTemplate.update("INSERT INTO css_operation_log (teacher_id, student_id, object_type, object_id, action, "
+                        + "from_status, to_status, remark, actor_id, source_client, trace_id, create_time) "
                         + "VALUES (?, NULL, 'STUDENT', 9001, 'STUDENT_UPDATE', NULL, NULL, ?, ?, 'web-workbench', ?, ?)",
                 teacherId, "retention audit", teacherId, retainedTrace, confirmedAt);
         AgentAction proposedAction = insertAction(oldRun.getId(), oldConversation.getId(), teacherId,
@@ -433,7 +433,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertTrue(purgedRun.getContextJson() == null);
         assertTrue(purgedRun.getErrorMessage() == null);
         assertTrue(eventMapper.selectAfter(oldRun.getId(), 0).isEmpty());
-        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_tool_call WHERE run_id = ?",
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = ?",
                 Integer.class, oldRun.getId()));
         AgentAction purgedAction = actionMapper.selectById(terminalAction.getId());
         assertEquals("SUCCEEDED", purgedAction.getStatus());
@@ -445,7 +445,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertTrue(purgedAction.getErrorMessage() == null);
         List<Map<String, Object>> retainedAudit = jdbcTemplate.queryForList(
                 "SELECT l.id AS log_id, a.id AS action_id, a.run_id, a.teacher_id, a.kind, a.status "
-                        + "FROM operation_log l JOIN agent_action a ON a.trace_id = l.trace_id "
+                        + "FROM css_operation_log l JOIN css_agent_action a ON a.trace_id = l.trace_id "
                         + "WHERE l.teacher_id = ? AND l.trace_id = ?", teacherId, retainedTrace);
         assertEquals(1, retainedAudit.size(), "清理不得删除 operation_log，trace_id 必须仍能定位唯一动作");
         Map<String, Object> auditRow = retainedAudit.get(0);
@@ -456,7 +456,7 @@ class AgentRuntimeApiTest extends AbstractApiTest {
         assertEquals("STUDENT_UPDATE", auditRow.get("kind"));
         assertEquals("SUCCEEDED", auditRow.get("status"));
         assertEquals(confirmedAt, jdbcTemplate.queryForObject(
-                "SELECT a.confirmed_at FROM operation_log l JOIN agent_action a ON a.trace_id = l.trace_id "
+                "SELECT a.confirmed_at FROM css_operation_log l JOIN css_agent_action a ON a.trace_id = l.trace_id "
                         + "WHERE l.teacher_id = ? AND l.trace_id = ?", LocalDateTime.class, teacherId, retainedTrace));
         AgentAction keptProposed = actionMapper.selectById(proposedAction.getId());
         assertEquals("PROPOSED", keptProposed.getStatus());
@@ -966,13 +966,13 @@ class AgentRuntimeApiTest extends AbstractApiTest {
 
     private int countRuns(long teacherId) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_run WHERE teacher_id = ?", Integer.class, teacherId);
+                "SELECT COUNT(*) FROM css_agent_run WHERE teacher_id = ?", Integer.class, teacherId);
         return count == null ? 0 : count;
     }
 
     private int countMessages(Long conversationId) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_message WHERE conversation_id = ?", Integer.class, conversationId);
+                "SELECT COUNT(*) FROM css_agent_message WHERE conversation_id = ?", Integer.class, conversationId);
         return count == null ? 0 : count;
     }
 

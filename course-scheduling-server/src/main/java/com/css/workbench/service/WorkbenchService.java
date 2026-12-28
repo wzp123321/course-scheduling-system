@@ -1,9 +1,12 @@
 package com.css.workbench.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.css.billing.entity.Bill;
 import com.css.billing.entity.RefundPending;
+import com.css.billing.mapper.BillMapper;
 import com.css.billing.mapper.RefundPendingMapper;
 import com.css.billing.vo.RefundPendingVO;
+import com.css.common.enums.BillStatus;
 import com.css.common.enums.LessonOriginType;
 import com.css.common.enums.LessonStatus;
 import com.css.common.enums.LessonStatusView;
@@ -11,6 +14,7 @@ import com.css.common.enums.RefundPendingStatus;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
+import com.css.common.web.PageResult;
 import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonListQuery;
 import com.css.lesson.mapper.LessonListRow;
@@ -18,22 +22,29 @@ import com.css.lesson.mapper.LessonMapper;
 import com.css.lesson.service.LessonQuery;
 import com.css.student.entity.Course;
 import com.css.student.entity.Student;
+import com.css.student.dto.StudentQuery;
 import com.css.student.mapper.CourseMapper;
 import com.css.student.mapper.StudentMapper;
+import com.css.student.service.StudentService;
+import com.css.student.vo.StudentListItemVO;
 import com.css.subject.entity.Subject;
 import com.css.subject.mapper.SubjectMapper;
 import com.css.workbench.vo.WorkbenchLessonListVO;
 import com.css.workbench.vo.WorkbenchLessonVO;
 import com.css.workbench.vo.WorkbenchMissedVO;
+import com.css.workbench.vo.WorkbenchMonthSummaryVO;
 import com.css.workbench.vo.WorkbenchOverviewVO;
 import com.css.workbench.vo.WorkbenchStatsVO;
+import com.css.workbench.vo.WorkbenchStudentVO;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 工作台查询（tasks 7.3 / api-contract.md §14 / backend-design §3.9）。
@@ -53,14 +64,118 @@ public class WorkbenchService {
     private final CourseMapper courseMapper;
     private final StudentMapper studentMapper;
     private final SubjectMapper subjectMapper;
+    private final BillMapper billMapper;
+    private final StudentService studentService;
 
     public WorkbenchService(LessonMapper lessonMapper, RefundPendingMapper refundPendingMapper,
-                            CourseMapper courseMapper, StudentMapper studentMapper, SubjectMapper subjectMapper) {
+                            CourseMapper courseMapper, StudentMapper studentMapper, SubjectMapper subjectMapper,
+                            BillMapper billMapper, StudentService studentService) {
         this.lessonMapper = lessonMapper;
         this.refundPendingMapper = refundPendingMapper;
         this.courseMapper = courseMapper;
         this.studentMapper = studentMapper;
         this.subjectMapper = subjectMapper;
+        this.billMapper = billMapper;
+        this.studentService = studentService;
+    }
+
+    // ------------------------------------------------------------------ 月度小结 / 学生目录
+
+    /**
+     * 月度小结（GET /api/workbench/month-summary）：month 默认服务端当月。
+     * 已上（TAUGHT，含 PARTIAL）/已排（LIVE）按 lesson_date 所在自然月归属；
+     * 实收按 PAID 账单的 paid_date 所在自然月归属，均只统计当前教师。
+     * 课次与账单各一次范围查询后在内存按月累加（近 6 个月），trend 固定 6 项、月份升序且含所选月。
+     */
+    public WorkbenchMonthSummaryVO monthSummary(Long teacherId, YearMonth month) {
+        YearMonth targetMonth = month == null ? DateTimeUtil.currentMonth() : month;
+        YearMonth firstMonth = targetMonth.minusMonths(5);
+        LocalDate rangeStart = firstMonth.atDay(1);
+        LocalDate rangeEnd = targetMonth.atEndOfMonth();
+
+        Map<YearMonth, LessonMonthCounts> lessonCounts = new HashMap<>();
+        List<Lesson> lessons = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .ge(Lesson::getLessonDate, rangeStart)
+                .le(Lesson::getLessonDate, rangeEnd)
+                .in(Lesson::getStatus, LessonQuery.LIVE));
+        for (Lesson lesson : lessons) {
+            if (lesson.getLessonDate() == null) {
+                continue;
+            }
+            YearMonth lessonMonth = YearMonth.from(lesson.getLessonDate());
+            LessonMonthCounts counts = lessonCounts.computeIfAbsent(lessonMonth, key -> new LessonMonthCounts());
+            counts.scheduled++;
+            if (LessonQuery.isTaught(lesson.getStatus())) {
+                counts.taught++;
+            }
+            if (LessonStatus.PARTIAL.getCode().equals(lesson.getStatus())) {
+                counts.partial++;
+            }
+        }
+
+        Map<YearMonth, Long> receivedAmounts = new HashMap<>();
+        Map<YearMonth, Integer> receivedCounts = new HashMap<>();
+        List<Bill> paidBills = billMapper.selectList(new LambdaQueryWrapper<Bill>()
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStatus, BillStatus.PAID.getCode())
+                .ge(Bill::getPaidDate, rangeStart)
+                .le(Bill::getPaidDate, rangeEnd));
+        for (Bill bill : paidBills) {
+            if (bill.getPaidDate() == null) {
+                continue;
+            }
+            YearMonth paidMonth = YearMonth.from(bill.getPaidDate());
+            receivedAmounts.merge(paidMonth, bill.getTotalAmount() == null ? 0L : bill.getTotalAmount(), Long::sum);
+            receivedCounts.merge(paidMonth, 1, Integer::sum);
+        }
+
+        List<WorkbenchMonthSummaryVO.TrendVO> trend = new ArrayList<>(6);
+        for (int i = 5; i >= 0; i--) {
+            YearMonth trendMonth = targetMonth.minusMonths(i);
+            LessonMonthCounts counts = lessonCounts.getOrDefault(trendMonth, new LessonMonthCounts());
+            trend.add(new WorkbenchMonthSummaryVO.TrendVO(MonthUtil.format(trendMonth), counts.taught,
+                    receivedAmounts.getOrDefault(trendMonth, 0L)));
+        }
+        LessonMonthCounts targetCounts = lessonCounts.getOrDefault(targetMonth, new LessonMonthCounts());
+        return new WorkbenchMonthSummaryVO(MonthUtil.format(targetMonth), targetCounts.taught,
+                targetCounts.scheduled, targetCounts.partial,
+                receivedAmounts.getOrDefault(targetMonth, 0L),
+                receivedCounts.getOrDefault(targetMonth, 0), trend);
+    }
+
+    /**
+     * 工作台学生精简目录（GET /api/workbench/students）：分页/关键字/状态沿用 StudentService.page
+     * （teacherId 隔离、40001 校验、PageResult 外壳不变）；逐生补充当前教师名下最近一次已上课次，
+     * 仅取 lesson_date ≤ 服务端今天且 status ∈ TAUGHT，按 lessonDate DESC、slotStart DESC、id DESC 取 1 条。
+     */
+    public PageResult<WorkbenchStudentVO> students(Long teacherId, String keyword, String status, int page, int size) {
+        PageResult<StudentListItemVO> source = studentService.page(teacherId,
+                new StudentQuery(keyword, null, status, page, size));
+        LocalDate today = DateTimeUtil.today();
+        List<WorkbenchStudentVO> list = new ArrayList<>(source.list().size());
+        for (StudentListItemVO item : source.list()) {
+            Lesson lastLesson = lastTaughtLesson(teacherId, item.id(), today);
+            String lastLessonStatus = lastLesson == null ? null : lastLesson.getStatus();
+            list.add(new WorkbenchStudentVO(item.id(), item.name(), item.status(), item.statusLabel(),
+                    item.prices(),
+                    lastLesson == null ? null : lastLesson.getLessonDate(),
+                    lastLessonStatus,
+                    LessonStatusView.labelOf(lastLessonStatus, false)));
+        }
+        return PageResult.of(list, source.total(), source.page(), source.size());
+    }
+
+    private Lesson lastTaughtLesson(Long teacherId, Long studentId, LocalDate today) {
+        return lessonMapper.selectOne(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .eq(Lesson::getStudentId, studentId)
+                .le(Lesson::getLessonDate, today)
+                .in(Lesson::getStatus, LessonQuery.TAUGHT)
+                .orderByDesc(Lesson::getLessonDate)
+                .orderByDesc(Lesson::getSlotStart)
+                .orderByDesc(Lesson::getId)
+                .last("LIMIT 1"));
     }
 
     // ------------------------------------------------------------------ 14.1 概览
@@ -311,5 +426,12 @@ public class WorkbenchService {
 
     private static int toInt(long value) {
         return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
+    }
+
+    /** 月度小结逐月课次累加器：已上、已排、部分上课。 */
+    private static final class LessonMonthCounts {
+        private int taught;
+        private int scheduled;
+        private int partial;
     }
 }

@@ -20,9 +20,9 @@ public interface StudentQueryMapper {
      */
     @Select("""
             <script>
-            SELECT DISTINCT s.*
-            FROM student s
-            JOIN course c ON c.student_id = s.id
+            SELECT DISTINCT s.*, s.create_time AS created_at, s.update_time AS updated_at
+            FROM css_student s
+            JOIN css_course c ON c.student_id = s.id
             WHERE c.teacher_id = #{teacherId}
             <if test="keyword != null"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="gradeCode != null"> AND s.grade_code = #{gradeCode}</if>
@@ -44,8 +44,8 @@ public interface StudentQueryMapper {
     @Select("""
             <script>
             SELECT COUNT(DISTINCT s.id)
-            FROM student s
-            JOIN course c ON c.student_id = s.id
+            FROM css_student s
+            JOIN css_course c ON c.student_id = s.id
             WHERE c.teacher_id = #{teacherId}
             <if test="keyword != null"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="gradeCode != null"> AND s.grade_code = #{gradeCode}</if>
@@ -73,7 +73,7 @@ public interface StudentQueryMapper {
                    COALESCE(SUM(CASE WHEN status = #{pendingStatus} AND paused_pending = 1 THEN 1 ELSE 0 END), 0) AS pausedPendingCount,
                    COALESCE(SUM(CASE WHEN status = #{deferredPendingStatus} THEN 1 ELSE 0 END), 0) AS deferredPendingCount,
                    COUNT(*) AS liveLessonCount
-            FROM lesson
+            FROM css_lesson
             WHERE teacher_id = #{teacherId}
               AND student_id = #{studentId}
               AND status IN

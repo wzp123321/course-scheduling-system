@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * 会话上下文摘要：未摘要消息数/字符超阈值时，把较早轮次（排除最近 historyRecentMessages 与当前用户消息）
- * 交给同一模型客户端（无工具）压缩；成功后原子推进 summary/summary_until_message_id/summary_updated_at。
+ * 交给同一模型客户端（无工具）压缩；成功后原子推进 summary/summary_until_message_id/summary_update_time。
  * 每 run 最多 summaryMaxCallsPerRun 次；失败不推进指针，本轮继续使用“旧摘要 + 受预算截断的最近消息”。
  */
 @Service

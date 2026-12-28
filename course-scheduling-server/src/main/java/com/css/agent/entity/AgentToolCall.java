@@ -2,6 +2,7 @@ package com.css.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
  * 工具调用审计 → agent_tool_call（只存元数据和对象 ID，不存参数/结果原文）。
  */
 @Data
-@TableName("agent_tool_call")
+@TableName("css_agent_tool_call")
 public class AgentToolCall {
 
     @TableId(type = IdType.AUTO)
@@ -42,6 +43,7 @@ public class AgentToolCall {
 
     private String errorCode;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
     private LocalDateTime finishedAt;

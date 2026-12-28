@@ -94,7 +94,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
     @BeforeEach
     void setUp() {
         resetModelClient();
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2路由测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2路由测试教师', '')",
                 TEACHER, PHONE);
         cleaner.cleanByTeacher(TEACHER);
         cleanFixtures();
@@ -117,7 +117,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
         AgentRun finished = runMapper.selectById(run.getId());
         assertEquals("COMPLETED", finished.getStatus());
         assertNotNull(finished.getFinalMessageId());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
 
         assertEquals(1, requests.size());
         AgentModelRequest request = requests.get(0);
@@ -133,7 +133,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
         }
 
         List<String> eventTypes = jdbcTemplate.queryForList(
-                "SELECT event_type FROM agent_run_event WHERE run_id = ? ORDER BY seq", String.class, run.getId());
+                "SELECT event_type FROM css_agent_run_event WHERE run_id = ? ORDER BY seq", String.class, run.getId());
         assertEquals(List.of("run.started", "message.completed", "run.completed"), eventTypes);
 
         String routeJson = finished.getToolRouteJson();
@@ -171,8 +171,8 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
         AgentRun finished = runMapper.selectById(run.getId());
         assertNotEquals("WAITING_CONFIRMATION", finished.getStatus());
         assertEquals("COMPLETED", finished.getStatus());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_tool_call WHERE run_id = ?", run.getId()),
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = ?", run.getId()),
                 "未下发工具必须在建审计行前被守卫拒绝");
 
         assertEquals(2, requests.size());
@@ -212,7 +212,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
 
         AgentRun finished = runMapper.selectById(run.getId());
         assertEquals("COMPLETED", finished.getStatus());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
         assertEquals(2, requests.size(), "只读结果命中未覆盖业务域后应补发一次再回答");
 
         List<String> firstTools = requests.get(0).tools().stream().map(tool -> tool.name()).toList();
@@ -258,7 +258,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
 
         AgentRun finished = runMapper.selectById(run.getId());
         assertEquals("COMPLETED", finished.getStatus());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
         AgentMessage finalMessage = messageMapper.selectById(finished.getFinalMessageId());
         assertNotNull(finalMessage);
         assertEquals("收费单查询结果：本月未收 0 元。", finalMessage.getContent());
@@ -302,7 +302,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
 
             AgentRun finishedA = runMapper.selectById(runA.getId());
             assertEquals("COMPLETED", finishedA.getStatus());
-            assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", runA.getId()));
+            assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", runA.getId()));
             assertEquals(2, requestsA.size(), "达到补发上限后不再发起第二次补发");
             List<String> toolsA1 = requestsA.get(0).tools().stream().map(tool -> tool.name()).toList();
             List<String> toolsA2 = requestsA.get(1).tools().stream().map(tool -> tool.name()).toList();
@@ -327,7 +327,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
             AgentRun finishedB = runMapper.selectById(runB.getId());
             assertEquals("COMPLETED", finishedB.getStatus());
             assertEquals(1, requestsB.size(), "下一步超过 maxSteps 不得补发");
-            assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", runB.getId()));
+            assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", runB.getId()));
             List<String> toolsB = requestsB.get(0).tools().stream().map(tool -> tool.name()).toList();
             assertFalse(toolsB.contains("finance_summary"));
             JsonNode routeB = objectMapper.readTree(finishedB.getToolRouteJson());
@@ -354,7 +354,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
             assertEquals("FAILED", finishedC.getStatus());
             assertEquals("AGENT_QUOTA_EXCEEDED", finishedC.getErrorCode());
             assertEquals(1, requestsC.size(), "配额不足不得发起补发模型调用");
-            assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", runC.getId()));
+            assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", runC.getId()));
             JsonNode routeC = objectMapper.readTree(finishedC.getToolRouteJson());
             assertEquals(2, routeC.path("calls").size(), "补发早退路径仍应补写已尝试路由");
             assertEquals("EXPANSION_1", routeC.path("calls").get(1).path("stage").asText());
@@ -371,7 +371,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
             when(modelClient.complete(any())).thenAnswer(invocation -> {
                 requestsD.add(invocation.getArgument(0));
                 // 首轮拒答文本本可触发 FINANCE 补发；在模型返回前标记取消，模拟“模型调用期间用户取消”。
-                jdbcTemplate.update("UPDATE agent_run SET cancel_requested = 1 WHERE id = ?", runD.getId());
+                jdbcTemplate.update("UPDATE css_agent_run SET cancel_requested = 1 WHERE id = ?", runD.getId());
                 return text("抱歉，无法查询收费单。");
             });
             assertTrue(capacityLimiter.tryReserve());
@@ -382,7 +382,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
             assertNull(finishedD.getFinalMessageId(), "取消终态不写最终助手消息");
             assertNull(finishedD.getErrorCode(), "取消不是失败，不得写入错误码");
             assertEquals(1, requestsD.size(), "取消后不得发生第二次补发模型调用");
-            assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", runD.getId()));
+            assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", runD.getId()));
             List<String> toolsD = requestsD.get(0).tools().stream().map(tool -> tool.name()).toList();
             assertFalse(toolsD.contains("finance_summary"), "首轮 INITIAL 路由尚未下发 FINANCE 工具");
             JsonNode routeD = objectMapper.readTree(finishedD.getToolRouteJson());
@@ -392,7 +392,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
             assertEquals("selective", routeD.path("calls").get(0).path("mode").asText());
             assertFalse(routeD.toString().contains("EXPANSION_"), "取消后不得记录任何补发阶段");
             assertEquals(List.of("run.started", "run.cancelled"), jdbcTemplate.queryForList(
-                    "SELECT event_type FROM agent_run_event WHERE run_id = ? ORDER BY seq", String.class, runD.getId()),
+                    "SELECT event_type FROM css_agent_run_event WHERE run_id = ? ORDER BY seq", String.class, runD.getId()),
                     "取消路径只允许 run.started → run.cancelled，不产生 message.completed");
         } finally {
             agentProperties.setToolRouteMaxExpansions(originalMaxExpansions);
@@ -420,7 +420,7 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
 
         AgentRun finished = runMapper.selectById(run.getId());
         assertEquals("COMPLETED", finished.getStatus());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
         assertEquals(2, requests.size());
         List<String> firstTools = requests.get(0).tools().stream().map(tool -> tool.name()).toList();
         assertTrue(firstTools.contains("prepare_bill_mark_paid"), "写意图命中应下发对应 PREPARE 工具");
@@ -456,8 +456,8 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
         assertEquals("FAILED", finished.getStatus());
         assertEquals("AGENT_MODEL_UNAVAILABLE", finished.getErrorCode());
         assertEquals(1, requests.size());
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", run.getId()));
-        assertEquals(0, count("SELECT COUNT(*) FROM agent_tool_call WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", run.getId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = ?", run.getId()));
 
         String routeJson = finished.getToolRouteJson();
         assertNotNull(routeJson, "模型异常早退路径也必须补写已尝试路由");
@@ -539,26 +539,26 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
     }
 
     private void seedLessonFixture() {
-        jdbcTemplate.update("INSERT INTO subject (id, name, enabled, sort_order) VALUES (?, 'W2路由测试学科', 1, 99)",
+        jdbcTemplate.update("INSERT INTO css_subject (id, name, enabled, sort_order) VALUES (?, 'W2路由测试学科', 1, 99)",
                 FIXTURE_SUBJECT_ID);
-        jdbcTemplate.update("INSERT INTO student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
+        jdbcTemplate.update("INSERT INTO css_student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
                         + "VALUES (?, 'W2路由测试学生', 'MALE', 'PRIMARY_3', '', '', '', '', '', 'ACTIVE')",
                 FIXTURE_STUDENT_ID);
-        jdbcTemplate.update("INSERT INTO course (id, teacher_id, student_id, subject_id, status, round) "
+        jdbcTemplate.update("INSERT INTO css_course (id, teacher_id, student_id, subject_id, status, round) "
                         + "VALUES (?, ?, ?, ?, 'ACTIVE', 1)",
                 FIXTURE_COURSE_ID, TEACHER, FIXTURE_STUDENT_ID, FIXTURE_SUBJECT_ID);
-        jdbcTemplate.update("INSERT INTO lesson (id, teacher_id, student_id, course_id, lesson_date, slot_id, slot_name, "
+        jdbcTemplate.update("INSERT INTO css_lesson (id, teacher_id, student_id, course_id, lesson_date, slot_id, slot_name, "
                         + "slot_start, slot_end, planned_minutes, status, bill_id, paused_pending, belong_month) "
                         + "VALUES (?, ?, ?, ?, '2026-12-10', NULL, '上午', '08:00:00', '10:00:00', 120, 'PENDING', NULL, 0, '2026-12')",
                 FIXTURE_LESSON_ID, TEACHER, FIXTURE_STUDENT_ID, FIXTURE_COURSE_ID);
     }
 
     private void cleanFixtures() {
-        jdbcTemplate.update("DELETE FROM lesson_note WHERE lesson_id = ?", FIXTURE_LESSON_ID);
-        jdbcTemplate.update("DELETE FROM lesson WHERE id = ?", FIXTURE_LESSON_ID);
-        jdbcTemplate.update("DELETE FROM course WHERE id = ?", FIXTURE_COURSE_ID);
-        jdbcTemplate.update("DELETE FROM student WHERE id = ?", FIXTURE_STUDENT_ID);
-        jdbcTemplate.update("DELETE FROM subject WHERE id = ?", FIXTURE_SUBJECT_ID);
+        jdbcTemplate.update("DELETE FROM css_lesson_note WHERE lesson_id = ?", FIXTURE_LESSON_ID);
+        jdbcTemplate.update("DELETE FROM css_lesson WHERE id = ?", FIXTURE_LESSON_ID);
+        jdbcTemplate.update("DELETE FROM css_course WHERE id = ?", FIXTURE_COURSE_ID);
+        jdbcTemplate.update("DELETE FROM css_student WHERE id = ?", FIXTURE_STUDENT_ID);
+        jdbcTemplate.update("DELETE FROM css_subject WHERE id = ?", FIXTURE_SUBJECT_ID);
     }
 
     private int count(String sql, Object... args) {

@@ -31,6 +31,8 @@ const running = computed(() => agent.activeRun?.status === 'RUNNING')
   display: flex;
   align-items: center;
   gap: 10px;
+  /* 悬停提示展开时也不能让整块透明区域挡住页面右下角的分页/行操作。 */
+  pointer-events: none;
 }
 .agent-launcher-tip {
   padding: 6px 12px;
@@ -62,6 +64,7 @@ const running = computed(() => agent.activeRun?.status === 'RUNNING')
   background: var(--el-color-primary);
   color: var(--el-color-white);
   cursor: pointer;
+  pointer-events: auto;
   box-shadow: var(--el-box-shadow-light);
   transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }

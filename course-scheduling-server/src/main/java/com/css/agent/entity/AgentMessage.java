@@ -2,6 +2,7 @@ package com.css.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
  * 正文与 metaJson 可在保留期清理时清空。
  */
 @Data
-@TableName("agent_message")
+@TableName("css_agent_message")
 public class AgentMessage {
 
     @TableId(type = IdType.AUTO)
@@ -33,5 +34,6 @@ public class AgentMessage {
 
     private Long actionId;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 }

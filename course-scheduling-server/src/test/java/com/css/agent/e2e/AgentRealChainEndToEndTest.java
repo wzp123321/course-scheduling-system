@@ -146,7 +146,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         // 接口 default 流式重载在 Mockito mock 上不会自动执行，模拟真实实现委托非流式 stub
         doAnswer(inv -> modelClient.complete(inv.getArgument(0)))
                 .when(modelClient).complete(any(), any());
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) "
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) "
                 + "VALUES (?, ?, 'x', 'W3链路测试教师', '')", TEACHER, PHONE);
         cleanData();
 
@@ -181,9 +181,9 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
 
     private void cleanData() {
         cleaner.cleanByTeacher(TEACHER);
-        jdbcTemplate.update("DELETE FROM operation_log WHERE teacher_id = ?", TEACHER);
-        jdbcTemplate.update("DELETE FROM bill WHERE teacher_id = ?", TEACHER);
-        jdbcTemplate.update("DELETE FROM student WHERE name = ?", STUDENT_NAME);
+        jdbcTemplate.update("DELETE FROM css_operation_log WHERE teacher_id = ?", TEACHER);
+        jdbcTemplate.update("DELETE FROM css_bill WHERE teacher_id = ?", TEACHER);
+        jdbcTemplate.update("DELETE FROM css_student WHERE name = ?", STUDENT_NAME);
     }
 
     @Test
@@ -258,7 +258,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         // ---------- 3. 确认前的数据库证据：真实 executor 审计 + 真实 creator 生成的动作/事件 ----------
         Map<String, Object> toolCall = jdbcTemplate.queryForMap(
                 "SELECT id, provider_call_id, tool_name, tool_type, tool_group, status, error_code, "
-                        + "arguments_digest, duration_ms, finished_at FROM agent_tool_call WHERE run_id = ?", runId);
+                        + "arguments_digest, duration_ms, finished_at FROM css_agent_tool_call WHERE run_id = ?", runId);
         assertEquals(MODEL_CALL_ID, toolCall.get("provider_call_id"));
         assertEquals(TOOL_NAME, toolCall.get("tool_name"));
         assertEquals("PREPARE", toolCall.get("tool_type"));
@@ -393,7 +393,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         assertEquals(paidDate, paidBill.getPaidDate().toString(), "收款日期由动作执行写入");
         assertEquals(BILL_TOTAL, paidBill.getTotalAmount(), "金额不应被确认请求/模型改动");
         assertEquals(TEACHER, paidBill.getTeacherId());
-        assertEquals(1, count("SELECT COUNT(*) FROM bill WHERE teacher_id = ?", TEACHER), "收费单不得重复插入");
+        assertEquals(1, count("SELECT COUNT(*) FROM css_bill WHERE teacher_id = ?", TEACHER), "收费单不得重复插入");
 
         AgentAction succeeded = actionMapper.selectById(actionId);
         assertEquals("SUCCEEDED", succeeded.getStatus(), "动作应进入终态 SUCCEEDED");
@@ -413,7 +413,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
 
         List<Map<String, Object>> logs = jdbcTemplate.queryForList(
                 "SELECT id, teacher_id, student_id, object_type, object_id, action, from_status, to_status, "
-                        + "source_client, trace_id, actor_id FROM operation_log WHERE teacher_id = ? ORDER BY id",
+                        + "source_client, trace_id, actor_id FROM css_operation_log WHERE teacher_id = ? ORDER BY id",
                 TEACHER);
         assertEquals(1, logs.size(), "确认一次只应产生一条 operation_log，实际: " + logs);
         Map<String, Object> log = logs.get(0);
@@ -431,7 +431,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         long logId = ((Number) log.get("id")).longValue();
 
         List<Map<String, Object>> resultMessages = jdbcTemplate.queryForList(
-                "SELECT id, run_id, conversation_id, teacher_id, action_id, content, meta_json FROM agent_message "
+                "SELECT id, run_id, conversation_id, teacher_id, action_id, content, meta_json FROM css_agent_message "
                         + "WHERE role = 'ACTION_RESULT' AND action_id = ?", actionId);
         assertEquals(1, resultMessages.size(), "确认成功后必须新增且仅一条 ACTION_RESULT 消息");
         Map<String, Object> resultMessage = resultMessages.get(0);
@@ -474,29 +474,29 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         assertEquals(executedBeforeSecond, actionMapper.selectById(actionId).getExecutedAt(),
                 "重复确认不得刷新 executed_at");
 
-        assertEquals(1, count("SELECT COUNT(*) FROM bill WHERE teacher_id = ?", TEACHER), "重复确认不得新增收费单");
+        assertEquals(1, count("SELECT COUNT(*) FROM css_bill WHERE teacher_id = ?", TEACHER), "重复确认不得新增收费单");
         Bill billAfterSecond = billMapper.selectById(billId);
         assertEquals("PAID", billAfterSecond.getStatus());
         assertEquals(paidDate, billAfterSecond.getPaidDate().toString());
         assertEquals(BILL_TOTAL, billAfterSecond.getTotalAmount());
         assertEquals(1, opLogCount(), "重复确认不得新增第二条 operation_log");
         List<Map<String, Object>> logsAfterSecond = jdbcTemplate.queryForList(
-                "SELECT id, trace_id, source_client FROM operation_log WHERE teacher_id = ? ORDER BY id", TEACHER);
+                "SELECT id, trace_id, source_client FROM css_operation_log WHERE teacher_id = ? ORDER BY id", TEACHER);
         assertEquals(1, logsAfterSecond.size());
         assertEquals(logId, ((Number) logsAfterSecond.get(0).get("id")).longValue(), "原 operation_log 行应保持不变");
         assertEquals(succeeded.getTraceId(), logsAfterSecond.get(0).get("trace_id"));
         assertEquals(SOURCE_ADMIN, logsAfterSecond.get(0).get("source_client"));
         assertEquals(1, actionResultCount(actionId), "重复确认不得新增第二条 ACTION_RESULT");
         List<Map<String, Object>> resultMessagesAfterSecond = jdbcTemplate.queryForList(
-                "SELECT id FROM agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?", actionId);
+                "SELECT id FROM css_agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?", actionId);
         assertEquals(1, resultMessagesAfterSecond.size());
         assertEquals(resultMessageId, ((Number) resultMessagesAfterSecond.get(0).get("id")).longValue(),
                 "原 ACTION_RESULT 行应保持不变");
-        assertEquals(1, count("SELECT COUNT(*) FROM student WHERE name = ?", STUDENT_NAME),
+        assertEquals(1, count("SELECT COUNT(*) FROM css_student WHERE name = ?", STUDENT_NAME),
                 "重复确认不得新增学生/业务行");
         AgentAction afterSecond = actionMapper.selectById(actionId);
         assertEquals("SUCCEEDED", afterSecond.getStatus(), "重复确认后动作仍为终态");
-        assertEquals(1, count("SELECT COUNT(*) FROM agent_action WHERE run_id = ?", runId),
+        assertEquals(1, count("SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", runId),
                 "一次真实 run 只产生一个动作，确认/重复确认不新增动作");
 
         // 确认与重复确认都不消耗模型调用：整个链路模型只被真实 loop 调用 1 次。
@@ -528,12 +528,12 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
     }
 
     private int opLogCount() {
-        return count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ? AND object_type = 'BILL' AND object_id = ?",
+        return count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ? AND object_type = 'BILL' AND object_id = ?",
                 TEACHER, billId);
     }
 
     private int actionResultCount(long actionId) {
-        return count("SELECT COUNT(*) FROM agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?", actionId);
+        return count("SELECT COUNT(*) FROM css_agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?", actionId);
     }
 
     private int count(String sql, Object... args) {

@@ -1,6 +1,7 @@
 import type { RefundPendingVO } from './billing'
 import type { AttachmentVO } from './common'
 import type { LessonListItemVO } from './lesson'
+import type { StudentPriceVO, StudentStatus } from './student'
 
 /**
  * 工作台类型（契约 §14 / frontend-design §3.4）。
@@ -99,6 +100,42 @@ export interface WorkbenchMissedQuery {
   /** 从 1 起，默认 1 */
   page?: number
   /** 1–100，默认 20 */
+  size?: number
+}
+
+/** GET /api/workbench/month-summary：已上按课程日期、实收按收款日期归属。 */
+export interface WorkbenchMonthTrendVO {
+  month: string
+  taughtCount: number
+  receivedAmount: number
+}
+
+export interface WorkbenchMonthSummaryVO {
+  month: string
+  taughtCount: number
+  scheduledCount: number
+  partialCount: number
+  receivedAmount: number
+  receivedCount: number
+  trend: WorkbenchMonthTrendVO[]
+}
+
+/** GET /api/workbench/students：工作台快捷目录项。 */
+export interface WorkbenchStudentVO {
+  id: number
+  name: string
+  status: StudentStatus
+  statusLabel: string
+  prices: StudentPriceVO[]
+  lastLessonDate: string | null
+  lastLessonStatus: string | null
+  lastLessonStatusLabel: string | null
+}
+
+export interface WorkbenchStudentQuery {
+  keyword?: string
+  status?: string
+  page?: number
   size?: number
 }
 

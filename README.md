@@ -13,7 +13,7 @@
 - **两个 Web 端（同一 Vue 工程的两个路由区）**
   - `/admin`：管理后台（看板、学生、排课、课次、时段、收费单、退费单、学科只读等）。
   - `/workbench`：Web 工作台（今日课表、本月排课、上月漏点、待办与完成 / 部分上课 / 请假操作）。
-- **后端**：Spring Boot 3.4.5 单体服务（Java 21），REST API 统一前缀 `/api`，JWT 鉴权，MySQL 存储，Flyway 管理数据库版本。
+- **后端**：Spring Boot 3.4.5 单体服务（Java 21），REST API 统一前缀 `/api`，JWT 鉴权，MySQL 存储（建表脚本按模块拆分在 `db/v1.0/`，表统一 `css_` 前缀，不做迁移）。
 - **第一版数据**：学科字典只读，仅内置一条「语文」；数据模型已按多学科预留。
 - **不做**：见文末「第一版不做边界」。
 
@@ -25,7 +25,7 @@
 - 引导类建议只做站内跳转与定位（学生、排课、课次、账单、退费、工作台课次），不会自动提交或代填原页面表单；跳转后保持原页面自己的校验与权限。
 - 抽屉/事件流只在本地区域内生效；关闭抽屉、切换区域或离开页面只停止本地订阅，不会取消服务端正在执行的动作。页面上下文快照只发送白名单字段（见 `docs/design/api-contract.md` §17）。
 - 助手默认关闭；连接配置按 profile 分开：`dev` / `prod` 使用 `APP_AGENT_ENABLED`、`APP_AGENT_BASE_URL`、`APP_AGENT_API_KEY`、`APP_AGENT_MODEL`、`APP_AGENT_ALLOWED_BASE_URLS`；`test` 使用独立的 `APP_AGENT_TEST_ENABLED`、`APP_AGENT_TEST_BASE_URL`、`APP_AGENT_TEST_API_KEY`、`APP_AGENT_TEST_MODEL`、`APP_AGENT_TEST_ALLOWED_BASE_URLS`。**同一个进程只注入当前环境对应的那一组变量**——Spring 的环境变量优先级高于 profile yml，若同一进程同时存在生产的 `APP_AGENT_*`，仍会覆盖 `test` 下的占位配置。超时、限额、提示词版本等公共参数仍在 `application.yml`，统一用不带前缀的 `APP_AGENT_*` 覆盖；完整键名见 `course-scheduling-server/.env.example`。未启用或模型配置不完整时，原页面所有功能不受影响。API Key 只配置在后端进程环境变量中，前端不保存、不展示任何模型密钥或 baseUrl。
-- 工具按需下发（v2）：每轮模型请求只带按区域/页面/意图选出的工具子集，跨领域或拒答后可二阶段补发（上限 `APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS`，默认 2）；模型若调用未下发工具直接返回 `TOOL_NOT_ALLOWED`。每次模型调用的阶段与工具清单写入 `agent_run.tool_route_json`（Flyway V4 新增可空列）。设置 `APP_AGENT_TOOL_ROUTING_MODE=full` 可一键回退为 v1 全量下发。
+- 工具按需下发（v2）：每轮模型请求只带按区域/页面/意图选出的工具子集，跨领域或拒答后可二阶段补发（上限 `APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS`，默认 2）；模型若调用未下发工具直接返回 `TOOL_NOT_ALLOWED`。每次模型调用的阶段与工具清单写入 `css_agent_run.tool_route_json`（可空列）。设置 `APP_AGENT_TOOL_ROUTING_MODE=full` 可一键回退为 v1 全量下发。
 - 澄清候选生命周期（v2）：带候选的助手消息在 `meta_json.clarification` 写入 `createdAt`/`turnIndex`/`topicGroup`；超过 `APP_AGENT_CLARIFICATION_TTL_SECONDS`（默认 600）、轮次间隔超过 `APP_AGENT_CLARIFICATION_MAX_TURNS`（默认 1）或切换话题后候选自动失效，失效候选不再注入提示，也不再拦截后续写操作引用（旧格式缺生命周期字段的消息按失效处理）。
 - 生产经 Nginx 反代时，`/api/agent/` 需对 SSE 关闭代理缓冲/缓存/压缩并设置足够长的读超时（`deploy/nginx.conf` 已提供 `proxy_buffering off`、`proxy_cache off`、`gzip off`、180s 超时；后端同时返回 `X-Accel-Buffering: no`）。Nginx 若重新压缩或缓冲事件流，助手进度可能延迟或断流。
 
@@ -42,10 +42,10 @@ course-scheduling-system/
 ├─ course-scheduling-server/                         Spring Boot 单体后端
 │  ├─ src/main/java/com/css/        业务代码（auth、student、schedule、lesson、billing 等）
 │  ├─ src/main/resources/
-│  │  ├─ application.yml            公共配置（端口、MyBatis、Flyway、助手调优默认值等）
+│  │  ├─ application.yml            公共配置（端口、MyBatis、Jackson、助手调优默认值等）
 │  │  ├─ application-dev.yml        本机开发 profile：本机 MySQL、开发占位 JWT、上传目录
 │  │  ├─ application-prod.yml       生产 profile：只读环境变量，无默认口令 / 密钥
-│  │  └─ db/migration/              Flyway 迁移：V1__init_schema.sql、V2__seed_subject.sql
+│  │  └─ db/v1.0/                   建表脚本（v1.0，按模块拆分：01_auth.sql ~ 09_agent.sql）
 │  ├─ src/test/                     单元 / 集成测试（application-test.yml 指向测试库）
 │  └─ pom.xml
 ├─ course-scheduling-web/                        Vue 3 + Vite + Element Plus 前端
@@ -91,9 +91,14 @@ CREATE DATABASE IF NOT EXISTS `course_scheduling_test` DEFAULT CHARACTER SET utf
 mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS course_scheduling DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS course_scheduling_test DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ```
 
-- 表结构无需手工导入：后端启动时 Flyway 自动执行 `V1__init_schema.sql`、`V2__seed_subject.sql`。
-- 首次启动要求库为空（或已由 Flyway 管理）；`baseline-on-migrate: false`，库中若存在未纳入 Flyway 的同名表会启动失败。
-- 不要改动连接信息以外的其他初始内容，尤其不要手工插入 Flyway 历史记录。
+- 建表脚本在 `course-scheduling-server/src/main/resources/db/v1.0/`（当前 v1.0，按模块拆分为多个 `.sql`，表统一 `css_` 前缀），不做迁移，需按文件名顺序手工导入：
+  ```bash
+  for f in course-scheduling-server/src/main/resources/db/v1.0/*.sql; do
+    mysql -h127.0.0.1 -P3306 -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < "$f"
+  done
+  ```
+- 脚本是全新库建表脚本，库里已有同名 `css_` 前缀表时需先删库重建再导入。
+- 不要改动连接信息以外的其他初始内容。
 - 如本机连接不是上述默认值，改 `course-scheduling-server/src/main/resources/application-dev.yml` 的 `spring.datasource.*`，或按「配置覆盖」用环境变量覆盖。
 - 测试会自动清理并重建 `course_scheduling_test`，请勿把测试库指向真实业务库。
 
@@ -107,7 +112,7 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 | `test`  | `src/test/resources/application-test.yml` | 仅自动化测试：`course_scheduling_test`，测试上下文启动时重建                 | 测试类上的 `@ActiveProfiles("test")`，不要用于部署                              |
 | `prod`  | `src/main/resources/application-prod.yml` | 生产：所有基础配置都来自环境变量，**无默认值**                               | `SPRING_PROFILES_ACTIVE=prod`                                                   |
 
-公共配置（端口、MyBatis、Flyway、Jackson、教师助手调优默认值等）在 `application.yml`；环境专属的数据源、JWT 密钥、上传目录放在各自 profile 文件。未显式指定 profile 时默认使用 `dev`（本机开发），所以本机直接点运行也能启动；**生产必须显式设置 `SPRING_PROFILES_ACTIVE=prod`**，否则会回落到本机开发默认值。
+公共配置（端口、MyBatis、Jackson、教师助手调优默认值等）在 `application.yml`；环境专属的数据源、JWT 密钥、上传目录放在各自 profile 文件。未显式指定 profile 时默认使用 `dev`（本机开发），所以本机直接点运行也能启动；**生产必须显式设置 `SPRING_PROFILES_ACTIVE=prod`**，否则会回落到本机开发默认值。
 
 教师助手的**连接配置**（开关、base-url、api-key、model、allowed-base-urls）同样按 profile 拆分：`dev` / `prod` 读取 `APP_AGENT_*`，`test` 读取独立的 `APP_AGENT_TEST_*`（`application-test.yml`）；连接配置不在公共 `application.yml` 中。超时、限额、提示词/schema 版本等与 env 无关的参数仍留在公共配置。
 
@@ -136,7 +141,7 @@ java -jar target/course-scheduling-server-1.0.0.jar --spring.profiles.active=dev
 ```
 
 - 未指定 profile 时默认走 `dev`（本机 MySQL 默认值）；也可以显式加 `--spring.profiles.active=dev`，或在 IDEA 里设置环境变量 `SPRING_PROFILES_ACTIVE=dev`。
-- 启动前确保 MySQL 已运行、`course_scheduling` 已创建；启动日志会显示 Flyway 迁移与 8080 端口监听。
+- 启动前确保 MySQL 已运行、`course_scheduling` 已创建并已按 `db/v1.0/*.sql` 建表；启动日志会显示 8080 端口监听。
 - 本地 `mvn -B test` 与 `mvn -B package` 均需可用的 MySQL；测试库缺失会导致测试失败。
 - `java -jar` 建议在 `course-scheduling-server/` 目录执行，默认上传目录 `./data/uploads` 将落在该目录下。
 - 启动后先登录（`POST /api/auth/login`，写请求需带 `X-Source-Client`，如 `web-admin`）取得 `data.token`，再带 `Authorization: Bearer <token>` 访问 `http://127.0.0.1:8080/api/meta/enums`，应返回 `code = 0` 的枚举 JSON；匿名仅允许注册 / 登录接口，未带令牌访问该接口会返回 401。
@@ -242,7 +247,7 @@ sudo systemctl reload nginx
 - 示例监听 `8081`：若前后端同机且后端也是 8080，用示例端口即可；若后端另占端口（如线上实际后端 18080、Nginx 对外 10097），改 `listen` 与 `proxy_pass` 即可，前端子路径不变。确保防火墙 / 安全组放行对外端口。
 - 本 README 不要求在本机安装 Nginx；仅生产部署需要。
 
-### 4. 启动后端（含数据库迁移）
+### 4. 启动后端（启动前先按 db/v1.0 建表）
 
 ```bash
 cd /opt/course-scheduling/server
@@ -258,7 +263,7 @@ java -jar course-scheduling-server-1.0.0.jar
 ```
 
 - `prod` profile 不提供默认口令或密钥：上面 `SPRING_PROFILES_ACTIVE`、`APP_JWT_SECRET`、`APP_UPLOAD_DIR`、`SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` 少任意一项都会启动失败（fail fast），不会退回本机开发库或占位 JWT。教师助手默认仍关闭，启用时再按上文注入 `APP_AGENT_*`（`APP_AGENT_API_KEY` 只放服务端进程环境，不写入配置文件）。
-- 首次启动自动执行 Flyway 迁移（`V1` 建表、`V2` 写入语文学科种子）。启动前确保目标库已创建且为空 / 已由 Flyway 管理。
+- 启动前先确保目标库已创建，并按文件名顺序导入 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（含学科与字典种子）。
 - 上述为前台启动示例；生产建议由 systemd 等进程管理器托管，并保证环境变量随服务注入。
 - 后端默认监听 `8080`，应与 Nginx 配置中的反代地址一致；如需改端口，同时调整 `deploy/nginx.conf` 的 `proxy_pass`。
 
@@ -301,13 +306,13 @@ curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/
 curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/admin/students
 curl -I http://127.0.0.1:8080/web/courseSchedulingWeb/workbench
 
-# 查看数据库表与 Flyway 迁移记录
-mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES; SELECT version, success FROM flyway_schema_history;"
+# 查看数据库表
+mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;"
 ```
 
 ## 常见问题 / 排错
 
-- **MySQL 版本与排序规则**：MySQL 5.7 / 8.0 均可，建库与迁移统一使用 `utf8mb4_unicode_ci`；不要改回 MySQL 8 专属的 `utf8mb4_0900_ai_ci`，否则 5.7 上 Flyway 迁移会失败。
+- **MySQL 版本与排序规则**：MySQL 5.7 / 8.0 均可，建库与建表统一使用 `utf8mb4_unicode_ci`；不要改回 MySQL 8 专属的 `utf8mb4_0900_ai_ci`。
 - **`/api/meta/enums` 返回 401**：该接口需要 JWT；匿名只允许 `POST /api/auth/register`、`POST /api/auth/login`（写请求仍带 `X-Source-Client`）。先登录取得 `data.token`，再带 `Authorization: Bearer <token>`。
 - **`mvn -B test` 失败先查测试库**：测试依赖 `course_scheduling_test`，且每次会清理重建；库不存在、连接信息不符或误指向开发 / 生产库都会出问题。
 - **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_ROOT__;` 替换为部署根目录（其下含 `web/courseSchedulingWeb/`），确认前端 `dist` 已放到该子目录，并执行 `nginx -t` 后 reload。

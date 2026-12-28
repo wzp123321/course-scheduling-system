@@ -18,8 +18,15 @@ const workbenchApi = vi.hoisted(() => ({
   getWorkbenchOverview: vi.fn(),
   getWorkbenchMonthLessons: vi.fn(),
   getWorkbenchMissedLessons: vi.fn(),
+  getWorkbenchMonthSummary: vi.fn(),
+  getWorkbenchAttendance: vi.fn(),
+  listWorkbenchStudents: vi.fn(),
 }))
-const billingApi = vi.hoisted(() => ({ transferRefundPending: vi.fn() }))
+const billingApi = vi.hoisted(() => ({
+  transferRefundPending: vi.fn(),
+  getPaidMonthBills: vi.fn(),
+  getBill: vi.fn(),
+}))
 const lessonApi = vi.hoisted(() => ({ getLesson: vi.fn() }))
 const subjectApi = vi.hoisted(() => ({ listSubjects: vi.fn() }))
 vi.mock('@/api/workbench', () => workbenchApi)
@@ -31,92 +38,75 @@ vi.mock('@/api/request', () => ({
     Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')),
   request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn(), upload: vi.fn() },
 }))
+// 学生目录有独立的数据装载与档案抽屉；这里只验证工作台路由能落到该视图，避免带入整串管理端依赖。
+vi.mock('@/views/workbench/components/StudentsDirectory.vue', async () => {
+  const { h: createElement } = await import('vue')
+  return {
+    default: {
+      name: 'StudentsDirectory',
+      render: () => createElement('div', { class: 'students-directory-stub' }, '学生与课程'),
+    },
+  }
+})
 
 import WorkbenchView from '../WorkbenchView.vue'
 import { useAgentContextStore } from '@/stores/agentContext'
-import type { RefundPendingVO } from '@/types/billing'
+import type { BillPaidMonthVO, RefundPendingVO } from '@/types/billing'
 import type {
   WorkbenchLessonVO,
   WorkbenchMissedLessonsVO,
   WorkbenchMonthLessonsVO,
+  WorkbenchMonthSummaryVO,
   WorkbenchOverviewVO,
 } from '@/types/workbench'
 
 /* ------------------------------ Element Plus / 子组件替身 ------------------------------ */
-const ElTabs = defineComponent({
-  name: 'ElTabs',
-  props: { modelValue: String, lazy: Boolean },
-  emits: ['update:modelValue'],
-  setup(_, { slots }) {
-    return () => h('div', { class: 'el-tabs' }, slots.default?.())
-  },
-})
-
-const ElTabPane = defineComponent({
-  name: 'ElTabPane',
-  props: { name: String, label: String, lazy: Boolean },
-  setup(props, { slots }) {
-    return () =>
-      h('div', { class: 'el-tab-pane', 'data-name': props.name }, [
-        h('div', { class: 'el-tab-pane-label' }, slots.label?.()),
-        h('div', { class: 'el-tab-pane-body' }, slots.default?.()),
-      ])
-  },
-})
-
-const ElButton = defineComponent({
-  name: 'ElButton',
-  props: { type: String, size: String, text: Boolean, link: Boolean, loading: Boolean },
-  emits: ['click'],
-  setup(props, { slots, emit }) {
-    return () =>
-      h('button', { class: 'el-button', 'data-type': props.type, onClick: () => emit('click') }, slots.default?.())
-  },
-})
-
-const ElCard = defineComponent({
-  name: 'ElCard',
-  setup(_, { slots }) {
-    return () => h('div', { class: 'el-card' }, slots.default?.())
-  },
-})
-
-const ElStatistic = defineComponent({
-  name: 'ElStatistic',
-  props: { title: String, value: [Number, String], suffix: String },
-  setup(props) {
-    return () => h('div', { class: 'el-statistic', 'data-title': props.title }, [String(props.value), props.suffix ?? ''])
-  },
-})
-
-const ElProgress = defineComponent({
-  name: 'ElProgress',
-  props: { percentage: Number },
-  setup(props) {
-    return () => h('div', { class: 'el-progress', 'data-percentage': String(props.percentage) })
-  },
-})
-
 const ElIcon = defineComponent({
   name: 'ElIcon',
   setup(_, { slots }) {
     return () => h('i', { class: 'el-icon' }, slots.default?.())
   },
 })
+const ElSelect = defineComponent({
+  name: 'ElSelect',
+  props: { modelValue: [Number, String] },
+  emits: ['update:modelValue'],
+  setup(_, { slots }) {
+    return () => h('div', { class: 'el-select-stub' }, slots.default?.())
+  },
+})
+const ElOption = defineComponent({
+  name: 'ElOption',
+  props: { label: String, value: [Number, String] },
+  setup(props) {
+    return () => h('option', { value: String(props.value) }, props.label)
+  },
+})
+const ElDrawer = defineComponent({
+  name: 'ElDrawer',
+  props: { modelValue: Boolean, title: String },
+  emits: ['update:modelValue'],
+  setup(props, { slots }) {
+    return () =>
+      props.modelValue
+        ? h('div', { class: 'el-drawer-stub' }, [h('div', { class: 'el-drawer-title' }, props.title), slots.default?.()])
+        : null
+  },
+})
 
 const TodayLessonsPanel = defineComponent({
   name: 'TodayLessonsPanel',
-  props: { guidedLessonId: Number },
+  props: { lessons: Array as PropType<WorkbenchLessonVO[]>, guidedLessonId: Number },
   setup(props) {
     return () =>
       h('div', { class: 'today-lessons-panel-stub' }, [
-        props.guidedLessonId
+        props.guidedLessonId &&
+        (props.lessons ?? []).some((lesson) => lesson.lessonId === props.guidedLessonId)
           ? h('div', { class: 'agent-guided-lesson', 'data-lesson-id': String(props.guidedLessonId) })
           : null,
       ])
   },
 })
-
 /** 按真实面板 rowClassName 口径：仅目标行带 .agent-guided-lesson */
 const MonthLessonsPanel = defineComponent({
   name: 'MonthLessonsPanel',
@@ -140,7 +130,6 @@ const MonthLessonsPanel = defineComponent({
       )
   },
 })
-
 const MissedLessonsPanel = defineComponent({
   name: 'MissedLessonsPanel',
   props: { data: Object as PropType<WorkbenchMissedLessonsVO | null>, guidedLessonId: Number },
@@ -163,26 +152,40 @@ const MissedLessonsPanel = defineComponent({
       )
   },
 })
-
-const TodoPanel = defineComponent({
-  name: 'TodoPanel',
-  emits: ['open-missed', 'transfer'],
+const AttentionPanel = defineComponent({
+  name: 'AttentionPanel',
+  props: {
+    pendingLessons: Array as PropType<WorkbenchLessonVO[]>,
+    pendingCount: Number,
+    missedLessons: Array as PropType<WorkbenchLessonVO[]>,
+    missedCount: Number,
+    missedMonth: String,
+    todos: Array as PropType<RefundPendingVO[]>,
+    loading: Boolean,
+  },
+  emits: ['open-month', 'open-missed', 'transfer'],
   setup() {
-    return () => h('div', { class: 'todo-panel-stub' })
+    return () => h('div', { class: 'attention-panel-stub' })
+  },
+})
+const AttendancePanel = defineComponent({
+  name: 'AttendancePanel',
+  props: { initialMonth: String },
+  setup() {
+    return () => h('div', { class: 'attendance-panel-stub' })
   },
 })
 
 function makeDialogStub(name: string, className: string, emitsList: string[]) {
   return defineComponent({
     name,
-    props: { modelValue: Boolean },
+    props: { modelValue: Boolean, billId: Number },
     emits: emitsList,
     setup(props) {
       return () => h('div', { class: className, 'data-visible': String(props.modelValue) })
     },
   })
 }
-
 const CompleteLessonDialog = makeDialogStub('CompleteLessonDialog', 'complete-dialog-stub', [
   'update:modelValue',
   'success',
@@ -198,10 +201,8 @@ const LeaveLessonDialog = makeDialogStub('LeaveLessonDialog', 'leave-dialog-stub
   'success',
   'invalidated',
 ])
-const OpConfirmDialog = makeDialogStub('OpConfirmDialog', 'op-confirm-dialog-stub', [
-  'update:modelValue',
-  'confirm',
-])
+const OpConfirmDialog = makeDialogStub('OpConfirmDialog', 'op-confirm-dialog-stub', ['update:modelValue', 'confirm'])
+const BillDetailDialog = makeDialogStub('BillDetailDialog', 'bill-detail-dialog-stub', ['update:modelValue'])
 
 /* ------------------------------ 测试数据 ------------------------------ */
 const TODAY = '2026-12-25'
@@ -231,7 +232,6 @@ function makeLesson(overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLesson
     ...overrides,
   }
 }
-
 function makeTodo(id: number): RefundPendingVO {
   return {
     id,
@@ -252,7 +252,6 @@ function makeTodo(id: number): RefundPendingVO {
     createdAt: '2026-12-01 10:00:00',
   }
 }
-
 function makeOverview(overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOverviewVO {
   return {
     date: TODAY,
@@ -267,7 +266,6 @@ function makeOverview(overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOv
     ...overrides,
   }
 }
-
 function makeMonthData(overrides: Partial<WorkbenchMonthLessonsVO> = {}): WorkbenchMonthLessonsVO {
   return {
     month: MONTH,
@@ -283,7 +281,6 @@ function makeMonthData(overrides: Partial<WorkbenchMonthLessonsVO> = {}): Workbe
     ...overrides,
   }
 }
-
 function makeMissedData(overrides: Partial<WorkbenchMissedLessonsVO> = {}): WorkbenchMissedLessonsVO {
   return {
     month: PREV_MONTH,
@@ -297,13 +294,59 @@ function makeMissedData(overrides: Partial<WorkbenchMissedLessonsVO> = {}): Work
     ...overrides,
   }
 }
+function makeSummary(overrides: Partial<WorkbenchMonthSummaryVO> = {}): WorkbenchMonthSummaryVO {
+  return {
+    month: MONTH,
+    taughtCount: 18,
+    scheduledCount: 22,
+    partialCount: 2,
+    receivedAmount: 684000,
+    receivedCount: 5,
+    trend: [
+      { month: '2026-07', taughtCount: 10, receivedAmount: 300000 },
+      { month: '2026-08', taughtCount: 16, receivedAmount: 520000 },
+      { month: '2026-09', taughtCount: 18, receivedAmount: 684000 },
+      { month: '2026-10', taughtCount: 12, receivedAmount: 420000 },
+      { month: '2026-11', taughtCount: 14, receivedAmount: 500000 },
+      { month: '2026-12', taughtCount: 18, receivedAmount: 684000 },
+    ],
+    ...overrides,
+  }
+}
+function makeBillData(overrides: Partial<BillPaidMonthVO> = {}): BillPaidMonthVO {
+  const bill = {
+    id: 11,
+    month: MONTH,
+    studentId: 3,
+    studentName: '小明',
+    totalAmount: 108000,
+    status: 'PAID',
+    statusLabel: '已收',
+    paidDate: '2026-12-06',
+    remark: '',
+    items: [],
+    deductionTotal: 0,
+    deductions: [],
+    createdAt: '2026-12-01 10:00:00',
+    updatedAt: '2026-12-06 10:00:00',
+  }
+  return {
+    month: MONTH,
+    total: 2,
+    totalAmount: 168000,
+    page: 1,
+    size: 10,
+    bills: [bill, { ...bill, id: 12, studentName: '小红' }] as unknown as BillPaidMonthVO['bills'],
+    ...overrides,
+  }
+}
 
 /* ------------------------------ 挂载辅助 ------------------------------ */
 let activeWrapper: VueWrapper | null = null
 let scrollIntoViewMock = vi.fn()
 
 async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     await flushPromises()
     await nextTick()
   }
@@ -314,7 +357,10 @@ async function mountWorkbench(path = '/workbench') {
   setActivePinia(pinia)
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/workbench', name: 'workbench-home', component: { render: () => h('div') } }],
+    routes: [
+      { path: '/workbench', name: 'workbench-home', component: { render: () => h('div') } },
+      { path: '/admin/:any(.*)', name: 'admin-stub', component: { render: () => h('div') } },
+    ],
   })
   await router.push(path)
   await router.isReady()
@@ -323,16 +369,18 @@ async function mountWorkbench(path = '/workbench') {
     attachTo: document.body,
     global: {
       plugins: [pinia, router],
-      components: { ElTabs, ElTabPane, ElCard, ElButton, ElStatistic, ElProgress, ElIcon },
+      components: { ElIcon, ElSelect, ElOption, ElDrawer },
       stubs: {
         TodayLessonsPanel,
         MonthLessonsPanel,
         MissedLessonsPanel,
-        TodoPanel,
+        AttentionPanel,
+        AttendancePanel,
         CompleteLessonDialog,
         PartialLessonDialog,
         LeaveLessonDialog,
         OpConfirmDialog,
+        BillDetailDialog,
       },
       directives: {
         loading: {
@@ -348,10 +396,6 @@ async function mountWorkbench(path = '/workbench') {
   return { wrapper, router }
 }
 
-function badgeNumbers(wrapper: VueWrapper): string[] {
-  return wrapper.findAll('.el-tab-pane-label .num').map((el) => el.text())
-}
-
 beforeEach(() => {
   localStorage.clear()
   scrollIntoViewMock = vi.fn()
@@ -361,7 +405,12 @@ beforeEach(() => {
   workbenchApi.getWorkbenchOverview.mockReset().mockResolvedValue(makeOverview())
   workbenchApi.getWorkbenchMonthLessons.mockReset().mockResolvedValue(makeMonthData())
   workbenchApi.getWorkbenchMissedLessons.mockReset().mockResolvedValue(makeMissedData())
+  workbenchApi.getWorkbenchMonthSummary.mockReset().mockResolvedValue(makeSummary())
+  workbenchApi.getWorkbenchAttendance.mockReset().mockResolvedValue({})
+  workbenchApi.listWorkbenchStudents.mockReset().mockResolvedValue({ list: [], total: 0, page: 1, size: 10 })
   billingApi.transferRefundPending.mockReset().mockResolvedValue(null)
+  billingApi.getPaidMonthBills.mockReset().mockResolvedValue(makeBillData())
+  billingApi.getBill.mockReset().mockResolvedValue(null)
   lessonApi.getLesson.mockReset().mockResolvedValue({ lessonId: 101, lessonDate: '2026-12-10' })
 })
 
@@ -370,89 +419,156 @@ afterEach(() => {
   activeWrapper = null
 })
 
-describe('views/workbench/WorkbenchView 三视图菜单', () => {
-  it('默认进入「今日」视图：只拉 overview，展示今日指标/课表/待办与唯一主操作', async () => {
+describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
+  it('默认「今日课程」：只拉今日所需数据，待处理条数按服务端总数扣除今日待记录', async () => {
     const { wrapper } = await mountWorkbench()
 
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('today')
     expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
-    expect(workbenchApi.getWorkbenchMissedLessons).not.toHaveBeenCalled()
-    expect(badgeNumbers(wrapper)).toEqual(['2', '—', '5'])
-    expect(wrapper.find('.wb-metrics').exists()).toBe(true)
+    expect(workbenchApi.getWorkbenchMissedLessons).toHaveBeenCalledTimes(1)
+    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(1)
+    // 今日首次加载不为概况/收费/月度课程明细发请求；唯一一次 month-lessons 是待处理旁的 100 条摘要。
+    expect(workbenchApi.getWorkbenchMonthLessons.mock.calls[0]?.[0]).toMatchObject({ size: 100 })
+    expect(workbenchApi.getWorkbenchMonthSummary).not.toHaveBeenCalled()
+    expect(billingApi.getPaidMonthBills).not.toHaveBeenCalled()
     expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)
-    expect(wrapper.find('.todo-panel-stub').exists()).toBe(true)
+    expect(wrapper.find('.attention-panel-stub').exists()).toBe(true)
     expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(false)
-    expect(wrapper.find('.missed-lessons-panel-stub').exists()).toBe(false)
-    expect(wrapper.findAll('.wb-metric-actions button[data-type="primary"]')).toHaveLength(1)
+    expect(wrapper.find('.wbv-head h1').text()).toContain('12月25日')
+
+    const attention = wrapper.findComponent(AttentionPanel)
+    expect(attention.props('pendingCount')).toBe(2)
+    expect(attention.props('missedCount')).toBe(5)
+    expect(attention.props('todos')).toHaveLength(2)
+    expect((attention.props('pendingLessons') as WorkbenchLessonVO[]).map((l) => l.lessonId)).toEqual([101, 102])
   })
 
-  it('切换「本月排课」/「上月漏点」：仅呈现当前视图内容，角标与列表总数一致', async () => {
-    const { wrapper } = await mountWorkbench()
-    const tabs = wrapper.findComponent(ElTabs)
+  it('月度概况：已上/实收采用新接口的日期口径，并展示 6 个月对照表', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=overview')
 
-    tabs.vm.$emit('update:modelValue', 'month')
-    await settle()
-    expect(tabs.props('modelValue')).toBe('month')
-    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMissedLessons).not.toHaveBeenCalled()
-    expect(badgeNumbers(wrapper)).toEqual(['2', '12', '5'])
-    expect(wrapper.find('.wb-metrics').exists()).toBe(false)
-    expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(false)
-    expect(wrapper.find('.todo-panel-stub').exists()).toBe(false)
-    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
-    expect(wrapper.find('.missed-lessons-panel-stub').exists()).toBe(false)
-
-    tabs.vm.$emit('update:modelValue', 'missed')
-    await settle()
-    expect(tabs.props('modelValue')).toBe('missed')
-    expect(workbenchApi.getWorkbenchMissedLessons).toHaveBeenCalledTimes(1)
-    expect(badgeNumbers(wrapper)).toEqual(['2', '12', '8'])
-    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(false)
-    expect(wrapper.find('.missed-lessons-panel-stub').exists()).toBe(true)
-  })
-
-  it('按需加载：首次切视图各拉一次，来回切换不重复请求', async () => {
-    const { wrapper } = await mountWorkbench()
-    const tabs = wrapper.findComponent(ElTabs)
-
-    for (const view of ['month', 'missed', 'month', 'today', 'missed', 'today']) {
-      tabs.vm.$emit('update:modelValue', view)
-      await settle()
-    }
     expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMissedLessons).toHaveBeenCalledTimes(1)
+    expect(workbenchApi.getWorkbenchMonthSummary).toHaveBeenCalledWith({ month: MONTH })
+    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
+    expect(billingApi.getPaidMonthBills).not.toHaveBeenCalled()
+    expect(wrapper.find('.wbv-summary-band').text()).toContain('已排 22 节')
+    expect(wrapper.find('.wbv-summary-band').text()).toContain('¥6,840')
+    expect(wrapper.findAll('.wbv-history-table tbody tr')).toHaveLength(6)
+    expect(wrapper.text()).toContain('已上节数 = 已完成 + 部分上课，每节计 1 节')
+    expect(wrapper.text()).toContain('实收 = 已收收费单，按收款日期归属')
   })
 
-  it('待办漏点入口切到「上月漏点」，办理成功后刷新 overview 与已加载视图并同步角标', async () => {
-    const { wrapper } = await mountWorkbench()
-    wrapper.findComponent(TodoPanel).vm.$emit('open-missed')
+  it('月度概况切换月份：按新月份重新请求概况，而不是沿用旧数据', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=overview')
+    await wrapper.find('button[aria-label="下个月"]').trigger('click')
     await settle()
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('missed')
 
-    wrapper.findComponent(ElTabs).vm.$emit('update:modelValue', 'month')
-    await settle()
-    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(1)
+    expect(workbenchApi.getWorkbenchMonthSummary).toHaveBeenLastCalledWith({ month: '2027-01' })
+  })
 
-    workbenchApi.getWorkbenchOverview.mockResolvedValueOnce(
-      makeOverview({ todayLessons: [makeLesson({ lessonId: 7 })] }),
+  it('月度明细·课程：按所选月分页加载，学科筛选会带着筛选条件重查', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-course')
+
+    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledWith(
+      expect.objectContaining({ month: MONTH, page: 1, size: 10, includeDead: false }),
     )
+    expect(billingApi.getPaidMonthBills).not.toHaveBeenCalled()
+    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
+    expect(wrapper.find('.wbv-detail-card').text()).toContain('每节计 1 条')
+
+    wrapper.findComponent(ElSelect).vm.$emit('update:modelValue', 1)
+    await settle()
+    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenLastCalledWith(
+      expect.objectContaining({ subjectId: 1, page: 1, month: MONTH }),
+    )
+
+    wrapper.findComponent(MonthLessonsPanel).vm.$emit('complete', makeLesson({ lessonId: 101 }))
+    await settle()
+    expect(wrapper.findComponent(CompleteLessonDialog).props('modelValue')).toBe(true)
+  })
+
+  it('月度明细·收费：按收款日期查询，展示合计并可打开收费单详情', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-bill')
+
+    expect(billingApi.getPaidMonthBills).toHaveBeenCalledWith({ month: MONTH, page: 1, size: 10 })
+    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
+    expect(wrapper.find('.wbv-bill-table').text()).toContain('小明')
+    expect(wrapper.find('.wbv-pager').text()).toContain('合计 ¥1,680')
+
+    await wrapper.find('.wbv-row-link').trigger('click')
+    await settle()
+    const dialog = wrapper.findComponent(BillDetailDialog)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('billId')).toBe(11)
+  })
+
+  it('月度明细·上课情况：沿用原有上课情况面板并带入所选月份', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-attendance')
+    const panel = wrapper.findComponent(AttendancePanel)
+    expect(panel.exists()).toBe(true)
+    expect(panel.props('initialMonth')).toBe(MONTH)
+    expect(wrapper.find('.wbv-detail-card').text()).toContain('上课情况')
+  })
+
+  it('学生与课程：路由落到快捷目录', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=students')
+    expect(wrapper.find('.students-directory-stub').exists()).toBe(true)
+    expect(workbenchApi.getWorkbenchMonthSummary).not.toHaveBeenCalled()
+  })
+
+  it('课程明细加载失败展示错误与重试，重试成功后渲染列表', async () => {
+    workbenchApi.getWorkbenchMonthLessons.mockRejectedValueOnce(new Error('boom'))
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-course')
+
+    expect(wrapper.find('.wbv-error-inset').text()).toContain('课程明细加载失败')
+    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(false)
+    await wrapper.find('.wbv-error-inset button').trigger('click')
+    await settle()
+    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
+    expect(wrapper.find('.wbv-error-inset').exists()).toBe(false)
+  })
+
+  it('办理课次成功后刷新当前概况与已加载的月度数据', async () => {
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-course')
+    const beforeOverview = workbenchApi.getWorkbenchOverview.mock.calls.length
+    const beforeSummary = workbenchApi.getWorkbenchMonthSummary.mock.calls.length
+    const beforeLessons = workbenchApi.getWorkbenchMonthLessons.mock.calls.length
+
+    workbenchApi.getWorkbenchOverview.mockResolvedValueOnce(makeOverview({ todayLessons: [makeLesson({ lessonId: 7 })] }))
     workbenchApi.getWorkbenchMonthLessons.mockResolvedValueOnce(makeMonthData({ total: 20 }))
-    workbenchApi.getWorkbenchMissedLessons.mockResolvedValueOnce(makeMissedData({ total: 9 }))
     wrapper.findComponent(CompleteLessonDialog).vm.$emit('success')
     await settle()
 
-    expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(2)
-    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(2)
-    expect(workbenchApi.getWorkbenchMissedLessons).toHaveBeenCalledTimes(2)
-    expect(badgeNumbers(wrapper)).toEqual(['1', '20', '9'])
+    expect(workbenchApi.getWorkbenchOverview.mock.calls.length).toBe(beforeOverview + 1)
+    expect(workbenchApi.getWorkbenchMonthSummary.mock.calls.length).toBe(beforeSummary + 1)
+    expect(workbenchApi.getWorkbenchMonthLessons.mock.calls.length).toBe(beforeLessons + 1)
+  })
+})
+
+describe('views/workbench/WorkbenchView 待处理与漏点抽屉', () => {
+  it('打开上月漏点抽屉并保留原有办理入口', async () => {
+    const { wrapper } = await mountWorkbench()
+    wrapper.findComponent(AttentionPanel).vm.$emit('open-missed')
+    await settle()
+    expect(wrapper.find('.el-drawer-stub').exists()).toBe(true)
+    expect(wrapper.find('.missed-lessons-panel-stub').exists()).toBe(true)
+
+    wrapper.findComponent(MissedLessonsPanel).vm.$emit('partial', makeLesson({ lessonId: 201 }))
+    await settle()
+    expect(wrapper.findComponent(PartialLessonDialog).props('modelValue')).toBe(true)
   })
 
-  it('标记已转账后仅刷新 overview 与已加载视图，关闭确认弹窗', async () => {
+  it('「查看本月」跳转月度明细课程，且不重复加载已加载的月份数据', async () => {
+    const { wrapper, router } = await mountWorkbench()
+    wrapper.findComponent(AttentionPanel).vm.$emit('open-month')
+    await settle()
+    expect(router.currentRoute.value.query.view).toBe('detail-course')
+    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
+    expect(workbenchApi.getWorkbenchMonthSummary).toHaveBeenCalledTimes(1)
+  })
+
+  it('标记已转账后刷新 overview 与待处理，关闭确认弹窗', async () => {
     const { wrapper } = await mountWorkbench()
     const todo = makeTodo(3)
-    wrapper.findComponent(TodoPanel).vm.$emit('transfer', todo)
+    wrapper.findComponent(AttentionPanel).vm.$emit('transfer', todo)
     await settle()
     expect(wrapper.findComponent(OpConfirmDialog).props('modelValue')).toBe(true)
 
@@ -467,44 +583,18 @@ describe('views/workbench/WorkbenchView 三视图菜单', () => {
     expect(elMessage.success).toHaveBeenCalled()
     expect(wrapper.findComponent(OpConfirmDialog).props('modelValue')).toBe(false)
     expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(2)
-    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
-    expect(workbenchApi.getWorkbenchMissedLessons).not.toHaveBeenCalled()
-  })
-
-  it('月度加载失败展示错误与重试入口，重试成功后渲染列表', async () => {
-    const { wrapper } = await mountWorkbench()
-    workbenchApi.getWorkbenchMonthLessons.mockRejectedValueOnce(new Error('boom'))
-    wrapper.findComponent(ElTabs).vm.$emit('update:modelValue', 'month')
-    await settle()
-
-    expect(wrapper.find('.wb-view-error').text()).toContain('本月排课加载失败')
-    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(false)
-    await wrapper.find('.wb-view-error button').trigger('click')
-    await settle()
-    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
-    expect(wrapper.find('.wb-view-error').exists()).toBe(false)
-  })
-
-  it('点击「处理今日课程」滚动定位到今日课表区域', async () => {
-    const { wrapper } = await mountWorkbench()
-    await wrapper.findAll('.wb-metric-actions button')[0].trigger('click')
-    await settle()
-    expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(workbenchApi.getWorkbenchMonthSummary).not.toHaveBeenCalled()
   })
 })
 
 describe('views/workbench/WorkbenchView 助手 LESSON_DAILY 引导', () => {
-  it('引导本月课次：切到「本月排课」并按类定位，不打开办理弹窗，清理引导 query', async () => {
+  it('引导本月课次：进入课程明细并定位目标行，清理引导 query', async () => {
     const { wrapper, router } = await mountWorkbench(
       '/workbench?intent=daily&lessonId=101&date=2026-12-10&from=assistant',
     )
 
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('month')
-    expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.query).toEqual({ view: 'detail-course', from: 'assistant' })
     expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
-    expect(wrapper.find('.wb-metrics').exists()).toBe(false)
-    expect(workbenchApi.getWorkbenchMonthLessons).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMissedLessons).not.toHaveBeenCalled()
     expect(wrapper.findComponent(CompleteLessonDialog).props('modelValue')).toBe(false)
     expect(wrapper.findComponent(PartialLessonDialog).props('modelValue')).toBe(false)
     expect(wrapper.findComponent(LeaveLessonDialog).props('modelValue')).toBe(false)
@@ -512,41 +602,32 @@ describe('views/workbench/WorkbenchView 助手 LESSON_DAILY 引导', () => {
     expect(wrapper.find('.agent-guided-lesson').attributes('data-lesson-id')).toBe('101')
     expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
     expect(scrollIntoViewMock.mock.instances[0]?.getAttribute('data-lesson-id')).toBe('101')
-    expect(router.currentRoute.value.query).toEqual({ from: 'assistant' })
     expect(useAgentContextStore().snapshot('workbench')).toMatchObject({
       routeName: 'workbench-home',
       lessonId: 101,
     })
   })
 
-  it('引导上月漏点课次：切到「上月漏点」并定位，清理引导 query', async () => {
+  it('引导上月漏点课次：打开漏点抽屉并定位，清理引导 query', async () => {
     lessonApi.getLesson.mockResolvedValue({ lessonId: 201, lessonDate: '2026-11-20' })
     const { wrapper, router } = await mountWorkbench('/workbench?intent=daily&lessonId=201&date=2026-11-20')
 
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('missed')
-    expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.query).toEqual({ view: 'today' })
+    expect(wrapper.find('.el-drawer-stub').exists()).toBe(true)
     expect(wrapper.find('.missed-lessons-panel-stub').exists()).toBe(true)
-    expect(workbenchApi.getWorkbenchMissedLessons).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
     expect(wrapper.findAll('.agent-guided-lesson')).toHaveLength(1)
     expect(wrapper.find('.agent-guided-lesson').attributes('data-lesson-id')).toBe('201')
     expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
-    expect(scrollIntoViewMock.mock.instances[0]?.getAttribute('data-lesson-id')).toBe('201')
-    expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('引导今日课次：保持「今日」视图并按 data-lesson-id 定位', async () => {
+  it('引导今日课次：保持今日课程并按 data-lesson-id 定位', async () => {
     lessonApi.getLesson.mockResolvedValue({ lessonId: 7, lessonDate: TODAY })
     const { wrapper, router } = await mountWorkbench('/workbench?intent=daily&lessonId=7&date=' + TODAY)
 
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('today')
-    expect(wrapper.find('.wb-metrics').exists()).toBe(true)
-    expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
-    expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
-    expect(workbenchApi.getWorkbenchMissedLessons).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ view: 'today' })
+    expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)
     expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
     expect(scrollIntoViewMock.mock.instances[0]?.getAttribute('data-lesson-id')).toBe('7')
-    expect(router.currentRoute.value.query).toEqual({})
   })
 
   it('引导参数非法：提示且不切视图，清理引导 query', async () => {
@@ -554,20 +635,18 @@ describe('views/workbench/WorkbenchView 助手 LESSON_DAILY 引导', () => {
 
     expect(elMessage.warning).toHaveBeenCalledWith('引导已失效，请在原页面重新办理')
     expect(lessonApi.getLesson).not.toHaveBeenCalled()
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('today')
+    expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)
     expect(router.currentRoute.value.query).toEqual({ from: 'assistant' })
   })
 
-  it('引导课次不在可查列表：给出提示、不切视图并清理引导 query', async () => {
+  it('引导课次不在可查列表：给出提示并清理引导 query', async () => {
     lessonApi.getLesson.mockResolvedValue({ lessonId: 999, lessonDate: '2026-12-10' })
     const { wrapper, router } = await mountWorkbench('/workbench?intent=daily&lessonId=999&date=2026-12-10')
 
     expect(elMessage.info).toHaveBeenCalledWith(
-      '该课次不在当前日期或列表中，请切换到对应日期/列表后，按页面原有按钮办理',
+      '该课次不在当前课程明细列表中，请切换到对应日期/列表后，按页面原有按钮办理',
     )
-    expect(wrapper.findComponent(ElTabs).props('modelValue')).toBe('today')
-    expect(wrapper.find('.wb-metrics').exists()).toBe(true)
-    expect(workbenchApi.getWorkbenchOverview).toHaveBeenCalledTimes(1)
-    expect(router.currentRoute.value.query).toEqual({})
+    expect(router.currentRoute.value.query).toEqual({ view: 'detail-course' })
+    expect(wrapper.find('.month-lessons-panel-stub').exists()).toBe(true)
   })
 })

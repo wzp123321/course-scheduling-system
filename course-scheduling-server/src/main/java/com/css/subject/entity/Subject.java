@@ -2,6 +2,7 @@ package com.css.subject.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
  * 学科字典 → subject。
  */
 @Data
-@TableName("subject")
+@TableName("css_subject")
 public class Subject {
 
     @TableId(type = IdType.AUTO)
@@ -23,7 +24,9 @@ public class Subject {
 
     private Integer sortOrder;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

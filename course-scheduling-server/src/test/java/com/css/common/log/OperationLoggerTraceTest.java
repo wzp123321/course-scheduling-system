@@ -59,7 +59,7 @@ class OperationLoggerTraceTest extends AbstractApiTest {
     void clearContextsAndTestLogs() {
         TraceContext.clear();
         SourceClientContext.clear();
-        jdbcTemplate.update("DELETE FROM operation_log WHERE teacher_id BETWEEN ? AND ?", 940000L, 940099L);
+        jdbcTemplate.update("DELETE FROM css_operation_log WHERE teacher_id BETWEEN ? AND ?", 940000L, 940099L);
     }
 
     @Test
@@ -74,9 +74,9 @@ class OperationLoggerTraceTest extends AbstractApiTest {
         assertNull(log.getTraceId(), "未设置 TraceContext 的普通请求必须写 NULL");
         assertEquals("web-admin", log.getSourceClient());
         assertEquals("web-admin", jdbcTemplate.queryForObject(
-                "SELECT source_client FROM operation_log WHERE id = ?", String.class, id));
+                "SELECT source_client FROM css_operation_log WHERE id = ?", String.class, id));
         assertNull(jdbcTemplate.queryForObject(
-                "SELECT trace_id FROM operation_log WHERE id = ?", String.class, id));
+                "SELECT trace_id FROM css_operation_log WHERE id = ?", String.class, id));
         assertNull(TraceContext.get());
     }
 
@@ -97,9 +97,9 @@ class OperationLoggerTraceTest extends AbstractApiTest {
         OperationLog log = operationLogMapper.selectById(id);
         assertEquals(TRACE, log.getTraceId());
         assertEquals(TRACE, jdbcTemplate.queryForObject(
-                "SELECT trace_id FROM operation_log WHERE id = ?", String.class, id));
+                "SELECT trace_id FROM css_operation_log WHERE id = ?", String.class, id));
         assertEquals(1, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM operation_log WHERE trace_id = ?", Integer.class, TRACE));
+                "SELECT COUNT(*) FROM css_operation_log WHERE trace_id = ?", Integer.class, TRACE));
     }
 
     @Test
@@ -115,7 +115,7 @@ class OperationLoggerTraceTest extends AbstractApiTest {
                 "OperationWriteCommand.sourceClient 应优先于 SourceClientContext");
         assertEquals("agent-trace-set-0002", log.getTraceId());
         assertEquals("web-workbench", jdbcTemplate.queryForObject(
-                "SELECT source_client FROM operation_log WHERE id = ?", String.class, id));
+                "SELECT source_client FROM css_operation_log WHERE id = ?", String.class, id));
         TraceContext.clear();
         assertNull(TraceContext.get());
     }
@@ -134,7 +134,7 @@ class OperationLoggerTraceTest extends AbstractApiTest {
         assertNotNull(thrown);
         assertNull(TraceContext.get(), "业务异常/回滚后 finally 必须恢复上下文，不得泄漏到复用线程");
         assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM operation_log WHERE teacher_id = ?", Integer.class, 940004L),
+                "SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ?", Integer.class, 940004L),
                 "回滚后不应残留操作日志");
     }
 

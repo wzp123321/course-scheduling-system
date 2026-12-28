@@ -4,6 +4,8 @@ context: |
   Language: zh-CN
   All artifacts must be written in zh-CN.
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Rules:
+  - 禁止在后台或主动运行测试脚本与全量测试（如 mvn test、vitest 等），也不要后台挂起任何任务；自测由用户执行，Agent 只负责开发功能和必要的静态检查。
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

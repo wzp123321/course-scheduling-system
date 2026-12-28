@@ -4,7 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { AttendanceLessonVO } from '@/types/workbench'
 import { formatMinutes } from '@/utils/duration'
 
-const props = defineProps<{ item: AttendanceLessonVO }>()
+const props = defineProps<{ item: AttendanceLessonVO; trails?: AttendanceLessonVO[] }>()
 
 const l = computed(() => props.item.lesson)
 const month = computed(() => l.value.lessonDate?.slice(0, 7) ?? undefined)
@@ -77,6 +77,16 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
       最近操作：{{ item.actionLabel || '—' }} · {{ item.actorName || '—' }} · {{ item.operatedAt || '时间未知' }}
     </div>
     <div v-if="l.remark" class="attendance-detail-meta">备注：{{ l.remark }}</div>
+    <div v-if="trails && trails.length" class="attendance-trails">
+      <div class="attendance-trails-title">同格留痕（{{ trails.length }}）</div>
+      <div v-for="trail in trails" :key="trail.lesson.id" class="attendance-trail-row">
+        <div>{{ trail.lesson.studentName }} {{ trail.lesson.subjectName }} · {{ trail.lesson.statusLabel }}</div>
+        <div class="attendance-detail-meta">
+          {{ trail.actionLabel || '—' }} · {{ trail.actorName || '—' }} · {{ trail.operatedAt || '时间未知' }}
+        </div>
+        <div v-if="trail.lesson.remark" class="attendance-detail-meta">备注：{{ trail.lesson.remark }}</div>
+      </div>
+    </div>
     <div class="attendance-detail-links">
       <router-link v-if="month" :to="lessonLink">课次管理</router-link>
       <router-link v-if="month" :to="scheduleLink">排课</router-link>
@@ -130,6 +140,23 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
   margin-top: 4px;
   color: #86909c;
   font-size: 12px;
+}
+.attendance-trails {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f2f3f5;
+}
+.attendance-trails-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.attendance-trail-row {
+  padding: 4px 0;
+  border-top: 1px dashed #dcdfe6;
+}
+.attendance-trail-row:first-of-type {
+  border-top: none;
 }
 .attendance-detail-links {
   display: flex;

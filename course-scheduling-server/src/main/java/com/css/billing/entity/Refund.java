@@ -2,6 +2,7 @@ package com.css.billing.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
  * 退费单 → refund（退课整退结算按原收费单逐张生成）。
  */
 @Data
-@TableName("refund")
+@TableName("css_refund")
 public class Refund {
 
     @TableId(type = IdType.AUTO)
@@ -33,7 +34,9 @@ public class Refund {
 
     private String remark;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

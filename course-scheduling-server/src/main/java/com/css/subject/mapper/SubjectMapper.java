@@ -23,9 +23,9 @@ public interface SubjectMapper extends BaseMapper<Subject> {
                    COUNT(DISTINCT c.student_id) AS studentCount,
                    MIN(sp.unit_price)    AS priceMin,
                    MAX(sp.unit_price)    AS priceMax
-            FROM course c
-            JOIN student s ON s.id = c.student_id
-            LEFT JOIN student_price sp ON sp.student_id = c.student_id AND sp.subject_id = c.subject_id
+            FROM css_course c
+            JOIN css_student s ON s.id = c.student_id
+            LEFT JOIN css_student_price sp ON sp.student_id = c.student_id AND sp.subject_id = c.subject_id
             WHERE c.teacher_id = #{teacherId}
               AND c.status = 'ACTIVE'
               AND s.status IN ('ACTIVE', 'PAUSED')

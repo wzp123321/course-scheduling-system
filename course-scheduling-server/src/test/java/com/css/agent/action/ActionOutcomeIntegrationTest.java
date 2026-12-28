@@ -104,10 +104,10 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作结果测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作结果测试教师', '')",
                 TEACHER, PHONE);
         cleaner.cleanByTeacher(TEACHER);
-        subjectId = jdbcTemplate.queryForObject("SELECT id FROM subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
+        subjectId = jdbcTemplate.queryForObject("SELECT id FROM css_subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
         assertNotNull(subjectId);
         adminCtx = createContext("admin", "动作结果测试");
     }
@@ -151,7 +151,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
         Prepared ready = prepare("prepare_schedule_save", ctx(AgentArea.ADMIN, adminCtx), args);
         assertEquals("PROPOSED", ready.vo().getStatus());
         assertEquals("EXECUTABLE", ready.vo().getMode());
-        int lessonLogsBefore = count("SELECT COUNT(*) FROM operation_log "
+        int lessonLogsBefore = count("SELECT COUNT(*) FROM css_operation_log "
                 + "WHERE teacher_id = ? AND object_type = 'LESSON' AND action = 'LESSON_CREATE'", TEACHER);
 
         AgentActionConfirmOutcome outcome = confirm(ready);
@@ -179,34 +179,34 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
         assertEquals(savedDate, created.getLessonDate());
         assertEquals(afternoon.getId(), created.getSlotId());
         assertEquals(occupant.getId(), jdbcTemplate.queryForObject(
-                "SELECT id FROM lesson WHERE teacher_id = ? AND lesson_date = ? AND slot_id = ?",
+                "SELECT id FROM css_lesson WHERE teacher_id = ? AND lesson_date = ? AND slot_id = ?",
                 Long.class, TEACHER, conflictDate, morning.getId()));
-        assertEquals(0, count("SELECT COUNT(*) FROM lesson WHERE teacher_id = ? AND student_id = ? "
+        assertEquals(0, count("SELECT COUNT(*) FROM css_lesson WHERE teacher_id = ? AND student_id = ? "
                 + "AND lesson_date = ? AND slot_id = ?", TEACHER, savedStudent.id(), conflictDate, morning.getId()));
         assertEquals(occupant.getId(), lessonMapper.selectById(occupant.getId()).getId());
         assertEquals("PENDING", lessonMapper.selectById(occupant.getId()).getStatus());
 
-        assertEquals(lessonLogsBefore + 1, count("SELECT COUNT(*) FROM operation_log "
+        assertEquals(lessonLogsBefore + 1, count("SELECT COUNT(*) FROM css_operation_log "
                 + "WHERE teacher_id = ? AND object_type = 'LESSON' AND action = 'LESSON_CREATE'", TEACHER));
-        assertEquals(1, count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ? AND object_type = 'LESSON' "
+        assertEquals(1, count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ? AND object_type = 'LESSON' "
                         + "AND object_id = ? AND action = 'LESSON_CREATE' AND to_status = 'PENDING' "
                         + "AND source_client = 'web-admin' AND actor_id = ?",
                 TEACHER, newLessonId, TEACHER));
         assertEquals(1, messageCount("ACTION_RESULT", ready.id()));
         assertEquals(result.getSummary(), jdbcTemplate.queryForObject(
-                "SELECT content FROM agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?",
+                "SELECT content FROM css_agent_message WHERE role = 'ACTION_RESULT' AND action_id = ?",
                 String.class, ready.id()));
         assertEquals("PARTIAL", jdbcTemplate.queryForObject(
-                "SELECT JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.status')) FROM agent_message "
+                "SELECT JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.status')) FROM css_agent_message "
                         + "WHERE role = 'ACTION_RESULT' AND action_id = ?", String.class, ready.id()));
 
         // PARTIAL 是终态：重复确认不重复写课次、日志或结果消息。
         AgentActionConfirmOutcome again = confirm(ready);
         assertTrue(again.isSuccess());
         assertEquals("PARTIAL", again.getAction().getStatus());
-        assertEquals(1, count("SELECT COUNT(*) FROM lesson WHERE teacher_id = ? AND lesson_date = ? AND slot_id = ?",
+        assertEquals(1, count("SELECT COUNT(*) FROM css_lesson WHERE teacher_id = ? AND lesson_date = ? AND slot_id = ?",
                 TEACHER, savedDate, afternoon.getId()));
-        assertEquals(lessonLogsBefore + 1, count("SELECT COUNT(*) FROM operation_log "
+        assertEquals(lessonLogsBefore + 1, count("SELECT COUNT(*) FROM css_operation_log "
                 + "WHERE teacher_id = ? AND object_type = 'LESSON' AND action = 'LESSON_CREATE'", TEACHER));
         assertEquals(1, messageCount("ACTION_RESULT", ready.id()));
     }
@@ -223,7 +223,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
         assertEquals("PROPOSED", ready.vo().getStatus());
         assertEquals("EXECUTABLE", ready.vo().getMode());
 
-        int logsBefore = count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ?", TEACHER);
+        int logsBefore = count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ?", TEACHER);
         AtomicBoolean failOnce = new AtomicBoolean(true);
         try {
             doAnswer(invocation -> {
@@ -250,7 +250,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
             assertEquals(0, rolledBack.getShortMinutes());
             assertNull(rolledBack.getDeductionState());
             assertEquals(0, rolledBack.getDeductionAmount());
-            assertEquals(logsBefore, count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ?", TEACHER));
+            assertEquals(logsBefore, count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ?", TEACHER));
             assertEquals(0, messageCount("ACTION_RESULT", ready.id()));
 
             // 瞬时故障恢复：同一动作确认成功，业务写入/日志/结果消息各恰好一次。
@@ -264,19 +264,19 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
             assertEquals(30, done.getShortMinutes());
             assertEquals("PENDING", done.getDeductionState());
             assertEquals(3000, done.getDeductionAmount());
-            assertEquals(logsBefore + 1, count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ?", TEACHER));
-            assertEquals(1, count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ? AND object_type = 'LESSON' "
+            assertEquals(logsBefore + 1, count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ?", TEACHER));
+            assertEquals(1, count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ? AND object_type = 'LESSON' "
                             + "AND object_id = ? AND action = 'LESSON_PARTIAL' AND to_status = 'PARTIAL' "
                             + "AND source_client = 'web-workbench' AND actor_id = ?",
                     TEACHER, lesson.getId(), TEACHER));
             assertEquals(1, messageCount("ACTION_RESULT", ready.id()));
-            assertEquals(1, count("SELECT COUNT(*) FROM agent_message WHERE teacher_id = ? "
+            assertEquals(1, count("SELECT COUNT(*) FROM css_agent_message WHERE teacher_id = ? "
                     + "AND role = 'ACTION_RESULT' AND action_id = ?", TEACHER, ready.id()));
 
             AgentActionConfirmOutcome again = confirm(ready);
             assertTrue(again.isSuccess());
             assertEquals("SUCCEEDED", again.getAction().getStatus());
-            assertEquals(logsBefore + 1, count("SELECT COUNT(*) FROM operation_log WHERE teacher_id = ?", TEACHER));
+            assertEquals(logsBefore + 1, count("SELECT COUNT(*) FROM css_operation_log WHERE teacher_id = ?", TEACHER));
             assertEquals(1, messageCount("ACTION_RESULT", ready.id()));
             assertEquals(90, lessonMapper.selectById(lesson.getId()).getActualMinutes());
         } finally {
@@ -302,7 +302,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
     }
 
     private Lesson newLesson(Long studentId, LocalDate date, Slot slot, String status) {
-        Long courseId = jdbcTemplate.queryForObject("SELECT id FROM course WHERE teacher_id = ? AND student_id = ? "
+        Long courseId = jdbcTemplate.queryForObject("SELECT id FROM css_course WHERE teacher_id = ? AND student_id = ? "
                         + "AND subject_id = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1",
                 Long.class, TEACHER, studentId, subjectId);
         assertNotNull(courseId);
@@ -377,7 +377,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
     }
 
     private int messageCount(String role, long actionId) {
-        return count("SELECT COUNT(*) FROM agent_message WHERE role = ? AND action_id = ?", role, actionId);
+        return count("SELECT COUNT(*) FROM css_agent_message WHERE role = ? AND action_id = ?", role, actionId);
     }
 
     private record Prepared(long id, String revision, AgentActionVO vo) {

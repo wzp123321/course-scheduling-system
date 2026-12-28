@@ -111,10 +111,10 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
         // 接口 default 流式重载在 Mockito mock 上不会自动执行，模拟真实实现委托非流式 stub
         doAnswer(inv -> modelClient.complete(inv.getArgument(0)))
                 .when(modelClient).complete(any(), any());
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2生命周期测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', 'W2生命周期测试教师', '')",
                 TEACHER, PHONE);
         cleaner.cleanByTeacher(TEACHER);
-        subjectId = jdbcTemplate.queryForObject("SELECT id FROM subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
+        subjectId = jdbcTemplate.queryForObject("SELECT id FROM css_subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
         assertNotNull(subjectId, "测试库需存在已启用学科");
     }
 
@@ -227,7 +227,7 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
         assertEquals("WAITING_CONFIRMATION", invalidRun.getStatus(),
                 "候选失效后合法学生的 PREPARE 应生成 PROPOSED 动作并进入确认态");
         Map<String, Object> invalidAction = jdbcTemplate.queryForMap(
-                "SELECT kind, status, mode, target_id FROM agent_action WHERE run_id = ?", invalidRun.getId());
+                "SELECT kind, status, mode, target_id FROM css_agent_action WHERE run_id = ?", invalidRun.getId());
         assertEquals("STUDENT_UPDATE", invalidAction.get("kind"));
         assertEquals("PROPOSED", invalidAction.get("status"));
         assertEquals("EXECUTABLE", invalidAction.get("mode"));
@@ -235,11 +235,11 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
         assertEquals(1, countActions(invalidRun.getId()));
         assertEquals("原备注", studentService.detail(TEACHER, target.id()).remark(), "动作预览不得修改业务数据");
         String invalidToolStatus = jdbcTemplate.queryForObject(
-                "SELECT status FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT status FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, invalidRun.getId(), "prepare_student_update");
         assertEquals("SUCCEEDED", invalidToolStatus);
         String invalidToolErrorCode = jdbcTemplate.queryForObject(
-                "SELECT error_code FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT error_code FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, invalidRun.getId(), "prepare_student_update");
         assertNull(invalidToolErrorCode);
         assertFalse(eventsContainErrorCode(invalidRun.getId(), "CANDIDATE_NOT_ALLOWED"),
@@ -251,11 +251,11 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
         assertEquals("COMPLETED", validRun.getStatus(), "有效候选拒绝写工具后按既有流程做无工具解释并完成");
         assertEquals(0, countActions(validRun.getId()), "有效候选不匹配时不得生成动作");
         String validToolStatus = jdbcTemplate.queryForObject(
-                "SELECT status FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT status FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, validRun.getId(), "prepare_student_update");
         assertEquals("FAILED", validToolStatus);
         String validToolErrorCode = jdbcTemplate.queryForObject(
-                "SELECT error_code FROM agent_tool_call WHERE run_id = ? AND tool_name = ?",
+                "SELECT error_code FROM css_agent_tool_call WHERE run_id = ? AND tool_name = ?",
                 String.class, validRun.getId(), "prepare_student_update");
         assertEquals("CANDIDATE_NOT_ALLOWED", validToolErrorCode);
         assertNotNull(validRun.getFinalMessageId());
@@ -479,13 +479,13 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
 
     private int countActions(long runId) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_action WHERE run_id = ?", Integer.class, runId);
+                "SELECT COUNT(*) FROM css_agent_action WHERE run_id = ?", Integer.class, runId);
         return count == null ? 0 : count;
     }
 
     private boolean eventsContainErrorCode(long runId, String errorCode) {
         List<String> payloads = jdbcTemplate.queryForList(
-                "SELECT payload_json FROM agent_run_event WHERE run_id = ?", String.class, runId);
+                "SELECT payload_json FROM css_agent_run_event WHERE run_id = ?", String.class, runId);
         for (String payload : payloads) {
             if (payload != null && payload.contains(errorCode)) {
                 return true;

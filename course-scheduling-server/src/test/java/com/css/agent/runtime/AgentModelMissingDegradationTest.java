@@ -56,7 +56,7 @@ class AgentModelMissingDegradationTest extends AbstractApiTest {
     @BeforeEach
     void setUp() {
         reset(modelClient);
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) "
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) "
                 + "VALUES (?, ?, 'x', 'W2缺失模型测试教师', '')", TEACHER_ID, "13710010000");
         cleaner.cleanByTeacher(TEACHER_ID);
     }
@@ -98,11 +98,11 @@ class AgentModelMissingDegradationTest extends AbstractApiTest {
         assertTrue(body.contains("AGENT_MODEL_UNAVAILABLE") || body.contains("未配置"));
         verify(modelClient, never()).complete(any());
         assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_run WHERE teacher_id = ?", Integer.class, TEACHER_ID));
+                "SELECT COUNT(*) FROM css_agent_run WHERE teacher_id = ?", Integer.class, TEACHER_ID));
         assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_conversation WHERE teacher_id = ?", Integer.class, TEACHER_ID));
+                "SELECT COUNT(*) FROM css_agent_conversation WHERE teacher_id = ?", Integer.class, TEACHER_ID));
         assertEquals(0, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_message WHERE teacher_id = ?", Integer.class, TEACHER_ID));
+                "SELECT COUNT(*) FROM css_agent_message WHERE teacher_id = ?", Integer.class, TEACHER_ID));
     }
 
     private String bearer() {

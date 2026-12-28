@@ -2,6 +2,7 @@ package com.css.slot.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -12,7 +13,7 @@ import java.time.LocalTime;
  * 教师时段模板 → slot。
  */
 @Data
-@TableName("slot")
+@TableName("css_slot")
 public class Slot {
 
     @TableId(type = IdType.AUTO)
@@ -28,7 +29,9 @@ public class Slot {
 
     private Integer sortOrder;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

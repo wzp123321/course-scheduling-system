@@ -302,7 +302,7 @@ class AgentMapperTest extends AbstractApiTest {
         AgentConversation conversation = insertConversation(950201L, "admin", "RUNNING 唯一测试");
         AgentRun first = insertRun(conversation, "RUNNING");
         Long generatedFirst = jdbcTemplate.queryForObject(
-                "SELECT running_conversation_id FROM agent_run WHERE id = ?", Long.class, first.getId());
+                "SELECT running_conversation_id FROM css_agent_run WHERE id = ?", Long.class, first.getId());
         assertEquals(conversation.getId(), generatedFirst, "RUNNING 时生成列应等于 conversation_id");
 
         assertThrows(DuplicateKeyException.class, () -> insertRun(conversation, "RUNNING"),
@@ -311,13 +311,13 @@ class AgentMapperTest extends AbstractApiTest {
         first.setStatus("COMPLETED");
         assertEquals(1, runMapper.updateById(first));
         assertNull(jdbcTemplate.queryForObject(
-                "SELECT running_conversation_id FROM agent_run WHERE id = ?", Long.class, first.getId()),
+                "SELECT running_conversation_id FROM css_agent_run WHERE id = ?", Long.class, first.getId()),
                 "非 RUNNING 时生成列应为 NULL");
 
         AgentRun second = insertRun(conversation, "RUNNING");
         assertNotEquals(first.getId(), second.getId());
         assertEquals(conversation.getId(), jdbcTemplate.queryForObject(
-                "SELECT running_conversation_id FROM agent_run WHERE id = ?", Long.class, second.getId()));
+                "SELECT running_conversation_id FROM css_agent_run WHERE id = ?", Long.class, second.getId()));
     }
 
     @Test
@@ -375,9 +375,9 @@ class AgentMapperTest extends AbstractApiTest {
             assertEquals(0, messageMapper.selectCount(new LambdaQueryWrapper<AgentMessage>()
                     .eq(AgentMessage::getTeacherId, teacher)));
             assertEquals(0, jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM agent_run_event WHERE run_id = ?", Integer.class, run.getId()));
+                    "SELECT COUNT(*) FROM css_agent_run_event WHERE run_id = ?", Integer.class, run.getId()));
             assertEquals(0, jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM agent_tool_call WHERE run_id = ?", Integer.class, run.getId()));
+                    "SELECT COUNT(*) FROM css_agent_tool_call WHERE run_id = ?", Integer.class, run.getId()));
             assertEquals(1, conversationMapper.selectCount(new LambdaQueryWrapper<AgentConversation>()
                     .eq(AgentConversation::getTeacherId, otherTeacher)), "其他教师的数据不得被清理");
         } finally {

@@ -2,6 +2,7 @@ package com.css.billing.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
  * 少上折价扣减明细 → bill_deduction（每笔折价只入账一张收费单）。
  */
 @Data
-@TableName("bill_deduction")
+@TableName("css_bill_deduction")
 public class BillDeduction {
 
     @TableId(type = IdType.AUTO)
@@ -35,7 +36,9 @@ public class BillDeduction {
     /** 扣减金额（分，正数表示从总额中扣减）。 */
     private Integer deductionAmount;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

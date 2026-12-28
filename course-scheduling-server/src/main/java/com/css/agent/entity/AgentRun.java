@@ -2,6 +2,7 @@ package com.css.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -13,7 +14,7 @@ import java.time.LocalDateTime;
  * 按设计不映射到本实体，由数据库生成/维护。
  */
 @Data
-@TableName("agent_run")
+@TableName("css_agent_run")
 public class AgentRun {
 
     @TableId(type = IdType.AUTO)
@@ -67,7 +68,9 @@ public class AgentRun {
 
     private LocalDateTime finishedAt;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * 操作记录 → operation_log（统一留痕，只追加）。
  */
 @Data
-@TableName("operation_log")
+@TableName("css_operation_log")
 public class OperationLog {
 
     @TableId(type = IdType.AUTO)
@@ -54,5 +54,6 @@ public class OperationLog {
     @TableField(insertStrategy = FieldStrategy.ALWAYS)
     private String traceId;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 }

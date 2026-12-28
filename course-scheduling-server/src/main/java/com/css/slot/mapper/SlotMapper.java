@@ -13,6 +13,6 @@ import org.apache.ibatis.annotations.Select;
 public interface SlotMapper extends BaseMapper<Slot> {
 
     /** 当前教师时段模板的最大排序值；无时段时返回 0。 */
-    @Select("SELECT COALESCE(MAX(sort_order), 0) FROM slot WHERE teacher_id = #{teacherId}")
+    @Select("SELECT COALESCE(MAX(sort_order), 0) FROM css_slot WHERE teacher_id = #{teacherId}")
     Integer selectMaxSortOrder(@Param("teacherId") Long teacherId);
 }

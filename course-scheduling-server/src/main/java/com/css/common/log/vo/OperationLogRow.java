@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * operation_log 查询行（含 LEFT JOIN teacher 带出的操作人姓名），供 OperationLogService 组装 VO。
+ * operation_log 查询行（含 LEFT JOIN css_teacher 带出的操作人姓名），供 OperationLogService 组装 VO。
  */
 @Data
 public class OperationLogRow {
@@ -16,7 +16,7 @@ public class OperationLogRow {
 
     private Long studentId;
 
-    /** 所属学生姓名（LEFT JOIN student）。 */
+    /** 所属学生姓名（LEFT JOIN css_student）。 */
     private String studentName;
 
     private String objectType;
@@ -42,7 +42,7 @@ public class OperationLogRow {
 
     private Long actorId;
 
-    /** 操作人姓名（LEFT JOIN teacher.name）。 */
+    /** 操作人姓名（LEFT JOIN css_teacher.name）。 */
     private String actorName;
 
     private String sourceClient;

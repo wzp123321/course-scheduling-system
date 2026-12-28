@@ -59,6 +59,16 @@ export interface BillDetailVO extends BillListItemVO {
   operationLogs: OperationLogVO[]
 }
 
+/** GET /api/bills/paid-month：按实际收款日期所在月筛选的已收收费单。 */
+export interface BillPaidMonthVO {
+  month: string
+  total: number
+  totalAmount: number
+  page: number
+  size: number
+  bills: BillListItemVO[]
+}
+
 export interface RefundItemVO {
   id: number
   subjectId: number

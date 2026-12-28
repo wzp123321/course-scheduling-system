@@ -70,8 +70,12 @@ const ElButton = defineComponent({
 })
 const AppSwitcher = defineComponent({
   name: 'AppSwitcher',
-  setup() {
-    return () => h('div', { class: 'app-switcher' })
+  props: { iconOnly: Boolean },
+  setup(props) {
+    return () =>
+      props.iconOnly
+        ? h('button', { class: 'app-switcher-icon', 'aria-label': '切换到管理后台' })
+        : h('div', { class: 'app-switcher' })
   },
 })
 const ElDrawer = defineComponent({
@@ -226,7 +230,7 @@ describe('layouts/WorkbenchLayout', () => {
     })
   }
 
-  it('使用路由 meta.title；缺失时回退「今日工作台」', async () => {
+  it('顶栏标题由工作台视图决定：默认今日课程，左侧四入口可切换且不依赖路由 meta.title', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -234,26 +238,27 @@ describe('layouts/WorkbenchLayout', () => {
       global: {
         plugins: [router, makePinia()],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, AgentLauncher: true, AgentDrawer: true },
       },
     })
-    expect(wrapper.find('.wb-title').text()).toBe('今日工作台')
-    expect(wrapper.find('.wb-brand').text()).toContain('课时管理')
+    expect(wrapper.find('.wbv-topbar-title').text()).toBe('今日课程')
+    expect(wrapper.find('.wbv-brand').text()).toContain('课时管理')
+    expect(wrapper.findAll('.wbv-nav .wbv-nav-item').map((item) => item.text())).toEqual([
+      '今日课程',
+      '月度概况',
+      '月度明细',
+      '学生与课程',
+    ])
+    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('今日课程')
 
-    const router2 = makeWorkbenchRouter()
-    await router2.push('/workbench')
-    await router2.isReady()
-    const wrapper2 = mount(WorkbenchLayout, {
-      global: {
-        plugins: [router2, makePinia()],
-        components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
-      },
-    })
-    expect(wrapper2.find('.wb-title').text()).toBe('今日工作台')
+    await wrapper.findAll('.wbv-nav .wbv-nav-item')[1].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.view).toBe('overview')
+    expect(wrapper.find('.wbv-topbar-title').text()).toBe('月度概况')
+    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('月度概况')
   })
 
-  it('顶栏提供全局工作区切换器，不再使用「进入管理后台」跳链', async () => {
+  it('工作区切换器只保留在左下身份区且为 icon-only，顶栏不再放旧切换器或跳链', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -261,10 +266,16 @@ describe('layouts/WorkbenchLayout', () => {
       global: {
         plugins: [router, makePinia()],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, AgentLauncher: true, AgentDrawer: true },
       },
     })
-    expect(wrapper.findComponent(AppSwitcher).exists()).toBe(true)
-    expect(wrapper.find('.wb-header').text()).not.toContain('进入管理后台')
+    const switcher = wrapper.findComponent({ name: 'AppSwitcher' })
+    expect(switcher.exists()).toBe(true)
+    expect(switcher.props('iconOnly')).toBe(true)
+    expect(wrapper.find('.wbv-account .app-switcher-icon').exists()).toBe(true)
+    expect(wrapper.find('.wbv-account .app-switcher').exists()).toBe(false)
+    expect(wrapper.find('.wbv-topbar .app-switcher').exists()).toBe(false)
+    expect(wrapper.find('.wbv-topbar .app-switcher-icon').exists()).toBe(false)
+    expect(wrapper.find('.wbv-topbar').text()).toBe('今日课程')
   })
 })

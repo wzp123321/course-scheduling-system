@@ -1,13 +1,17 @@
 import { request } from './request'
+import type { PageResult } from '@/types/common'
 import type {
   AttendanceMonthVO,
   AttendanceQuery,
   WorkbenchMissedLessonsVO,
   WorkbenchMissedQuery,
   WorkbenchMonthLessonsVO,
+  WorkbenchMonthSummaryVO,
   WorkbenchMonthQuery,
   WorkbenchOverviewVO,
   WorkbenchQuery,
+  WorkbenchStudentQuery,
+  WorkbenchStudentVO,
 } from '@/types/workbench'
 
 /**
@@ -33,4 +37,16 @@ export function getWorkbenchMissedLessons(query: WorkbenchMissedQuery = {}): Pro
 /** GET /api/workbench/attendance 上课情况（只读月度网格、顺延清单、汇总） */
 export function getWorkbenchAttendance(query: AttendanceQuery = {}): Promise<AttendanceMonthVO> {
   return request.get<AttendanceMonthVO>('/workbench/attendance', { params: query })
+}
+
+/** GET /api/workbench/month-summary 月度概况（已上按课程日期、实收按收款日期） */
+export function getWorkbenchMonthSummary(query: { month?: string } = {}): Promise<WorkbenchMonthSummaryVO> {
+  return request.get<WorkbenchMonthSummaryVO>('/workbench/month-summary', { params: query })
+}
+
+/** GET /api/workbench/students 工作台快捷学生目录（仅当前教师名下） */
+export function listWorkbenchStudents(
+  query: WorkbenchStudentQuery = {},
+): Promise<PageResult<WorkbenchStudentVO>> {
+  return request.get<PageResult<WorkbenchStudentVO>>('/workbench/students', { params: query })
 }

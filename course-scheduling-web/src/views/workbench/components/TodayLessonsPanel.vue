@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import StatusTag from '@/components/StatusTag.vue'
-import { useEnumsStore } from '@/stores/enums'
 import type { WorkbenchLessonVO } from '@/types/workbench'
-import { shortDate, weekdayLabel } from '@/utils/date'
-import { formatMinutes } from '@/utils/duration'
 
-/** 今日课表时间轴：是否可操作只读服务端 operable，前端不自行计算日期范围。 */
+/**
+ * 今日课表：按时间排列，完成后收起操作，只把还能办理的课次留出按钮。
+ * 所有课次数据与办理动作都来自现有工作台接口，组件不自行改状态。
+ */
 const props = defineProps<{
   lessons: WorkbenchLessonVO[]
-  date?: string
+  date: string
   loading: boolean
   guidedLessonId?: number | null
 }>()
@@ -20,193 +19,345 @@ const emit = defineEmits<{
   (e: 'leave', lesson: WorkbenchLessonVO): void
 }>()
 
-const enums = useEnumsStore()
+const rows = computed(() => props.lessons)
+const recorded = computed(
+  () => rows.value.filter((lesson) => lesson.status === 'COMPLETED' || lesson.status === 'PARTIAL').length,
+)
+const total = computed(() => rows.value.length)
+const percent = computed(() => (total.value > 0 ? Math.round((recorded.value / total.value) * 100) : 0))
 
-const subText = computed(() => {
-  const date = props.date
-  return date ? `${shortDate(date)} ${weekdayLabel(date)}` : ''
-})
-
-function dotClass(l: WorkbenchLessonVO): string {
-  if (l.status === 'COMPLETED') return 'done'
-  if (l.status === 'PARTIAL') return 'partial'
-  if (l.status === 'LEAVE' || l.pausedPending) return 'muted'
-  return 'pending'
+function timeText(value: string | null | undefined): string {
+  return value ? value.slice(0, 5) : '—'
 }
 
-function readOnlyText(l: WorkbenchLessonVO): string {
-  if (l.pausedPending) return enums.labelOf('lessonStatus', 'PAUSED_PENDING')
-  return l.status === 'PENDING' ? '未到操作范围' : '已处理'
+function statusTone(status: string): string {
+  if (status === 'COMPLETED') return 'success'
+  if (status === 'PARTIAL') return 'warning'
+  if (status === 'PENDING') return 'neutral'
+  return 'muted'
+}
+
+function lessonMeta(lesson: WorkbenchLessonVO): string {
+  if (lesson.status === 'PARTIAL' && lesson.actualMinutes !== null) {
+    return `实上 ${lesson.actualMinutes} 分钟${lesson.shortMinutes > 0 ? ` · 少上 ${lesson.shortMinutes} 分钟` : ''}`
+  }
+  if (lesson.actualMinutes !== null) return `实上 ${lesson.actualMinutes} 分钟`
+  return `${lesson.plannedMinutes} 分钟`
+}
+
+function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
+  return {
+    'agent-guided-lesson': props.guidedLessonId === lesson.lessonId,
+    'is-actionable': lesson.operable,
+  }
 }
 </script>
 
 <template>
-  <div class="panel timeline-card">
-    <div class="panel-head br timeline-head">
-      <div class="panel-title-wrap">
-        <span class="panel-title">今日课表</span>
-        <span v-if="subText" class="panel-sub">{{ subText }}</span>
+  <section class="tl-card" aria-label="今日课表">
+    <header class="tl-head">
+      <div>
+        <h2>今日课表</h2>
+        <p>按上课时间排列</p>
       </div>
-    </div>
-    <div v-loading="loading" class="timeline-body">
-      <template v-if="lessons.length > 0">
-        <div
-          v-for="l in lessons"
-          :key="l.lessonId"
-          class="tl-item"
-          :class="[dotClass(l), { 'agent-guided-lesson': guidedLessonId === l.lessonId }]"
-          :data-lesson-id="l.lessonId"
-        >
-          <div class="tl-rail">
-            <span class="tl-dot" />
-            <span class="tl-line" />
-          </div>
-          <div class="tl-time num">{{ l.slotStart }}<small>{{ l.slotEnd }}</small></div>
-          <div class="tl-main">
-            <div class="tl-title">
-              <strong>{{ l.studentName }}</strong>
-              <span class="tl-subject">{{ l.subjectName }}</span>
-              <el-tag v-if="l.isMakeup" type="warning" effect="plain">顺延</el-tag>
-            </div>
-            <div class="tl-meta">计划 {{ formatMinutes(l.plannedMinutes) }}<template v-if="l.pausedPending"> · 暂停待排</template></div>
-          </div>
-          <StatusTag kind="lesson" :code="l.status" :label="l.statusLabel" :paused="l.pausedPending" />
-          <div class="tl-ops">
-            <template v-if="l.operable">
-              <el-button link type="primary" class="link-btn" @click="emit('complete', l)">完成</el-button>
-              <span class="op-divider">|</span>
-              <el-button link type="primary" class="link-btn" @click="emit('partial', l)">部分上课</el-button>
-              <span class="op-divider">|</span>
-              <el-button link type="primary" class="link-btn" @click="emit('leave', l)">请假</el-button>
-            </template>
-            <span v-else class="muted tl-readonly">{{ readOnlyText(l) }}</span>
-          </div>
+      <div class="tl-progress" aria-label="今日记录进度">
+        <span>已记录</span>
+        <span class="tl-track"><i :style="{ width: `${percent}%` }" /></span>
+        <strong>{{ recorded }} / {{ total }}</strong>
+      </div>
+    </header>
+
+    <div v-loading="loading" class="tl-body">
+      <div v-if="!loading && total === 0" class="tl-empty">
+        <p>今天没有课</p>
+        <span>新排的课程会出现在这里</span>
+      </div>
+
+      <article
+        v-for="lesson in rows"
+        :key="lesson.lessonId"
+        :class="['tl-row', rowClass(lesson)]"
+        :data-lesson-id="lesson.lessonId"
+      >
+        <div class="tl-time">
+          <strong>{{ timeText(lesson.slotStart) }}</strong>
+          <span>{{ timeText(lesson.slotEnd) }}</span>
         </div>
-      </template>
-      <div v-else class="empty-line">今天没有课</div>
+
+        <div class="tl-main">
+          <div class="tl-title">
+            <span class="tl-avatar">{{ lesson.studentName.slice(0, 1) }}</span>
+            <span class="tl-name">{{ lesson.studentName }}</span>
+            <span class="tl-subject">{{ lesson.subjectName }}</span>
+            <span v-if="lesson.isMakeup" class="tl-makeup">顺延</span>
+          </div>
+          <p class="tl-meta">
+            <span>{{ lessonMeta(lesson) }}</span>
+            <span v-if="lesson.operable" class="tl-need">待记录</span>
+          </p>
+        </div>
+
+        <div class="tl-status">
+          <span :class="['tl-status-text', `tone-${statusTone(lesson.status)}`]">
+            <i class="tl-dot" />
+            {{ lesson.statusLabel }}
+          </span>
+        </div>
+
+        <div class="tl-actions">
+          <template v-if="lesson.operable">
+            <el-button size="small" type="primary" class="tl-btn" @click="emit('complete', lesson)">完成</el-button>
+            <el-button size="small" class="tl-btn tl-btn-outline" @click="emit('partial', lesson)">部分上课</el-button>
+            <el-button link class="tl-quiet" @click="emit('leave', lesson)">请假</el-button>
+          </template>
+          <span v-else-if="lesson.status === 'PENDING'" class="tl-note">未到操作范围</span>
+        </div>
+      </article>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.timeline-card {
-  height: 100%;
+.tl-card {
   display: flex;
+  min-width: 0;
   flex-direction: column;
+  border: 1px solid var(--wbv-line, #e7e5df);
+  border-radius: 8px;
+  background: var(--wbv-panel, #fff);
   overflow: hidden;
 }
-.timeline-head {
+.tl-head {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  flex-shrink: 0;
+  gap: 18px;
+  padding: 18px 20px 15px;
 }
-.timeline-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 6px 16px 12px;
+.tl-head h2 {
+  margin: 0 0 4px;
+  color: var(--wbv-text, #252a31);
+  font-size: 15px;
+  font-weight: 650;
 }
-.tl-item {
+.tl-head p {
+  margin: 0;
+  color: var(--wbv-text-3, #9a9b96);
+  font-size: 11px;
+}
+.tl-progress {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 12px;
-  padding: 12px 10px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  transition: background 0.15s, border-color 0.15s;
+  gap: 8px;
+  padding-top: 2px;
+  color: var(--wbv-text-3, #9a9b96);
+  font-size: 11px;
+  white-space: nowrap;
 }
-.tl-item:hover {
-  background: var(--el-fill-color-light);
-  border-color: var(--el-border-color-light);
+.tl-progress strong {
+  color: var(--wbv-text-2, #656c75);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-/* 助手 daily 引导定位的高亮行（不改变任何操作按钮/权限） */
-.tl-item.agent-guided-lesson {
-  background: var(--el-color-warning-light-9);
+.tl-track {
+  display: block;
+  width: 76px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ecebe6;
 }
-.tl-rail {
+.tl-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #5f86d9;
+  transition: width 0.2s ease;
+}
+.tl-body {
+  min-height: 160px;
+  border-top: 1px solid var(--wbv-line-soft, #efede8);
+}
+.tl-row {
+  display: grid;
+  grid-template-columns: 58px minmax(160px, 1fr) 102px auto;
+  align-items: center;
+  column-gap: 16px;
+  min-height: 76px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
+  transition: background 0.15s;
+}
+.tl-row:last-child {
+  border-bottom: 0;
+}
+.tl-row:hover {
+  background: #fbfbf8;
+}
+.tl-row.is-actionable {
+  background: #f8fafe;
+  box-shadow: inset 2px 0 0 var(--el-color-primary-light-7);
+}
+.tl-row.agent-guided-lesson {
   position: relative;
-  width: 14px;
-  align-self: stretch;
-  display: flex;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.tl-dot {
-  position: absolute;
-  top: 8px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--el-color-primary-light-9);
-}
-.tl-item.done .tl-dot {
-  background: var(--el-color-success);
-  box-shadow: 0 0 0 3px var(--el-color-success-light-9);
-}
-.tl-item.partial .tl-dot {
-  background: var(--el-color-warning);
-  box-shadow: 0 0 0 3px var(--el-color-warning-light-9);
-}
-.tl-item.muted .tl-dot {
-  background: var(--el-color-info-light-5);
-  box-shadow: 0 0 0 3px var(--el-fill-color);
-}
-.tl-line {
-  position: absolute;
-  top: 20px;
-  bottom: -14px;
-  width: 1px;
-  background: var(--el-border-color-light);
-}
-.tl-item:last-child .tl-line {
-  display: none;
+  z-index: 1;
+  overflow: hidden;
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: -2px;
 }
 .tl-time {
-  width: 54px;
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--wbv-text-3, #9a9b96);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-.tl-time small {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--el-text-color-secondary);
-  margin-top: 2px;
+.tl-time strong {
+  color: var(--wbv-text-2, #656c75);
+  font-size: 13px;
+  font-weight: 600;
 }
 .tl-main {
-  flex: 1;
   min-width: 0;
 }
 .tl-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
-.tl-title strong {
-  font-size: 14px;
-  color: var(--el-text-color-primary);
+.tl-avatar {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #e9ebee;
+  color: #68717d;
+  font-size: 11px;
   font-weight: 600;
 }
+.tl-name {
+  overflow: hidden;
+  color: var(--wbv-text, #252a31);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .tl-subject {
-  font-size: 12px;
-  color: var(--el-text-color-regular);
-  background: var(--el-fill-color);
-  padding: 1px 6px;
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid #e3e5e9;
   border-radius: 3px;
+  color: var(--wbv-text-2, #656c75);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tl-makeup {
+  flex: 0 0 auto;
+  color: #a55a00;
+  font-size: 11px;
 }
 .tl-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 7px 0 0 34px;
+  color: var(--wbv-text-3, #9a9b96);
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-top: 3px;
 }
-.tl-ops {
-  flex-shrink: 0;
+.tl-need {
+  color: #a55a00;
 }
-.tl-readonly {
+.tl-status {
+  display: flex;
+  align-items: center;
+}
+.tl-status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
+  white-space: nowrap;
+}
+.tl-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tone-success {
+  color: #3f7a58;
+}
+.tone-warning {
+  color: #a55a00;
+}
+.tone-neutral {
+  color: var(--wbv-text-2, #656c75);
+}
+.tone-muted {
+  color: var(--wbv-text-3, #9a9b96);
+}
+.tl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 182px;
+}
+.tl-btn {
+  height: 27px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.tl-btn-outline {
+  border-color: #d5dfef;
+  background: #fff;
+  color: #255fbf;
+}
+.tl-btn-outline:hover {
+  border-color: #9cb5e4;
+  background: #f5f8ff;
+  color: #255fbf;
+}
+.tl-quiet {
+  padding: 0 3px;
+  color: var(--wbv-text-2, #656c75);
+  font-size: 12px;
+}
+.tl-note {
+  color: var(--wbv-text-3, #9a9b96);
+  font-size: 11px;
+}
+.tl-empty {
+  display: flex;
+  min-height: 190px;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  color: var(--wbv-text-3, #9a9b96);
+  font-size: 12px;
+}
+.tl-empty p {
+  margin: 0;
+  color: var(--wbv-text-2, #656c75);
+  font-size: 13px;
+}
+@media (max-width: 980px) {
+  .tl-row {
+    grid-template-columns: 52px minmax(130px, 1fr) auto;
+  }
+  .tl-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    min-width: 0;
+  }
 }
 </style>

@@ -6,9 +6,11 @@ import com.css.billing.dto.BillRevokeRequest;
 import com.css.billing.service.BillService;
 import com.css.billing.vo.BillDetailVO;
 import com.css.billing.vo.BillListItemVO;
+import com.css.billing.vo.BillPaidMonthVO;
 import com.css.common.enums.SourceClient;
 import com.css.common.security.CurrentTeacher;
 import com.css.common.security.LoginTeacher;
+import com.css.common.util.MonthUtil;
 import com.css.common.web.ApiResponse;
 import com.css.common.web.PageResult;
 import jakarta.validation.Valid;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.YearMonth;
 
 /**
  * 收费单接口（api-contract.md §9.1–§9.4）。教师身份只取自 JWT，写请求来源端由过滤器统一校验。
@@ -44,6 +48,19 @@ public class BillController {
             @RequestParam(value = "size", required = false, defaultValue = "20") int size) {
         return ApiResponse.ok(billService.page(teacher.id(),
                 BillQuery.of(month, studentId, status, keyword, page, size)));
+    }
+
+    /**
+     * 收款月已收列表：静态路径 /paid-month 优先于 /{id}；month 空取服务端当月，非法格式由 MonthUtil 抛 40002。
+     */
+    @GetMapping("/paid-month")
+    public ApiResponse<BillPaidMonthVO> paidMonth(
+            @CurrentTeacher LoginTeacher teacher,
+            @RequestParam(value = "month", required = false) String month,
+            @RequestParam(value = "page", required = false, defaultValue = "1") int page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") int size) {
+        YearMonth targetMonth = month == null || month.isBlank() ? null : MonthUtil.parseMonth(month.trim());
+        return ApiResponse.ok(billService.paidMonth(teacher.id(), targetMonth, page, size));
     }
 
     @GetMapping("/{id}")

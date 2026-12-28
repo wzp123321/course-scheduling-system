@@ -2,6 +2,7 @@ package com.css.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -12,7 +13,7 @@ import java.time.LocalDateTime;
  * 正文/摘要可在保留期清理时清空，审计主键行保留。
  */
 @Data
-@TableName("agent_conversation")
+@TableName("css_agent_conversation")
 public class AgentConversation {
 
     @TableId(type = IdType.AUTO)
@@ -34,7 +35,9 @@ public class AgentConversation {
     /** 正文保留期清理时间；非空表示正文已清理。 */
     private LocalDateTime purgedAt;
 
+    @TableField("create_time")
     private LocalDateTime createdAt;
 
+    @TableField("update_time")
     private LocalDateTime updatedAt;
 }

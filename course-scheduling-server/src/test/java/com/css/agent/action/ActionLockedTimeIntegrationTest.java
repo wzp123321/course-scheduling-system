@@ -104,10 +104,10 @@ class ActionLockedTimeIntegrationTest extends AbstractApiTest {
     @BeforeEach
     void setUp() {
         clock.set(T0);
-        jdbcTemplate.update("INSERT IGNORE INTO teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作时间测试教师', '')",
+        jdbcTemplate.update("INSERT IGNORE INTO css_teacher (id, phone, password_hash, name, city) VALUES (?, ?, 'x', '动作时间测试教师', '')",
                 TEACHER, PHONE);
         cleaner.cleanByTeacher(TEACHER);
-        subjectId = jdbcTemplate.queryForObject("SELECT id FROM subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
+        subjectId = jdbcTemplate.queryForObject("SELECT id FROM css_subject WHERE enabled = 1 ORDER BY id LIMIT 1", Long.class);
         AgentConversation conversation = new AgentConversation();
         conversation.setTeacherId(TEACHER);
         conversation.setArea("admin");
@@ -136,7 +136,7 @@ class ActionLockedTimeIntegrationTest extends AbstractApiTest {
     void expiryUsesServerTimeReadAfterWaitingOnActionLockAcrossExpiryAndMidnight() throws Exception {
         StudentDetailVO student = createStudent("动作时间过期生");
         Prepared action = prepareUpdate(student.id(), "不应写入的备注");
-        jdbcTemplate.update("UPDATE agent_action SET expires_at = ? WHERE id = ?",
+        jdbcTemplate.update("UPDATE css_agent_action SET expires_at = ? WHERE id = ?",
                 Timestamp.valueOf(T0.plusSeconds(60)), action.id());
 
         AtomicReference<AgentActionConfirmOutcome> result = new AtomicReference<>();
@@ -164,7 +164,7 @@ class ActionLockedTimeIntegrationTest extends AbstractApiTest {
     void confirmedExecutedAndResultTimesUseClockReadAfterLockWait() throws Exception {
         StudentDetailVO student = createStudent("动作时间确认生");
         Prepared action = prepareUpdate(student.id(), "锁后时间确认写入");
-        jdbcTemplate.update("UPDATE agent_action SET expires_at = ? WHERE id = ?",
+        jdbcTemplate.update("UPDATE css_agent_action SET expires_at = ? WHERE id = ?",
                 Timestamp.valueOf(T0.plusDays(1)), action.id());
 
         AtomicReference<AgentActionConfirmOutcome> result = new AtomicReference<>();

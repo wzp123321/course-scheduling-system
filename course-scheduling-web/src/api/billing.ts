@@ -5,6 +5,7 @@ import type {
   BillListQuery,
   BillListItemVO,
   BillMarkPaidReq,
+  BillPaidMonthVO,
   BillRevokePaidReq,
   RefundDetailVO,
   RefundListQuery,
@@ -28,6 +29,11 @@ export function listBills(query: BillListQuery = {}): Promise<PageResult<BillLis
 /** #35 GET /api/bills/{id} 收费单详情（含 operationLogs） */
 export function getBill(id: number): Promise<BillDetailVO> {
   return request.get<BillDetailVO>(`/bills/${id}`)
+}
+
+/** GET /api/bills/paid-month 按实际收款日期所在月筛选的已收收费单（工作台月度明细复用） */
+export function getPaidMonthBills(query: { month?: string; page?: number; size?: number } = {}): Promise<BillPaidMonthVO> {
+  return request.get<BillPaidMonthVO>('/bills/paid-month', { params: query })
 }
 
 /** #36 POST /api/bills/{id}/mark-paid 标记已收（UNPAID → PAID） */

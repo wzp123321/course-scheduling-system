@@ -17,6 +17,7 @@ import com.css.billing.vo.BillDeductionVO;
 import com.css.billing.vo.BillDetailVO;
 import com.css.billing.vo.BillItemVO;
 import com.css.billing.vo.BillListItemVO;
+import com.css.billing.vo.BillPaidMonthVO;
 import com.css.common.enums.BillItemType;
 import com.css.common.enums.BillStatus;
 import com.css.common.enums.OperationAction;
@@ -41,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +113,32 @@ public class BillService {
         IPage<Bill> page = billMapper.selectPage(new Page<>(query.page(), query.size()), wrapper);
         List<BillListItemVO> list = page.getRecords().stream().map(this::toListItem).toList();
         return new PageResult<>(list, page.getTotal(), query.page(), query.size());
+    }
+
+    /**
+     * 收款月已收列表（GET /api/bills/paid-month）：仅当前教师、status=PAID、paid_date 在所选自然月，
+     * 按收款日期 ASC、id ASC；totalAmount 为全部匹配行合计，不受分页影响。
+     * month 为空取服务端当月；page/size 沿用 BillingSupport.checkPage（非法 40001）。
+     */
+    public BillPaidMonthVO paidMonth(Long teacherId, YearMonth month, int page, int size) {
+        support.checkPage(page, size);
+        YearMonth targetMonth = month == null ? DateTimeUtil.currentMonth() : month;
+        LocalDate start = targetMonth.atDay(1);
+        LocalDate end = targetMonth.atEndOfMonth();
+        String paidStatus = BillStatus.PAID.getCode();
+
+        LambdaQueryWrapper<Bill> wrapper = new LambdaQueryWrapper<Bill>()
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStatus, paidStatus)
+                .ge(Bill::getPaidDate, start)
+                .le(Bill::getPaidDate, end)
+                .orderByAsc(Bill::getPaidDate)
+                .orderByAsc(Bill::getId);
+        IPage<Bill> pageResult = billMapper.selectPage(new Page<>(page, size), wrapper);
+        List<BillListItemVO> bills = pageResult.getRecords().stream().map(this::toListItem).toList();
+        long totalAmount = billMapper.sumPaidAmount(teacherId, paidStatus, start, end);
+        return new BillPaidMonthVO(MonthUtil.format(targetMonth), pageResult.getTotal(),
+                totalAmount, page, size, bills);
     }
 
     /** 详情（§9.2）：列表项全部字段 + BILL 对象维度操作记录（倒序）。 */

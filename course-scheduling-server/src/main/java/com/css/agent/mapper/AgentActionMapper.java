@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Select;
 public interface AgentActionMapper extends BaseMapper<AgentAction> {
 
     /** 确认执行锁序：教师行锁之后再锁动作行（SELECT ... FOR UPDATE）。 */
-    @Select("SELECT * FROM agent_action WHERE id = #{id} FOR UPDATE")
+    @Select("SELECT *, create_time AS created_at, update_time AS updated_at FROM css_agent_action "
+            + "WHERE id = #{id} FOR UPDATE")
     AgentAction selectForUpdate(@Param("id") Long id);
 }

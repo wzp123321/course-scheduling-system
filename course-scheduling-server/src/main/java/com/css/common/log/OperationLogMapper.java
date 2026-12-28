@@ -18,8 +18,8 @@ import java.util.List;
 public interface OperationLogMapper extends BaseMapper<OperationLog> {
 
     /**
-     * 查询操作记录行（LEFT JOIN teacher 取 actor_name、LEFT JOIN student 取 student_name），
-     * 按 teacher_id 隔离，倒序 created_at DESC, id DESC；所有过滤条件均可空。
+     * 查询操作记录行（LEFT JOIN css_teacher 取 actor_name、LEFT JOIN css_student 取 student_name），
+     * 按 teacher_id 隔离，倒序 create_time DESC, id DESC；所有过滤条件均可空。
      */
     @Select("""
             <script>
@@ -27,10 +27,10 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
                    l.object_type, l.object_id, l.action,
                    l.from_status, l.to_status, l.remark, l.reason_type, l.reason_detail,
                    l.reason_source_log_id, l.extra, l.actor_id,
-                   t.name AS actor_name, l.source_client, l.trace_id, l.created_at
-            FROM operation_log l
-            LEFT JOIN teacher t ON t.id = l.actor_id
-            LEFT JOIN student s ON s.id = l.student_id
+                   t.name AS actor_name, l.source_client, l.trace_id, l.create_time AS created_at
+            FROM css_operation_log l
+            LEFT JOIN css_teacher t ON t.id = l.actor_id
+            LEFT JOIN css_student s ON s.id = l.student_id
             WHERE l.teacher_id = #{teacherId}
             <if test="studentId != null"> AND l.student_id = #{studentId}</if>
             <if test="objectType != null and objectType != ''"> AND l.object_type = #{objectType}</if>
@@ -38,10 +38,10 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
             <if test="action != null and action != ''"> AND l.action = #{action}</if>
             <if test="sourceClient != null and sourceClient != ''"> AND l.source_client = #{sourceClient}</if>
             <if test="actorId != null"> AND l.actor_id = #{actorId}</if>
-            <if test="fromDate != null"> AND l.created_at &gt;= #{fromDate}</if>
-            <if test="toDate != null"> AND l.created_at &lt;= #{toDate}</if>
+            <if test="fromDate != null"> AND l.create_time &gt;= #{fromDate}</if>
+            <if test="toDate != null"> AND l.create_time &lt;= #{toDate}</if>
             <if test="keyword != null and keyword != ''"> AND l.remark LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\\\'</if>
-            ORDER BY l.created_at DESC, l.id DESC
+            ORDER BY l.create_time DESC, l.id DESC
             <if test="limit != null"> LIMIT #{offset}, #{limit}</if>
             </script>
             """)
@@ -64,7 +64,7 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
     @Select("""
             <script>
             SELECT COUNT(*)
-            FROM operation_log l
+            FROM css_operation_log l
             WHERE l.teacher_id = #{teacherId}
             <if test="studentId != null"> AND l.student_id = #{studentId}</if>
             <if test="objectType != null and objectType != ''"> AND l.object_type = #{objectType}</if>
@@ -72,8 +72,8 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
             <if test="action != null and action != ''"> AND l.action = #{action}</if>
             <if test="sourceClient != null and sourceClient != ''"> AND l.source_client = #{sourceClient}</if>
             <if test="actorId != null"> AND l.actor_id = #{actorId}</if>
-            <if test="fromDate != null"> AND l.created_at &gt;= #{fromDate}</if>
-            <if test="toDate != null"> AND l.created_at &lt;= #{toDate}</if>
+            <if test="fromDate != null"> AND l.create_time &gt;= #{fromDate}</if>
+            <if test="toDate != null"> AND l.create_time &lt;= #{toDate}</if>
             <if test="keyword != null and keyword != ''"> AND l.remark LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\\\'</if>
             </script>
             """)
@@ -105,7 +105,7 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
      * 学生存在性与归属校验：student 无 teacher_id，经 course.teacher_id 反查（与 StudentService.assertOwned 同口径）。
      * 返回 0 表示学生不存在或不属于当前教师（统一 40401）。
      */
-    @Select("SELECT COUNT(*) FROM student s JOIN course c ON c.student_id = s.id "
+    @Select("SELECT COUNT(*) FROM css_student s JOIN css_course c ON c.student_id = s.id "
             + "WHERE s.id = #{studentId} AND c.teacher_id = #{teacherId}")
     long countOwnedStudent(@Param("studentId") Long studentId, @Param("teacherId") Long teacherId);
 
@@ -116,16 +116,16 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
                    l.object_type, l.object_id, l.action,
                    l.from_status, l.to_status, l.remark, l.reason_type, l.reason_detail,
                    l.reason_source_log_id, l.extra, l.actor_id,
-                   t.name AS actor_name, l.source_client, l.trace_id, l.created_at
-            FROM operation_log l
-            LEFT JOIN teacher t ON t.id = l.actor_id
-            LEFT JOIN student s ON s.id = l.student_id
+                   t.name AS actor_name, l.source_client, l.trace_id, l.create_time AS created_at
+            FROM css_operation_log l
+            LEFT JOIN css_teacher t ON t.id = l.actor_id
+            LEFT JOIN css_student s ON s.id = l.student_id
             WHERE l.teacher_id = #{teacherId}
               AND l.object_type = #{objectType}
               AND l.object_id IN
               <foreach collection="objectIds" item="objectId" open="(" separator="," close=")">#{objectId}</foreach>
             <if test="action != null and action != ''"> AND l.action = #{action}</if>
-            ORDER BY l.created_at ASC, l.id ASC
+            ORDER BY l.create_time ASC, l.id ASC
             </script>
             """)
     List<OperationLogRow> selectRowsByObjectIds(@Param("teacherId") Long teacherId,

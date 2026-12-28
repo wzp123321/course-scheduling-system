@@ -17,7 +17,7 @@ public interface DashboardMapper {
     /** 本月排课节数：belong_month = month 且 status ∈ LIVE。 */
     @Select("""
             <script>
-            SELECT COUNT(*) FROM lesson
+            SELECT COUNT(*) FROM css_lesson
             WHERE teacher_id = #{teacherId}
               AND belong_month = #{month}
               AND status IN
@@ -31,7 +31,7 @@ public interface DashboardMapper {
     /** 本月已完成节数：belong_month = month 且 status ∈ TAUGHT（部分上课计 1 节）。 */
     @Select("""
             <script>
-            SELECT COUNT(*) FROM lesson
+            SELECT COUNT(*) FROM css_lesson
             WHERE teacher_id = #{teacherId}
               AND belong_month = #{month}
               AND status IN
@@ -44,7 +44,7 @@ public interface DashboardMapper {
 
     /** 本月实际收入：已收且收款日落在 [月初, 月末] 的收费单总额之和；撤销后 status != PAID 不计。 */
     @Select("""
-            SELECT COALESCE(SUM(total_amount), 0) FROM bill
+            SELECT COALESCE(SUM(total_amount), 0) FROM css_bill
             WHERE teacher_id = #{teacherId}
               AND status = #{status}
               AND paid_date BETWEEN #{firstDay} AND #{lastDay}
@@ -56,8 +56,8 @@ public interface DashboardMapper {
 
     /** 在读学生数：当前教师名下 ACTIVE 学生去重（与 month 无关）。 */
     @Select("""
-            SELECT COUNT(DISTINCT c.student_id) FROM course c
-            JOIN student s ON s.id = c.student_id
+            SELECT COUNT(DISTINCT c.student_id) FROM css_course c
+            JOIN css_student s ON s.id = c.student_id
             WHERE c.teacher_id = #{teacherId}
               AND s.status = #{studentStatus}
             """)
