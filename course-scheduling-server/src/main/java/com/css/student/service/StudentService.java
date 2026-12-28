@@ -344,8 +344,8 @@ public class StudentService {
 
     /**
      * 改单价（§5.5）：归属校验（40401）→ 该生该学科 student_price 必须存在（否则 40401）→
-     * 该生该学科课程必须存在（否则 40401）→ 更新 unit_price；
-     * 不修改已生成收费单上的单价快照（bill_item），不影响已计费课次；不写操作记录。
+     * 该生该学科课程必须存在（否则 40401）→ 更新 unit_price → 同事务写 STUDENT_PRICE_UPDATE 操作记录；
+     * 不修改已生成收费单上的单价快照（bill_item），不影响已计费课次。
      */
     @Transactional(rollbackFor = Exception.class)
     public StudentPriceVO updatePrice(Long teacherId, Long studentId, Long subjectId, StudentPriceUpdateRequest req) {
@@ -374,6 +374,14 @@ public class StudentService {
         if (rows != 1) {
             throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "学生收费标准已变化，请刷新后重试");
         }
+
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("originalUnitPrice", price.getUnitPrice());
+        extra.put("newUnitPrice", unitPrice);
+        operationLogger.write(new OperationWriteCommand(
+                teacherId, studentId, OperationObjectType.STUDENT, studentId,
+                OperationAction.STUDENT_PRICE_UPDATE, null, null,
+                "", toJson(extra), List.of(), null));
 
         Subject subject = subjectMapper.selectById(subjectId);
         return new StudentPriceVO(subjectId, subject == null ? "" : subject.getName(), unitPrice);

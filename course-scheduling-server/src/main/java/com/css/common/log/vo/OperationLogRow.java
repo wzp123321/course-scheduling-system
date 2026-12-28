@@ -16,6 +16,9 @@ public class OperationLogRow {
 
     private Long studentId;
 
+    /** 所属学生姓名（LEFT JOIN student）。 */
+    private String studentName;
+
     private String objectType;
 
     private Long objectId;
@@ -37,6 +40,9 @@ public class OperationLogRow {
     private String actorName;
 
     private String sourceClient;
+
+    /** 助手动作链路 ID（普通业务请求为 null）。 */
+    private String traceId;
 
     private LocalDateTime createdAt;
 }

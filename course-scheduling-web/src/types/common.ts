@@ -44,6 +44,8 @@ export type EnumDict = Record<string, EnumItem[]>
 
 export interface OperationLogVO {
   id: number
+  studentId: number
+  studentName: string | null
   objectType: string
   objectTypeLabel: string
   objectId: number
@@ -60,6 +62,7 @@ export interface OperationLogVO {
   actorName: string
   sourceClient: string
   sourceClientLabel: string
+  traceId: string | null
   createdAt: string
 }
 

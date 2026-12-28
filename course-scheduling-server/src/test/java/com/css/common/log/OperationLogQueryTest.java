@@ -24,6 +24,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -442,6 +443,140 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andReturn();
         assertEquals(401, unauthorized.getResponse().getStatus());
         assertTrue(unauthorized.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("40101"));
+    }
+
+    // ------------------------------------------------------------------ pageGlobal（Service）
+
+    @Test
+    void pageGlobalReturnsOwnLogsAcrossStudentsWithFilters() {
+        Teacher teacherA = createTeacher("13920000020", "王老师");
+        Teacher teacherB = createTeacher("13920000021", "李老师");
+        Student studentA = createStudent(teacherA.getId(), "学生甲");
+        Student studentA2 = createStudent(teacherA.getId(), "学生乙");
+        Student studentB = createStudent(teacherB.getId(), "学生丙");
+
+        Long l1 = insertLog(teacherA.getId(), studentA.getId(), OperationObjectType.LESSON, 101L,
+                OperationAction.LESSON_CREATE, null, "PENDING", "新增排课", null,
+                SourceClient.WEB_ADMIN, BASE);
+        Long l2 = insertLog(teacherA.getId(), studentA.getId(), OperationObjectType.BILL, 201L,
+                OperationAction.BILL_MARK_PAID, "UNPAID", "PAID", "收款 100%", "{\"paidDate\":\"2026-12-02\"}",
+                SourceClient.WEB_ADMIN, BASE.plusMinutes(1));
+        Long l3 = insertLog(teacherA.getId(), studentA2.getId(), OperationObjectType.STUDENT, studentA2.getId(),
+                OperationAction.STUDENT_PAUSE, "ACTIVE", "PAUSED", "家长要求暂停", null,
+                SourceClient.WEB_WORKBENCH, BASE.plusMinutes(2));
+        Long l4 = insertLog(teacherA.getId(), studentA2.getId(), OperationObjectType.STUDENT, studentA2.getId(),
+                OperationAction.STUDENT_PRICE_UPDATE, null, null, "",
+                "{\"originalUnitPrice\":20000,\"newUnitPrice\":22000}", SourceClient.MINIAPP, BASE.plusMinutes(3));
+        // 干扰：其他教师记录
+        insertLog(teacherB.getId(), studentB.getId(), OperationObjectType.STUDENT, studentB.getId(),
+                OperationAction.STUDENT_CLOSE, "ACTIVE", "CLOSED", "他人记录", null,
+                SourceClient.WEB_ADMIN, BASE.plusMinutes(4));
+        // trace_id 已落库
+        OperationLog traceRow = operationLogMapper.selectById(l2);
+        traceRow.setTraceId("trace-abc");
+        operationLogMapper.updateById(traceRow);
+
+        OperationLogService.OperationLogQuery all = new OperationLogService.OperationLogQuery(
+                teacherA.getId(), null, null, null, null, null, null, null, null, 1, 20);
+        PageResult<OperationLogVO> result = operationLogService.pageGlobal(all);
+        assertEquals(4L, result.total());
+        assertEquals(List.of(l4, l3, l2, l1), result.list().stream().map(OperationLogVO::id).toList());
+        assertEquals("学生甲", result.list().get(2).studentName());
+        assertEquals(studentA.getId(), result.list().get(2).studentId());
+        assertEquals("trace-abc", result.list().get(2).traceId());
+        assertEquals("学生乙", result.list().get(0).studentName());
+        assertEquals("改单价", result.list().get(0).actionLabel());
+        assertEquals(20000, result.list().get(0).extra().get("originalUnitPrice"));
+        assertEquals(22000, result.list().get(0).extra().get("newUnitPrice"));
+
+        // 组合筛选：学生 + 对象类型 + 来源端 + 时间范围
+        PageResult<OperationLogVO> filtered = operationLogService.pageGlobal(
+                new OperationLogService.OperationLogQuery(teacherA.getId(), studentA.getId(),
+                        OperationObjectType.BILL, null, SourceClient.WEB_ADMIN, null,
+                        LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1), null, 1, 20));
+        assertEquals(1L, filtered.total());
+        assertEquals(l2, filtered.list().get(0).id());
+
+        // 动作筛选 + 备注关键字（% 按字面量转义）
+        PageResult<OperationLogVO> byKeyword = operationLogService.pageGlobal(
+                new OperationLogService.OperationLogQuery(teacherA.getId(), null, null,
+                        OperationAction.BILL_MARK_PAID, null, null, null, null, "100%", 1, 20));
+        assertEquals(1L, byKeyword.total());
+        assertEquals(l2, byKeyword.list().get(0).id());
+
+        // 分页
+        PageResult<OperationLogVO> page2 = operationLogService.pageGlobal(
+                new OperationLogService.OperationLogQuery(teacherA.getId(), null, null,
+                        null, null, null, null, null, null, 2, 2));
+        assertEquals(4L, page2.total());
+        assertEquals(List.of(l2, l1), page2.list().stream().map(OperationLogVO::id).toList());
+
+        // 非法分页
+        BizException sizeEx = assertThrows(BizException.class, () -> operationLogService.pageGlobal(
+                new OperationLogService.OperationLogQuery(teacherA.getId(), null, null,
+                        null, null, null, null, null, null, 1, 101)));
+        assertEquals(ErrorCode.PARAM_INVALID, sizeEx.getErrorCode());
+    }
+
+    // ------------------------------------------------------------------ HTTP API：全局查询
+
+    @Test
+    void globalOperationLogsApiFiltersAndIsolatesTeacher() throws Exception {
+        Teacher teacherA = createTeacher("13920000030", "王老师");
+        Teacher teacherB = createTeacher("13920000031", "李老师");
+        Student studentA = createStudent(teacherA.getId(), "学生甲");
+        Student studentB = createStudent(teacherB.getId(), "学生乙");
+
+        Long l1 = insertLog(teacherA.getId(), studentA.getId(), OperationObjectType.LESSON, 101L,
+                OperationAction.LESSON_CREATE, null, "PENDING", "新增排课", null,
+                SourceClient.WEB_ADMIN, BASE);
+        Long l2 = insertLog(teacherA.getId(), studentA.getId(), OperationObjectType.BILL, 201L,
+                OperationAction.BILL_MARK_PAID, "UNPAID", "PAID", "收款", null,
+                SourceClient.WEB_WORKBENCH, BASE.plusMinutes(1));
+        insertLog(teacherB.getId(), studentB.getId(), OperationObjectType.STUDENT, studentB.getId(),
+                OperationAction.STUDENT_CLOSE, "ACTIVE", "CLOSED", "他人记录", null,
+                SourceClient.WEB_ADMIN, BASE.plusMinutes(2));
+
+        mockMvc.perform(get("/api/operation-logs")
+                        .param("studentId", String.valueOf(studentA.getId()))
+                        .param("action", "BILL_MARK_PAID")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(l2.intValue()))
+                .andExpect(jsonPath("$.data.list[0].studentName").value("学生甲"))
+                .andExpect(jsonPath("$.data.list[0].actionLabel").value("标记已收"));
+
+        // 默认无筛选：仅本人 2 条，倒序
+        mockMvc.perform(get("/api/operation-logs").header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list[0].id").value(l2.intValue()))
+                .andExpect(jsonPath("$.data.list[1].id").value(l1.intValue()));
+
+        // 指定他人学生 ID 也只返回本人可见数据（不泄露）
+        mockMvc.perform(get("/api/operation-logs").param("studentId", String.valueOf(studentB.getId()))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.list.length()").value(0));
+
+        // 非法动作 / 来源端 / 分页 → 40001 字段级错误
+        mockMvc.perform(get("/api/operation-logs").param("action", "UNKNOWN")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.data.fieldErrors[0].field").value("action"));
+        mockMvc.perform(get("/api/operation-logs").param("size", "101")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(teacherA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 无令牌 → 401
+        mockMvc.perform(get("/api/operation-logs"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
     }
 
     // ------------------------------------------------------------------ helpers

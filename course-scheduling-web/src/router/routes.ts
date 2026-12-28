@@ -89,6 +89,12 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'operation-logs',
+        name: 'admin-operation-logs',
+        component: () => import('@/views/admin/OperationLogsView.vue'),
+        meta: { title: '操作记录', desc: '按时间、学生、对象与动作追溯全部业务操作留痕' },
+      },
+      {
         path: 'subjects',
         name: 'admin-subjects',
         component: () => import('@/views/admin/SubjectsView.vue'),

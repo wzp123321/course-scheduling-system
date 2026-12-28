@@ -50,7 +50,8 @@ public enum OperationAction implements CodeEnum {
     STUDENT_PAUSE("暂停", OperationObjectType.STUDENT),
     STUDENT_RESUME("恢复", OperationObjectType.STUDENT),
     STUDENT_WITHDRAW("退课", OperationObjectType.STUDENT),
-    STUDENT_REOPEN("复课", OperationObjectType.STUDENT);
+    STUDENT_REOPEN("复课", OperationObjectType.STUDENT),
+    STUDENT_PRICE_UPDATE("改单价", OperationObjectType.STUDENT);
 
     private final String code;
     private final String label;

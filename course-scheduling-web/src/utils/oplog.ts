@@ -22,6 +22,7 @@ function numberOf(value: unknown): number | null {
  * - `refundDate` → 到账日期：x
  * - `processedAt` → 处理时间：x
  * - `actualMinutes` / `shortMinutes` / `deductionAmount` → 实上 x，少上 y，折价 ¥z（时长走 formatMinutes，金额走 formatYuan）
+ * - `originalUnitPrice` / `newUnitPrice` → 单价：¥x → ¥y
  */
 export function formatOperationExtra(log: Pick<OperationLogVO, 'extra'> | null | undefined): string {
   const extra = log?.extra
@@ -48,6 +49,12 @@ export function formatOperationExtra(log: Pick<OperationLogVO, 'extra'> | null |
   const deductionAmount = numberOf(extra.deductionAmount)
   if (deductionAmount !== null) lessonParts.push(`折价 ${formatYuan(deductionAmount)}`)
   if (lessonParts.length > 0) parts.push(lessonParts.join('，'))
+
+  const originalUnitPrice = numberOf(extra.originalUnitPrice)
+  const newUnitPrice = numberOf(extra.newUnitPrice)
+  if (originalUnitPrice !== null && newUnitPrice !== null) {
+    parts.push(`单价：${formatYuan(originalUnitPrice)} → ${formatYuan(newUnitPrice)}`)
+  }
 
   return parts.join('；')
 }

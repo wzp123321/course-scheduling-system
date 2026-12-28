@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -17,33 +18,47 @@ import java.util.List;
 public interface OperationLogMapper extends BaseMapper<OperationLog> {
 
     /**
-     * 查询操作记录行（LEFT JOIN teacher 取 actor_name），按 teacher_id 隔离，倒序 created_at DESC, id DESC。
-     * 所有过滤条件均可空：studentId → 学生维度；objectType/objectId → 对象维度；limit → 分页（offset 从 0 起）。
+     * 查询操作记录行（LEFT JOIN teacher 取 actor_name、LEFT JOIN student 取 student_name），
+     * 按 teacher_id 隔离，倒序 created_at DESC, id DESC；所有过滤条件均可空。
      */
     @Select("""
             <script>
-            SELECT l.id, l.teacher_id, l.student_id, l.object_type, l.object_id, l.action,
+            SELECT l.id, l.teacher_id, l.student_id, s.name AS student_name,
+                   l.object_type, l.object_id, l.action,
                    l.from_status, l.to_status, l.remark, l.extra, l.actor_id,
-                   t.name AS actor_name, l.source_client, l.created_at
+                   t.name AS actor_name, l.source_client, l.trace_id, l.created_at
             FROM operation_log l
             LEFT JOIN teacher t ON t.id = l.actor_id
+            LEFT JOIN student s ON s.id = l.student_id
             WHERE l.teacher_id = #{teacherId}
             <if test="studentId != null"> AND l.student_id = #{studentId}</if>
             <if test="objectType != null and objectType != ''"> AND l.object_type = #{objectType}</if>
             <if test="objectId != null"> AND l.object_id = #{objectId}</if>
+            <if test="action != null and action != ''"> AND l.action = #{action}</if>
+            <if test="sourceClient != null and sourceClient != ''"> AND l.source_client = #{sourceClient}</if>
+            <if test="actorId != null"> AND l.actor_id = #{actorId}</if>
+            <if test="fromDate != null"> AND l.created_at &gt;= #{fromDate}</if>
+            <if test="toDate != null"> AND l.created_at &lt;= #{toDate}</if>
+            <if test="keyword != null and keyword != ''"> AND l.remark LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\\\'</if>
             ORDER BY l.created_at DESC, l.id DESC
             <if test="limit != null"> LIMIT #{offset}, #{limit}</if>
             </script>
             """)
-    List<OperationLogRow> selectRows(@Param("teacherId") Long teacherId,
-                                     @Param("studentId") Long studentId,
-                                     @Param("objectType") String objectType,
-                                     @Param("objectId") Long objectId,
-                                     @Param("offset") Integer offset,
-                                     @Param("limit") Integer limit);
+    List<OperationLogRow> selectRowsFiltered(@Param("teacherId") Long teacherId,
+                                             @Param("studentId") Long studentId,
+                                             @Param("objectType") String objectType,
+                                             @Param("objectId") Long objectId,
+                                             @Param("action") String action,
+                                             @Param("sourceClient") String sourceClient,
+                                             @Param("actorId") Long actorId,
+                                             @Param("fromDate") LocalDateTime fromDate,
+                                             @Param("toDate") LocalDateTime toDate,
+                                             @Param("keyword") String keyword,
+                                             @Param("offset") Integer offset,
+                                             @Param("limit") Integer limit);
 
     /**
-     * 统计操作记录数（过滤条件与 {@link #selectRows} 一致，不含分页）。
+     * 统计操作记录数（过滤条件与 {@link #selectRowsFiltered} 一致，不含分页）。
      */
     @Select("""
             <script>
@@ -53,12 +68,37 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
             <if test="studentId != null"> AND l.student_id = #{studentId}</if>
             <if test="objectType != null and objectType != ''"> AND l.object_type = #{objectType}</if>
             <if test="objectId != null"> AND l.object_id = #{objectId}</if>
+            <if test="action != null and action != ''"> AND l.action = #{action}</if>
+            <if test="sourceClient != null and sourceClient != ''"> AND l.source_client = #{sourceClient}</if>
+            <if test="actorId != null"> AND l.actor_id = #{actorId}</if>
+            <if test="fromDate != null"> AND l.created_at &gt;= #{fromDate}</if>
+            <if test="toDate != null"> AND l.created_at &lt;= #{toDate}</if>
+            <if test="keyword != null and keyword != ''"> AND l.remark LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\\\'</if>
             </script>
             """)
-    long countRows(@Param("teacherId") Long teacherId,
-                   @Param("studentId") Long studentId,
-                   @Param("objectType") String objectType,
-                   @Param("objectId") Long objectId);
+    long countRowsFiltered(@Param("teacherId") Long teacherId,
+                           @Param("studentId") Long studentId,
+                           @Param("objectType") String objectType,
+                           @Param("objectId") Long objectId,
+                           @Param("action") String action,
+                           @Param("sourceClient") String sourceClient,
+                           @Param("actorId") Long actorId,
+                           @Param("fromDate") LocalDateTime fromDate,
+                           @Param("toDate") LocalDateTime toDate,
+                           @Param("keyword") String keyword);
+
+    /** 对象/学生维度查询：委托统一过滤实现，保持既有调用签名不变。 */
+    default List<OperationLogRow> selectRows(Long teacherId, Long studentId, String objectType,
+                                             Long objectId, Integer offset, Integer limit) {
+        return selectRowsFiltered(teacherId, studentId, objectType, objectId,
+                null, null, null, null, null, null, offset, limit);
+    }
+
+    /** 对象/学生维度计数：委托统一过滤实现，保持既有调用签名不变。 */
+    default long countRows(Long teacherId, Long studentId, String objectType, Long objectId) {
+        return countRowsFiltered(teacherId, studentId, objectType, objectId,
+                null, null, null, null, null, null);
+    }
 
     /**
      * 学生存在性与归属校验：student 无 teacher_id，经 course.teacher_id 反查（与 StudentService.assertOwned 同口径）。

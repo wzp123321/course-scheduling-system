@@ -20,6 +20,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -30,7 +33,8 @@ import java.util.Map;
  * 操作记录查询（backend-design §2.4）：
  * <ul>
  *   <li>{@link #listByObject}：按对象维度倒序，供课次/收费单/退费单详情内嵌 operationLogs，不单独暴露 HTTP；</li>
- *   <li>{@link #pageByStudent}：按学生维度合并倒序分页，唯一 HTTP 入口为 GET /api/students/{id}/operation-logs。</li>
+ *   <li>{@link #pageByStudent}：按学生维度合并倒序分页，HTTP 入口为 GET /api/students/{id}/operation-logs；</li>
+ *   <li>{@link #pageGlobal}：按教师隔离的全局组合筛选倒序分页，HTTP 入口为 GET /api/operation-logs。</li>
  * </ul>
  */
 @Slf4j
@@ -93,6 +97,52 @@ public class OperationLogService {
         return PageResult.of(assemble(rows), total, page, size);
     }
 
+    /** 全局操作记录组合筛选条件（teacherId 由登录态传入，不接受客户端指定）。 */
+    public record OperationLogQuery(
+            Long teacherId, Long studentId,
+            OperationObjectType objectType, OperationAction action, SourceClient sourceClient,
+            Long actorId, LocalDate fromDate, LocalDate toDate, String keyword,
+            int page, int size) {
+    }
+
+    /**
+     * 全局操作记录查询（按 teacherId 强制隔离，倒序分页，组合筛选均可空）。
+     * 时间范围按东八区自然日闭区间处理；keyword 对 remark 做 LIKE 匹配并转义通配符。
+     */
+    public PageResult<OperationLogVO> pageGlobal(OperationLogQuery q) {
+        if (q == null || q.teacherId() == null) {
+            throw new IllegalArgumentException("teacherId 不能为空");
+        }
+        if (q.page() < 1) {
+            throw BizException.param("page", "页码必须大于等于 1");
+        }
+        if (q.size() < 1 || q.size() > 100) {
+            throw BizException.param("size", "每页条数必须在 1 到 100 之间");
+        }
+        String objectType = q.objectType() == null ? null : q.objectType().getCode();
+        String action = q.action() == null ? null : q.action().getCode();
+        String sourceClient = q.sourceClient() == null ? null : q.sourceClient().getCode();
+        LocalDateTime from = q.fromDate() == null ? null : q.fromDate().atStartOfDay();
+        LocalDateTime to = q.toDate() == null ? null : q.toDate().atTime(LocalTime.MAX);
+        String keyword = q.keyword() == null || q.keyword().isBlank() ? null : escapeLike(q.keyword().trim());
+
+        long total = operationLogMapper.countRowsFiltered(q.teacherId(), q.studentId(),
+                objectType, null, action, sourceClient, q.actorId(), from, to, keyword);
+        if (total == 0L) {
+            return PageResult.of(List.of(), 0L, q.page(), q.size());
+        }
+        long offsetLong = (long) (q.page() - 1) * q.size();
+        int offset = (int) Math.min(offsetLong, Integer.MAX_VALUE);
+        List<OperationLogRow> rows = operationLogMapper.selectRowsFiltered(q.teacherId(), q.studentId(),
+                objectType, null, action, sourceClient, q.actorId(), from, to, keyword, offset, q.size());
+        return PageResult.of(assemble(rows), total, q.page(), q.size());
+    }
+
+    /** 转义 LIKE 通配符，配合 Mapper 的 ESCAPE '\'。 */
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
     /** 批量查附件并组装 VO（保持行顺序，附件按 id 升序）。 */
     private List<OperationLogVO> assemble(List<OperationLogRow> rows) {
         if (rows == null || rows.isEmpty()) {
@@ -121,6 +171,8 @@ public class OperationLogService {
         String objectType = row.getObjectType();
         return new OperationLogVO(
                 row.getId(),
+                row.getStudentId(),
+                row.getStudentName(),
                 objectType,
                 OperationObjectType.labelOf(objectType),
                 row.getObjectId(),
@@ -137,6 +189,7 @@ public class OperationLogService {
                 row.getActorName(),
                 row.getSourceClient(),
                 SourceClient.labelOf(row.getSourceClient()),
+                row.getTraceId(),
                 row.getCreatedAt());
     }
 

@@ -9,6 +9,8 @@ import java.util.Map;
  */
 public record OperationLogVO(
         Long id,
+        Long studentId,
+        String studentName,
         String objectType,
         String objectTypeLabel,
         Long objectId,
@@ -25,5 +27,6 @@ public record OperationLogVO(
         String actorName,
         String sourceClient,
         String sourceClientLabel,
+        String traceId,
         LocalDateTime createdAt) {
 }

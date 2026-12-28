@@ -1099,9 +1099,15 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals("ACTIVE", savedCourse.getStatus());
         assertEquals(Integer.valueOf(1), savedCourse.getRound());
 
-        // 改价不写操作记录
-        assertEquals(0L, operationLogMapper.selectCount(
-                new LambdaQueryWrapper<OperationLog>().eq(OperationLog::getStudentId, studentId)));
+        // 改价写 STUDENT_PRICE_UPDATE 操作记录，extra 记录原/新单价
+        List<OperationLog> priceLogs = operationLogMapper.selectList(new LambdaQueryWrapper<OperationLog>()
+                .eq(OperationLog::getStudentId, studentId)
+                .eq(OperationLog::getAction, "STUDENT_PRICE_UPDATE")
+                .orderByAsc(OperationLog::getId));
+        assertEquals(1, priceLogs.size());
+        assertEquals("STUDENT", priceLogs.get(0).getObjectType());
+        assertEquals(studentId, priceLogs.get(0).getObjectId());
+        assertEquals("{\"originalUnitPrice\":20000,\"newUnitPrice\":22000}", priceLogs.get(0).getExtra());
 
         // 详情反映新单价
         JsonNode detail = getDetail(TEACHER_A, studentId).get("data");
@@ -1119,6 +1125,9 @@ class StudentApiTest extends AbstractApiTest {
                 Map.of("unitPrice", 25000)));
         assertEquals(0, again.get("code").asInt(), again.toString());
         assertEquals(25000, again.get("data").get("unitPrice").asInt());
+        assertEquals(2L, operationLogMapper.selectCount(new LambdaQueryWrapper<OperationLog>()
+                .eq(OperationLog::getStudentId, studentId)
+                .eq(OperationLog::getAction, "STUDENT_PRICE_UPDATE")));
     }
 
     @Test
@@ -1184,6 +1193,11 @@ class StudentApiTest extends AbstractApiTest {
                         .content("{\"unitPrice\":20000}".getBytes(StandardCharsets.UTF_8)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
+
+        // 仅两次合法改价留痕，失败请求不写操作记录
+        assertEquals(2L, operationLogMapper.selectCount(new LambdaQueryWrapper<OperationLog>()
+                .eq(OperationLog::getStudentId, studentId)
+                .eq(OperationLog::getAction, "STUDENT_PRICE_UPDATE")));
     }
 
     @Test

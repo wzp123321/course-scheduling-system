@@ -2463,6 +2463,14 @@ export function useScheduleDraft() {
 
 ---
 
+### 4.10 操作记录（`views/admin/OperationLogsView.vue`）
+
+- **路由 / 布局**：`/admin/operation-logs`（name `admin-operation-logs`），`AdminLayout` 侧栏「数据」组「操作记录」，位于「统计看板」之后、「学科管理」之前；标题「操作记录」，副标题「按时间、学生、对象与动作追溯全部业务操作留痕」。
+- **筛选栏**：日期范围（`el-date-picker` daterange，`YYYY-MM-DD`）、学生（`StudentSelect`）、对象类型、动作、来源端（选项来自 `GET /api/meta/enums`）、操作人 ID（`el-input-number`）、备注关键字（`el-input`，`maxlength=100` + `clearable` + `show-word-limit`）；动作下拉按所选对象类型联动，切换对象类型时清空不匹配的动作；「查询」「重置」按钮。
+- **列表与分页**：`.panel-fill` + `.table-scroll` + `el-table height="100%"` + 固定底部分页（`background`，`page-sizes=[10,20,50,100]`）；列含操作时间、学生、对象、动作、状态变化、备注 / `extra` 摘要 / 图片预览、操作人 · 来源端、档案操作。摘要统一走 `formatOperationExtra`（含改单价 `originalUnitPrice` / `newUnitPrice` → 「单价：¥x → ¥y」），不另写第二套文案。
+- **交互与异常**：查询带请求序号防竞态；筛选变化与分页条数变化重置 `page=1`；查询失败清空列表与总数、显示 `el-alert` 与空态重试提示；点击学生姓名或「档案」打开 `StudentDetailDrawer`，点击课次 / 收费单 / 退费单对象打开对应详情抽屉或弹窗；未挂账退款对象无独立详情，仅可跳学生档案。
+- **视觉**：颜色、字号、圆角、边框取 `--el-*` 或组件默认，不写裸 hex、`:deep()`、`!important`；组件尺寸全站 default。
+
 ## 5. composable / 工具单测（任务 6.10 验证要求）
 
 ### 5.1 测试文件与配置

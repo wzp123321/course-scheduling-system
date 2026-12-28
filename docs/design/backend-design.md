@@ -58,7 +58,7 @@ course-scheduling-server/
    │  │  │  └─ vo/EnumItemVO.java                # {code,label,derived?,objectType?}
    │  │  ├─ log/
    │  │  │  ├─ OperationLogger.java              # 唯一写操作记录入口（含附件绑定，§2.4）
-   │  │  │  ├─ OperationLogService.java          # 按对象/按学生查询操作记录
+   │  │  │  ├─ OperationLogService.java          # 按对象/按学生/全局查询操作记录
    │  │  │  ├─ OperationLogMapper.java / AttachmentMapper.java
    │  │  │  ├─ entity/OperationLog.java / entity/Attachment.java
    │  │  │  ├─ dto/OperationWriteCommand.java / OpMeta.java / LessonNoteCommand.java
@@ -242,7 +242,10 @@ public Long write(OperationWriteCommand cmd);
 ```java
 public List<OperationLogVO> listByObject(OperationObjectType type, Long objectId, Long teacherId); // 倒序，详情内嵌用
 public PageResult<OperationLogVO> pageByStudent(Long studentId, Long teacherId, OperationObjectType filter, int page, int size);
+public PageResult<OperationLogVO> pageGlobal(OperationLogQuery q); // 全局组合筛选，teacherId 由登录态传入
 ```
+
+全局查询走 `OperationLogMapper.selectRowsFiltered` / `countRowsFiltered`（同一套过滤条件与 `teacher_id` 隔离），`LEFT JOIN student` 带出 `student_name` 并带出已落库的 `trace_id`；`keyword` 对 `remark` 做 LIKE 匹配并转义 `%`/`_`/`\`，时间范围按东八区自然日闭区间；对外端点为 `GlobalOperationLogController` 的 `GET /api/operation-logs`。改单价（`StudentService.updatePrice`）在同事务内调用 `OperationLogger.write` 写 `STUDENT_PRICE_UPDATE`，`extra` 记原/新单价。
 - 查询走 `OperationLogMapper`（`selectRows` 自定义 SQL `LEFT JOIN teacher` 取 `actor_name`；`EXTRA` 字符串用 Jackson 解析为 `Map<String,Object>` 放 `OperationLogVO.extra`，解析失败置 `null`）；附件按 `log_id IN (...)` 批量查 `attachment` 组装 `AttachmentVO{id,url}`；标签通过各枚举 `labelOf` 计算（对象类型对应的状态枚举：LESSON→LessonStatus、BILL→BillStatus、REFUND→RefundStatus、REFUND_PENDING→RefundPendingStatus、STUDENT→StudentStatus）。
 
 `FileService` / `FileController`：

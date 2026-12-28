@@ -157,7 +157,8 @@ class MetaEnumsTest {
                 new String[]{"STUDENT_PAUSE", "暂停", "STUDENT"},
                 new String[]{"STUDENT_RESUME", "恢复", "STUDENT"},
                 new String[]{"STUDENT_WITHDRAW", "退课", "STUDENT"},
-                new String[]{"STUDENT_REOPEN", "复课", "STUDENT"}));
+                new String[]{"STUDENT_REOPEN", "复课", "STUDENT"},
+                new String[]{"STUDENT_PRICE_UPDATE", "改单价", "STUDENT"}));
     }
 
     @Test

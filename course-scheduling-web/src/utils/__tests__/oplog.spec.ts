@@ -32,6 +32,16 @@ describe('utils/oplog formatOperationExtra', () => {
     expect(formatOperationExtra({ extra: { deductionAmount: 0 } })).toBe('折价 ¥0')
   })
 
+  it('改单价：原单价 → 新单价', () => {
+    expect(formatOperationExtra({ extra: { originalUnitPrice: 20000, newUnitPrice: 22000 } })).toBe(
+      '单价：¥200 → ¥220',
+    )
+    expect(formatOperationExtra({ extra: { originalUnitPrice: 15050, newUnitPrice: 20000 } })).toBe(
+      '单价：¥150.50 → ¥200',
+    )
+    expect(formatOperationExtra({ extra: { originalUnitPrice: 20000 } })).toBe('')
+  })
+
   it('多个已知键组合', () => {
     expect(formatOperationExtra({ extra: { paidDate: '2027-01-05', processedAt: '2027-01-06 09:00:00' } })).toBe(
       '收款日期：2027-01-05；处理时间：2027-01-06 09:00:00',

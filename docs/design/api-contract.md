@@ -92,19 +92,21 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | long | |
+| `studentId` / `studentName` | long / string \| null | 所属学生 ID / 姓名 |
 | `objectType` / `objectTypeLabel` | string | 对象类型 code / 中文 |
 | `objectId` | long | 对象 ID |
 | `action` / `actionLabel` | string | 动作 code / 中文（见 §1.7.12） |
 | `fromStatus` / `fromStatusLabel` | string \| null | 原状态 code / 中文（新增类动作为 `null`） |
 | `toStatus` / `toStatusLabel` | string \| null | 新状态 code / 中文 |
 | `remark` | string | 备注，可空串 |
-| `extra` | object \| null | 扩展信息（已解析后的 JSON 对象，如 `{"originalPaidDate":"2026-12-28"}`、`{"actualMinutes":30,"shortMinutes":90,"deductionAmount":15000}`） |
+| `extra` | object \| null | 扩展信息（已解析后的 JSON 对象，如 `{"originalPaidDate":"2026-12-28"}`、`{"actualMinutes":30,"shortMinutes":90,"deductionAmount":15000}`、`{"originalUnitPrice":20000,"newUnitPrice":22000}`） |
 | `attachments` | AttachmentVO[] | 图片附件 |
 | `actorId` / `actorName` | long / string | 操作人（教师）ID / 姓名 |
 | `sourceClient` / `sourceClientLabel` | string | 来源端 code / 中文 |
+| `traceId` | string \| null | 助手动作链路 ID；普通业务请求为 null |
 | `createdAt` | datetime | 操作时间 |
 
-**说明（操作记录查询方式二选一已确定）**：对象维度（课次 / 收费单 / 退费单）的操作记录**内嵌在各自详情响应** `operationLogs` 字段中（倒序），不提供独立的「按对象查询」接口；学生维度合并查询单独提供 `GET /api/students/{id}/operation-logs`。
+**说明**：对象维度（课次 / 收费单 / 退费单）的操作记录**内嵌在各自详情响应** `operationLogs` 字段中（倒序），不提供独立的「按对象查询」接口；学生维度合并查询提供 `GET /api/students/{id}/operation-logs`；跨学生全局组合筛选查询提供 `GET /api/operation-logs`（§5.7a）。
 
 **LessonListItemVO**
 
@@ -274,6 +276,7 @@
 | `STUDENT_RESUME` | 恢复 | STUDENT | PAUSED → ACTIVE |
 | `STUDENT_WITHDRAW` | 退课 | STUDENT | ACTIVE/PAUSED → WITHDRAWN |
 | `STUDENT_REOPEN` | 复课 | STUDENT | WITHDRAWN → ACTIVE |
+| `STUDENT_PRICE_UPDATE` | 改单价 | STUDENT | null → null |
 
 **1.7.13 `gender`**：`MALE` 男、`FEMALE` 女、`UNKNOWN` 未知（可否不填，不填存空串）
 
@@ -355,6 +358,7 @@
 | 45 | GET | `/api/workbench/overview` | 工作台概览（指标+今日课表+待办） | 否 |
 | 46 | GET | `/api/workbench/month-lessons` | 工作台本月排课 | 否 |
 | 47 | GET | `/api/workbench/missed-lessons` | 工作台上月漏点 | 否 |
+| 48 | GET | `/api/operation-logs` | 全局操作记录（跨学生组合筛选） | 否 |
 
 ---
 
@@ -512,7 +516,7 @@
 ### 5.5 `PUT /api/students/{id}/prices/{subjectId}` 改单价
 
 - 请求体：`{ "unitPrice": int 必填, 1 ≤ unitPrice ≤ 9999900（分） }`
-- 处理规则：仅更新该学生该学科的 `student_price`；不修改任何已生成收费单上的单价快照；不影响已计费课次；`subjectId` 路径参数为学生已有收费标准的学科（且该学生必须有对应课程存在）。
+- 处理规则：仅更新该学生该学科的 `student_price`；不修改任何已生成收费单上的单价快照；不影响已计费课次；`subjectId` 路径参数为学生已有收费标准的学科（且该学生必须有对应课程存在）；同事务写一条 `STUDENT_PRICE_UPDATE` 操作记录，`extra = {"originalUnitPrice": 原单价, "newUnitPrice": 新单价}`（单位分），无备注与附件。
 - 响应 `data`：StudentPriceVO。
 - 错误：`40001`、`40401`（学生不存在/学科收费记录不存在）。
 
@@ -579,6 +583,13 @@
 - Query：`objectType`（可选，`objectType` code 过滤）、`page` / `size`。
 - 范围：该学生相关的全部操作记录（课次、收费单、退费单、未挂账退款、学生本身），按 `created_at DESC, id DESC` 倒序。
 - 响应 `data`：`PageResult<OperationLogVO>`。
+
+### 5.7a `GET /api/operation-logs` 全局操作记录
+
+- Query（均为可空）：`studentId`、`objectType`、`action`、`sourceClient`、`actorId`、`fromDate` / `toDate`（`YYYY-MM-DD`，自然日闭区间）、`keyword`（备注 LIKE 匹配，通配符转义）、`page`（默认 1）、`size`（默认 20，1–100）。
+- 范围：当前登录教师名下学生的全部操作记录，不接受客户端传入 `teacherId`；按 `created_at DESC, id DESC` 倒序分页。
+- 响应 `data`：`PageResult<OperationLogVO>`；无匹配时返回空列表与总数 0。
+- 错误：`40001`（非法枚举 code、日期区间倒置或分页参数非法）。
 
 ---
 

@@ -30,6 +30,8 @@ const ElImage = defineComponent({
 function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
   return {
     id: 1,
+    studentId: 3,
+    studentName: '学生甲',
     objectType: 'LESSON',
     objectTypeLabel: '课次',
     objectId: 7,
@@ -46,6 +48,7 @@ function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
     actorName: '李老师',
     sourceClient: 'web-admin',
     sourceClientLabel: '管理后台',
+    traceId: null,
     createdAt: '2027-02-06 10:00:00',
     ...overrides,
   }

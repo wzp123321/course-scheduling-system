@@ -41,7 +41,7 @@ import {
   updateLessonNote,
 } from '../lesson'
 import { getEnums } from '../meta'
-import { listStudentOperationLogs } from '../oplog'
+import { listGlobalOperationLogs, listStudentOperationLogs } from '../oplog'
 import { getSchedule, getScheduleGrid, saveSchedule } from '../schedule'
 import { createSlot, deleteSlot, listSlots, sortSlots, updateSlot } from '../slot'
 import {
@@ -159,6 +159,31 @@ describe('api/student 契约', () => {
     listStudentOperationLogs(9, { page: 1, size: 10, objectType: 'LESSON' })
     expect(request.get).toHaveBeenCalledWith('/students/9/operation-logs', {
       params: { page: 1, size: 10, objectType: 'LESSON' },
+    })
+  })
+
+  it('全局操作记录查询端点', () => {
+    listGlobalOperationLogs({
+      page: 1,
+      size: 20,
+      studentId: 9,
+      objectType: 'BILL',
+      action: 'BILL_MARK_PAID',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      keyword: '收款',
+    })
+    expect(request.get).toHaveBeenCalledWith('/operation-logs', {
+      params: {
+        page: 1,
+        size: 20,
+        studentId: 9,
+        objectType: 'BILL',
+        action: 'BILL_MARK_PAID',
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        keyword: '收款',
+      },
     })
   })
 })
