@@ -42,14 +42,12 @@ const size = ref(20)
 const total = ref(0)
 const list = ref<OperationLogVO[]>([])
 const loading = ref(false)
-const error = ref(false)
 
 let seq = 0
 
 async function load(): Promise<void> {
   const my = ++seq
   loading.value = true
-  error.value = false
   try {
     const res = await listGlobalOperationLogs({
       ...cleanParams({
@@ -73,7 +71,6 @@ async function load(): Promise<void> {
     // 查询失败清空列表与总数，不保留上一个条件的数据
     list.value = []
     total.value = 0
-    error.value = true
   } finally {
     if (my === seq) loading.value = false
   }
@@ -162,13 +159,6 @@ onMounted(() => {
 
 <template>
   <div class="panel panel-fill">
-    <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">操作记录</span>
-        <span class="panel-sub">按时间、学生、对象与动作追溯全部业务操作留痕</span>
-      </div>
-    </div>
-
     <div class="filters panel-filters">
       <el-date-picker
         v-model="query.dateRange"
@@ -231,22 +221,12 @@ onMounted(() => {
       <el-button @click="resetFilters">重置</el-button>
     </div>
 
-    <el-alert
-      v-if="error"
-      type="error"
-      show-icon
-      :closable="false"
-      title="操作记录加载失败"
-      description="请检查网络后点击「查询」重试"
-      class="filter-error"
-    />
-
     <div class="table-scroll">
       <el-table
         :data="list"
         v-loading="loading"
         row-key="id"
-        :empty-text="error ? '加载失败，请点击「查询」重试' : '暂无操作记录'"
+        empty-text="暂无操作记录"
         height="100%"
       >
         <el-table-column label="操作时间" width="165">
@@ -356,10 +336,6 @@ onMounted(() => {
 }
 .filter-keyword {
   width: 160px;
-}
-.filter-error {
-  margin: 8px 16px 0;
-  flex-shrink: 0;
 }
 .log-detail {
   display: flex;

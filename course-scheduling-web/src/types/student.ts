@@ -19,7 +19,8 @@ export interface StudentListItemVO {
   name: string
   gender: string
   genderLabel: string
-  grade: string
+  gradeCode: string
+  gradeLabel: string
   status: StudentStatus
   statusLabel: string
   parentName: string
@@ -65,7 +66,7 @@ export interface StudentListQuery extends PageQuery {
   /** 按姓名模糊搜索 */
   keyword?: string
   /** 年级精确匹配 */
-  grade?: string
+  gradeCode?: string
   /** studentStatus code */
   status?: StudentStatus | string
 }
@@ -80,7 +81,7 @@ export interface StudentPriceInput {
 export interface StudentCreateReq {
   name: string
   gender?: string
-  grade: string
+  gradeCode: string
   address?: string
   parentName?: string
   parentPhone?: string
@@ -101,6 +102,8 @@ export interface StudentPriceUpdateReq {
 export interface StudentStateReq {
   remark?: string
   attachmentIds?: number[]
+  reasonType?: string
+  reasonDetail?: string
 }
 
 /** 复课请求体（契约 §5.6：按当天单价重新收费） */

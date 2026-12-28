@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { createStudent, getStudent, updateStudent } from '@/api/student'
 import { useEnumsStore } from '@/stores/enums'
+import { useDictsStore } from '@/stores/dicts'
 import { useSubjectsStore } from '@/stores/subjects'
 import type { StudentCreateReq, StudentDetailVO, StudentUpdateReq } from '@/types/student'
 import { applyServerErrors, clearServerError, maxLenRule, optionalPhoneRule, required } from '@/utils/form'
@@ -40,7 +41,7 @@ const emit = defineEmits<{
 interface StudentForm {
   name: string
   gender: string
-  grade: string
+  gradeCode: string
   parentName: string
   parentPhone: string
   school: string
@@ -55,13 +56,14 @@ interface PriceRow {
 }
 
 const enums = useEnumsStore()
+const dicts = useDictsStore()
 const subjectsStore = useSubjectsStore()
 
 const formRef = ref<FormInstance>()
 const form = reactive<StudentForm>({
   name: '',
   gender: '',
-  grade: '',
+  gradeCode: '',
   parentName: '',
   parentPhone: '',
   school: '',
@@ -80,12 +82,13 @@ let initSeq = 0
 const isEdit = computed(() => props.studentId !== null && props.studentId !== undefined)
 const dialogTitle = computed(() => (isEdit.value ? '编辑学生' : '新增学生'))
 const genderOptions = computed(() => enums.options('gender'))
+const gradeOptions = computed(() => dicts.options('grade'))
 /** 新增且无启用学科时无法建档 */
 const noEnabledSubject = computed(() => !isEdit.value && !loadingSubjects.value && priceRows.value.length === 0)
 
 const rules: FormRules = {
   name: [required('请输入学生姓名'), maxLenRule(20)],
-  grade: [required('请输入年级'), maxLenRule(10)],
+  gradeCode: [required('请选择年级')],
   parentName: [maxLenRule(20)],
   parentPhone: [optionalPhoneRule],
   school: [maxLenRule(30)],
@@ -96,7 +99,7 @@ const rules: FormRules = {
 function resetForm(): void {
   form.name = ''
   form.gender = ''
-  form.grade = ''
+  form.gradeCode = ''
   form.parentName = ''
   form.parentPhone = ''
   form.school = ''
@@ -130,7 +133,7 @@ async function initEdit(id: number, my: number): Promise<void> {
     if (my !== initSeq) return
     form.name = detail.name ?? ''
     form.gender = detail.gender ?? ''
-    form.grade = detail.grade ?? ''
+    form.gradeCode = detail.gradeCode ?? ''
     form.parentName = detail.parentName ?? ''
     form.parentPhone = detail.parentPhone ?? ''
     form.school = detail.school ?? ''
@@ -147,6 +150,7 @@ async function init(): Promise<void> {
   const my = ++initSeq
   resetForm()
   void enums.ensureLoaded()
+  void dicts.ensureLoaded()
   if (props.studentId !== null && props.studentId !== undefined) {
     await initEdit(props.studentId, my)
   } else {
@@ -201,7 +205,7 @@ async function submit(): Promise<void> {
   const base: StudentUpdateReq = {
     name: form.name.trim(),
     gender: form.gender || undefined,
-    grade: form.grade.trim(),
+    gradeCode: form.gradeCode,
     address: form.address.trim(),
     parentName: form.parentName.trim(),
     parentPhone: form.parentPhone.trim(),
@@ -258,8 +262,10 @@ async function submit(): Promise<void> {
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="年级" prop="grade" :error="serverErrors.grade">
-            <el-input v-model="form.grade" maxlength="10" show-word-limit clearable placeholder="如 高一" @input="clearErr('grade')" />
+          <el-form-item label="年级" prop="gradeCode" :error="serverErrors.gradeCode">
+            <el-select v-model="form.gradeCode" placeholder="请选择年级" filterable style="width: 100%" @change="clearErr('gradeCode')">
+              <el-option v-for="opt in gradeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -351,14 +357,8 @@ async function submit(): Promise<void> {
           </el-form-item>
           <div v-if="serverErrors.prices" class="stu-form-error">{{ serverErrors.prices }}</div>
           <div v-if="noEnabledSubject" class="hint-box stu-price-tip">暂无启用学科，无法建档</div>
-          <div v-else class="cell-sub stu-price-tip">
-            收费标准按「学生 + 学科」记录；保存后自动为该生开设对应课程。
-          </div>
         </div>
       </template>
-      <div v-else class="hint-box stu-edit-tip">
-        编辑仅修改档案资料，不改变状态、单价与课程；修改单价请使用列表「更多 → 修改单价」。
-      </div>
     </el-form>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>
@@ -386,9 +386,6 @@ async function submit(): Promise<void> {
 }
 .stu-price-tip {
   padding-left: 88px;
-  margin-top: 4px;
-}
-.stu-edit-tip {
   margin-top: 4px;
 }
 .stu-form-error {

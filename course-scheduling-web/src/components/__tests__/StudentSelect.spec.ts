@@ -37,12 +37,12 @@ const ElOption = defineComponent({
   },
 })
 
-function page(list: Array<{ id: number; name: string; grade: string }>) {
+function page(list: Array<{ id: number; name: string; gradeLabel: string }>) {
   return { list, total: list.length, page: 1, size: 20 }
 }
 
-const zhang = { id: 3, name: '张伟', grade: '高一' }
-const li = { id: 4, name: '李娜', grade: '高二' }
+const zhang = { id: 3, name: '张伟', gradeLabel: '高一' }
+const li = { id: 4, name: '李娜', gradeLabel: '高二' }
 
 function mountSelect(props: Record<string, unknown> = {}) {
   return mount(StudentSelect, {
@@ -180,7 +180,7 @@ describe('components/StudentSelect 取值与回显', () => {
 
   it('当前选中的 id 不在搜索结果时调用 getStudent 补名称并置于选项首位', async () => {
     studentApi.listStudents.mockReset().mockResolvedValue(page([]))
-    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', grade: '高三' })
+    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', gradeLabel: '高三' })
     const wrapper = mountSelect({ modelValue: 9 })
     await flushPromises()
     expect(studentApi.getStudent).toHaveBeenCalledTimes(1)
@@ -219,7 +219,7 @@ describe('components/StudentSelect 取值与回显', () => {
   it('初始列表未命中：等列表完成后再请求一次详情', async () => {
     const pending = deferredPage()
     studentApi.listStudents.mockReset().mockReturnValue(pending.promise)
-    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', grade: '高三' })
+    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', gradeLabel: '高三' })
     const wrapper = mountSelect({ modelValue: 9 })
     await flushPromises()
     expect(studentApi.getStudent).not.toHaveBeenCalled()
@@ -250,7 +250,7 @@ describe('components/StudentSelect 取值与回显', () => {
 
   it('modelValue 变为 null 时清空保留的选中项', async () => {
     studentApi.listStudents.mockReset().mockResolvedValue(page([]))
-    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', grade: '高三' })
+    studentApi.getStudent.mockResolvedValue({ id: 9, name: '王芳', gradeLabel: '高三' })
     const wrapper = mountSelect({ modelValue: 9 })
     await flushPromises()
     expect(wrapper.findAll('.el-option-stub')).toHaveLength(1)

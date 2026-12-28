@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import StatusTag from '@/components/StatusTag.vue'
 import type { WorkbenchLessonVO, WorkbenchMissedLessonsVO } from '@/types/workbench'
-import { monthLabel } from '@/utils/date'
 import { formatSlotRange } from '@/utils/time'
 
 /** 上月漏点：服务端对上月 PENDING 放行补点，补点后不再出现在列表。 */
@@ -19,9 +18,6 @@ const emit = defineEmits<{
 }>()
 
 const lessons = computed<WorkbenchLessonVO[]>(() => props.data?.lessons ?? [])
-const tipText = computed(
-  () => `${monthLabel(props.data?.month)} 待上课、未点状态的课次；补点后不再出现在此列表。`,
-)
 
 function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
   return props.guidedLessonId === row.lessonId ? 'agent-guided-lesson' : ''
@@ -30,11 +26,10 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 
 <template>
   <div class="wb-tab-body">
-    <div class="task-tip missed-tip">{{ tipText }}</div>
     <el-table
       :data="lessons"
       v-loading="loading"
-      empty-text="上月没有漏点的课次"
+      empty-text="上月没有漏点课次"
       row-key="lessonId"
       height="100%"
       :row-class-name="rowClassName"
@@ -81,12 +76,8 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 .wb-tab-body {
   height: 100%;
   min-height: 0;
-  padding: 0 16px;
+  padding: 12px 16px 0;
   display: flex;
   flex-direction: column;
-}
-.missed-tip {
-  margin: 12px 0;
-  flex-shrink: 0;
 }
 </style>

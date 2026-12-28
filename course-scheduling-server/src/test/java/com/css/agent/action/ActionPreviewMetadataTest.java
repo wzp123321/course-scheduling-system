@@ -66,7 +66,7 @@ class ActionPreviewMetadataTest {
         when(rules.plannedMinutes(lesson)).thenReturn(120);
         when(lessonService.detail(TEACHER, LESSON_ID)).thenReturn(detail("LEAVE", "请假", null, null, null));
 
-        AgentActionPreviewVO preview = new LessonActionDefinitions.LessonCorrectDefinition(lessonService, rules)
+        AgentActionPreviewVO preview = new LessonActionDefinitions.LessonCorrectDefinition(lessonService, rules, null)
                 .preview(ctx(), new LessonCorrectPayload(LESSON_ID, "COMPLETED", null, null, null));
 
         assertFalse(hasDeductionImpact(preview), "改判 COMPLETED 不应生成无意义的少上折价影响");
@@ -156,7 +156,7 @@ class ActionPreviewMetadataTest {
         return new LessonDetailVO(LESSON_ID, 20L, "预览学生", 30L, "数学", 40L,
                 LocalDate.of(2026, 12, 23), 50L, "上午", LocalTime.of(9, 0), LocalTime.of(11, 0), 120,
                 actual, shortMinutes, status, statusLabel, false,
-                null, null, false, null, null, null, null, null, null, deduction, "原备注", false,
+                null, null, false, null, null, null, null, null, null, null, deduction, "原备注", false,
                 NOW, NOW, null, List.of());
     }
 }

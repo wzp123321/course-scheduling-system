@@ -47,8 +47,8 @@ const initialListReady = new Promise<void>((resolve) => {
   resolveInitialList = resolve
 })
 
-function toOption(student: { id: number; name: string; grade: string }): StudentOption {
-  return { value: student.id, label: student.name, sub: student.grade || '' }
+function toOption(student: { id: number; name: string; gradeLabel?: string | null }): StudentOption {
+  return { value: student.id, label: student.name, sub: student.gradeLabel || '' }
 }
 
 async function fetchList(keyword: string): Promise<void> {
@@ -90,7 +90,7 @@ async function resolveSelected(id: number): Promise<void> {
   try {
     const detail = await getStudent(id, { meta: { silentError: true } })
     if (props.modelValue !== id) return
-    selected.value = { value: detail.id, label: detail.name, sub: detail.grade || '' }
+    selected.value = { value: detail.id, label: detail.name, sub: detail.gradeLabel || '' }
   } catch {
     if (props.modelValue === id) selected.value = null
   }

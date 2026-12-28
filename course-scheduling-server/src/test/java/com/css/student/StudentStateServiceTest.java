@@ -49,11 +49,11 @@ class StudentStateServiceTest extends StudentStateTestSupport {
     private PlatformTransactionManager transactionManager;
 
     private StudentStateRequest stateRequest(String remark) {
-        return new StudentStateRequest(remark, List.of());
+        return new StudentStateRequest(remark, List.of(), "FAMILY", "测试原因");
     }
 
     private StudentStateRequest stateRequest(String remark, List<Long> attachmentIds) {
-        return new StudentStateRequest(remark, attachmentIds);
+        return new StudentStateRequest(remark, attachmentIds, "FAMILY", "测试原因");
     }
 
     private BizException expectBiz(Runnable action) {

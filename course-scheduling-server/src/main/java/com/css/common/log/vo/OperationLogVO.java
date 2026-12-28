@@ -28,5 +28,9 @@ public record OperationLogVO(
         String sourceClient,
         String sourceClientLabel,
         String traceId,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String reasonType,
+        String reasonTypeLabel,
+        String reasonDetail,
+        Long reasonSourceLogId) {
 }

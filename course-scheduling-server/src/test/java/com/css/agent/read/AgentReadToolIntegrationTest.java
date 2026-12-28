@@ -96,13 +96,13 @@ class AgentReadToolIntegrationTest {
         jdbc.update("INSERT INTO teacher (id, phone, password_hash, name) VALUES (9001, '13900009001', 'x', '工具测试老师')");
         jdbc.update("INSERT INTO teacher (id, phone, password_hash, name) VALUES (9002, '13900009002', 'x', '其他老师')");
 
-        insertStudent(9101, "王小明", "MALE", "高一", "北京市朝阳区建国路88号", "王爸爸", "13812341234", "第一中学",
+        insertStudent(9101, "王小明", "MALE", "SENIOR_1", "北京市朝阳区建国路88号", "王爸爸", "13812341234", "第一中学",
                 "内部备注：王小明需要多关注数学", "ACTIVE");
-        insertStudent(9102, "王小明", "MALE", "高二", "上海市浦东新区世纪大道1号", "", "13987654321", "第二中学",
+        insertStudent(9102, "王小明", "MALE", "SENIOR_2", "上海市浦东新区世纪大道1号", "", "13987654321", "第二中学",
                 "第二个同名学生的备注", "PAUSED");
-        insertStudent(9103, "李小红", "FEMALE", "初一", "", "", "", "", "", "ACTIVE");
-        insertStudent(9201, "赵小刚", "MALE", "高一", "其他老师地址", "赵家长", "13700000001", "", "其他老师备注", "ACTIVE");
-        insertStudent(9202, "王小明", "MALE", "高一", "其他老师地址2", "", "13700000002", "", "", "ACTIVE");
+        insertStudent(9103, "李小红", "FEMALE", "JUNIOR_1", "", "", "", "", "", "ACTIVE");
+        insertStudent(9201, "赵小刚", "MALE", "SENIOR_1", "其他老师地址", "赵家长", "13700000001", "", "其他老师备注", "ACTIVE");
+        insertStudent(9202, "王小明", "MALE", "SENIOR_1", "其他老师地址2", "", "13700000002", "", "", "ACTIVE");
 
         insertCourse(9301, 9001, 9101);
         insertCourse(9302, 9001, 9102);
@@ -164,7 +164,7 @@ class AgentReadToolIntegrationTest {
 
     private void insertStudent(long id, String name, String gender, String grade, String address, String parentName,
                                String parentPhone, String school, String remark, String status) {
-        jdbc.update("INSERT INTO student (id, name, gender, grade, address, parent_name, parent_phone, school, remark, status) "
+        jdbc.update("INSERT INTO student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, name, gender, grade, address, parentName, parentPhone, school, remark, status);
     }
@@ -232,7 +232,7 @@ class AgentReadToolIntegrationTest {
         assertFalse(search.data().toString().contains("北京市朝阳区"));
         assertTrue(search.data().get("list").get(0).has("hasParentPhone"));
 
-        assertEquals(1, ok("student_search", "{\"grade\":\"高一\"}").get("total").asInt());
+        assertEquals(1, ok("student_search", "{\"gradeCode\":\"SENIOR_1\"}").get("total").asInt());
         assertEquals(1, ok("student_search", "{\"status\":\"PAUSED\"}").get("total").asInt());
         JsonNode none = ok("student_search", "{\"name\":\"不存在\"}");
         assertEquals(0, none.get("total").asInt());

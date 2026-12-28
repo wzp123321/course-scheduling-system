@@ -133,7 +133,7 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
         ObjectNode props = obj();
         props.set("name", AgentToolSchemas.string(1, 20));
         props.set("status", AgentToolSchemas.enumeration("ACTIVE", "PAUSED", "CLOSED", "WITHDRAWN"));
-        props.set("grade", AgentToolSchemas.string(1, 10));
+        props.set("gradeCode", AgentToolSchemas.string(1, 32));
         props.set("page", AgentToolSchemas.page());
         props.set("size", AgentToolSchemas.size());
         return AgentToolSchemas.schema(props);
@@ -149,14 +149,14 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
     private ToolOutcome search(AgentToolContext ctx, JsonNode args) {
         String name = textArg(args, "name");
         String status = textArg(args, "status");
-        String grade = textArg(args, "grade");
-        if (name == null && status == null && grade == null) {
-            return ToolOutcome.failure(ToolErrorCode.INVALID_ARGUMENTS, "至少提供 name、status、grade 之一作为筛选条件");
+        String gradeCode = textArg(args, "gradeCode");
+        if (name == null && status == null && gradeCode == null) {
+            return ToolOutcome.failure(ToolErrorCode.INVALID_ARGUMENTS, "至少提供 name、status、gradeCode 之一作为筛选条件");
         }
         int page = intArg(args, "page", 1);
         int size = intArg(args, "size", 20);
         PageResult<StudentListItemVO> result = studentService.page(ctx.getTeacherId(),
-                new StudentQuery(name, grade, status, page, size));
+                new StudentQuery(name, gradeCode, status, page, size));
         ArrayNode list = arr();
         ArrayNode exactMatches = arr();
         for (StudentListItemVO item : result.list()) {
@@ -173,8 +173,8 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
         if (status != null) {
             data.put("status", status);
         }
-        if (grade != null) {
-            data.put("grade", grade);
+        if (gradeCode != null) {
+            data.put("gradeCode", gradeCode);
         }
         ToolOutcome outcome = listOutcome(data, list, result.total(), result.page(), result.size(),
                 "未找到符合条件的学生。可放宽姓名/状态/年级筛选后重试。");
@@ -185,7 +185,7 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
             for (int i = 0; i < max; i++) {
                 JsonNode item = exactMatches.get(i);
                 long id = item.get("id").asLong();
-                String label = item.get("name").asText() + "（" + item.path("grade").asText("年级未填")
+                String label = item.get("name").asText() + "（" + item.path("gradeLabel").asText("年级未填")
                         + "，" + item.path("statusLabel").asText("状态未知") + "）";
                 String school = item.path("school").asText("");
                 String hint = "ID " + id + (school.isBlank() ? "" : "；学校：" + school);
@@ -199,7 +199,7 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
             data.put("clarifyRequired", true);
             data.put("candidates", candidateNodes);
             String fingerprint = fingerprint(Map.of("tool", "student_search", "name", name,
-                    "status", status == null ? "" : status, "grade", grade == null ? "" : grade,
+                    "status", status == null ? "" : status, "gradeCode", gradeCode == null ? "" : gradeCode,
                     "page", page, "size", size));
             ClarifyCandidateBlock block = new ClarifyCandidateBlock("student_search", fingerprint, candidates);
             outcome = outcome.withClarify(block)
@@ -222,7 +222,8 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
         n.put("name", v.name());
         n.put("gender", v.gender());
         n.put("genderLabel", v.genderLabel());
-        n.put("grade", v.grade());
+        n.put("gradeCode", v.gradeCode());
+        n.put("gradeLabel", v.gradeLabel());
         n.put("status", v.status());
         n.put("statusLabel", v.statusLabel());
         n.put("parentName", v.parentName());
@@ -250,7 +251,8 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
         data.put("name", detail.name());
         data.put("gender", detail.gender());
         data.put("genderLabel", detail.genderLabel());
-        data.put("grade", detail.grade());
+        data.put("gradeCode", detail.gradeCode());
+        data.put("gradeLabel", detail.gradeLabel());
         data.put("status", detail.status());
         data.put("statusLabel", detail.statusLabel());
         data.put("parentName", detail.parentName());

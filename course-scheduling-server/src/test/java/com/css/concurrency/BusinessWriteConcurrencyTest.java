@@ -251,7 +251,7 @@ class BusinessWriteConcurrencyTest extends AbstractApiTest {
         Student student = newStudent(teacher, "暂停并发学生", 20000);
         Lesson lesson = newLesson(teacher, student, DateTimeUtil.today(),
                 LessonStatus.PENDING.getCode(), 90);
-        StudentStateRequest req = new StudentStateRequest("并发暂停", null);
+        StudentStateRequest req = new StudentStateRequest("并发暂停", null, "FAMILY", "测试暂停原因");
 
         List<Outcome<StudentStateResultVO>> outcomes = race(
                 () -> studentStateService.pause(teacher.getId(), SourceClient.WEB_ADMIN, student.getId(), req),
@@ -390,7 +390,7 @@ class BusinessWriteConcurrencyTest extends AbstractApiTest {
         Student student = new Student();
         student.setName(name);
         student.setGender("UNKNOWN");
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setStatus("ACTIVE");
         student.setAddress("");
         student.setParentName("");

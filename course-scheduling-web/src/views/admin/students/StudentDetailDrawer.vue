@@ -210,7 +210,7 @@ defineExpose({ reload, reloadDetail })
         </div>
 
         <el-descriptions :column="2" border class="stu-desc">
-          <el-descriptions-item label="年级">{{ detail.grade || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="年级">{{ detail.gradeLabel || '—' }}</el-descriptions-item>
           <el-descriptions-item label="在读状态">{{ detail.statusLabel || '—' }}</el-descriptions-item>
           <el-descriptions-item label="性别">{{ detail.genderLabel || '—' }}</el-descriptions-item>
           <el-descriptions-item label="家长联系人">{{ detail.parentName || '—' }}</el-descriptions-item>

@@ -304,13 +304,6 @@ watch(
 
 <template>
   <div class="panel panel-fill">
-    <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">收费单</span>
-        <span class="panel-sub">每生每月一张，内部分学科明细；金额 = 各科节数 × 单价快照 − 上月少上折价</span>
-      </div>
-    </div>
-
     <div class="filters bill-filters">
       <el-date-picker
         v-model="query.month"

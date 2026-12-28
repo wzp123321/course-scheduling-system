@@ -73,7 +73,6 @@ const agentContext = useAgentContextStore()
 const todayLabel = todayCnLabel()
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title ?? '')
-const pageDesc = computed(() => route.meta.desc ?? '')
 
 function onSelect(index: string): void {
   if (index !== route.path) void router.push(index)
@@ -89,13 +88,10 @@ onBeforeUnmount(() => {
 <template>
   <el-container class="shell">
     <el-aside class="aside" width="208px">
-      <div class="brand">
-        <div class="logo-sq">课</div>
-        <div>
+        <div class="brand">
+          <div class="logo-sq">课</div>
           <div class="brand-name">课时管理</div>
-          <div class="brand-sub">独立教师工作台</div>
         </div>
-      </div>
       <el-menu class="side-menu" :default-active="activeMenu" @select="onSelect">
         <template v-for="group in MENU_GROUPS" :key="group.group">
           <li class="menu-group">{{ group.group }}</li>
@@ -112,7 +108,6 @@ onBeforeUnmount(() => {
       <el-header class="header" height="52px">
         <div class="hd-left">
           <div class="hd-title">{{ pageTitle }}</div>
-          <div class="hd-desc">{{ pageDesc }}</div>
         </div>
         <div class="hd-right">
           <AppSwitcher />

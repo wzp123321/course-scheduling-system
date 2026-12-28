@@ -39,4 +39,13 @@ public class LessonListQuery {
     private boolean liveOnly;
 
     private List<String> liveStatuses;
+
+    /** 顺延归属月份（YYYY-MM）；用于查本月产生的待排/已补记录。 */
+    private String belongMonth;
+
+    /** 归属月份严格早于该值；用于跨月历史未补计数。 */
+    private String belongMonthBefore;
+
+    /** 精确状态集合（与 liveOnly/statusCode 互斥使用）。 */
+    private List<String> statuses;
 }

@@ -202,7 +202,6 @@ function onReloadPage(): void {
 
         <div v-else-if="!usable" class="agent-state">
           <p class="agent-unavailable-title">{{ disabledReasonText || '教师助手暂不可用' }}</p>
-          <p class="agent-state-sub">你仍可在原页面正常查询和办理。</p>
           <el-button class="agent-retry-status-btn" size="small" :loading="statusBusy" @click="retryStatus">
             重试状态
           </el-button>
@@ -421,10 +420,6 @@ function onReloadPage(): void {
 .agent-unavailable-title {
   font-weight: 600;
   color: var(--el-text-color-primary);
-}
-.agent-state-sub {
-  color: var(--el-text-color-secondary);
-  margin-top: 6px;
 }
 .agent-retry-status-btn {
   margin-top: 12px;

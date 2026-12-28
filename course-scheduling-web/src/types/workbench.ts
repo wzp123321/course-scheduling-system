@@ -1,4 +1,6 @@
 import type { RefundPendingVO } from './billing'
+import type { AttachmentVO } from './common'
+import type { LessonListItemVO } from './lesson'
 
 /**
  * 工作台类型（契约 §14 / frontend-design §3.4）。
@@ -98,4 +100,78 @@ export interface WorkbenchMissedQuery {
   page?: number
   /** 1–100，默认 20 */
   size?: number
+}
+
+/* ------------------------------ 上课情况（只读月度聚合） ------------------------------ */
+export interface AttendanceSlotVO {
+  key: string
+  slotName: string
+  slotStart: string
+  slotEnd: string
+}
+
+export interface AttendanceReasonVO {
+  state: 'STRUCTURED' | 'LEGACY' | 'MISSING' | 'NONE' | string
+  type: string | null
+  typeLabel: string | null
+  detail: string | null
+  attachments: AttachmentVO[]
+}
+
+export interface AttendanceMakeupVO {
+  lessonId: number
+  lessonDate: string
+  slotName: string
+  slotStart: string
+  slotEnd: string
+  status: string
+}
+
+export interface AttendanceLessonVO {
+  lesson: LessonListItemVO
+  reason: AttendanceReasonVO
+  relatedDeferredLessonId: number | null
+  originalDate: string | null
+  makeup: AttendanceMakeupVO | null
+  actorName: string | null
+  operatedAt: string | null
+  action: string | null
+  actionLabel: string | null
+}
+
+export interface AttendanceDeferralsVO {
+  items: AttendanceLessonVO[]
+  currentPendingCount: number
+  currentScheduledCount: number
+  historyPendingCount: number
+  /** 更早月份仍待补的入口，按月份倒序。 */
+  historyPendingMonths: { month: string; count: number }[]
+}
+
+export interface AttendanceSummaryVO {
+  completedCount: number
+  partialCount: number
+  leaveCount: number
+  pausedPendingCount: number
+  waitingCount: number
+  attendedCount: number
+  notAttendedCount: number
+  actualMinutes: number
+  shortMinutes: number
+  makeupAttendedCount: number
+}
+
+export interface AttendanceMonthVO {
+  month: string
+  today: string
+  slots: AttendanceSlotVO[]
+  lessons: AttendanceLessonVO[]
+  deferrals: AttendanceDeferralsVO
+  summary: AttendanceSummaryVO
+}
+
+export interface AttendanceQuery {
+  /** 不传由服务端按今天默认；YYYY-MM */
+  month?: string
+  studentId?: number
 }

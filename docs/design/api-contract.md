@@ -1200,3 +1200,39 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `LESSON_DAILY` | `/workbench` | `lessonId`（必）、`date`（可选，`YYYY-MM-DD`） | 工作台定位到该课次行（今日/本月/上月漏点按列表查询）并滚动；不自动打开完成/部分上课/请假弹窗，由教师自行选择 |
 
 跳转消费完引导参数后，原页面用 `router.replace` 去掉 `intent`/业务 ID 等引导 query（保留无关 query），避免刷新重复触发或误打开弹窗。
+
+## 11. 增量契约：公共字典、原因快照与月度上课情况
+
+> 变更目录：`openspec/changes/data-dictionary-and-attendance-grid`。以下是本轮已实现契约，与既有章节冲突处（尤其学生 `grade`、请假/暂停请求缺原因）以本节为准。旧库回填仅保留为开发迁移，不作为本轮验收依赖；测试库可清空重造数据。
+
+### 11.1 `GET /api/meta/dicts` 公共数据字典
+
+- 需登录；只读，无新增、修改、删除或停用端点。与 `GET /api/meta/enums` 并存：课次状态、学生状态、来源端、操作类型等代码枚举不进入字典。
+- 响应 `data`：`Record<dictType, DictItemVO[]>`，本轮类型仅 `grade`、`attendance_reason`。项字段 `{ code, label, sortOrder, enabled }`；含停用项，按 `sortOrder` 升序。教师/全局共享，不按教师隔离。
+- 种子：`PRIMARY_1..6`（一年级…六年级）、`JUNIOR_1..3`（初一…初三）、`SENIOR_1..3`（高一…高三）；`attendance_reason` 为 `ILLNESS` 生病、`FAMILY` 家里有事、`WEATHER` 天气、`OTHER` 其他。
+- 启用项才可被新请求选用；停用/历史项仍返回 label，用于历史回显。
+
+### 11.2 学生年级字段（BREAKING）
+
+- 学生新增/编辑请求、列表筛选改用 `gradeCode`；列表/详情/排课学生池/导出使用 `gradeCode` 与 `gradeLabel`。`gradeCode` 必须为字典 `grade` 中启用项，缺失、非法或停用返回 `40001`（字段错误 `gradeCode`）。
+- `gradeLabel` 由字典解析：停用后的历史学生 label 仍可显示。旧 `grade` 文本不再作为输入或比较依据。本轮不要求历史数据回填。
+
+### 11.3 请假、改判请假与学生暂停原因
+
+- `POST /api/lessons/{id}/leave`：在原 `remark`、`attachmentIds` 外新增必填 `reasonType`、`reasonDetail`；`reasonDetail` trim 后 1–500 字，`reasonType` 必须为启用的 `attendance_reason` code。`remark` 保持独立通用备注。缺失/空白/超长/非法/停用原因返回 `40001`，课次状态与待排不变。
+- `POST /api/lessons/{id}/correct`：仅 `targetStatus=LEAVE` 必填同样的两字段，写入 `LESSON_CORRECT_TO_LEAVE`；改判为已完成/部分上课等其它目标不要求原因。
+- `POST /api/students/{id}/pause`：新增与请假相同的必填原因字段，写入 `STUDENT_PAUSE` 主记录；该次暂停产生的每条 `LESSON_PAUSE_PENDING` 与 `LESSON_PAUSE_RESUME` 记录复制原因快照/附件来源，`reasonSourceLogId` 指向主记录。其它学生状态动作不要求原因。
+- `OperationLogVO` 追加 `reasonType`、`reasonTypeLabel`、`reasonDetail`、`reasonSourceLogId`；`remark`、`attachments` 保持原义。字典停用后 `reasonTypeLabel` 仍解析历史 label，未知历史值可为空或回退 code。
+- `LessonListItemVO`/`LessonDetailVO` 追加可空 `deferredFromDate`：进入顺延待排前保留原上课日期；暂停恢复清空 `lessonDate` 前复制，请假/顺延生成待排继承原日期，补课转换保留，无法追溯的历史记录保持 `null`（前端显示原日期未知）。既有 `lessonDate=null` 表示无日期待排的规则不变。
+
+### 11.4 `GET /api/workbench/attendance` 月度上课情况（只读）
+
+- 当前教师鉴权；Query：`month=YYYY-MM`（缺省为服务端当前自然月）、`studentId`（可选）。指定非本人学生返回 `40401`；两者组合同样按教师隔离。无该月数据仍返回合法空网格所需结构，不伪造 0 条课次。
+- `data`：
+  - `month`、`today`（服务端日期 YYYY-MM-DD）。
+  - `slots[]`：`{ key, slotName, slotStart, slotEnd }`，来自该月有日期课次的时段快照，按 `slotName|slotStart|slotEnd` 去重并按开始/结束/名称排序，不读取当前模板覆盖。
+  - `lessons[]`：`AttendanceLessonVO { lesson: LessonListItemVO, reason, relatedDeferredLessonId, originalDate, makeup, actorName, operatedAt, action, actionLabel }`。包含有日期的活课次与死记录（调课/作废），供前端活课次优先、旧留痕可见；无日期顺延不进入本数组。
+  - `reason`：`{ state, type, typeLabel, detail, attachments[] }`；`state` 为 `STRUCTURED`（请假/改判请假最新有效记录，暂停课次取暂停快照）、`LEGACY`（历史用户手填备注，未分类）、`MISSING`（应填但无有效原因）、`NONE`（普通到课/待上不适用）。系统自动生成说明（如自动顺延备注）不当原因；结构化附件来自对应来源记录。
+  - `summary`：`completedCount`、`partialCount`、`leaveCount`、`pausedPendingCount`、`waitingCount`、`attendedCount`、`notAttendedCount`、`actualMinutes`、`shortMinutes`、`makeupAttendedCount`。仅统计所选月有日期活课次：COMPLETED+PARTIAL 为已上，LEAVE+暂停待排为未上，普通 PENDING 单列待上；调课/作废与无日期顺延不计数。实上/少上按分钟合计，已上中 `originType=MAKEUP` 计入顺延已上。
+  - `deferrals`：`{ items, currentPendingCount, currentScheduledCount, historyPendingCount, historyPendingMonths[] }`。`items` 是 `belong_month=所选月` 的 `DEFERRED_PENDING`/`DEFERRED_SCHEDULED` 顺延记录（复用 AttendanceLessonVO；`makeup` 给出对应补课 `lessonId/lessonDate/slotName/slotStart/slotEnd/status`），`originalDate` 沿 `deferredFromDate`/origin 链解析，可空；`current*` 为本月清单计数，`historyPendingCount` 为范围更早月份仍未补数量，`historyPendingMonths[] = { month, count }`（倒序）提供点击查看原月份入口。
+- 所有聚合只读，无写接口。原因/附件/日志批量读取；网格与顺延清单按当前教师及可选学生过滤。

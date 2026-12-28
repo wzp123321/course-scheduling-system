@@ -45,6 +45,8 @@ export interface LessonListItemVO {
   isMakeup: boolean
   originLessonId: number | null
   originLessonDate: string | null
+  /** 顺延原日期；历史不可追溯为 null */
+  deferredFromDate: string | null
   billId: number | null
   billMonth: string | null
   remark: string
@@ -114,6 +116,8 @@ export interface LessonPartialReq extends LessonCompleteReq {
 
 /** 请假请求（契约 §7.3.3） */
 export interface LessonLeaveReq {
+  reasonType: string
+  reasonDetail: string
   remark?: string
   attachmentIds?: number[]
 }
@@ -126,6 +130,9 @@ export interface LessonCorrectReq {
   remark?: string
   attachmentIds?: number[]
   note?: LessonNoteInput
+  /** 仅 targetStatus=LEAVE 必填 */
+  reasonType?: string
+  reasonDetail?: string
 }
 
 /** 课后记录补录 / 修改请求（契约 §7.5） */

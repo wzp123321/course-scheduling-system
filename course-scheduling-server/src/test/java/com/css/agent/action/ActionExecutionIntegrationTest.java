@@ -142,7 +142,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
 
     @Test
     void prepareStudentCreateThenConfirmWritesOnceAndAppendsActionResultMessage() throws Exception {
-        JsonNode args = objectMapper.readTree("{\"name\":\"" + TEST_NAME + "\",\"gender\":\"MALE\",\"grade\":\"三年级\","
+        JsonNode args = objectMapper.readTree("{\"name\":\"" + TEST_NAME + "\",\"gender\":\"MALE\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"address\":\"测试地址\",\"parentName\":\"家长\",\"parentPhone\":\"13900001111\",\"school\":\"测试小学\","
                 + "\"remark\":\"初始备注\",\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
         Prepared ready = prepare("prepare_student_create", AgentArea.ADMIN, args);
@@ -171,9 +171,9 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
 
     @Test
     void newExecutableSupersedesOldProposedAndOldRevisionCannotConfirm() throws Exception {
-        JsonNode firstArgs = objectMapper.readTree("{\"name\":\"动作集成学生甲\",\"grade\":\"三年级\","
+        JsonNode firstArgs = objectMapper.readTree("{\"name\":\"动作集成学生甲\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
-        JsonNode secondArgs = objectMapper.readTree("{\"name\":\"动作集成学生乙\",\"grade\":\"三年级\","
+        JsonNode secondArgs = objectMapper.readTree("{\"name\":\"动作集成学生乙\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
         Prepared first = prepare("prepare_student_create", AgentArea.ADMIN, firstArgs);
         Prepared second = prepare("prepare_student_create", AgentArea.ADMIN, secondArgs);
@@ -194,7 +194,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
 
     @Test
     void wrongRevisionLeavesProposedThenExpiredConfirmReturnsExpired() throws Exception {
-        JsonNode args = objectMapper.readTree("{\"name\":\"动作集成过期生\",\"grade\":\"三年级\","
+        JsonNode args = objectMapper.readTree("{\"name\":\"动作集成过期生\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
         Prepared ready = prepare("prepare_student_create", AgentArea.ADMIN, args);
 
@@ -215,7 +215,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
 
     @Test
     void impactDigestDriftMarksStaleWithoutExecutingAndWritesMessage() throws Exception {
-        JsonNode args = objectMapper.readTree("{\"name\":\"动作集成漂移生\",\"grade\":\"三年级\","
+        JsonNode args = objectMapper.readTree("{\"name\":\"动作集成漂移生\",\"gradeCode\":\"PRIMARY_3\","
                 + "\"prices\":[{\"subjectId\":" + subjectId + ",\"unitPrice\":10000}]}");
         Prepared ready = prepare("prepare_student_create", AgentArea.ADMIN, args);
         jdbcTemplate.update("UPDATE agent_action SET impact_digest = REPEAT('0', 64) WHERE id = ?", ready.id());
@@ -266,7 +266,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
         StudentDetailVO updated = studentService.detail(TEACHER, student.id());
         assertEquals("只改备注", updated.remark());
         assertEquals(student.name(), updated.name());
-        assertEquals(student.grade(), updated.grade());
+        assertEquals(student.gradeCode(), updated.gradeCode());
         assertEquals(student.parentPhone(), updated.parentPhone());
     }
 
@@ -342,7 +342,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
     }
 
     private StudentDetailVO createStudent(String name) {
-        StudentCreateRequest req = new StudentCreateRequest(name, "FEMALE", "四年级", "原地址", "原家长",
+        StudentCreateRequest req = new StudentCreateRequest(name, "FEMALE", "PRIMARY_4", "原地址", "原家长",
                 "13900002222", "原学校", "原备注",
                 List.of(new PriceItemRequest(subjectId, 12000)));
         return studentService.create(TEACHER, req);

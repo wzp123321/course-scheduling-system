@@ -1056,3 +1056,12 @@ logging:
 - `AgentPropertiesBindingTest` / `AgentPropertiesValidationTest`：默认关闭与默认值、`application.yml` 键名完整、环境变量覆盖、缺密钥/端点不在白名单不启用、密钥不进 toString/原因码。
 - `TraceContextTest` / `OperationLoggerTraceTest`：普通请求 NULL、指定 trace 落库、嵌套恢复、异常/回滚不泄漏、显式 sourceClient 优先。
 - `MapperSmokeTest` / `AgentMapperTest`：22 个 Mapper、六实体 CRUD、教师过滤、关联查询、RUNNING 生成列唯一、事件 `(run_id, seq)` 唯一、清理工具 `AgentTestDataCleaner` 先子后父删除且不触碰业务表/operation_log。
+
+### 11. 增量：公共字典与月度上课情况实现（data-dictionary-and-attendance-grid）
+
+- 公共字典：`common/dict/DictType` 仅 `GRADE("grade")`、`ATTENDANCE_REASON("attendance_reason")`；`DictItem` / `DictItemMapper` 读取 `dict_item`（类型+code 唯一，排序、启用、说明、时间）；`DictService` 提供 `items/options/labelOf/isEnabled/require...` 校验与停用项历史 label 解析；`DictController` 仅暴露需登录的 `GET /api/meta/dicts`，返回全部项按 `sortOrder` 排序。课次/学生状态等固定枚举仍由 `/api/meta/enums` 提供，不入字典。
+- 年级：`student.grade_code` 为业务字段；`StudentService` 建档/编辑用 `DictService` 校验启用 grade code，列表/详情/批量展示解析 `gradeLabel`，未知值回退 code；`ScheduleService` 学生池和导出使用 label 快照。助手 `StudentCreatePayload`/`StudentUpdatePayload`、`StudentReadToolProvider` 已切到 `gradeCode`/`gradeLabel`。旧 `grade` 列为历史兼容，不再由应用写入/比较；本轮无需迁移回填或演练。
+- 结构化原因：`LessonLeaveRequest`、`StudentStateRequest`、`LessonCorrectRequest` 扩展原因字段并有兼容构造器（仅服务旧调用，API 新增字段必填）；`LessonService.leave` 与 `correct` 的 LEAVE 分支先校验 1–500 trim 说明和启用 code，成功后写 `operation_log.reason_type/reason_detail`；`StudentStateService.pause` 写主记录并在每条暂停待排/恢复日志复制快照及 `reason_source_log_id`。其他状态动作不要求原因。`OperationLogVO` 扩展 `reasonType/reasonTypeLabel/reasonDetail/reasonSourceLogId`，`OperationLogMapper.selectRowsByObjectIds` 与 `selectByLogIds` 分别批量加载日志和附件。
+- 原日期：`lesson.deferred_from_date` 由 `LessonStateService` 的请假生成 pending、暂停恢复在清空日期前、createDeferredFrom、补课转换链路保存；`LessonListItemVO`/`LessonDetailVO` 可空暴露，不猜历史未知日期。
+- 月度聚合：`workbench/service/AttendanceService` + `AttendanceController` 实现 `GET /api/workbench/attendance`；一次请求内按教师/学生读取 `LessonMapper.selectRows`（有日期课次）、`belong_month` 顺延（PENDING/SCHEDULED）、沿 `originLessonId` 解析链、补课子记录，批量日志 `selectRowsByObjectIds` 与附件 `selectByLogIds`，避免逐课次 N+1；返回 `AttendanceMonthVO`（slots/lessons/deferrals/summary）。原因解析优先级：教师原结构化 LEAVE/CORRECT_TO_LEAVE 或暂停快照引用 → 历史用户手填非自动 remark 为 LEGACY → 应填未填 MISSING → 其它 NONE；自动 DEFER 留痕和系统生成说明不伪造原因。汇总只算有日期活课次，顺延补课按 originType=MAKEUP 计入已上中的顺延数；`historyPendingMonths` 按更早 `belong_month` 倒序给出待补月份入口。
+- 验证落点：`DictionaryAndReasonRulesApiTest`（字典顺序/停用项返回、原因校验与主/子日志快照）、`WorkbenchAttendanceApiTest`（混合结果、汇总、结构化原因、补课链、排重、单学生/越权与历史月份入口）；另有既有学生/课次/暂停/改判/并发/助手动作回归已同步到新参数。

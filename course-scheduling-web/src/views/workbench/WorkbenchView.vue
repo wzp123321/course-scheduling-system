@@ -36,7 +36,7 @@ import type {
   WorkbenchMonthLessonsVO,
   WorkbenchOverviewVO,
 } from "@/types/workbench";
-import { monthLabel, shortDate, weekdayLabel } from "@/utils/date";
+import { monthLabel } from "@/utils/date";
 import {
   dateQuery,
   monthQuery,
@@ -47,15 +47,16 @@ import {
 import { formatYuan } from "@/utils/money";
 import MissedLessonsPanel from "./components/MissedLessonsPanel.vue";
 import MonthLessonsPanel from "./components/MonthLessonsPanel.vue";
+import AttendancePanel from "./components/AttendancePanel.vue";
 import TodayLessonsPanel from "./components/TodayLessonsPanel.vue";
 import TodoPanel from "./components/TodoPanel.vue";
-import { findLessonPage, toActionTarget } from "./workbenchLogic";
+import { toActionTarget } from "./workbenchLogic";
 
 /**
  * 教师场景工作台：今日 / 本月排课 / 上月漏点三视图菜单切换。
  * 全部数据来自 workbench 接口；operable 一律以服务端响应为准。
  */
-type ViewKey = "today" | "month" | "missed";
+type ViewKey = "today" | "month" | "missed" | "attendance";
 
 const router = useRouter();
 const route = useRoute();
@@ -64,6 +65,9 @@ const subjectsStore = useSubjectsStore();
 const agentContext = useAgentContextStore();
 const CONTEXT_OWNER = "workbench-home";
 const PAGE_SIZE = 20;
+const pageSize = ref(PAGE_SIZE);
+const monthPage = ref(1);
+const missedPage = ref(1);
 
 const overview = ref<WorkbenchOverviewVO | null>(null);
 const overviewLoading = ref(true);
@@ -77,6 +81,7 @@ const missedError = ref(false);
 const monthSubjectId = ref(0);
 const activeView = ref<ViewKey>("today");
 const loadedViews = ref<Set<ViewKey>>(new Set());
+const attendanceStarted = ref(false);
 const todayPanelRef = ref<HTMLElement | null>(null);
 
 const completeState = reactive<{
@@ -112,9 +117,6 @@ const transferState = reactive<{
 
 const stats = computed(() => overview.value?.stats ?? null);
 const todayLessons = computed(() => overview.value?.todayLessons ?? []);
-const pendingCount = computed<string | number>(
-  () => stats.value?.monthPendingCount ?? "—",
-);
 const todoCount = computed<string | number>(
   () => stats.value?.todoCount ?? "—",
 );
@@ -147,17 +149,6 @@ const greeting = computed(() => {
   if (hour < 18) return "下午好";
   return "晚上好";
 });
-const heroDate = computed(() => {
-  const date = overview.value?.date;
-  return date ? `${shortDate(date)} ${weekdayLabel(date)}` : "今天";
-});
-const heroSub = computed(() => {
-  const total = todayLessons.value.length;
-  const pending = Number(pendingCount.value) || 0;
-  if (!total)
-    return `今天没有排课${pending ? `，本月还有 ${pending} 节待补点` : "，可以安排下一阶段课程"}`;
-  return `今天 ${total} 节课，已点 ${todayDone.value} 节${pending ? ` · 本月 ${pending} 节待补点` : ""}`;
-});
 const transferHint = computed(() => {
   const t = transferState.todo;
   if (!t) return "";
@@ -189,6 +180,7 @@ async function loadOverview(): Promise<void> {
 }
 
 async function loadMonthLessons(page = monthPage.value): Promise<void> {
+  monthPage.value = page;
   monthLoading.value = true;
   monthError.value = false;
   try {
@@ -197,6 +189,8 @@ async function loadMonthLessons(page = monthPage.value): Promise<void> {
         month: overview.value?.month,
         subjectId: monthSubjectId.value || undefined,
         includeDead: false,
+        page: monthPage.value,
+        size: pageSize.value,
       }),
     );
     monthError.value = false;
@@ -210,10 +204,14 @@ async function loadMonthLessons(page = monthPage.value): Promise<void> {
 }
 
 async function loadMissedLessons(page = missedPage.value): Promise<void> {
+  missedPage.value = page;
   missedLoading.value = true;
   missedError.value = false;
   try {
-    missedData.value = await getWorkbenchMissedLessons();
+    missedData.value = await getWorkbenchMissedLessons({
+      page: missedPage.value,
+      size: pageSize.value,
+    });
     missedError.value = false;
     loadedViews.value = new Set(loadedViews.value).add("missed");
   } catch {
@@ -268,10 +266,7 @@ function goMissed(): void {
 async function scrollToToday(): Promise<void> {
   if (activeView.value !== "today") activeView.value = "today";
   await nextTick();
-  const body = todayPanelRef.value?.querySelector(
-    ".timeline-body",
-  ) as HTMLElement | null;
-  body?.scrollTo({ top: 0, behavior: "smooth" });
+  todayPanelRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
@@ -308,6 +303,8 @@ watch(activeView, (view) => {
     void loadMonthLessons();
   if (view === "missed" && !loadedViews.value.has("missed"))
     void loadMissedLessons();
+  if (view === "attendance" && !attendanceStarted.value)
+    attendanceStarted.value = true;
 });
 
 // ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
@@ -493,9 +490,6 @@ watch(
                   <h1 class="wb-greeting">
                     {{ greeting }}，{{ auth.displayName || "老师" }}
                   </h1>
-                  <p v-if="!overviewError" class="wb-greeting-sub">
-                    {{ heroDate }} · {{ heroSub }}
-                  </p>
                 </div>
                 <div class="wb-metric-actions">
                   <el-button
@@ -603,6 +597,11 @@ watch(
             @leave="openLeave"
           />
         </template>
+      </el-tab-pane>
+
+      <el-tab-pane name="attendance">
+        <template #label>上课情况</template>
+        <AttendancePanel v-if="attendanceStarted" v-show="activeView === 'attendance'" />
       </el-tab-pane>
 
       <el-tab-pane name="missed">
@@ -758,11 +757,6 @@ watch(
   font-weight: 600;
   line-height: 1.4;
   color: var(--el-text-color-primary);
-}
-.wb-greeting-sub {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
 }
 .wb-metric-actions {
   display: flex;

@@ -335,7 +335,8 @@ class LessonApiTest extends LessonTestSupport {
         lesson.setBillId(bill.getId());
         lessonMapper.updateById(lesson);
 
-        JsonNode action = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave", "{\"remark\":\"生病\"}"));
+        JsonNode action = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave",
+                "{\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"感冒发烧\",\"remark\":\"生病\"}"));
         long deferredId = action.path("deferredLessonId").asLong();
         assertTrue(deferredId > 0);
 
@@ -623,7 +624,7 @@ class LessonApiTest extends LessonTestSupport {
 
         assertEquals(1, countLiveLessons(e.student().getId()));
 
-        String body = "{\"remark\":\"生病请假\",\"attachmentIds\":[" + attachment.getId() + "]}";
+        String body = "{\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"感冒发烧需要休息\",\"remark\":\"生病请假\",\"attachmentIds\":[" + attachment.getId() + "]}";
         JsonNode action = dataOf(postReq(teacherA.getId(), SOURCE_WORKBENCH, "/api/lessons/" + lesson.getId() + "/leave", body));
         long deferredId = action.path("deferredLessonId").asLong();
         assertTrue(deferredId > 0);
@@ -713,7 +714,8 @@ class LessonApiTest extends LessonTestSupport {
 
         // 上月漏点入口放行请假
         Lesson lastMonth = pendingLesson(e, current.minusMonths(1).atDay(20));
-        assertOk(postReq(teacherA.getId(), "/api/lessons/" + lastMonth.getId() + "/leave", "{}"));
+        assertOk(postReq(teacherA.getId(), "/api/lessons/" + lastMonth.getId() + "/leave",
+                "{\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"身体不适\"}"));
         assertEquals("LEAVE", reload(lastMonth.getId()).getStatus());
     }
 

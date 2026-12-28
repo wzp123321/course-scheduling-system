@@ -1,5 +1,7 @@
 import { request } from './request'
 import type {
+  AttendanceMonthVO,
+  AttendanceQuery,
   WorkbenchMissedLessonsVO,
   WorkbenchMissedQuery,
   WorkbenchMonthLessonsVO,
@@ -26,4 +28,9 @@ export function getWorkbenchMonthLessons(query: WorkbenchMonthQuery = {}): Promi
 /** #47 GET /api/workbench/missed-lessons 上月漏点（默认服务端当前月的上一自然月） */
 export function getWorkbenchMissedLessons(query: WorkbenchMissedQuery = {}): Promise<WorkbenchMissedLessonsVO> {
   return request.get<WorkbenchMissedLessonsVO>('/workbench/missed-lessons', { params: query })
+}
+
+/** GET /api/workbench/attendance 上课情况（只读月度网格、顺延清单、汇总） */
+export function getWorkbenchAttendance(query: AttendanceQuery = {}): Promise<AttendanceMonthVO> {
+  return request.get<AttendanceMonthVO>('/workbench/attendance', { params: query })
 }

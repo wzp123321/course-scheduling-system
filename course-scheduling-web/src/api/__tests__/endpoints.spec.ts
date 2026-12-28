@@ -121,10 +121,10 @@ describe('api/student 契约', () => {
     listStudents(query)
     expect(request.get).toHaveBeenCalledWith('/students', { params: query })
 
-    createStudent({ name: '张伟', grade: '高一', prices: [{ subjectId: 1, unitPrice: 20000 }] })
+    createStudent({ name: '张伟', gradeCode: 'SENIOR_1', prices: [{ subjectId: 1, unitPrice: 20000 }] })
     expect(request.post).toHaveBeenCalledWith('/students', {
       name: '张伟',
-      grade: '高一',
+      gradeCode: 'SENIOR_1',
       prices: [{ subjectId: 1, unitPrice: 20000 }],
     })
 
@@ -132,8 +132,8 @@ describe('api/student 契约', () => {
     getStudent(9, config)
     expect(request.get).toHaveBeenCalledWith('/students/9', config)
 
-    updateStudent(9, { name: '张伟', grade: '高二' })
-    expect(request.put).toHaveBeenCalledWith('/students/9', { name: '张伟', grade: '高二' })
+    updateStudent(9, { name: '张伟', gradeCode: 'SENIOR_2' })
+    expect(request.put).toHaveBeenCalledWith('/students/9', { name: '张伟', gradeCode: 'SENIOR_2' })
 
     updateStudentPrice(9, 2, { unitPrice: 18000 })
     expect(request.put).toHaveBeenCalledWith('/students/9/prices/2', { unitPrice: 18000 })
@@ -201,10 +201,10 @@ describe('api/lesson 契约', () => {
     expect(request.post).toHaveBeenCalledWith('/lessons/7/complete', { remark: '完成' })
     partialLesson(7, { actualMinutes: 60 })
     expect(request.post).toHaveBeenCalledWith('/lessons/7/partial', { actualMinutes: 60 })
-    leaveLesson(7, { remark: '病假' })
-    expect(request.post).toHaveBeenCalledWith('/lessons/7/leave', { remark: '病假' })
-    correctLesson(7, { targetStatus: 'LEAVE', remark: '纠错' })
-    expect(request.post).toHaveBeenCalledWith('/lessons/7/correct', { targetStatus: 'LEAVE', remark: '纠错' })
+    leaveLesson(7, { reasonType: 'ILLNESS', reasonDetail: '发烧', remark: '病假' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/leave', { reasonType: 'ILLNESS', reasonDetail: '发烧', remark: '病假' })
+    correctLesson(7, { targetStatus: 'LEAVE', reasonType: 'FAMILY', reasonDetail: '家中有事', remark: '纠错' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/correct', { targetStatus: 'LEAVE', reasonType: 'FAMILY', reasonDetail: '家中有事', remark: '纠错' })
   })
 
   it('课后备注新增用 POST、修改用 PUT', () => {

@@ -2602,3 +2602,13 @@ export function useScheduleDraft() {
 - `src/components/agent/__tests__/AgentDrawer.examples.spec.ts`：空会话示例只填入输入框、不调用发送/确认/取消；已有消息或运行中隐藏示例。
 - `src/views/admin/slots/__tests__/SlotsView.guide.spec.ts`：`SLOT_MANAGE` 的 `intent=slots` 被消费并 `router.replace` 清除，保留无关 query，不打开时段弹窗。
 - 其余视图层引导（学生/排课/课次/账单/退费/工作台）与完整浏览器运行时验证仍未包含在单元测试内；受沙箱限制，标准 `pnpm test`/`pnpm build` 无法在此环境直接执行（esbuild 子进程被拒），验证时用本地 `.build-tmp` 预加载 shim 以进程内 TS 转译替代 esbuild；`pnpm typecheck` 为真实 `vue-tsc --noEmit`。请在可正常启动子进程的环境复跑 `pnpm test` 与 `pnpm build`，并手工走查各引导目标。
+
+## 10. 增量：公共字典、原因采集与工作台「上课情况」
+
+- 公共字典：`api/meta.ts#getDicts`、`stores/dicts.ts#useDictsStore`（items/options(启用)/labelOf(含停用)/ensureLoaded 并发复用/refresh），路由守卫与枚举并行预加载。`StudentFormDialog` 年级下拉、`StudentsView` 筛选、`StudentSelect`、学生详情/排课学生池/导出均消费 `gradeCode`/`gradeLabel`，不再提交自由文本 `grade`。导出文件用 `gradeLabel`。
+- 原因采集：`LeaveLessonDialog` 和 `StudentActionDialog`（仅暂停）以及 `LessonsView` 改判请假确认使用 `useDictsStore.options('attendance_reason')`，`el-select` + 必填说明（trim 1–500）+ 可选图片；提交前校验，API `40001` 保留在弹窗显示字段错误；通用 `remark` 独立。`CorrectLessonDialog` 用于其它改判目标，不强制原因。
+- 月度视图：`WorkbenchView` 增加第四个懒加载页签「上课情况」，首次激活挂载 `AttendancePanel` 并持续保活，不重复拉取已有页签；`api/workbench.ts#getWorkbenchAttendance({month,studentId})`，类型在 `types/workbench.ts`。
+- `AttendancePanel.vue`：可清空月份（默认服务端当月）、学生筛选、刷新/重试/空态/加载态；请求序号只接受最新结果。月历行覆盖整月，列取 `slots[]` 快照；列头、日期列 sticky，周末弱化、今天高亮。同格活课次优先于调课/作废留痕，`MAKEUP` 叠加「顺延」角标；状态文案 COMPLETED 已上、PARTIAL 实上/计划、PENDING 待上/暂停待排、LEAVE 请假；请假/暂停格展示分类·说明、附件缩略图或未填写提示。顶部汇总 10 卡与 `summary` 一致。
+- 只读详情：`AttendanceDetail.vue` 展示完整原因、历史未分类说明、图片预览、操作人/时间/动作、原日期、顺延与补课去向，并链接到既有 `/admin/lessons`、`/admin/schedule` 入口，不提供完成/请假/暂停/取消写操作。卡片支持鼠标 hover 延迟速览（可移入卡片保持）、点击/触摸/Enter/Space 打开固定 `el-drawer`，Esc 关闭后焦点回触发卡片。`Teleport` 仅改变挂载位置，详情保持只读。
+- 顺延清单：顶部展示本月待排/已排/已补计数；未补「顺延待补」、无补课跳转按钮；已补展示补课日期时段，点击切换至补课月份并定位定位带顺延角标的补课格，之后可返回原月；原日期缺失显示「原日期未知」。`historyPendingCount>0` 时可展开 `historyPendingMonths[]`，按月份按钮载入更早待补月份。
+- 测试落点：`stores/__tests__/dicts.spec.ts`、`views/workbench/__tests__/AttendancePanel.spec.ts`；既有 API 契约、排课导出、StudentSelect、路由守卫及工作台回归已同步，`npm run typecheck` 与 `npm run build` 通过。未完成真实两教师账号浏览器手工走查与截图。

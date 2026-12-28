@@ -144,13 +144,5 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
         @input="onInput('feedback')"
       />
     </el-form-item>
-    <div class="cell-sub complete-note-hint">课后记录可跳过，之后可在「课次管理」补录。</div>
   </OpConfirmDialog>
 </template>
-
-<style scoped>
-.complete-note-hint {
-  margin-top: -6px;
-  margin-bottom: 10px;
-}
-</style>

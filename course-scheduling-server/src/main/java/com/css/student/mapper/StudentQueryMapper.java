@@ -25,7 +25,7 @@ public interface StudentQueryMapper {
             JOIN course c ON c.student_id = s.id
             WHERE c.teacher_id = #{teacherId}
             <if test="keyword != null"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
-            <if test="grade != null"> AND s.grade = #{grade}</if>
+            <if test="gradeCode != null"> AND s.grade_code = #{gradeCode}</if>
             <if test="status != null"> AND s.status = #{status}</if>
             ORDER BY s.id DESC
             LIMIT #{limit} OFFSET #{offset}
@@ -33,7 +33,7 @@ public interface StudentQueryMapper {
             """)
     List<Student> selectPageByTeacher(@Param("teacherId") Long teacherId,
                                       @Param("keyword") String keyword,
-                                      @Param("grade") String grade,
+                                      @Param("gradeCode") String gradeCode,
                                       @Param("status") String status,
                                       @Param("offset") long offset,
                                       @Param("limit") int limit);
@@ -48,13 +48,13 @@ public interface StudentQueryMapper {
             JOIN course c ON c.student_id = s.id
             WHERE c.teacher_id = #{teacherId}
             <if test="keyword != null"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
-            <if test="grade != null"> AND s.grade = #{grade}</if>
+            <if test="gradeCode != null"> AND s.grade_code = #{gradeCode}</if>
             <if test="status != null"> AND s.status = #{status}</if>
             </script>
             """)
     long countByTeacher(@Param("teacherId") Long teacherId,
                         @Param("keyword") String keyword,
-                        @Param("grade") String grade,
+                        @Param("gradeCode") String gradeCode,
                         @Param("status") String status);
 
     /**

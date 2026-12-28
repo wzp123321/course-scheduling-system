@@ -137,7 +137,7 @@ function makePinia(withTeacher = true) {
 }
 
 describe('layouts/AdminLayout', () => {
-  it('渲染侧栏菜单分组、当前页标题 / 说明、城市与日期', async () => {
+  it('渲染侧栏菜单分组、当前页标题、城市与日期，顶栏不再显示说明文字', async () => {
     const router = makeAdminRouter()
     await router.push('/admin/bills')
     await router.isReady()
@@ -163,10 +163,11 @@ describe('layouts/AdminLayout', () => {
       '收费单',
       '退费单',
       '统计看板',
+      '操作记录',
       '学科管理',
     ])
     expect(wrapper.find('.hd-title').text()).toBe('收费单')
-    expect(wrapper.find('.hd-desc').text()).toBe('每生每月一张')
+    expect(wrapper.find('.hd-desc').exists()).toBe(false)
     expect(wrapper.find('.aside-foot').text()).toBe('当前城市：北京')
     expect(wrapper.find('.hd-date').text()).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日]$/)
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/admin/bills')

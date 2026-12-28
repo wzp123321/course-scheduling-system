@@ -377,14 +377,8 @@ watch(
 <template>
   <!-- 面板 A：未挂账退款 -->
   <div class="panel panel-fill">
-    <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">未挂账退款</span>
-        <span class="panel-sub">少上折价 · 无收费单可挂</span>
-      </div>
-    </div>
-
     <div class="filters panel-filters">
+      <span class="panel-section-title">未挂账退款</span>
       <el-radio-group v-model="pendingQuery.status" @change="pendingSearch">
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button v-for="opt in pendingStatusOptions" :key="opt.value" :value="opt.value">
@@ -459,14 +453,8 @@ watch(
 
   <!-- 面板 B：退费单 -->
   <div class="panel panel-fill">
-    <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">退费单</span>
-        <span class="panel-sub">退课整退结算 · 未上节数 × 原单价</span>
-      </div>
-    </div>
-
     <div class="filters panel-filters">
+      <span class="panel-section-title">退费单</span>
       <el-radio-group v-model="refundQuery.status" @change="refundSearch">
         <el-radio-button value="">全部</el-radio-button>
         <el-radio-button v-for="opt in refundStatusOptions" :key="opt.value" :value="opt.value">
@@ -576,6 +564,14 @@ watch(
   padding: 10px 16px;
   border-bottom: 1px solid #e5e6eb;
   flex-shrink: 0;
+}
+.panel-section-title {
+  margin-right: 4px;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 .panel-student {
   width: 180px;

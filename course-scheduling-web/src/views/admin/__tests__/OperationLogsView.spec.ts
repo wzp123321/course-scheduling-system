@@ -86,12 +86,15 @@ describe('views/admin/OperationLogsView', () => {
     expect(wrapper.find('img').exists()).toBe(true)
   })
 
-  it('查询失败清空列表与总数并显示错误态', async () => {
+  it('查询失败只清空列表与总数，沿用表格空态，不再叠加错误横幅', async () => {
     oplogApi.listGlobalOperationLogs.mockRejectedValue(new Error('network'))
     const wrapper = mountView()
     await flushPromises()
-    expect(wrapper.text()).toContain('操作记录加载失败')
-    expect(wrapper.text()).toContain('加载失败，请点击「查询」重试')
+    expect(wrapper.text()).not.toContain('操作记录加载失败')
+    expect(wrapper.text()).not.toContain('请检查网络后点击「查询」重试')
+    expect(wrapper.text()).not.toContain('加载失败')
+    expect(wrapper.text()).toContain('暂无操作记录')
+    expect(wrapper.findComponent({ name: 'ElAlert' }).exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'ElPagination' }).props('total')).toBe(0)
   })
 

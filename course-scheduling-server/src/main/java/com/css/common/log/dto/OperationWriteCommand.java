@@ -26,5 +26,16 @@ public record OperationWriteCommand(
         OperationObjectType objectType, Long objectId, OperationAction action,
         String fromStatus, String toStatus,
         String remark, String extra,
-        List<Long> attachmentIds, SourceClient sourceClient) {
+        List<Long> attachmentIds, SourceClient sourceClient,
+        String reasonType, String reasonDetail, Long reasonSourceLogId) {
+
+    /** 兼容既有调用方：不带结构化原因。 */
+    public OperationWriteCommand(Long teacherId, Long studentId,
+                                 OperationObjectType objectType, Long objectId, OperationAction action,
+                                 String fromStatus, String toStatus,
+                                 String remark, String extra,
+                                 List<Long> attachmentIds, SourceClient sourceClient) {
+        this(teacherId, studentId, objectType, objectId, action, fromStatus, toStatus,
+                remark, extra, attachmentIds, sourceClient, null, null, null);
+    }
 }

@@ -21,7 +21,7 @@ public class Student {
 
     private String gender;
 
-    private String grade;
+    private String gradeCode;
 
     private String address;
 

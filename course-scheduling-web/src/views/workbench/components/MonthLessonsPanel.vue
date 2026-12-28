@@ -83,7 +83,7 @@ function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
 .wb-tab-body {
   flex: 1;
   min-height: 0;
-  padding: 0 16px;
+  padding: 12px 16px 0;
   display: flex;
   flex-direction: column;
 }

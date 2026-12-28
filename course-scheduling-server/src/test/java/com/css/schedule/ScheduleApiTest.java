@@ -190,7 +190,8 @@ class ScheduleApiTest extends ScheduleTestSupport {
         assertEquals(2, students.size());
         assertEquals(a.student().getId(), students.get(0).path("id").asLong());
         assertEquals("张三", students.get(0).path("name").asText());
-        assertEquals("高一", students.get(0).path("grade").asText());
+        assertEquals("SENIOR_1", students.get(0).path("gradeCode").asText());
+        assertEquals("高一", students.get(0).path("gradeLabel").asText());
         assertEquals(20000, students.get(0).path("unitPrice").asInt());
         assertEquals(b.student().getId(), students.get(1).path("id").asLong());
         assertEquals(15000, students.get(1).path("unitPrice").asInt());

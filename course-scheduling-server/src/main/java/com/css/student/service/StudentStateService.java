@@ -9,8 +9,11 @@ import com.css.common.enums.OperationObjectType;
 import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
 import com.css.common.log.OperationLogger;
+import com.css.common.log.OperationLogMapper;
 import com.css.common.log.dto.OpMeta;
 import com.css.common.log.dto.OperationWriteCommand;
+import com.css.common.log.entity.OperationLog;
+import com.css.common.dict.DictService;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.lesson.entity.Lesson;
@@ -54,6 +57,8 @@ public class StudentStateService {
     private final StudentPriceMapper studentPriceMapper;
     private final SubjectService subjectService;
     private final OperationLogger operationLogger;
+    private final OperationLogMapper operationLogMapper;
+    private final DictService dictService;
 
     public StudentStateService(StudentService studentService,
                                StudentMapper studentMapper,
@@ -62,7 +67,9 @@ public class StudentStateService {
                                LessonStateService lessonStateService,
                                StudentPriceMapper studentPriceMapper,
                                SubjectService subjectService,
-                               OperationLogger operationLogger) {
+                               OperationLogger operationLogger,
+                               OperationLogMapper operationLogMapper,
+                               DictService dictService) {
         this.studentService = studentService;
         this.studentMapper = studentMapper;
         this.courseMapper = courseMapper;
@@ -71,6 +78,8 @@ public class StudentStateService {
         this.studentPriceMapper = studentPriceMapper;
         this.subjectService = subjectService;
         this.operationLogger = operationLogger;
+        this.operationLogMapper = operationLogMapper;
+        this.dictService = dictService;
     }
 
     // ------------------------------------------------------------------ 结课
@@ -116,8 +125,15 @@ public class StudentStateService {
         String fromStatus = student.getStatus();
         assertCurrentStatus(fromStatus, StudentStatus.ACTIVE, "暂停");
         StudentStateRequest request = req == null ? StudentStateRequest.empty() : req;
+        String reasonType = dictService.requireAttendanceReasonType(request.reasonType());
+        String reasonDetail = dictService.requireAttendanceReasonDetail(request.reasonDetail());
+        OpMeta rawPauseMeta = request.toPauseMeta();
+        OpMeta pauseMeta = new OpMeta(rawPauseMeta.remark(), rawPauseMeta.attachmentIds(),
+                reasonType, reasonDetail, null);
 
         updateStudentStatus(studentId, fromStatus, StudentStatus.PAUSED);
+        Long pauseLogId = writeStudentLog(teacherId, studentId, OperationAction.STUDENT_PAUSE,
+                fromStatus, StudentStatus.PAUSED.getCode(), pauseMeta, source);
         List<Lesson> lessons = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
                 .eq(Lesson::getTeacherId, teacherId)
                 .eq(Lesson::getStudentId, studentId)
@@ -125,11 +141,9 @@ public class StudentStateService {
                 .eq(Lesson::getPausedPending, false)
                 .orderByAsc(Lesson::getId));
         for (Lesson lesson : lessons) {
-            lessonStateService.markPausePending(lesson, source);
+            lessonStateService.markPausePending(lesson, source, reasonType, reasonDetail, pauseLogId);
         }
 
-        writeStudentLog(teacherId, studentId, OperationAction.STUDENT_PAUSE,
-                fromStatus, StudentStatus.PAUSED.getCode(), request.toMeta(), source);
         return result(studentId, fromStatus, StudentStatus.PAUSED,
                 activeCourseIds(teacherId, studentId), lessons.size(), null);
     }
@@ -149,6 +163,17 @@ public class StudentStateService {
         StudentStateRequest request = req == null ? StudentStateRequest.empty() : req;
 
         updateStudentStatus(studentId, fromStatus, StudentStatus.ACTIVE);
+        OperationLog pauseLog = operationLogMapper.selectOne(new LambdaQueryWrapper<OperationLog>()
+                .eq(OperationLog::getTeacherId, teacherId)
+                .eq(OperationLog::getStudentId, studentId)
+                .eq(OperationLog::getObjectType, OperationObjectType.STUDENT.getCode())
+                .eq(OperationLog::getAction, OperationAction.STUDENT_PAUSE.getCode())
+                .orderByDesc(OperationLog::getCreatedAt)
+                .orderByDesc(OperationLog::getId)
+                .last("LIMIT 1"));
+        String reasonType = pauseLog == null ? null : pauseLog.getReasonType();
+        String reasonDetail = pauseLog == null ? null : pauseLog.getReasonDetail();
+        Long reasonSourceLogId = pauseLog == null ? null : pauseLog.getId();
         List<Lesson> lessons = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
                 .eq(Lesson::getTeacherId, teacherId)
                 .eq(Lesson::getStudentId, studentId)
@@ -156,7 +181,7 @@ public class StudentStateService {
                 .eq(Lesson::getPausedPending, true)
                 .orderByAsc(Lesson::getId));
         for (Lesson lesson : lessons) {
-            lessonStateService.resumePausedToDeferred(lesson, source);
+            lessonStateService.resumePausedToDeferred(lesson, source, reasonType, reasonDetail, reasonSourceLogId);
         }
 
         writeStudentLog(teacherId, studentId, OperationAction.STUDENT_RESUME,
@@ -296,11 +321,12 @@ public class StudentStateService {
         }
     }
 
-    private void writeStudentLog(Long teacherId, Long studentId, OperationAction action,
+    private Long writeStudentLog(Long teacherId, Long studentId, OperationAction action,
                                  String fromStatus, String toStatus, OpMeta meta, SourceClient source) {
-        operationLogger.write(new OperationWriteCommand(
+        return operationLogger.write(new OperationWriteCommand(
                 teacherId, studentId, OperationObjectType.STUDENT, studentId, action,
-                fromStatus, toStatus, meta.remark(), null, meta.attachmentIds(), source));
+                fromStatus, toStatus, meta.remark(), null, meta.attachmentIds(), source,
+                meta.reasonType(), meta.reasonDetail(), meta.reasonSourceLogId()));
     }
 
     private StudentStateResultVO result(Long studentId, String fromStatus, StudentStatus toStatus,

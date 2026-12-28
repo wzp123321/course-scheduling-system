@@ -273,6 +273,9 @@ function makeMonthData(overrides: Partial<WorkbenchMonthLessonsVO> = {}): Workbe
     month: MONTH,
     subjectId: null,
     total: 12,
+    page: 1,
+    size: 20,
+    weeklyCounts: [1, 2, 3, 4, 5],
     lessons: [
       makeLesson({ lessonId: 101, lessonDate: '2026-12-10' }),
       makeLesson({ lessonId: 102, lessonDate: '2026-12-12' }),
@@ -285,6 +288,8 @@ function makeMissedData(overrides: Partial<WorkbenchMissedLessonsVO> = {}): Work
   return {
     month: PREV_MONTH,
     total: 8,
+    page: 1,
+    size: 20,
     lessons: [
       makeLesson({ lessonId: 201, lessonDate: '2026-11-20' }),
       makeLesson({ lessonId: 202, lessonDate: '2026-11-22' }),

@@ -8,6 +8,8 @@ import com.css.common.enums.RefundPendingStatus;
 import com.css.common.enums.RefundStatus;
 import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
+import com.css.common.dict.DictService;
+import com.css.common.dict.DictType;
 import com.css.common.log.entity.Attachment;
 import com.css.common.log.vo.AttachmentVO;
 import com.css.common.log.vo.OperationLogRow;
@@ -47,13 +49,16 @@ public class OperationLogService {
     private final OperationLogMapper operationLogMapper;
     private final AttachmentMapper attachmentMapper;
     private final ObjectMapper objectMapper;
+    private final DictService dictService;
 
     public OperationLogService(OperationLogMapper operationLogMapper,
                                AttachmentMapper attachmentMapper,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                               DictService dictService) {
         this.operationLogMapper = operationLogMapper;
         this.attachmentMapper = attachmentMapper;
         this.objectMapper = objectMapper;
+        this.dictService = dictService;
     }
 
     /**
@@ -190,7 +195,12 @@ public class OperationLogService {
                 row.getSourceClient(),
                 SourceClient.labelOf(row.getSourceClient()),
                 row.getTraceId(),
-                row.getCreatedAt());
+                row.getCreatedAt(),
+                row.getReasonType(),
+                row.getReasonType() == null ? null
+                        : dictService.labelOf(DictType.ATTENDANCE_REASON, row.getReasonType()),
+                row.getReasonDetail(),
+                row.getReasonSourceLogId());
     }
 
     /**

@@ -2,17 +2,20 @@
 import { computed, ref } from "vue";
 import { ArrowRight } from "@element-plus/icons-vue";
 import type { RefundPendingVO } from "@/types/billing";
-import { monthLabel } from "@/utils/date";
+import { currentMonth, monthLabel, prevMonth } from "@/utils/date";
 import { formatMinutes } from "@/utils/duration";
 import { formatYuan } from "@/utils/money";
 
-/** 待办：未挂账退款 PENDING 列表。 */
-defineProps<{
+/** 待办：上月漏点入口 + 未挂账退款 PENDING 列表。 */
+const props = defineProps<{
   todos: RefundPendingVO[];
+  missedCount: number;
+  missedMonth?: string;
   loading: boolean;
 }>();
 
 const emit = defineEmits<{
+  (e: "open-missed"): void;
   (e: "transfer", todo: RefundPendingVO): void;
 }>();
 
@@ -37,13 +40,22 @@ const missedLinkText = computed(() =>
 <template>
   <div class="panel todo-card">
     <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">待办清单</span>
-        <span class="panel-sub">未挂账退款</span>
-      </div>
-      <span class="todo-total num">{{ todos.length }} 笔</span>
+      <span class="panel-title">待办清单</span>
+      <span class="todo-total num">{{ todos.length + missedCount }}</span>
     </div>
     <div v-loading="loading" class="todo-body">
+      <button type="button" class="missed-banner" @click="emit('open-missed')">
+        <div>
+          <span class="missed-label">{{ missedLabel }} · 上月漏点</span>
+          <strong class="num">{{ missedCount }} <small>节待补点</small></strong>
+        </div>
+        <span class="missed-link">{{ missedLinkText }} <el-icon><ArrowRight /></el-icon></span>
+      </button>
+
+      <div class="todo-sec-title">
+        <span>未挂账退款</span>
+        <span class="todo-count num">{{ todos.length }} 笔</span>
+      </div>
       <template v-if="todos.length > 0">
         <div class="todo-list">
           <div v-for="todo in visibleTodos" :key="todo.id" class="todo-row">
@@ -102,6 +114,66 @@ const missedLinkText = computed(() =>
   min-height: 0;
   overflow-y: auto;
   padding: 12px 16px 14px;
+}
+.missed-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--el-color-primary-light-8);
+  border-radius: 6px;
+  background: var(--el-color-primary-light-9);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.missed-banner:hover {
+  border-color: var(--el-color-primary-light-5);
+  transform: translateY(-1px);
+}
+.missed-label {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+.missed-banner strong {
+  display: block;
+  font-size: 22px;
+  color: var(--el-color-primary);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.missed-banner small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+  margin-left: 2px;
+}
+.missed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--el-color-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.todo-sec-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin: 14px 0 4px;
+}
+.todo-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
 }
 .todo-row {
   padding: 10px 0;

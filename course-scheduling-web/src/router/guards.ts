@@ -1,6 +1,7 @@
 import type { Router } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEnumsStore } from '@/stores/enums'
+import { useDictsStore } from '@/stores/dicts'
 import { setClientArea } from '@/utils/sourceClient'
 
 /** 登录后默认落地页（设计拟稿：无 redirect 时） */
@@ -40,7 +41,7 @@ export function setupGuards(router: Router): void {
     }
 
     // 已登录进入业务路由：确保画像已加载 + 枚举字典已缓存（失败不阻塞进入，请求层统一报错）
-    await Promise.allSettled([auth.ensureTeacher(), useEnumsStore().ensureLoaded()])
+    await Promise.allSettled([auth.ensureTeacher(), useEnumsStore().ensureLoaded(), useDictsStore().ensureLoaded()])
     return true
   })
 

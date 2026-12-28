@@ -59,7 +59,7 @@ function close(): void {
             </el-tag>
             <span class="num">{{ formatYuan(bill.totalAmount) }}</span>
             <span v-if="bill.action === 'SKIPPED_PAID'" class="skipped-tip">
-              该收费单已收，新加课次保持未计费，将并入下一张收费单往月补计
+              已收，新加课次并入下月收费单
             </span>
           </div>
         </div>
@@ -91,7 +91,7 @@ function close(): void {
       </template>
     </template>
     <template #footer>
-      <el-button type="primary" @click="close">知道了</el-button>
+      <el-button type="primary" @click="close">关闭</el-button>
     </template>
   </el-dialog>
 </template>

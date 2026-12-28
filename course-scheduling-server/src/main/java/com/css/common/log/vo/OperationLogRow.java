@@ -31,6 +31,12 @@ public class OperationLogRow {
 
     private String remark;
 
+    private String reasonType;
+
+    private String reasonDetail;
+
+    private Long reasonSourceLogId;
+
     /** 扩展信息 JSON 字符串（原样，由 Service 解析为 Map）。 */
     private String extra;
 

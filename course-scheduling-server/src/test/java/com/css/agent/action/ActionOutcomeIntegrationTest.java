@@ -285,7 +285,7 @@ class ActionOutcomeIntegrationTest extends AbstractApiTest {
     }
 
     private StudentDetailVO createStudent(String name) {
-        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "四年级", "地址", "家长",
+        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "PRIMARY_4", "地址", "家长",
                 "13900004444", "测试学校", "原备注",
                 List.of(new PriceItemRequest(subjectId, 12000))));
     }

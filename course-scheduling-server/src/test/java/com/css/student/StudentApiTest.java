@@ -180,7 +180,7 @@ class StudentApiTest extends AbstractApiTest {
     private Map<String, Object> baseCreateBody(String name, String grade, long subjectId, int unitPrice) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
-        body.put("grade", grade);
+        body.put("gradeCode", gradeCodeOf(grade));
         body.put("prices", List.of(priceItem(subjectId, unitPrice)));
         return body;
     }
@@ -197,7 +197,7 @@ class StudentApiTest extends AbstractApiTest {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", "合法名字");
         body.put("gender", "MALE");
-        body.put("grade", "高一");
+        body.put("gradeCode", "SENIOR_1");
         body.put("address", "");
         body.put("parentName", "");
         body.put("parentPhone", "13800138000");
@@ -232,7 +232,7 @@ class StudentApiTest extends AbstractApiTest {
         Student student = new Student();
         student.setName(name);
         student.setGender(gender);
-        student.setGrade(grade);
+        student.setGradeCode(gradeCodeOf(grade));
         student.setAddress("");
         student.setParentName("");
         student.setParentPhone("");
@@ -242,6 +242,24 @@ class StudentApiTest extends AbstractApiTest {
         studentMapper.insert(student);
         assertNotNull(student.getId());
         return student;
+    }
+
+    private static String gradeCodeOf(String label) {
+        return switch (label) {
+            case "一年级" -> "PRIMARY_1";
+            case "二年级" -> "PRIMARY_2";
+            case "三年级" -> "PRIMARY_3";
+            case "四年级" -> "PRIMARY_4";
+            case "五年级" -> "PRIMARY_5";
+            case "六年级" -> "PRIMARY_6";
+            case "初一", "七年级" -> "JUNIOR_1";
+            case "初二", "八年级" -> "JUNIOR_2";
+            case "初三", "九年级" -> "JUNIOR_3";
+            case "高一" -> "SENIOR_1";
+            case "高二" -> "SENIOR_2";
+            case "高三" -> "SENIOR_3";
+            default -> label;
+        };
     }
 
     private Course insertCourseDirect(long teacherId, long studentId, long subjectId, String status, int round) {
@@ -331,7 +349,7 @@ class StudentApiTest extends AbstractApiTest {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", "张伟");
         body.put("gender", "MALE");
-        body.put("grade", "高一");
+        body.put("gradeCode", "SENIOR_1");
         body.put("address", "阳光小区 3 栋");
         body.put("parentName", "张先生");
         body.put("parentPhone", "13800138000");
@@ -349,7 +367,8 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals("张伟", data.get("name").asText());
         assertEquals("MALE", data.get("gender").asText());
         assertEquals("男", data.get("genderLabel").asText());
-        assertEquals("高一", data.get("grade").asText());
+        assertEquals("SENIOR_1", data.get("gradeCode").asText());
+        assertEquals("高一", data.get("gradeLabel").asText());
         assertEquals("ACTIVE", data.get("status").asText());
         assertEquals("在读", data.get("statusLabel").asText());
         assertEquals("阳光小区 3 栋", data.get("address").asText());
@@ -483,14 +502,14 @@ class StudentApiTest extends AbstractApiTest {
 
         // grade：缺失 / 空白 / 11 字符
         body = baseCreateBody("张伟", "高一", chineseId, 20000);
-        body.remove("grade");
-        assertCreateInvalid(objectMapper.writeValueAsString(body), "grade");
+        body.remove("gradeCode");
+        assertCreateInvalid(objectMapper.writeValueAsString(body), "gradeCode");
 
         body = baseCreateBody("张伟", " ", chineseId, 20000);
-        assertCreateInvalid(objectMapper.writeValueAsString(body), "grade");
+        assertCreateInvalid(objectMapper.writeValueAsString(body), "gradeCode");
 
         body = baseCreateBody("张伟", "高".repeat(11), chineseId, 20000);
-        assertCreateInvalid(objectMapper.writeValueAsString(body), "grade");
+        assertCreateInvalid(objectMapper.writeValueAsString(body), "gradeCode");
 
         // 可选字段超长
         body = baseCreateBody("张伟", "高一", chineseId, 20000);
@@ -672,7 +691,7 @@ class StudentApiTest extends AbstractApiTest {
 
         // 列表项字段形状（与契约 §5.1 StudentListItemVO 一致；不含 courses/summary/operationLogs）
         JsonNode first = all.get("list").get(0);
-        assertEquals(List.of("id", "name", "gender", "genderLabel", "grade", "status", "statusLabel",
+        assertEquals(List.of("id", "name", "gender", "genderLabel", "gradeCode", "gradeLabel", "status", "statusLabel",
                         "parentName", "parentPhone", "school", "address", "remark", "prices", "createdAt", "updatedAt"),
                 propertyNames(first));
         assertEquals("王暂停", first.get("name").asText());
@@ -712,7 +731,7 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals(0, none.get("list").size());
 
         // 年级筛选
-        JsonNode grade1 = listStudents(TEACHER_A, "grade", "高一");
+        JsonNode grade1 = listStudents(TEACHER_A, "gradeCode", "SENIOR_1");
         assertEquals(3, grade1.get("total").asInt());
         assertEquals(List.of(paused.getId(), liWu.get("id").asLong(), zhangSan.get("id").asLong()),
                 idsOf(grade1.get("list")));
@@ -732,16 +751,16 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals(0, withdrawn.get("list").size());
 
         // 组合筛选
-        JsonNode combo = listStudents(TEACHER_A, "keyword", "张", "grade", "高二");
+        JsonNode combo = listStudents(TEACHER_A, "keyword", "张", "gradeCode", "SENIOR_2");
         assertEquals(1, combo.get("total").asInt());
         assertEquals(List.of(zhangSi.get("id").asLong()), idsOf(combo.get("list")));
 
-        JsonNode combo2 = listStudents(TEACHER_A, "keyword", "张", "grade", "高一", "status", "ACTIVE");
+        JsonNode combo2 = listStudents(TEACHER_A, "keyword", "张", "gradeCode", "SENIOR_1", "status", "ACTIVE");
         assertEquals(1, combo2.get("total").asInt());
         assertEquals(List.of(zhangSan.get("id").asLong()), idsOf(combo2.get("list")));
 
         // 空串筛选参数等价于未传
-        JsonNode blankParams = listStudents(TEACHER_A, "keyword", " ", "grade", "", "status", "");
+        JsonNode blankParams = listStudents(TEACHER_A, "keyword", " ", "gradeCode", "", "status", "");
         assertEquals(4, blankParams.get("total").asInt());
 
         // 分页
@@ -794,7 +813,7 @@ class StudentApiTest extends AbstractApiTest {
         Map<String, Object> body = validUpdateBody();
         body.put("name", "新名字");
         body.put("gender", "FEMALE");
-        body.put("grade", "初二");
+        body.put("gradeCode", "JUNIOR_2");
         body.put("address", "新地址 1 号");
         body.put("parentName", "新家长");
         body.put("parentPhone", "13900139000");
@@ -810,7 +829,8 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals("新名字", data.get("name").asText());
         assertEquals("FEMALE", data.get("gender").asText());
         assertEquals("女", data.get("genderLabel").asText());
-        assertEquals("初二", data.get("grade").asText());
+        assertEquals("JUNIOR_2", data.get("gradeCode").asText());
+        assertEquals("初二", data.get("gradeLabel").asText());
         assertEquals("新地址 1 号", data.get("address").asText());
         assertEquals("新家长", data.get("parentName").asText());
         assertEquals("13900139000", data.get("parentPhone").asText());
@@ -828,7 +848,7 @@ class StudentApiTest extends AbstractApiTest {
         assertEquals("PAUSED", saved.getStatus());
         assertEquals("新名字", saved.getName());
         assertEquals("FEMALE", saved.getGender());
-        assertEquals("初二", saved.getGrade());
+        assertEquals("JUNIOR_2", saved.getGradeCode());
         assertEquals("新地址 1 号", saved.getAddress());
         assertEquals("新家长", saved.getParentName());
         assertEquals("13900139000", saved.getParentPhone());
@@ -853,12 +873,12 @@ class StudentApiTest extends AbstractApiTest {
         assertUpdateInvalid(studentId, invalid, "name");
 
         invalid = validUpdateBody();
-        invalid.remove("grade");
-        assertUpdateInvalid(studentId, invalid, "grade");
+        invalid.remove("gradeCode");
+        assertUpdateInvalid(studentId, invalid, "gradeCode");
 
         invalid = validUpdateBody();
-        invalid.put("grade", "高".repeat(11));
-        assertUpdateInvalid(studentId, invalid, "grade");
+        invalid.put("gradeCode", "UNKNOWN_GRADE");
+        assertUpdateInvalid(studentId, invalid, "gradeCode");
 
         invalid = validUpdateBody();
         invalid.put("parentPhone", "12345");
@@ -955,14 +975,15 @@ class StudentApiTest extends AbstractApiTest {
         String dateTimePattern = "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}";
 
         // 契约 §5.4 StudentDetailVO 字段齐全且无 operationLogs
-        assertEquals(List.of("id", "name", "gender", "genderLabel", "grade", "status", "statusLabel",
+        assertEquals(List.of("id", "name", "gender", "genderLabel", "gradeCode", "gradeLabel", "status", "statusLabel",
                         "parentName", "parentPhone", "school", "address", "remark", "prices", "courses",
                         "summary", "createdAt", "updatedAt"), propertyNames(data));
         assertEquals(studentId, data.get("id").asLong());
         assertEquals("张伟", data.get("name").asText());
         assertEquals("MALE", data.get("gender").asText());
         assertEquals("男", data.get("genderLabel").asText());
-        assertEquals("高一", data.get("grade").asText());
+        assertEquals("SENIOR_1", data.get("gradeCode").asText());
+        assertEquals("高一", data.get("gradeLabel").asText());
         assertEquals("ACTIVE", data.get("status").asText());
         assertEquals("在读", data.get("statusLabel").asText());
         assertEquals("张先生", data.get("parentName").asText());

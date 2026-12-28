@@ -67,14 +67,14 @@ course-scheduling-system/
 
 ## 环境要求
 
-| 组件 | 版本 | 说明 |
-|---|---|---|
-| JDK | 21 | 后端编译与运行 |
-| Maven | 3.9+ | 后端构建、测试 |
-| MySQL | 5.7 或 8.0 | 库与表统一使用 `utf8mb4` / `utf8mb4_unicode_ci` |
-| Node.js | 22 | 前端构建与开发 |
-| pnpm | 10 | 前端包管理（仓库使用 `pnpm-lock.yaml`） |
-| Nginx | 生产环境需要 | 生产静态托管与反向代理；仅本地开发可不装 |
+| 组件    | 版本         | 说明                                            |
+| ------- | ------------ | ----------------------------------------------- |
+| JDK     | 21           | 后端编译与运行                                  |
+| Maven   | 3.9+         | 后端构建、测试                                  |
+| MySQL   | 5.7 或 8.0   | 库与表统一使用 `utf8mb4` / `utf8mb4_unicode_ci` |
+| Node.js | 22           | 前端构建与开发                                  |
+| pnpm    | 10           | 前端包管理（仓库使用 `pnpm-lock.yaml`）         |
+| Nginx   | 生产环境需要 | 生产静态托管与反向代理；仅本地开发可不装        |
 
 ## 数据库初始化
 
@@ -101,11 +101,11 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 
 后端按 Spring Profile 区分环境，**同一份 jar，启动时用 `SPRING_PROFILES_ACTIVE` 选择**：
 
-| Profile | 配置文件 | 用途 / 数据源 | 激活方式 |
-|---|---|---|---|
-| `dev` | `src/main/resources/application-dev.yml` | 本机开发：`127.0.0.1:3306/course_scheduling`，开发占位 JWT，`./data/uploads` | 启动参数 `--spring.profiles.active=dev` 或环境变量 `SPRING_PROFILES_ACTIVE=dev` |
-| `test` | `src/test/resources/application-test.yml` | 仅自动化测试：`course_scheduling_test`，测试上下文启动时重建 | 测试类上的 `@ActiveProfiles("test")`，不要用于部署 |
-| `prod` | `src/main/resources/application-prod.yml` | 生产：所有基础配置都来自环境变量，**无默认值** | `SPRING_PROFILES_ACTIVE=prod` |
+| Profile | 配置文件                                  | 用途 / 数据源                                                                | 激活方式                                                                        |
+| ------- | ----------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `dev`   | `src/main/resources/application-dev.yml`  | 本机开发：`127.0.0.1:3306/course_scheduling`，开发占位 JWT，`./data/uploads` | 启动参数 `--spring.profiles.active=dev` 或环境变量 `SPRING_PROFILES_ACTIVE=dev` |
+| `test`  | `src/test/resources/application-test.yml` | 仅自动化测试：`course_scheduling_test`，测试上下文启动时重建                 | 测试类上的 `@ActiveProfiles("test")`，不要用于部署                              |
+| `prod`  | `src/main/resources/application-prod.yml` | 生产：所有基础配置都来自环境变量，**无默认值**                               | `SPRING_PROFILES_ACTIVE=prod`                                                   |
 
 公共配置（端口、MyBatis、Flyway、Jackson、教师助手调优默认值等）在 `application.yml`；环境专属的数据源、JWT 密钥、上传目录放在各自 profile 文件。未显式指定 profile 时默认使用 `dev`（本机开发），所以本机直接点运行也能启动；**生产必须显式设置 `SPRING_PROFILES_ACTIVE=prod`**，否则会回落到本机开发默认值。
 
@@ -113,14 +113,14 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS cours
 
 `dev` / `test` / `prod` 的差异项都可用环境变量覆盖（Spring Boot 宽松绑定）；`prod` 不提供任何默认口令或密钥，缺任一项启动即失败：
 
-| 环境变量 | 对应配置 | 默认值 / 说明 |
-|---|---|---|
-| `SERVER_PORT` | `server.port` | `8080` |
-| `SPRING_DATASOURCE_URL` | `spring.datasource.url` | dev 默认本机 `course_scheduling`；**prod 必填** |
-| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | dev 默认 `root`；**prod 必填** |
-| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | dev 默认 `123456`；**prod 必填** |
-| `APP_JWT_SECRET` | `app.jwt.secret` | dev 为占位值；**prod 必填**，≥ 32 字节随机长密钥 |
-| `APP_UPLOAD_DIR` | `app.upload.dir` | dev 默认 `./data/uploads`；**prod 必填**，持久化绝对路径 |
+| 环境变量                     | 对应配置                     | 默认值 / 说明                                            |
+| ---------------------------- | ---------------------------- | -------------------------------------------------------- |
+| `SERVER_PORT`                | `server.port`                | `8080`                                                   |
+| `SPRING_DATASOURCE_URL`      | `spring.datasource.url`      | dev 默认本机 `course_scheduling`；**prod 必填**          |
+| `SPRING_DATASOURCE_USERNAME` | `spring.datasource.username` | dev 默认 `root`；**prod 必填**                           |
+| `SPRING_DATASOURCE_PASSWORD` | `spring.datasource.password` | dev 默认 `123456`；**prod 必填**                         |
+| `APP_JWT_SECRET`             | `app.jwt.secret`             | dev 为占位值；**prod 必填**，≥ 32 字节随机长密钥         |
+| `APP_UPLOAD_DIR`             | `app.upload.dir`             | dev 默认 `./data/uploads`；**prod 必填**，持久化绝对路径 |
 
 本机若需要覆盖但不想设置环境变量，可新建 `course-scheduling-server/config/application-local.yml`（已被 `.gitignore` 忽略，也不会打进 jar），然后用 `--spring.profiles.active=dev,local` 启动，`local` 中的值优先于 `dev`。
 
@@ -239,7 +239,7 @@ sudo systemctl reload nginx
 - 必须把 `root __FRONTEND_ROOT__;` 中的占位符替换为部署根目录（其下含 `web/courseSchedulingWeb/`，可用上面的 `sed`）。
 - 访问地址为 `http://<服务器地址>:<listen>/web/courseSchedulingWeb/`，根路径 `/` 会 302 到该入口。
 - 配置已包含：`map $uri $web_spa_index` + `try_files $uri $uri/ $web_spa_index =404`（子路径 SPA 回退）、`/api/` 与 `/uploads/` 反代到后端（示例 `http://127.0.0.1:8080`，按实际后端端口调整）、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
-- 示例监听 `8081`：若前后端同机且后端也是 8080，用示例端口即可；若后端另占端口（如线上实际后端 8081、Nginx 对外 8080），改 `listen` 与 `proxy_pass` 即可，前端子路径不变。确保防火墙 / 安全组放行对外端口。
+- 示例监听 `8081`：若前后端同机且后端也是 8080，用示例端口即可；若后端另占端口（如线上实际后端 18080、Nginx 对外 10097），改 `listen` 与 `proxy_pass` 即可，前端子路径不变。确保防火墙 / 安全组放行对外端口。
 - 本 README 不要求在本机安装 Nginx；仅生产部署需要。
 
 ### 4. 启动后端（含数据库迁移）
@@ -314,7 +314,7 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - **上传失败 / 重启后图片丢失**：`app.upload.dir` 默认 `./data/uploads` 相对启动目录；生产用 `APP_UPLOAD_DIR` 指向持久化绝对路径，并确保对后端运行用户可写、已备份。
 - **JWT 失效或安全告警**：必须替换默认 `APP_JWT_SECRET` 占位值；更换后旧令牌会全部失效。
 - **目录重命名后前端异常**：`backend/` → `course-scheduling-server/`、`frontend/` → `course-scheduling-web/` 后，需在 `course-scheduling-web/` 重新执行 `pnpm install --frozen-lockfile`，重建 `node_modules` 链接（不要只改目录名）。
-- **端口与路径对应关系**：后端示例 `8080`（线上实际 8081）、Vite 开发 `19399`、Nginx 对外示例 `8081`（线上实际 8080）；前端统一通过子路径 `/web/courseSchedulingWeb/` 访问，改端口时同步调整 Nginx `listen`/`proxy_pass` 与访问地址。
+- **端口与路径对应关系**：后端示例 `8080`（线上实际 18080）、Vite 开发 `19399`、Nginx 对外示例 `8081`（线上实际 10097）；前端统一通过子路径 `/web/courseSchedulingWeb/` 访问，改端口时同步调整 Nginx `listen`/`proxy_pass` 与访问地址。
 - **测试数据与开发库隔离**：`course_scheduling` 是开发库、`course_scheduling_test` 是测试库；自动化测试会清理测试库，请勿让测试指向开发 / 生产库，也不要在开发库保存不可恢复的数据。
 
 ## 文档
@@ -341,3 +341,5 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - 周期规则自动生成排课、跨月调课。
 - 学科增删改（第一版仅只读展示）、给学生增加第二门课的入口。
 - 教师注销、学生物理删除。
+- 语音识别
+- 安全-国密

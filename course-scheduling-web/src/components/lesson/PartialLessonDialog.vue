@@ -160,9 +160,6 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
     <div v-else class="warn-text partial-preview">
       实上时长需大于 0 且小于计划时长 {{ minutesToHours(plannedMinutes) }} 小时
     </div>
-    <div class="cell-sub partial-hint">
-      {{ priceLoading ? '折价估算中…' : '折价为按当前单价估算，实际以收费单单价快照为准。' }}
-    </div>
   </OpConfirmDialog>
 </template>
 
@@ -173,8 +170,5 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 }
 .warn-text {
   color: #d46b08;
-}
-.partial-hint {
-  margin-bottom: 12px;
 }
 </style>

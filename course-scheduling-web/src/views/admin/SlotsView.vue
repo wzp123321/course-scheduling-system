@@ -125,16 +125,12 @@ async function onDelete(row: SlotVO): Promise<void> {
 
 <template>
   <div class="panel panel-fill">
-    <div class="panel-head br">
-      <div class="panel-title-wrap">
-        <span class="panel-title">时段模板</span>
-        <span class="panel-sub">月历列头使用的时段；修改只影响以后排课，已排课次保留当时的时间快照</span>
-      </div>
+    <div class="panel-head br slots-actions">
       <div class="push"></div>
       <el-button type="primary" :icon="Plus" @click="openAdd">新增时段</el-button>
     </div>
     <div class="table-scroll">
-      <el-table :data="slots" v-loading="loading" row-key="id" empty-text="暂无时段模板，请点击「新增时段」" height="100%">
+      <el-table :data="slots" v-loading="loading" row-key="id" empty-text="暂无时段模板" height="100%">
       <el-table-column label="时段名称" min-width="140">
         <template #default="{ row }">
           <span class="cell-strong">{{ row.name }}</span>
@@ -191,3 +187,10 @@ async function onDelete(row: SlotVO): Promise<void> {
 
   <SlotFormDialog v-model="formState.visible" :slot="formState.slot" @saved="onSaved" />
 </template>
+
+<style scoped>
+.slots-actions {
+  min-height: 0;
+  padding: 8px 16px;
+}
+</style>

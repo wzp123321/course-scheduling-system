@@ -72,7 +72,7 @@ class IsolationBoundaryTest extends IntegrationTestSupport {
         assertEquals("CREATED", saved.path("bills").get(0).path("action").asText());
 
         Map<String, Object> profile = map(
-                "name", "越权改名", "gender", "MALE", "grade", "高一", "address", "",
+                "name", "越权改名", "gender", "MALE", "gradeCode", "SENIOR_1", "address", "",
                 "parentName", "", "parentPhone", "13800138000", "school", "", "remark", "");
         Map<String, Object> reopen = map("prices", List.of(map("subjectId", chineseId, "unitPrice", 20000)));
 

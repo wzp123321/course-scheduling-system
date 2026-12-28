@@ -541,8 +541,8 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
     private void seedLessonFixture() {
         jdbcTemplate.update("INSERT INTO subject (id, name, enabled, sort_order) VALUES (?, 'W2路由测试学科', 1, 99)",
                 FIXTURE_SUBJECT_ID);
-        jdbcTemplate.update("INSERT INTO student (id, name, gender, grade, address, parent_name, parent_phone, school, remark, status) "
-                        + "VALUES (?, 'W2路由测试学生', 'MALE', '三年级', '', '', '', '', '', 'ACTIVE')",
+        jdbcTemplate.update("INSERT INTO student (id, name, gender, grade_code, address, parent_name, parent_phone, school, remark, status) "
+                        + "VALUES (?, 'W2路由测试学生', 'MALE', 'PRIMARY_3', '', '', '', '', '', 'ACTIVE')",
                 FIXTURE_STUDENT_ID);
         jdbcTemplate.update("INSERT INTO course (id, teacher_id, student_id, subject_id, status, round) "
                         + "VALUES (?, ?, ?, ?, 'ACTIVE', 1)",

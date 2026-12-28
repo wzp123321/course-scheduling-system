@@ -42,6 +42,15 @@ export interface EnumItem {
 
 export type EnumDict = Record<string, EnumItem[]>
 
+export interface DictItem {
+  code: string
+  label: string
+  sortOrder: number
+  enabled: boolean
+}
+
+export type DictMap = Record<string, DictItem[]>
+
 export interface OperationLogVO {
   id: number
   studentId: number
@@ -64,6 +73,10 @@ export interface OperationLogVO {
   sourceClientLabel: string
   traceId: string | null
   createdAt: string
+  reasonType?: string | null
+  reasonTypeLabel?: string | null
+  reasonDetail?: string | null
+  reasonSourceLogId?: number | null
 }
 
 export interface Option {

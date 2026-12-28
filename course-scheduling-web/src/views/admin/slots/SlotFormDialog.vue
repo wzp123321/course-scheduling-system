@@ -162,7 +162,6 @@ async function submit(): Promise<void> {
     <div v-if="previewMinutes !== null" class="hint-box" style="margin-bottom: 10px">
       计划时长：{{ previewMinutes }} 分钟（{{ formatMinutes(previewMinutes) }}）
     </div>
-    <div class="cell-sub">只改名称与时间，不设停用；已排课次保留排课时的时间快照。</div>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>

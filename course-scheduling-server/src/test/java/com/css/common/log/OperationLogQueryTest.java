@@ -601,7 +601,7 @@ class OperationLogQueryTest extends AbstractApiTest {
         Student student = new Student();
         student.setName(name);
         student.setGender("UNKNOWN");
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setStatus("ACTIVE");
         studentMapper.insert(student);
         assertNotNull(student.getId());

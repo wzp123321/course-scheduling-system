@@ -56,6 +56,8 @@ class StudentStateApiTest extends StudentStateTestSupport {
         if (attachmentIds != null) {
             body.put("attachmentIds", attachmentIds);
         }
+        body.put("reasonType", "FAMILY");
+        body.put("reasonDetail", "测试原因");
         return body;
     }
 

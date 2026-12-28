@@ -79,7 +79,7 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         assertEquals(1, countLiveLessons(e.student().getId()));
 
         JsonNode action = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(lesson),
-                "{\"targetStatus\":\"LEAVE\",\"remark\":\"改判请假\"}"));
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"临时发烧\",\"remark\":\"改判请假\"}"));
         long deferredId = action.path("deferredLessonId").asLong();
         assertTrue(deferredId > 0);
         assertTrue(action.path("cancelledDeferredLessonId").isNull());
@@ -132,7 +132,7 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         lessonMapper.updateById(lesson);
 
         JsonNode action = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(lesson),
-                "{\"targetStatus\":\"LEAVE\",\"remark\":\"没上成\"}"));
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"FAMILY\",\"reasonDetail\":\"家中有事\",\"remark\":\"没上成\"}"));
         long deferredId = action.path("deferredLessonId").asLong();
         assertTrue(deferredId > 0);
         assertEquals("LEAVE", action.path("lesson").path("status").asText());
@@ -165,7 +165,8 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         lesson.setDeductionAmount(0);
         lessonMapper.updateById(lesson);
 
-        JsonNode action = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(lesson), "{\"targetStatus\":\"LEAVE\"}"));
+        JsonNode action = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(lesson),
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"WEATHER\",\"reasonDetail\":\"暴雨无法到校\"}"));
         assertTrue(action.path("deferredLessonId").asLong() > 0);
         assertEquals("LEAVE", reload(lesson.getId()).getStatus());
         assertEquals("PARTIAL", singleLog(lesson.getId(), "LESSON_CORRECT_TO_LEAVE").getFromStatus());
@@ -176,7 +177,8 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         Enrolled e = enroll(teacherA, "张三", 20000);
         Lesson lesson = lesson(e, DateTimeUtil.today(), "PENDING");
 
-        JsonNode leaveAction = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave", "{\"remark\":\"先请假\"}"));
+        JsonNode leaveAction = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave",
+                "{\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"身体不适\",\"remark\":\"先请假\"}"));
         long childId = leaveAction.path("deferredLessonId").asLong();
         assertEquals("LEAVE", reload(lesson.getId()).getStatus());
         assertEquals(1, countLiveLessons(e.student().getId()));
@@ -218,7 +220,8 @@ class LessonCorrectionApiTest extends LessonTestSupport {
     void correctLeaveToPartialRecomputesDeductionAndCancelsDeferred() throws Exception {
         Enrolled e = enroll(teacherA, "张三", 20000);
         Lesson lesson = lesson(e, DateTimeUtil.today(), "PENDING");
-        long childId = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave", "{}"))
+        long childId = dataOf(postReq(teacherA.getId(), "/api/lessons/" + lesson.getId() + "/leave",
+                        "{\"reasonType\":\"OTHER\",\"reasonDetail\":\"临时有安排\"}"))
                 .path("deferredLessonId").asLong();
 
         // 实上时长缺失/越界 → 40001，且不改变任何状态
@@ -412,7 +415,8 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         lessonMapper.updateById(old);
 
         // 6 个月前的已完成课次可直接改判请假（无日期范围限制）
-        JsonNode toLeave = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(old), "{\"targetStatus\":\"LEAVE\"}"));
+        JsonNode toLeave = dataOf(postReq(teacherA.getId(), SOURCE_ADMIN, correctPath(old),
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"FAMILY\",\"reasonDetail\":\"家庭活动\"}"));
         long childId = toLeave.path("deferredLessonId").asLong();
         assertTrue(childId > 0);
         assertEquals("LEAVE", reload(old.getId()).getStatus());
@@ -438,7 +442,7 @@ class LessonCorrectionApiTest extends LessonTestSupport {
         Lesson withNote = lesson(e, today, "COMPLETED");
         createNoteRow(withNote.getId(), "旧内容", "旧作业", "旧反馈");
         JsonNode toLeave = dataOf(postReq(teacherA.getId(), correctPath(withNote),
-                "{\"targetStatus\":\"LEAVE\",\"note\":{\"content\":\"新内容\"}}"));
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"ILLNESS\",\"reasonDetail\":\"不舒服\",\"note\":{\"content\":\"新内容\"}}"));
         long childId = toLeave.path("deferredLessonId").asLong();
         assertEquals("新内容", toLeave.path("lesson").path("note").path("content").asText());
         assertEquals("旧作业", toLeave.path("lesson").path("note").path("homework").asText());
@@ -460,7 +464,8 @@ class LessonCorrectionApiTest extends LessonTestSupport {
 
         // 无记录时非全空则创建；全空/不传不创建
         Lesson withoutNote = lesson(e, today, "COMPLETED");
-        assertOk(postReq(teacherA.getId(), correctPath(withoutNote), "{\"targetStatus\":\"LEAVE\"}"));
+        assertOk(postReq(teacherA.getId(), correctPath(withoutNote),
+                "{\"targetStatus\":\"LEAVE\",\"reasonType\":\"OTHER\",\"reasonDetail\":\"临时调整\"}"));
         Lesson noNoteLeave = lesson(e, today, "LEAVE");
         insertDeferredChild(noNoteLeave, "DEFERRED_PENDING");
         JsonNode created = dataOf(postReq(teacherA.getId(), correctPath(noNoteLeave),

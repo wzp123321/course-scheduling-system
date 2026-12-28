@@ -37,6 +37,7 @@ function makeRow(patch: Partial<LessonListItemVO> = {}): LessonListItemVO {
     isMakeup: false,
     originLessonId: null,
     originLessonDate: null,
+    deferredFromDate: null,
     billId: 9,
     billMonth: '2026-12',
     remark: '',

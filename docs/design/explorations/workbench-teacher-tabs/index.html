@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>教师工作台 · 界面方向示意</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect>
+        <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h2M14 13h2M8 16.5h2"></path>
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24">
+        <path d="M4 19.5h16M6.5 16V10M12 16V5.5M17.5 16V8"></path>
+      </symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24">
+        <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"></path>
+        <path d="M9 8h6M9 11.5h6M9 15h3.5"></path>
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3"></circle>
+        <path d="M3.5 19c.5-3 2.5-4.8 5.5-4.8s5 1.8 5.5 4.8"></path>
+        <path d="M15.5 5.6a2.7 2.7 0 0 1 0 5.1M16.2 14.4c2.4.3 3.9 1.8 4.3 4.1"></path>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"></path>
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6"></circle>
+        <path d="m15.2 15.2 4.6 4.6"></path>
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24">
+        <path d="m14.5 6-6 6 6 6"></path>
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9.5 6 6 6-6 6"></path>
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9.5 6 5.5 6-5.5"></path>
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M4.5 12h14M13.5 7l5 5-5 5"></path>
+      </symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24">
+        <path d="M4 8h15M15 4l4 4-4 4"></path>
+        <path d="M20 16H5M9 12l-4 4 4 4"></path>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12.5 4.2 4.2L19 7"></path>
+      </symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24">
+        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 17z"></path>
+        <path d="M4 8.5h16M15 13h5"></path>
+        <circle cx="15.8" cy="14.5" r=".8" fill="currentColor" stroke="none"></circle>
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 11v5.5"></path>
+        <circle cx="12" cy="7.7" r=".8" fill="currentColor" stroke="none"></circle>
+      </symbol>
+    </svg>
+
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <span class="side-logo">课</span>
+          <span class="side-brand-name">课时管理</span>
+        </div>
+
+        <div class="side-label">工作台</div>
+        <nav class="side-nav" aria-label="工作台视图" role="tablist">
+          <button class="section-tab side-tab active" type="button" role="tab" data-view="today">
+            <svg class="icon"><use href="#i-calendar"></use></svg>
+            <span>今日课程</span>
+            <span class="side-count">2</span>
+          </button>
+          <button class="section-tab side-tab" type="button" role="tab" data-view="overview">
+            <svg class="icon"><use href="#i-chart"></use></svg>
+            <span>月度概况</span>
+          </button>
+          <button class="section-tab side-tab" type="button" role="tab" data-view="detail">
+            <svg class="icon"><use href="#i-receipt"></use></svg>
+            <span>月度明细</span>
+          </button>
+          <button class="section-tab side-tab" type="button" role="tab" data-view="students">
+            <svg class="icon"><use href="#i-users"></use></svg>
+            <span>学生与课程</span>
+          </button>
+        </nav>
+
+        <div class="side-label side-label-utility">常用</div>
+        <div class="side-utilities">
+          <button class="side-utility" type="button">
+            <svg class="icon icon-sm"><use href="#i-calendar"></use></svg>
+            <span>排课</span>
+          </button>
+          <button class="side-utility" type="button" data-goto="detail-bill">
+            <svg class="icon icon-sm"><use href="#i-receipt"></use></svg>
+            <span>收费单</span>
+          </button>
+        </div>
+
+        <div class="side-bottom">
+          <div class="side-account">
+            <span class="user-avatar">林</span>
+            <div>
+              <strong>林老师</strong>
+              <span>教师端</span>
+            </div>
+            <button class="side-switch-button" type="button" title="切换到管理后台" aria-label="切换到管理后台">
+              <svg class="icon"><use href="#i-switch"></use></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <div class="utility-inner">
+            <span class="utility-page" id="utility-page">今日课程</span>
+          </div>
+        </header>
+
+        <main class="main">
+          <div class="main-inner">
+        <!-- 今日课程 -->
+        <section class="view" id="view-today" role="tabpanel">
+          <div class="page-head">
+            <div>
+              <h1>9月18日，周五</h1>
+              <p class="page-sub">今天 4 节课 · 已记录 2 节 · <strong>2 节待记录</strong></p>
+            </div>
+          </div>
+
+          <div class="today-grid">
+            <section class="card schedule-card" aria-label="今日课表">
+              <div class="card-head">
+                <div>
+                  <h2>今日课表</h2>
+                  <p class="card-kicker">按上课时间排列</p>
+                </div>
+                <div class="progress-inline">
+                  <span>已记录</span>
+                  <span class="progress-track"><i></i></span>
+                  <strong class="num">2 / 4</strong>
+                </div>
+              </div>
+
+              <div class="timeline">
+                <article class="lesson-row">
+                  <div class="lesson-time num"><strong>08:30</strong><span>09:30</span></div>
+                  <div class="lesson-main">
+                    <div class="lesson-title">
+                      <span class="student-avatar">张</span>
+                      <span class="student-name">张同学</span>
+                      <span class="subject-tag">语文</span>
+                    </div>
+                    <p class="lesson-meta"><span>60 分钟</span></p>
+                  </div>
+                  <div class="lesson-status">
+                    <span class="status success"><svg class="icon icon-sm"><use href="#i-check"></use></svg>已完成</span>
+                  </div>
+                  <div class="lesson-actions">
+                    <button class="text-link" type="button">查看记录</button>
+                  </div>
+                </article>
+
+                <article class="lesson-row">
+                  <div class="lesson-time num"><strong>10:00</strong><span>11:00</span></div>
+                  <div class="lesson-main">
+                    <div class="lesson-title">
+                      <span class="student-avatar warm">李</span>
+                      <span class="student-name">李同学</span>
+                      <span class="subject-tag">语文</span>
+                    </div>
+                    <p class="lesson-meta"><span>实上 45 分钟 · 少上 15 分钟</span></p>
+                  </div>
+                  <div class="lesson-status"><span class="status warning">部分上课</span></div>
+                  <div class="lesson-actions">
+                    <button class="text-link" type="button">查看记录</button>
+                  </div>
+                </article>
+
+                <article class="lesson-row attention">
+                  <div class="lesson-time num"><strong>14:00</strong><span>15:00</span></div>
+                  <div class="lesson-main">
+                    <div class="lesson-title">
+                      <span class="student-avatar green">王</span>
+                      <span class="student-name">王同学</span>
+                      <span class="subject-tag">语文</span>
+                    </div>
+                    <p class="lesson-meta"><span>60 分钟</span><span class="need-note">待记录</span></p>
+                  </div>
+                  <div class="lesson-status"><span class="status neutral">待上课</span></div>
+                  <div class="lesson-actions">
+                    <button class="btn btn-primary" type="button">完成</button>
+                    <button class="btn btn-outline-soft" type="button">部分上课</button>
+                    <button class="btn btn-quiet" type="button">请假</button>
+                  </div>
+                </article>
+
+                <article class="lesson-row attention">
+                  <div class="lesson-time num"><strong>16:00</strong><span>17:00</span></div>
+                  <div class="lesson-main">
+                    <div class="lesson-title">
+                      <span class="student-avatar violet">陈</span>
+                      <span class="student-name">陈同学</span>
+                      <span class="subject-tag">语文</span>
+                    </div>
+                    <p class="lesson-meta"><span>60 分钟</span><span class="need-note">待记录</span></p>
+                  </div>
+                  <div class="lesson-status"><span class="status neutral">待上课</span></div>
+                  <div class="lesson-actions">
+                    <button class="btn btn-primary" type="button">完成</button>
+                    <button class="btn btn-outline-soft" type="button">部分上课</button>
+                    <button class="btn btn-quiet" type="button">请假</button>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <aside class="side-stack">
+              <section class="card attention-card">
+                <div class="card-head">
+                  <h3>需要接着处理</h3>
+                  <span class="count-soft">3 项</span>
+                </div>
+                <button class="task-row" type="button">
+                  <span class="task-copy">
+                    <span class="task-type">本月漏记</span>
+                    <span class="task-title">周同学 · 9月12日</span>
+                  </span>
+                  <span class="task-value">1 节 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg></span>
+                </button>
+                <button class="task-row" type="button">
+                  <span class="task-copy">
+                    <span class="task-type">上月漏点</span>
+                    <span class="task-title">赵同学 · 8月28日</span>
+                  </span>
+                  <span class="task-value">1 节 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg></span>
+                </button>
+                <button class="task-row" type="button">
+                  <span class="task-copy">
+                    <span class="task-type">未挂账退款</span>
+                    <span class="task-title">孙同学 · 少上折价</span>
+                  </span>
+                  <span class="task-value">¥120 <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg></span>
+                </button>
+              </section>
+
+            </aside>
+          </div>
+          <p class="page-footer">界面方向示意 · 姓名、金额、日期均为虚构数据</p>
+        </section>
+
+        <!-- 月度概况 -->
+        <section class="view" id="view-overview" role="tabpanel" hidden>
+          <div class="page-head">
+            <div>
+              <div class="month-heading">
+                <button class="month-nav" type="button" aria-label="上个月">
+                  <svg class="icon icon-sm"><use href="#i-chevron-left"></use></svg>
+                </button>
+                <h1>2026年9月</h1>
+                <button class="month-nav" type="button" aria-label="下个月">
+                  <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg>
+                </button>
+              </div>
+              <p class="page-sub">已上节数按课程日期归属，实收按实际收款日期归属</p>
+            </div>
+            <button class="text-link page-cta" type="button" data-goto="detail-course">
+              查看本月明细 <svg class="icon icon-sm"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </div>
+
+          <section class="card summary-band" aria-label="2026年9月核心数字">
+            <div class="summary-cell">
+              <span class="summary-label">已上节数</span>
+              <div class="summary-value num">18<span>节</span></div>
+              <p class="summary-meta"><strong>已排 22 节</strong> · 其中部分上课 2 节</p>
+            </div>
+            <div class="summary-cell money">
+              <span class="summary-label">实收</span>
+              <div class="summary-value num">¥6,840</div>
+              <p class="summary-meta"><strong>5 笔已收</strong> · 收款日期在 9 月</p>
+            </div>
+          </section>
+
+          <section class="card history-card">
+            <div class="history-head">
+              <div>
+                <h2>近 6 个月</h2>
+                <p class="card-kicker">每月已上节数与实收</p>
+              </div>
+              <span class="trend-period">2026年4月 — 9月</span>
+            </div>
+            <table class="data-table history-table">
+              <colgroup>
+                <col style="width: 16%" />
+                <col style="width: 38%" />
+                <col style="width: 46%" />
+              </colgroup>
+              <thead>
+                <tr><th>月份</th><th>已上节数</th><th>实收</th></tr>
+              </thead>
+              <tbody>
+                <tr class="current-month">
+                  <td><strong>2026-09</strong><span class="cell-sub">本月</span></td>
+                  <td><div class="bar-cell"><span class="num">18 节</span><span class="inline-bar"><i style="width: 100%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥6,840</span><span class="inline-bar"><i style="width: 100%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <td>2026-08</td>
+                  <td><div class="bar-cell"><span class="num">16 节</span><span class="inline-bar"><i style="width: 88.9%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥5,920</span><span class="inline-bar"><i style="width: 86.5%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <td>2026-07</td>
+                  <td><div class="bar-cell"><span class="num">12 节</span><span class="inline-bar"><i style="width: 66.7%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥4,100</span><span class="inline-bar"><i style="width: 59.9%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <td>2026-06</td>
+                  <td><div class="bar-cell"><span class="num">16 节</span><span class="inline-bar"><i style="width: 88.9%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥5,200</span><span class="inline-bar"><i style="width: 76%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <td>2026-05</td>
+                  <td><div class="bar-cell"><span class="num">17 节</span><span class="inline-bar"><i style="width: 94.4%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥5,760</span><span class="inline-bar"><i style="width: 84.2%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <td>2026-04</td>
+                  <td><div class="bar-cell"><span class="num">16 节</span><span class="inline-bar"><i style="width: 88.9%"></i></span></div></td>
+                  <td><div class="bar-cell money"><span class="num">¥5,200</span><span class="inline-bar"><i style="width: 76%"></i></span></div></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="trend-notes">
+              <span>已上节数 = 已完成 + 部分上课，每节计 1 节</span>
+              <span>实收 = 已收收费单，按收款日期归属</span>
+            </div>
+          </section>
+          <p class="page-footer">界面方向示意 · 姓名、金额、日期均为虚构数据</p>
+        </section>
+
+        <!-- 月度明细 -->
+        <section class="view" id="view-detail" role="tabpanel" hidden>
+          <div class="page-head">
+            <div>
+              <div class="month-heading">
+                <button class="month-nav" type="button" aria-label="上个月">
+                  <svg class="icon icon-sm"><use href="#i-chevron-left"></use></svg>
+                </button>
+                <h1>2026年9月</h1>
+                <button class="month-nav" type="button" aria-label="下个月">
+                  <svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg>
+                </button>
+              </div>
+              <p class="page-sub">查找这个月的课程，或查看收款明细</p>
+            </div>
+            <button class="text-link page-cta" type="button" data-goto="overview">
+              回到月度概况 <svg class="icon icon-sm"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </div>
+
+          <section class="card detail-card">
+            <div class="detail-top">
+              <div class="sub-tabs" role="tablist" aria-label="月度明细类型">
+                <button class="sub-tab active" type="button" data-detail="course">
+                  课程明细 <span class="sub-count">22</span>
+                </button>
+                <button class="sub-tab" type="button" data-detail="bill">
+                  收费明细 <span class="sub-count">5</span>
+                </button>
+              </div>
+              <span class="detail-note"><svg class="icon icon-sm"><use href="#i-info"></use></svg>金额单位为人民币</span>
+            </div>
+
+            <div class="detail-panel" data-kind="course">
+              <div class="toolbar">
+                <div class="toolbar-left">
+                  <button class="select-pill" type="button">全部学科 <svg class="icon icon-sm"><use href="#i-chevron-down"></use></svg></button>
+                  <button class="select-pill" type="button">全部状态 <svg class="icon icon-sm"><use href="#i-chevron-down"></use></svg></button>
+                </div>
+                <span class="filter-note">共 22 节 · 按日期倒序示意</span>
+              </div>
+              <table class="data-table">
+                <colgroup>
+                  <col style="width: 23%" />
+                  <col style="width: 15%" />
+                  <col style="width: 9%" />
+                  <col style="width: 21%" />
+                  <col style="width: 32%" />
+                </colgroup>
+                <thead>
+                  <tr><th>日期 / 时段</th><th>学生</th><th>学科</th><th>状态</th><th class="align-right">操作</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月18日</strong><span>08:30–09:30</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar">张</span><strong>张同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status success">已完成</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看记录</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月18日</strong><span>10:00–11:00</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar warm">李</span><strong>李同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status warning">部分上课</span><span class="cell-sub">实上 45 分钟 · 少上 15 分钟</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看记录</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月18日</strong><span>14:00–15:00</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar green">王</span><strong>王同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status neutral">待上课</span><span class="cell-sub">待记录</span></td>
+                    <td>
+                      <div class="table-actions right">
+                        <button class="mini-btn primary" type="button">完成</button>
+                        <button class="mini-btn" type="button">部分上课</button>
+                        <button class="mini-btn muted" type="button">请假</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月18日</strong><span>16:00–17:00</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar violet">陈</span><strong>陈同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status neutral">待上课</span><span class="cell-sub">待记录</span></td>
+                    <td>
+                      <div class="table-actions right">
+                        <button class="mini-btn primary" type="button">完成</button>
+                        <button class="mini-btn" type="button">部分上课</button>
+                        <button class="mini-btn muted" type="button">请假</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月17日</strong><span>09:00–10:00</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar green">周</span><strong>周同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status success">已完成</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看记录</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-date"><strong>9月16日</strong><span>15:00–16:00</span></div></td>
+                    <td><span class="cell-student"><span class="student-avatar warm">赵</span><strong>赵同学</strong></span></td>
+                    <td>语文</td>
+                    <td><span class="status neutral">请假</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看记录</button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="table-footer">
+                <span>共 22 条 · 第 1 页</span>
+                <div class="pager">
+                  <button class="page-btn" type="button" aria-label="上一页"><svg class="icon icon-sm"><use href="#i-chevron-left"></use></svg></button>
+                  <button class="page-btn current" type="button">1</button>
+                  <button class="page-btn" type="button">2</button>
+                  <button class="page-btn" type="button" aria-label="下一页"><svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-panel" data-kind="bill" hidden>
+              <div class="toolbar">
+                <div class="toolbar-left">
+                  <span class="filter-note"><svg class="icon icon-sm"><use href="#i-info"></use></svg>收款日期在 2026 年 9 月的已收收费单</span>
+                </div>
+                <span class="filter-note">共 5 笔</span>
+              </div>
+              <table class="data-table">
+                <colgroup>
+                  <col style="width: 20%" />
+                  <col style="width: 17%" />
+                  <col style="width: 20%" />
+                  <col style="width: 17%" />
+                  <col style="width: 11%" />
+                  <col style="width: 15%" />
+                </colgroup>
+                <thead>
+                  <tr><th>学生</th><th>账单月份</th><th>收款日期</th><th>金额</th><th>状态</th><th class="align-right">操作</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="cell-student"><span class="student-avatar">张</span><strong>张同学</strong></span></td>
+                    <td class="num">2026-09</td>
+                    <td class="num">2026-09-02</td>
+                    <td class="amount num">¥1,080.00</td>
+                    <td><span class="status success">已收</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看收费单</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="cell-student"><span class="student-avatar warm">李</span><strong>李同学</strong></span></td>
+                    <td class="num">2026-09</td>
+                    <td class="num">2026-09-06</td>
+                    <td class="amount num">¥960.00</td>
+                    <td><span class="status success">已收</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看收费单</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="cell-student"><span class="student-avatar green">王</span><strong>王同学</strong></span></td>
+                    <td class="num">2026-09</td>
+                    <td class="num">2026-09-10</td>
+                    <td class="amount num">¥1,440.00</td>
+                    <td><span class="status success">已收</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看收费单</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="cell-student"><span class="student-avatar violet">陈</span><strong>陈同学</strong></span></td>
+                    <td class="num">2026-08</td>
+                    <td class="num">2026-09-15</td>
+                    <td class="amount num">¥1,320.00</td>
+                    <td><span class="status success">已收</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看收费单</button></div></td>
+                  </tr>
+                  <tr>
+                    <td><span class="cell-student"><span class="student-avatar warm">孙</span><strong>孙同学</strong></span></td>
+                    <td class="num">2026-10</td>
+                    <td class="num">2026-09-28</td>
+                    <td class="amount num">¥2,040.00</td>
+                    <td><span class="status success">已收</span></td>
+                    <td><div class="table-actions right"><button class="mini-btn muted" type="button">查看收费单</button></div></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="table-footer">
+                <span>共 5 笔 · 金额合计 <strong class="amount positive num">¥6,840.00</strong></span>
+                <span>收款日期在 2026 年 9 月</span>
+              </div>
+            </div>
+          </section>
+          <p class="page-footer">界面方向示意 · 姓名、金额、日期均为虚构数据</p>
+        </section>
+
+        <!-- 学生与课程 -->
+        <section class="view students-head" id="view-students" role="tabpanel" hidden>
+          <div class="page-head">
+            <div>
+              <h1>全部学生</h1>
+              <p class="page-sub">共 12 位学生 · 按姓名查找，查看学科、收费标准与最近一次课程</p>
+            </div>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon icon-sm"><use href="#i-plus"></use></svg>新增学生
+            </button>
+          </div>
+
+          <section class="card detail-card students-card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="search-box">
+                  <svg class="icon icon-sm"><use href="#i-search"></use></svg>搜索学生姓名
+                </span>
+                <button class="select-pill" type="button">全部状态 <svg class="icon icon-sm"><use href="#i-chevron-down"></use></svg></button>
+              </div>
+              <div class="toolbar-right">
+                <div class="segmented" aria-label="查看方式示意">
+                  <button class="active" type="button">按学生 12</button>
+                  <button type="button">按学科 1</button>
+                </div>
+              </div>
+            </div>
+            <table class="data-table students-table">
+              <colgroup>
+                <col style="width: 21%" />
+                <col style="width: 9%" />
+                <col style="width: 14%" />
+                <col style="width: 20%" />
+                <col style="width: 11%" />
+                <col style="width: 25%" />
+              </colgroup>
+              <thead>
+                <tr><th>学生</th><th>学科</th><th>收费标准</th><th>最近一次课程</th><th>学生状态</th><th class="align-right">操作</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar">张</span><strong>张同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月18日 <span class="cell-sub">已完成</span></td>
+                  <td><span class="state-label active">在读</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">排课</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar warm">李</span><strong>李同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月18日 <span class="cell-sub">部分上课</span></td>
+                  <td><span class="state-label active">在读</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">排课</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar green">王</span><strong>王同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月18日 <span class="cell-sub">待上课</span></td>
+                  <td><span class="state-label active">在读</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">排课</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar violet">陈</span><strong>陈同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月18日 <span class="cell-sub">待上课</span></td>
+                  <td><span class="state-label active">在读</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">排课</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar green">周</span><strong>周同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月17日 <span class="cell-sub">已完成</span></td>
+                  <td><span class="state-label active">在读</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">排课</button></div></td>
+                </tr>
+                <tr>
+                  <td><span class="cell-student"><span class="student-avatar warm">赵</span><strong>赵同学</strong></span></td>
+                  <td><span class="subject-tag">语文</span></td>
+                  <td class="num">¥120 / 节</td>
+                  <td>9月16日 <span class="cell-sub">请假</span></td>
+                  <td><span class="state-label paused">暂停</span></td>
+                  <td><div class="table-actions right"><button class="mini-btn" type="button">查看档案</button><button class="mini-btn" type="button">复课</button></div></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="table-footer">
+              <span>共 12 位学生 · 第 1 页</span>
+              <div class="pager">
+                <button class="page-btn" type="button" aria-label="上一页"><svg class="icon icon-sm"><use href="#i-chevron-left"></use></svg></button>
+                <button class="page-btn current" type="button">1</button>
+                <button class="page-btn" type="button">2</button>
+                <button class="page-btn" type="button" aria-label="下一页"><svg class="icon icon-sm"><use href="#i-chevron-right"></use></svg></button>
+              </div>
+            </div>
+          </section>
+          <p class="page-footer">界面方向示意 · 姓名、金额、日期均为虚构数据</p>
+        </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      const views = ["today", "overview", "detail-course", "detail-bill", "students"];
+      const sectionTabs = Array.from(document.querySelectorAll(".section-tab"));
+      const viewElements = Array.from(document.querySelectorAll(".view"));
+      const detailTabs = Array.from(document.querySelectorAll(".sub-tab"));
+      const detailPanels = Array.from(document.querySelectorAll(".detail-panel"));
+      const utilityPage = document.getElementById("utility-page");
+      const pageNames = {
+        today: "今日课程",
+        overview: "月度概况",
+        detail: "月度明细",
+        students: "学生与课程",
+      };
+
+      function normalizeView(view) {
+        return views.includes(view) ? view : "today";
+      }
+
+      function show(view) {
+        const next = normalizeView(view);
+        const sectionView = next.startsWith("detail") ? "detail" : next;
+
+        viewElements.forEach((el) => {
+          el.hidden = el.id !== `view-${sectionView}`;
+        });
+
+        sectionTabs.forEach((tab) => {
+          const active = tab.dataset.view === sectionView;
+          tab.classList.toggle("active", active);
+          tab.setAttribute("aria-selected", String(active));
+        });
+        utilityPage.textContent = pageNames[sectionView];
+
+        if (sectionView === "detail") {
+          const detail = next === "detail-bill" ? "bill" : "course";
+          detailTabs.forEach((tab) => {
+            const active = tab.dataset.detail === detail;
+            tab.classList.toggle("active", active);
+            tab.setAttribute("aria-selected", String(active));
+          });
+          detailPanels.forEach((panel) => {
+            panel.hidden = panel.dataset.kind !== detail;
+          });
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", next);
+        window.history.replaceState(null, "", url);
+      }
+
+      sectionTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          show(tab.dataset.view === "detail" ? "detail-course" : tab.dataset.view);
+        });
+      });
+
+      detailTabs.forEach((tab) => {
+        tab.addEventListener("click", () => show(`detail-${tab.dataset.detail}`));
+      });
+
+      document.querySelectorAll("[data-goto]").forEach((button) => {
+        button.addEventListener("click", () => show(button.dataset.goto));
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      show(params.get("view") || "today");
+
+      if (params.has("audit")) {
+        window.setTimeout(() => {
+          const active = document.querySelector(".view:not([hidden])");
+          const visible = Array.from(active.querySelectorAll("*")).filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          });
+          const overflowing = visible
+            .filter((el) => {
+              const rect = el.getBoundingClientRect();
+              return rect.right > window.innerWidth + 0.5 || rect.left < -0.5;
+            })
+            .slice(0, 20)
+            .map((el) => ({
+              tag: el.tagName,
+              className: String(el.className),
+              text: (el.textContent || "").trim().slice(0, 40),
+              right: Math.round(el.getBoundingClientRect().right),
+            }));
+          const clipped = visible
+            .filter((el) => {
+              if (!el.matches(".btn, .mini-btn, .section-tab, .sub-tab, .status, .task-title, .student-name, .subject-tag, .metric-value, .quick-item")) {
+                return false;
+              }
+              return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+            })
+            .map((el) => ({
+              tag: el.tagName,
+              className: String(el.className),
+              text: (el.textContent || "").trim().slice(0, 40),
+              client: [el.clientWidth, el.clientHeight],
+              scroll: [el.scrollWidth, el.scrollHeight],
+            }));
+          const audit = {
+            view: params.get("view") || "today",
+            viewport: [window.innerWidth, window.innerHeight],
+            documentSize: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+            activeViewSize: [active.clientWidth, active.scrollHeight],
+            activeViewBottom: Math.round(active.getBoundingClientRect().bottom),
+            footerBottom: Math.round(active.querySelector(".page-footer").getBoundingClientRect().bottom),
+            overflowing,
+            clipped,
+          };
+          const pre = document.createElement("pre");
+          pre.id = "audit-output";
+          pre.hidden = true;
+          pre.textContent = JSON.stringify(audit);
+          document.body.appendChild(pre);
+        }, 250);
+      }
+    </script>
+  </body>
+</html>

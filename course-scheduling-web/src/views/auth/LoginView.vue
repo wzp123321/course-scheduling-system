@@ -122,10 +122,7 @@ async function submitRegister(): Promise<void> {
     <div class="login-box">
       <div class="login-brand">
         <div class="logo-sq">课</div>
-        <div>
-          <div class="login-name">课时管理</div>
-          <div class="login-sub">独立教师课程经营工具</div>
-        </div>
+        <div class="login-name">课时管理</div>
       </div>
 
       <el-form
@@ -181,7 +178,7 @@ async function submitRegister(): Promise<void> {
             v-model="registerForm.phone"
             maxlength="11"
             clearable
-            placeholder="手机号（主账号）"
+            placeholder="手机号"
                        autocomplete="username"
             @input="clearErr('phone')"
           />
@@ -192,7 +189,7 @@ async function submitRegister(): Promise<void> {
             type="password"
             show-password
             maxlength="20"
-            placeholder="密码（8–20 位）"
+            placeholder="密码"
                        autocomplete="new-password"
             @input="clearErr('password')"
           />
@@ -203,7 +200,7 @@ async function submitRegister(): Promise<void> {
             maxlength="20"
             show-word-limit
             clearable
-            placeholder="姓名 / 称呼，如 李老师（选填）"
+            placeholder="姓名 / 称呼（选填）"
                        @input="clearErr('name')"
           />
         </el-form-item>
@@ -213,7 +210,7 @@ async function submitRegister(): Promise<void> {
             maxlength="20"
             show-word-limit
             clearable
-            placeholder="所在城市，如 北京（选填）"
+            placeholder="所在城市（选填）"
                        @input="clearErr('city')"
             @keyup.enter="submitRegister"
           />

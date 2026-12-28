@@ -25,7 +25,8 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
             <script>
             SELECT l.id, l.teacher_id, l.student_id, s.name AS student_name,
                    l.object_type, l.object_id, l.action,
-                   l.from_status, l.to_status, l.remark, l.extra, l.actor_id,
+                   l.from_status, l.to_status, l.remark, l.reason_type, l.reason_detail,
+                   l.reason_source_log_id, l.extra, l.actor_id,
                    t.name AS actor_name, l.source_client, l.trace_id, l.created_at
             FROM operation_log l
             LEFT JOIN teacher t ON t.id = l.actor_id
@@ -107,4 +108,28 @@ public interface OperationLogMapper extends BaseMapper<OperationLog> {
     @Select("SELECT COUNT(*) FROM student s JOIN course c ON c.student_id = s.id "
             + "WHERE s.id = #{studentId} AND c.teacher_id = #{teacherId}")
     long countOwnedStudent(@Param("studentId") Long studentId, @Param("teacherId") Long teacherId);
+
+    /** 出勤月度读取：按一组课上对象 ID 批量取留痕（含操作人姓名与结构化原因），避免逐课次查询。 */
+    @Select("""
+            <script>
+            SELECT l.id, l.teacher_id, l.student_id, s.name AS student_name,
+                   l.object_type, l.object_id, l.action,
+                   l.from_status, l.to_status, l.remark, l.reason_type, l.reason_detail,
+                   l.reason_source_log_id, l.extra, l.actor_id,
+                   t.name AS actor_name, l.source_client, l.trace_id, l.created_at
+            FROM operation_log l
+            LEFT JOIN teacher t ON t.id = l.actor_id
+            LEFT JOIN student s ON s.id = l.student_id
+            WHERE l.teacher_id = #{teacherId}
+              AND l.object_type = #{objectType}
+              AND l.object_id IN
+              <foreach collection="objectIds" item="objectId" open="(" separator="," close=")">#{objectId}</foreach>
+            <if test="action != null and action != ''"> AND l.action = #{action}</if>
+            ORDER BY l.created_at ASC, l.id ASC
+            </script>
+            """)
+    List<OperationLogRow> selectRowsByObjectIds(@Param("teacherId") Long teacherId,
+                                                @Param("objectType") String objectType,
+                                                @Param("objectIds") List<Long> objectIds,
+                                                @Param("action") String action);
 }

@@ -33,8 +33,7 @@ function close(): void {
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="task-tip" style="margin-bottom: 12px">
-      本次补 <b>{{ placedCount }}</b> 节，还剩 <b>{{ leftCount }}</b> 节未排入。
-      未排入的继续挂在顺延待补，下次保存时仍会提示。
+      本次补 <b>{{ placedCount }}</b> 节，剩余 <b>{{ leftCount }}</b> 节未排入
     </div>
     <div style="border: 1px solid #f0f1f3; border-radius: 4px; overflow: hidden">
       <div
@@ -53,7 +52,7 @@ function close(): void {
           {{ placements[card.originLessonId].slotName }}
           {{ placements[card.originLessonId].slotStart }}-{{ placements[card.originLessonId].slotEnd }}
         </span>
-        <span v-else class="muted" style="font-size: 12px">原 {{ card.sourceMonth }} · 继续挂账，可留到下月</span>
+        <span v-else class="muted" style="font-size: 12px">原 {{ card.sourceMonth }}</span>
       </div>
     </div>
     <template #footer>

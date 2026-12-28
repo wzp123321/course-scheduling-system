@@ -61,7 +61,7 @@ export function makeGrid(overrides: Partial<ScheduleGridVO> = {}): ScheduleGridV
         ],
       },
     ],
-    students: [{ id: 3, name: '张伟', grade: '高一', unitPrice: 20000 }],
+    students: [{ id: 3, name: '张伟', gradeCode: 'SENIOR_1', gradeLabel: '高一', unitPrice: 20000 }],
     deferred: [
       {
         originLessonId: 88,

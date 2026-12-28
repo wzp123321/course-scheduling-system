@@ -62,7 +62,7 @@ public abstract class IntegrationTestSupport extends ScheduleTestSupport {
         for (Map.Entry<Long, Integer> entry : prices.entrySet()) {
             priceItems.add(map("subjectId", entry.getKey(), "unitPrice", entry.getValue()));
         }
-        Map<String, Object> body = map("name", name, "grade", "高一", "prices", priceItems);
+        Map<String, Object> body = map("name", name, "gradeCode", "SENIOR_1", "prices", priceItems);
         MvcResult result = postReq(teacherId, SOURCE_ADMIN, "/api/students",
                 objectMapper.writeValueAsString(body));
         return dataOk(result);

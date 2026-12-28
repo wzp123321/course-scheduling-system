@@ -74,11 +74,6 @@ body {
   color: var(--el-text-color-primary);
   line-height: 1.2;
 }
-.login-sub {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-top: 3px;
-}
 .login-box .el-form-item {
   margin-bottom: 18px;
 }
@@ -132,11 +127,6 @@ body {
   font-weight: 600;
   color: var(--el-bg-color);
   line-height: 1.2;
-}
-.brand-sub {
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
-  margin-top: 2px;
 }
 .side-menu {
   border-right: none;
@@ -207,14 +197,6 @@ body {
   font-weight: 600;
   color: var(--el-text-color-primary);
   line-height: 1.25;
-}
-.hd-desc {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .hd-right {
   display: flex;
@@ -565,12 +547,6 @@ body {
 }
 .side-body.tall {
   max-height: 300px;
-}
-.side-tip {
-  font-size: 11.5px;
-  color: var(--el-text-color-secondary);
-  padding: 0 10px 8px;
-  line-height: 1.5;
 }
 .pool-chip {
   display: flex;

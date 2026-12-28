@@ -166,7 +166,7 @@ async function submit(): Promise<void> {
       </el-form-item>
     </el-form>
     <div class="hint-box">
-      当前单价 {{ currentPrice ? formatYuan(currentPrice.unitPrice) : '—' }}/节。改价只影响之后新生成的收费单，不修改已生成收费单上的单价快照。
+      当前单价 {{ currentPrice ? formatYuan(currentPrice.unitPrice) : '—' }}/节。新单价仅影响之后生成的收费单。
     </div>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>

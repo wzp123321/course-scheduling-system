@@ -43,6 +43,7 @@ import com.css.student.entity.StudentPrice;
 import com.css.student.mapper.CourseMapper;
 import com.css.student.mapper.StudentMapper;
 import com.css.student.mapper.StudentPriceMapper;
+import com.css.common.dict.DictService;
 import com.css.subject.entity.Subject;
 import com.css.subject.mapper.SubjectMapper;
 import com.css.subject.service.SubjectService;
@@ -90,12 +91,14 @@ public class ScheduleService {
     private final ScheduleConflictChecker conflictChecker;
     private final TeacherWriteLock teacherWriteLock;
     private final SchedulePlanner schedulePlanner;
+    private final DictService dictService;
 
     public ScheduleService(SubjectService subjectService, SubjectMapper subjectMapper, SlotMapper slotMapper,
                            LessonMapper lessonMapper, CourseMapper courseMapper, StudentMapper studentMapper,
                            StudentPriceMapper studentPriceMapper, LessonStateService lessonStateService,
                            BillingService billingService, ScheduleConflictChecker conflictChecker,
-                           TeacherWriteLock teacherWriteLock, SchedulePlanner schedulePlanner) {
+                           TeacherWriteLock teacherWriteLock, SchedulePlanner schedulePlanner,
+                           DictService dictService) {
         this.subjectService = subjectService;
         this.subjectMapper = subjectMapper;
         this.slotMapper = slotMapper;
@@ -108,6 +111,7 @@ public class ScheduleService {
         this.conflictChecker = conflictChecker;
         this.teacherWriteLock = teacherWriteLock;
         this.schedulePlanner = schedulePlanner;
+        this.dictService = dictService;
     }
 
     // ================================================================== 查询
@@ -185,10 +189,12 @@ public class ScheduleService {
             }
         }
         Map<Long, Integer> priceByStudent = loadPrices(poolCourse.keySet(), subjectId);
+        Map<String, String> gradeLabels = dictService.gradeLabels();
         List<PoolStudentVO> students = new ArrayList<>();
         for (Map.Entry<Long, Course> entry : poolCourse.entrySet()) {
             Student student = studentById.get(entry.getKey());
-            students.add(new PoolStudentVO(student.getId(), student.getName(), student.getGrade(),
+            students.add(new PoolStudentVO(student.getId(), student.getName(),
+                    student.getGradeCode(), gradeLabels.getOrDefault(student.getGradeCode(), student.getGradeCode()),
                     priceByStudent.get(student.getId())));
         }
         students.sort((a, b) -> Long.compare(a.id(), b.id()));

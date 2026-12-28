@@ -47,16 +47,16 @@ public class StudentController {
         this.studentStateService = studentStateService;
     }
 
-    /** §5.1 学生列表：keyword 姓名模糊、grade 年级、status 学生状态、page/size 分页。 */
+    /** §5.1 学生列表：keyword 姓名模糊、gradeCode 年级字典项、status 学生状态、page/size 分页。 */
     @GetMapping
     public ApiResponse<PageResult<StudentListItemVO>> page(
             @CurrentTeacher LoginTeacher teacher,
             @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "grade", required = false) String grade,
+            @RequestParam(value = "gradeCode", required = false) String gradeCode,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "20") int size) {
-        StudentQuery query = new StudentQuery(keyword, grade, status, page, size);
+        StudentQuery query = new StudentQuery(keyword, gradeCode, status, page, size);
         return ApiResponse.ok(studentService.page(teacher.id(), query));
     }
 

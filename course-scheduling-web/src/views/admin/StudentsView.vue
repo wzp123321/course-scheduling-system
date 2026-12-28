@@ -7,6 +7,7 @@ import { cleanParams } from '@/api/request'
 import { getStudent, listStudents } from '@/api/student'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
+import { useDictsStore } from '@/stores/dicts'
 import { useAgentContextStore } from '@/stores/agentContext'
 import type {
   StudentAction,
@@ -31,20 +32,22 @@ import { isStudentAction, statusActions, studentMenuItems } from './students/stu
  * 单价按「学生 + 学科」记录；暂停 / 结课 / 退课在档案上操作，每次状态变更留痕。
  */
 const enums = useEnumsStore()
+const dicts = useDictsStore()
 const route = useRoute()
 const router = useRouter()
 const agentContext = useAgentContextStore()
 const CONTEXT_OWNER = 'admin-students'
 
-const query = reactive({ keyword: '', grade: '', status: '' })
+const query = reactive({ keyword: '', gradeCode: '', status: '' })
 const statusOptions = computed(() => enums.options('studentStatus'))
+const gradeOptions = computed(() => dicts.options('grade'))
 
 const { page, size, total, list, loading, search, reload, onSizeChange, onPageChange } =
   usePagination<StudentListItemVO>((p) =>
     listStudents({
       ...cleanParams({
         keyword: query.keyword.trim() || undefined,
-        grade: query.grade.trim() || undefined,
+        gradeCode: query.gradeCode || undefined,
         status: query.status || undefined,
       }),
       page: p.page,
@@ -74,13 +77,14 @@ function onStatusChange(): void {
 function resetFilters(): void {
   debouncedSearch.cancel()
   query.keyword = ''
-  query.grade = ''
+  query.gradeCode = ''
   query.status = ''
   void search()
 }
 
 onMounted(() => {
   void enums.ensureLoaded()
+  void dicts.ensureLoaded()
   void search()
 })
 
@@ -329,15 +333,9 @@ watch(
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
-        <el-input
-          v-model="query.grade"
-          placeholder="年级（精确）"
-          clearable
-          maxlength="10"
-          style="width: 140px"
-          @input="onFilterInput"
-          @clear="onFilterClear"
-        />
+        <el-select v-model="query.gradeCode" placeholder="全部年级" clearable filterable style="width: 140px" @change="onStatusChange">
+          <el-option v-for="opt in gradeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
         <el-select
           v-model="query.status"
           placeholder="全部状态"
@@ -364,7 +362,7 @@ watch(
         <template #default="{ row }">{{ row.genderLabel || '—' }}</template>
       </el-table-column>
       <el-table-column label="年级" width="88">
-        <template #default="{ row }">{{ row.grade || '—' }}</template>
+        <template #default="{ row }">{{ row.gradeLabel || '—' }}</template>
       </el-table-column>
       <el-table-column label="收费标准" min-width="170">
         <template #default="{ row }">

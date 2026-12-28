@@ -10,6 +10,7 @@ import com.css.common.enums.LessonStatus;
 import com.css.common.enums.LessonStatusView;
 import com.css.common.enums.OperationObjectType;
 import com.css.common.enums.SourceClient;
+import com.css.common.dict.DictService;
 import com.css.common.log.OperationLogService;
 import com.css.common.log.dto.LessonNoteCommand;
 import com.css.common.log.dto.OpMeta;
@@ -69,19 +70,22 @@ public class LessonService {
     private final OperationLogService operationLogService;
     private final TeacherWriteLock teacherWriteLock;
     private final LessonTransitionRules transitionRules;
+    private final DictService dictService;
 
     public LessonService(LessonMapper lessonMapper,
                          LessonNoteMapper lessonNoteMapper,
                          LessonStateService lessonStateService,
                          OperationLogService operationLogService,
                          TeacherWriteLock teacherWriteLock,
-                         LessonTransitionRules transitionRules) {
+                         LessonTransitionRules transitionRules,
+                         DictService dictService) {
         this.lessonMapper = lessonMapper;
         this.lessonNoteMapper = lessonNoteMapper;
         this.lessonStateService = lessonStateService;
         this.operationLogService = operationLogService;
         this.teacherWriteLock = teacherWriteLock;
         this.transitionRules = transitionRules;
+        this.dictService = dictService;
     }
 
     // ------------------------------------------------------------------ 5.1 查询
@@ -206,7 +210,10 @@ public class LessonService {
         Lesson lesson = lockOwned(teacherId, lessonId);
         assertOperableNow(lesson);
         LessonLeaveRequest r = req == null ? new LessonLeaveRequest(null, null) : req;
-        OpMeta meta = r.toMeta();
+        String reasonType = dictService.requireAttendanceReasonType(r.reasonType());
+        String reasonDetail = dictService.requireAttendanceReasonDetail(r.reasonDetail());
+        OpMeta rawMeta = r.toMeta();
+        OpMeta meta = new OpMeta(rawMeta.remark(), rawMeta.attachmentIds(), reasonType, reasonDetail, null);
         LessonStateService.DeferredResult result = lessonStateService.leave(lesson, source, meta);
         return new LessonActionVO(detail(teacherId, lessonId), result.deferred().getId(), null);
     }
@@ -236,6 +243,11 @@ public class LessonService {
         }
         transitionRules.assertCorrectionAllowed(lesson, target, req.actualMinutes());
         OpMeta meta = req.toMeta();
+        if (toLeave) {
+            String reasonType = dictService.requireAttendanceReasonType(req.reasonType());
+            String reasonDetail = dictService.requireAttendanceReasonDetail(req.reasonDetail());
+            meta = new OpMeta(meta.remark(), meta.attachmentIds(), reasonType, reasonDetail, null);
+        }
         LessonNoteCommand note = req.note() == null ? null : req.note().toCommand();
 
         if (toPartial) {
@@ -427,7 +439,7 @@ public class LessonService {
         return text == null ? "" : text;
     }
 
-    private static LessonListItemVO toListItem(LessonListRow r) {
+    public static LessonListItemVO toListItem(LessonListRow r) {
         boolean paused = Boolean.TRUE.equals(r.getPausedPending());
         String status = r.getStatus();
         boolean isMakeup = LessonOriginType.MAKEUP.getCode().equals(r.getOriginType());
@@ -454,6 +466,7 @@ public class LessonService {
                 isMakeup,
                 r.getOriginLessonId(),
                 r.getOriginLessonDate(),
+                r.getDeferredFromDate(),
                 r.getBillId(),
                 r.getBillMonth(),
                 r.getDeductionState(),

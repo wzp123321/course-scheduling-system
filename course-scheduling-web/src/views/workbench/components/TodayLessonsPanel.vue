@@ -24,14 +24,8 @@ const enums = useEnumsStore()
 
 const subText = computed(() => {
   const date = props.date
-  return date ? `${shortDate(date)} ${weekdayLabel(date)} · 逐节点完成` : '今天 · 逐节点完成'
+  return date ? `${shortDate(date)} ${weekdayLabel(date)}` : ''
 })
-const doneCount = computed(
-  () => props.lessons.filter((l) => l.status === 'COMPLETED' || l.status === 'PARTIAL').length,
-)
-const donePct = computed(() =>
-  props.lessons.length ? Math.round((doneCount.value / props.lessons.length) * 100) : 0,
-)
 
 function dotClass(l: WorkbenchLessonVO): string {
   if (l.status === 'COMPLETED') return 'done'
@@ -51,11 +45,7 @@ function readOnlyText(l: WorkbenchLessonVO): string {
     <div class="panel-head br timeline-head">
       <div class="panel-title-wrap">
         <span class="panel-title">今日课表</span>
-        <span class="panel-sub">{{ subText }}</span>
-      </div>
-      <div class="timeline-progress">
-        <span class="num">{{ doneCount }}/{{ lessons.length }} 已完成</span>
-        <span class="mini-track"><i :style="{ width: donePct + '%' }" /></span>
+        <span v-if="subText" class="panel-sub">{{ subText }}</span>
       </div>
     </div>
     <div v-loading="loading" class="timeline-body">
@@ -93,7 +83,7 @@ function readOnlyText(l: WorkbenchLessonVO): string {
           </div>
         </div>
       </template>
-      <div v-else class="empty-line">今天没有课，可以安排备课或排课</div>
+      <div v-else class="empty-line">今天没有课</div>
     </div>
   </div>
 </template>
@@ -108,26 +98,6 @@ function readOnlyText(l: WorkbenchLessonVO): string {
 .timeline-head {
   justify-content: space-between;
   flex-shrink: 0;
-}
-.timeline-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-.mini-track {
-  width: 72px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--el-fill-color);
-  overflow: hidden;
-}
-.mini-track i {
-  display: block;
-  height: 100%;
-  background: var(--el-color-primary);
-  transition: width 0.3s ease;
 }
 .timeline-body {
   flex: 1;

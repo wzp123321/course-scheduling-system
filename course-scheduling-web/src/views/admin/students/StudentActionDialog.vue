@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
+import { useDictsStore } from '@/stores/dicts'
 import {
   closeStudent,
   pauseStudent,
@@ -59,6 +60,10 @@ interface PriceRow {
 const priceRows = ref<PriceRow[]>([])
 const priceError = ref('')
 const submitting = ref(false)
+const dicts = useDictsStore()
+const reasonType = ref('')
+const reasonDetail = ref('')
+const reasonOptions = computed(() => dicts.options('attendance_reason'))
 
 const cfg = computed(() => (props.action ? STUDENT_ACTION_CONFIG[props.action] : null))
 const isReopen = computed(() => props.action === 'reopen')
@@ -76,7 +81,12 @@ function buildPriceRows(): void {
 watch(
   [visible, () => props.action, () => props.student?.id],
   ([show]) => {
-    if (show) buildPriceRows()
+    if (show) {
+      buildPriceRows()
+      reasonType.value = ''
+      reasonDetail.value = ''
+      if (props.action === 'pause') void dicts.ensureLoaded()
+    }
   },
 )
 
@@ -136,13 +146,27 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   const id = props.student?.id
   if (!action || id === undefined || id === null || submitting.value) return
 
+  let reason: Pick<StudentStateReq, 'reasonType' | 'reasonDetail'> = {}
+  if (action === 'pause') {
+    const detail = reasonDetail.value.trim()
+    if (!reasonType.value) {
+      ElMessage.warning('请选择暂停原因')
+      return
+    }
+    if (!detail) {
+      ElMessage.warning('请填写原因说明')
+      return
+    }
+    reason = { reasonType: reasonType.value, reasonDetail: detail }
+  }
+
   let prices: StudentPriceInput[] | null = null
   if (action === 'reopen') {
     prices = collectReopenPrices()
     if (!prices) return
   }
 
-  const base: StudentStateReq = { remark: payload.remark, attachmentIds: payload.attachmentIds }
+  const base: StudentStateReq = { ...reason, remark: payload.remark, attachmentIds: payload.attachmentIds }
   submitting.value = true
   try {
     const result = await callAction(action, id, base, prices)
@@ -168,6 +192,16 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
     :loading="submitting"
     @confirm="onConfirm"
   >
+    <template v-if="action === 'pause'">
+      <el-form-item label="暂停原因类目（必填）">
+        <el-select v-model="reasonType" placeholder="请选择原因类目" style="width: 100%">
+          <el-option v-for="opt in reasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="原因说明（必填）">
+        <el-input v-model="reasonDetail" type="textarea" :rows="3" :maxlength="500" show-word-limit placeholder="请具体说明原因" />
+      </el-form-item>
+    </template>
     <template v-if="isReopen">
       <el-form-item label="复课单价（元/节，按当天单价重新收费）" required>
         <div class="reopen-prices">

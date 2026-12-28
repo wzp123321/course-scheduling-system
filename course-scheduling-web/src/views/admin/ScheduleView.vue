@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Download } from '@element-plus/icons-vue'
 import { getSchedule, saveSchedule } from '@/api/schedule'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import { useScheduleDraft } from '@/composables/useScheduleDraft'
@@ -14,9 +15,18 @@ import type { ScheduleGridVO, ScheduleSaveReq, ScheduleSaveResultVO } from '@/ty
 import { currentMonth, nextMonth } from '@/utils/date'
 import DeferredConfirmDialog from './schedule/DeferredConfirmDialog.vue'
 import DeferredPool from './schedule/DeferredPool.vue'
+import ScheduleExportDialog from './schedule/ScheduleExportDialog.vue'
 import ScheduleGrid from './schedule/ScheduleGrid.vue'
 import ScheduleResultDialog from './schedule/ScheduleResultDialog.vue'
 import StudentPool from './schedule/StudentPool.vue'
+import { exportScheduleFiles } from './schedule/scheduleExportDownload'
+import {
+  buildScheduleExportMatrix,
+  buildScheduleExportStudents,
+  formatScheduleExportTime,
+  pickScheduleExportStudents,
+  type ScheduleExportFormat,
+} from './schedule/scheduleExport'
 import { toApiChange, useScheduleBoard } from './schedule/useScheduleBoard'
 import { loadScheduleSelection, saveScheduleSelection } from './schedule/scheduleSelection'
 
@@ -40,6 +50,8 @@ const staleWarning = ref<string | null>(null)
 const deferredDialogVisible = ref(false)
 const resultVisible = ref(false)
 const saveResult = ref<ScheduleSaveResultVO | null>(null)
+const exportVisible = ref(false)
+const exporting = ref(false)
 let loadSeq = 0
 
 const draft = useScheduleDraft()
@@ -50,6 +62,9 @@ const canSave = computed(
   () => !!grid.value && grid.value.editable && draft.dirty.value && !loading.value && !saving.value,
 )
 const conflictCount = computed(() => board.conflictCount.value)
+const exportRoster = computed(() =>
+  grid.value ? buildScheduleExportStudents(grid.value, board.days.value) : [],
+)
 
 async function loadGrid(): Promise<void> {
   if (!subjectId.value) {
@@ -132,6 +147,45 @@ function handleSave(): void {
     return
   }
   void submitSave()
+}
+
+function openExportDialog(): void {
+  if (!grid.value) return
+  exportVisible.value = true
+}
+
+async function handleScheduleExport(payload: { studentIds: number[]; format: ScheduleExportFormat }): Promise<void> {
+  if (!grid.value || exporting.value) return
+  const students = pickScheduleExportStudents(exportRoster.value, payload.studentIds)
+  if (!students.length) {
+    ElMessage.warning('请选择要导出的学生')
+    return
+  }
+  exporting.value = true
+  try {
+    const matrix = buildScheduleExportMatrix(grid.value, board.days.value, payload.studentIds)
+    await exportScheduleFiles(
+      students,
+      matrix,
+      {
+        month: grid.value.month,
+        subjectName: grid.value.subject.name,
+        generatedAt: formatScheduleExportTime(),
+      },
+      payload.format,
+    )
+    exportVisible.value = false
+    if (payload.format === 'xlsx') {
+      ElMessage.success(`已导出 ${students.length} 名学生的排课表 Excel`)
+    } else {
+      ElMessage.success('排课表图片已生成，请查看浏览器下载')
+    }
+  } catch (error) {
+    const message = error instanceof Error && error.message.includes('请改用 Excel') ? error.message : '导出失败，请稍后重试'
+    ElMessage.error(message)
+  } finally {
+    exporting.value = false
+  }
 }
 
 async function discardDraft(): Promise<void> {
@@ -289,32 +343,37 @@ onMounted(async () => {
       <el-tag v-if="draft.dirty.value" type="warning" effect="light">
         有未保存的改动 · {{ draft.changes.value.length }} 项
       </el-tag>
-      <span class="muted" style="font-size: 12px">
-        按「{{ currentSubjectName }}」排整月 · 一格一人 · 冲突按当前时段模板起止时间计算
-      </span>
+      <el-tag
+        v-if="grid && !grid.editable"
+        type="info"
+        effect="plain"
+        title="仅当月（今天及之后）与下月可排课"
+      >
+        当前月份只读
+      </el-tag>
+      <el-tag
+        v-else-if="grid && grid.editable && grid.editableFromDate"
+        type="info"
+        effect="plain"
+        :title="`可编辑范围：${grid.editableFromDate} 至 ${grid.editableToDate}`"
+      >
+        可编辑至 {{ grid.editableToDate }}
+      </el-tag>
       <span class="push" />
       <el-button v-if="draft.dirty.value" link type="danger" @click="discardDraft">放弃草稿</el-button>
+      <el-button :disabled="!grid" @click="openExportDialog">
+        <el-icon><Download /></el-icon>
+        导出课表
+      </el-button>
       <el-button type="primary" :loading="saving" :disabled="!canSave" @click="handleSave">保存排课</el-button>
     </div>
 
     <el-alert v-if="staleWarning" type="warning" show-icon :title="staleWarning" @close="staleWarning = null" />
     <el-alert
-      v-if="grid && !grid.editable"
-      type="info"
-      :closable="false"
-      title="当前月份只读：仅当月（今天及之后）与下月可排课"
-    />
-    <el-alert
-      v-if="grid && grid.editable && grid.editableFromDate"
-      type="info"
-      :closable="false"
-      :title="`可编辑范围：${grid.editableFromDate} 至 ${grid.editableToDate}（当月仅今天及之后可编辑）`"
-    />
-    <el-alert
       v-if="conflictCount > 0"
       type="warning"
       :closable="false"
-      :title="`有 ${conflictCount} 项变更保存时冲突未生效，已在对应格子标红；请调整后重新保存`"
+      :title="`有 ${conflictCount} 项变更保存时冲突，已在对应格子标红`"
     />
 
     <div v-if="!subjectId" class="panel">
@@ -377,6 +436,14 @@ onMounted(async () => {
       @confirm="submitSave"
     />
     <ScheduleResultDialog v-model="resultVisible" :result="saveResult" />
+    <ScheduleExportDialog
+      v-model="exportVisible"
+      :students="exportRoster"
+      :month="grid?.month ?? month"
+      :subject-name="grid?.subject.name ?? currentSubjectName"
+      :loading="exporting"
+      @export="handleScheduleExport"
+    />
   </div>
 </template>
 

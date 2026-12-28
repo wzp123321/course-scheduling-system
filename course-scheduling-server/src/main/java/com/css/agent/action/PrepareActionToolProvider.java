@@ -25,6 +25,9 @@ import com.css.agent.vo.AgentActionPreviewVO;
 import com.css.agent.vo.AgentActionVO;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
+import com.css.common.dict.DictItemVO;
+import com.css.common.dict.DictService;
+import com.css.common.dict.DictType;
 import com.css.slot.entity.Slot;
 import com.css.slot.service.SlotService;
 import com.css.student.service.StudentService;
@@ -53,16 +56,19 @@ public class PrepareActionToolProvider implements AgentToolProvider {
     private final ObjectMapper objectMapper;
     private final StudentService studentService;
     private final SlotService slotService;
+    private final DictService dictService;
 
     public PrepareActionToolProvider(AgentActionRegistry registry, AgentActionCreator creator,
                                      AgentActionService actionService, ObjectMapper objectMapper,
-                                     StudentService studentService, SlotService slotService) {
+                                     StudentService studentService, SlotService slotService,
+                                     DictService dictService) {
         this.registry = registry;
         this.creator = creator;
         this.actionService = actionService;
         this.objectMapper = objectMapper;
         this.studentService = studentService;
         this.slotService = slotService;
+        this.dictService = dictService;
     }
 
     @Override
@@ -71,20 +77,24 @@ public class PrepareActionToolProvider implements AgentToolProvider {
         Set<AgentArea> admin = Set.of(AgentArea.ADMIN);
         Set<AgentArea> workbench = Set.of(AgentArea.WORKBENCH);
         Set<AgentArea> both = Set.of(AgentArea.ADMIN, AgentArea.WORKBENCH);
+        String[] gradeCodes = dictService.items(DictType.GRADE).stream()
+                .filter(DictItemVO::enabled).map(DictItemVO::code).toArray(String[]::new);
+        String[] reasonCodes = dictService.items(DictType.ATTENDANCE_REASON).stream()
+                .filter(DictItemVO::enabled).map(DictItemVO::code).toArray(String[]::new);
 
         tools.add(tool("prepare_student_create", "准备新建学生", "仅管理员。规范化学生建档并生成确认卡；不写库。",
-                AgentToolGroup.STUDENT, admin, studentCreateSchema(), (ctx, a) -> {
+                AgentToolGroup.STUDENT, admin, studentCreateSchema(gradeCodes), (ctx, a) -> {
                     StudentCreatePayload p = studentCreatePayload(a);
                     return create(ctx, ActionKind.STUDENT_CREATE, p);
                 }));
         tools.add(tool("prepare_student_update", "准备编辑学生档案", "仅管理员。读取当前档案合并后生成确认卡；不写库。",
-                AgentToolGroup.STUDENT, admin, studentUpdateSchema(), (ctx, a) -> {
+                AgentToolGroup.STUDENT, admin, studentUpdateSchema(gradeCodes), (ctx, a) -> {
                     Long id = requiredLong(a, "studentId");
                     StudentDetailVO current = studentService.detail(ctx.getTeacherId(), id);
                     StudentUpdatePayload p = new StudentUpdatePayload(id,
                             has(a, "name") ? str(a, "name") : current.name(),
                             has(a, "gender") ? strOr(a, "gender", "") : current.gender(),
-                            has(a, "grade") ? str(a, "grade") : current.grade(),
+                            has(a, "gradeCode") ? str(a, "gradeCode") : current.gradeCode(),
                             has(a, "address") ? strOr(a, "address", "") : current.address(),
                             has(a, "parentName") ? strOr(a, "parentName", "") : current.parentName(),
                             has(a, "parentPhone") ? strOr(a, "parentPhone", "") : current.parentPhone(),
@@ -140,15 +150,17 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                     return create(ctx, ActionKind.LESSON_PARTIAL, p);
                 }));
         tools.add(tool("prepare_lesson_leave", "准备课次请假", "工作台。预览请假及生成顺延待排的影响；不写库。",
-                AgentToolGroup.TEACHING, workbench, lessonActionSchema(false), (ctx, a) -> {
-                    LessonLeavePayload p = new LessonLeavePayload(requiredLong(a, "lessonId"), strOr(a, "remark", ""));
+                AgentToolGroup.TEACHING, workbench, lessonLeaveSchema(reasonCodes), (ctx, a) -> {
+                    LessonLeavePayload p = new LessonLeavePayload(requiredLong(a, "lessonId"), strOr(a, "remark", ""),
+                            requiredStr(a, "reasonType"), requiredStr(a, "reasonDetail"));
                     return create(ctx, ActionKind.LESSON_LEAVE, p);
                 }));
         tools.add(tool("prepare_lesson_correct", "准备课次纠错", "仅管理员。仅允许已完成/部分上课与请假互改；不写库。",
-                AgentToolGroup.TEACHING, admin, lessonCorrectSchema(), (ctx, a) -> {
+                AgentToolGroup.TEACHING, admin, lessonCorrectSchema(reasonCodes), (ctx, a) -> {
                     LessonCorrectPayload p = new LessonCorrectPayload(requiredLong(a, "lessonId"),
                             requiredStr(a, "targetStatus"), has(a, "actualMinutes") ? intVal(a, "actualMinutes") : null,
-                            strOr(a, "remark", ""), note(a.get("note")));
+                            strOr(a, "remark", ""), note(a.get("note")),
+                            strOr(a, "reasonType", null), strOr(a, "reasonDetail", null));
                     return create(ctx, ActionKind.LESSON_CORRECT, p);
                 }));
         tools.add(tool("prepare_lesson_note_create", "准备新增课后记录", "两区。为已完成/部分上课课次新增课后记录确认卡；不写库。",
@@ -223,7 +235,7 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                     requiredInt(item, "unitPrice")));
         }
         return new StudentCreatePayload(requiredStr(a, "name"), strOr(a, "gender", ""),
-                requiredStr(a, "grade"), strOr(a, "address", ""), strOr(a, "parentName", ""),
+                requiredStr(a, "gradeCode"), strOr(a, "address", ""), strOr(a, "parentName", ""),
                 strOr(a, "parentPhone", ""), strOr(a, "school", ""), strOr(a, "remark", ""), prices);
     }
 
@@ -356,25 +368,25 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                 .set("feedback", AgentToolSchemas.string(0, 300)));
     }
 
-    private static ObjectNode studentCreateSchema() {
+    private static ObjectNode studentCreateSchema(String[] gradeCodes) {
         ObjectNode price = schema(props().set("subjectId", AgentToolSchemas.id())
                 .set("unitPrice", AgentToolSchemas.integer(1, 9999900)), "subjectId", "unitPrice");
         return schema(props().set("name", AgentToolSchemas.string(1, 20))
                 .set("gender", AgentToolSchemas.enumeration("MALE", "FEMALE", "UNKNOWN"))
-                .set("grade", AgentToolSchemas.string(1, 10))
+                .set("gradeCode", AgentToolSchemas.enumeration(gradeCodes))
                 .set("address", AgentToolSchemas.string(0, 60))
                 .set("parentName", AgentToolSchemas.string(0, 20))
                 .set("parentPhone", AgentToolSchemas.patternString(0, 11, "^$|^1\\d{10}$"))
                 .set("school", AgentToolSchemas.string(0, 30))
                 .set("remark", AgentToolSchemas.string(0, 100))
-                .set("prices", AgentToolSchemas.array(price, 1, 20)), "name", "grade", "prices");
+                .set("prices", AgentToolSchemas.array(price, 1, 20)), "name", "gradeCode", "prices");
     }
 
-    private static ObjectNode studentUpdateSchema() {
+    private static ObjectNode studentUpdateSchema(String[] gradeCodes) {
         return schema(props().set("studentId", AgentToolSchemas.id())
                 .set("name", AgentToolSchemas.string(1, 20))
                 .set("gender", AgentToolSchemas.enumeration("MALE", "FEMALE", "UNKNOWN"))
-                .set("grade", AgentToolSchemas.string(1, 10))
+                .set("gradeCode", AgentToolSchemas.enumeration(gradeCodes))
                 .set("address", AgentToolSchemas.string(0, 60))
                 .set("parentName", AgentToolSchemas.string(0, 20))
                 .set("parentPhone", AgentToolSchemas.patternString(0, 11, "^$|^1\\d{10}$"))
@@ -414,12 +426,22 @@ public class PrepareActionToolProvider implements AgentToolProvider {
         return schema(p, "lessonId");
     }
 
-    private static ObjectNode lessonCorrectSchema() {
+    private static ObjectNode lessonCorrectSchema(String[] reasonCodes) {
         return schema(props().set("lessonId", AgentToolSchemas.id())
                 .set("targetStatus", AgentToolSchemas.enumeration("COMPLETED", "PARTIAL", "LEAVE"))
                 .set("actualMinutes", AgentToolSchemas.integer(1, 100000))
-                .set("remark", AgentToolSchemas.string(0, 500)).set("note", noteSchema()),
+                .set("remark", AgentToolSchemas.string(0, 500)).set("note", noteSchema())
+                .set("reasonType", AgentToolSchemas.enumeration(reasonCodes))
+                .set("reasonDetail", AgentToolSchemas.string(1, 500)),
                 "lessonId", "targetStatus");
+    }
+
+    private static ObjectNode lessonLeaveSchema(String[] reasonCodes) {
+        return schema(props().set("lessonId", AgentToolSchemas.id())
+                .set("reasonType", AgentToolSchemas.enumeration(reasonCodes))
+                .set("reasonDetail", AgentToolSchemas.string(1, 500))
+                .set("remark", AgentToolSchemas.string(0, 500)).set("note", noteSchema()),
+                "lessonId", "reasonType", "reasonDetail");
     }
 
     private static ObjectNode lessonNoteSchema() {

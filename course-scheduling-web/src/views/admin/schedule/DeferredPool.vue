@@ -88,7 +88,6 @@ function onDragStart(e: DragEvent, card: DeferredCardVO): void {
       </template>
       <div v-else class="muted" style="font-size: 12px; padding: 4px 2px">暂无顺延待补</div>
     </div>
-    <div class="side-tip">拖入格子即补课，保存时确认；继承原收费单，不重复收费</div>
   </div>
 </template>
 

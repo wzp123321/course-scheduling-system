@@ -41,10 +41,9 @@ const filtered = computed(() => {
         @dragend="emit('drag-end')"
       >
         <span>{{ student.name }}</span>
-        <span class="sub">{{ student.grade }}</span>
+        <span class="sub">{{ student.gradeLabel }}</span>
       </div>
       <div v-if="!filtered.length" class="muted" style="font-size: 12px; padding: 4px 2px">没有符合条件的在读学生</div>
     </div>
-    <div class="side-tip">拖入右侧格子排课；把课次拖回左侧取消</div>
   </div>
 </template>

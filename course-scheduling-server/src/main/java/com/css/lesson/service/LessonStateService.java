@@ -231,7 +231,8 @@ public class LessonStateService {
         lesson.setDeductionAmount(0);
         persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_LEAVE, LessonStatus.PENDING.getCode(),
-                LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source);
+                LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source,
+                m.reasonType(), m.reasonDetail(), m.reasonSourceLogId());
 
         Lesson deferred = createDeferredFrom(lesson);
         writeLog(deferred, OperationAction.LESSON_DEFER_PENDING, null,
@@ -261,7 +262,8 @@ public class LessonStateService {
         persistGuarded(lesson, expected);
         upsertNoteKeepExisting(lesson.getId(), note);
         writeLog(lesson, OperationAction.LESSON_CORRECT_TO_LEAVE, current,
-                LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source);
+                LessonStatus.LEAVE.getCode(), remarkOf(m), null, attachmentsOf(m), source,
+                m.reasonType(), m.reasonDetail(), m.reasonSourceLogId());
 
         Lesson deferred = createDeferredFrom(lesson);
         writeLog(deferred, OperationAction.LESSON_DEFER_PENDING, null,
@@ -532,13 +534,24 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void markPausePending(Lesson lesson, SourceClient source) {
+        markPausePending(lesson, source, null, null, null);
+    }
+
+    /**
+     * 暂停联动重载：主 STUDENT_PAUSE 记录写入原因与附件后，把同一原因快照到本课次记录；
+     * reasonSourceLogId 指向主记录，附件不重复绑定。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void markPausePending(Lesson lesson, SourceClient source, String reasonType,
+                                 String reasonDetail, Long reasonSourceLogId) {
         lockCurrent(lesson);
         transitionRules.assertPendingNotPaused(lesson);
         ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setPausedPending(true);
         persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_PAUSE_PENDING, LessonStatus.PENDING.getCode(),
-                LessonStatus.PENDING.getCode(), "学生暂停，标记暂停待排", null, List.of(), source);
+                LessonStatus.PENDING.getCode(), "学生暂停，标记暂停待排", null, List.of(), source,
+                reasonType, reasonDetail, reasonSourceLogId);
     }
 
     // ------------------------------------------------------------------ 流转 13：暂停恢复
@@ -549,6 +562,13 @@ public class LessonStateService {
      */
     @Transactional(rollbackFor = Exception.class)
     public DeferredResult resumePausedToDeferred(Lesson lesson, SourceClient source) {
+        return resumePausedToDeferred(lesson, source, null, null, null);
+    }
+
+    /** 暂停恢复重载：恢复记录沿用暂停主记录的原因快照与附件来源。 */
+    @Transactional(rollbackFor = Exception.class)
+    public DeferredResult resumePausedToDeferred(Lesson lesson, SourceClient source, String reasonType,
+                                                 String reasonDetail, Long reasonSourceLogId) {
         lockCurrent(lesson);
         if (lesson == null || !LessonStatus.PENDING.getCode().equals(lesson.getStatus())
                 || !Boolean.TRUE.equals(lesson.getPausedPending())) {
@@ -557,10 +577,14 @@ public class LessonStateService {
         ExpectedLessonState expected = ExpectedLessonState.of(lesson);
         lesson.setPausedPending(false);
         lesson.setStatus(LessonStatus.DEFERRED_PENDING.getCode());
+        if (lesson.getDeferredFromDate() == null) {
+            lesson.setDeferredFromDate(lesson.getLessonDate());
+        }
         lesson.setLessonDate(null);
         persistGuarded(lesson, expected);
         writeLog(lesson, OperationAction.LESSON_PAUSE_RESUME, LessonStatus.PENDING.getCode(),
-                LessonStatus.DEFERRED_PENDING.getCode(), "暂停恢复，转入顺延待排", null, List.of(), source);
+                LessonStatus.DEFERRED_PENDING.getCode(), "暂停恢复，转入顺延待排", null, List.of(), source,
+                reasonType, reasonDetail, reasonSourceLogId);
         return new DeferredResult(lesson, lesson);
     }
 
@@ -649,6 +673,8 @@ public class LessonStateService {
         deferred.setBillId(origin.getBillId());
         deferred.setOriginType(LessonOriginType.DEFER.getCode());
         deferred.setOriginLessonId(origin.getId());
+        deferred.setDeferredFromDate(origin.getDeferredFromDate() != null
+                ? origin.getDeferredFromDate() : origin.getLessonDate());
         deferred.setPausedPending(false);
         deferred.setDeductionState(null);
         deferred.setDeductionAmount(0);
@@ -719,6 +745,7 @@ public class LessonStateService {
                 .set(Lesson::getBillId, lesson.getBillId())
                 .set(Lesson::getOriginType, lesson.getOriginType())
                 .set(Lesson::getOriginLessonId, lesson.getOriginLessonId())
+                .set(Lesson::getDeferredFromDate, lesson.getDeferredFromDate())
                 .set(Lesson::getPausedPending, Boolean.TRUE.equals(lesson.getPausedPending()))
                 .set(Lesson::getDeductionState, lesson.getDeductionState())
                 .set(Lesson::getDeductionAmount, lesson.getDeductionAmount() == null ? 0 : lesson.getDeductionAmount())
@@ -858,10 +885,18 @@ public class LessonStateService {
 
     private void writeLog(Lesson lesson, OperationAction action, String fromStatus, String toStatus,
                           String remark, String extra, List<Long> attachmentIds, SourceClient source) {
+        writeLog(lesson, action, fromStatus, toStatus, remark, extra, attachmentIds, source,
+                null, null, null);
+    }
+
+    private void writeLog(Lesson lesson, OperationAction action, String fromStatus, String toStatus,
+                          String remark, String extra, List<Long> attachmentIds, SourceClient source,
+                          String reasonType, String reasonDetail, Long reasonSourceLogId) {
         operationLogger.write(new OperationWriteCommand(
                 lesson.getTeacherId(), lesson.getStudentId(),
                 OperationObjectType.LESSON, lesson.getId(), action,
-                fromStatus, toStatus, remark, extra, attachmentIds, source));
+                fromStatus, toStatus, remark, extra, attachmentIds, source,
+                reasonType, reasonDetail, reasonSourceLogId));
     }
 
     private static OpMeta metaOf(OpMeta meta) {

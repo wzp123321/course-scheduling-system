@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { leaveLesson } from '@/api/lesson'
+import { useDictsStore } from '@/stores/dicts'
 import { ApiError } from '@/api/error'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import type { OpConfirmPayload } from '@/types/common'
@@ -27,6 +28,16 @@ const emit = defineEmits<{
 }>()
 
 const submitting = ref(false)
+const dicts = useDictsStore()
+const reasonType = ref('')
+const reasonDetail = ref('')
+const reasonOptions = computed(() => dicts.options('attendance_reason'))
+watch(visible, (show) => {
+  if (!show) return
+  reasonType.value = ''
+  reasonDetail.value = ''
+  void dicts.ensureLoaded()
+})
 
 const hintText = computed(() => {
   const l = props.lesson
@@ -37,9 +48,20 @@ const hintText = computed(() => {
 async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   const l = props.lesson
   if (!l || submitting.value) return
+  if (!reasonType.value) {
+    ElMessage.warning('请选择请假原因')
+    return
+  }
+  const detail = reasonDetail.value.trim()
+  if (!detail) {
+    ElMessage.warning('请填写原因说明')
+    return
+  }
   submitting.value = true
   try {
     const res = await leaveLesson(l.lessonId, {
+      reasonType: reasonType.value,
+      reasonDetail: detail,
       remark: payload.remark,
       attachmentIds: payload.attachmentIds,
     })
@@ -67,5 +89,14 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
     :hint="hintText"
     :loading="submitting"
     @confirm="onConfirm"
-  />
+  >
+    <el-form-item label="原因类目（必填）">
+      <el-select v-model="reasonType" placeholder="请选择原因类目" style="width: 100%">
+        <el-option v-for="opt in reasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+      </el-select>
+    </el-form-item>
+    <el-form-item label="原因说明（必填）">
+      <el-input v-model="reasonDetail" type="textarea" :rows="3" :maxlength="500" show-word-limit placeholder="请具体说明原因" />
+    </el-form-item>
+  </OpConfirmDialog>
 </template>

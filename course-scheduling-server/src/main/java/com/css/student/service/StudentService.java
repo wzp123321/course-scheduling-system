@@ -23,6 +23,8 @@ import com.css.common.enums.OperationAction;
 import com.css.common.enums.OperationObjectType;
 import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
+import com.css.common.dict.DictService;
+import com.css.common.dict.DictType;
 import com.css.common.log.OperationLogger;
 import com.css.common.log.dto.OperationWriteCommand;
 import com.css.common.lock.TeacherWriteLock;
@@ -121,6 +123,7 @@ public class StudentService {
     private final OperationLogger operationLogger;
     private final ObjectMapper objectMapper;
     private final TeacherWriteLock teacherWriteLock;
+    private final DictService dictService;
 
     public StudentService(StudentMapper studentMapper,
                           StudentPriceMapper studentPriceMapper,
@@ -137,7 +140,8 @@ public class StudentService {
                           LessonStateService lessonStateService,
                           OperationLogger operationLogger,
                           ObjectMapper objectMapper,
-                          TeacherWriteLock teacherWriteLock) {
+                          TeacherWriteLock teacherWriteLock,
+                          DictService dictService) {
         this.studentMapper = studentMapper;
         this.studentPriceMapper = studentPriceMapper;
         this.courseMapper = courseMapper;
@@ -154,6 +158,7 @@ public class StudentService {
         this.operationLogger = operationLogger;
         this.objectMapper = objectMapper;
         this.teacherWriteLock = teacherWriteLock;
+        this.dictService = dictService;
     }
 
     // ------------------------------------------------------------------ 列表
@@ -172,10 +177,10 @@ public class StudentService {
             throw BizException.param("size", "每页条数必须在 1 到 100 之间");
         }
         String keyword = escapeLike(trimToNull(q == null ? null : q.keyword()));
-        String grade = trimToNull(q == null ? null : q.grade());
+        String gradeCode = trimToNull(q == null ? null : q.gradeCode());
         String status = parseStatusFilter(q == null ? null : q.status());
 
-        long total = studentQueryMapper.countByTeacher(teacherId, keyword, grade, status);
+        long total = studentQueryMapper.countByTeacher(teacherId, keyword, gradeCode, status);
         if (total <= 0L) {
             return PageResult.of(List.of(), 0L, page, size);
         }
@@ -183,16 +188,18 @@ public class StudentService {
         if (offset >= total) {
             return PageResult.of(List.of(), total, page, size);
         }
-        List<Student> students = studentQueryMapper.selectPageByTeacher(teacherId, keyword, grade, status, offset, size);
+        List<Student> students = studentQueryMapper.selectPageByTeacher(teacherId, keyword, gradeCode, status, offset, size);
         if (students == null || students.isEmpty()) {
             return PageResult.of(List.of(), total, page, size);
         }
         List<Long> studentIds = students.stream().map(Student::getId).toList();
         Map<Long, List<StudentPriceVO>> pricesByStudent = loadPrices(studentIds);
+        Map<String, String> gradeLabels = dictService.gradeLabels();
         List<StudentListItemVO> list = new ArrayList<>(students.size());
         for (Student s : students) {
             list.add(new StudentListItemVO(
-                    s.getId(), s.getName(), s.getGender(), Gender.labelOf(s.getGender()), s.getGrade(),
+                    s.getId(), s.getName(), s.getGender(), Gender.labelOf(s.getGender()),
+                    s.getGradeCode(), gradeLabels.getOrDefault(s.getGradeCode(), s.getGradeCode()),
                     s.getStatus(), StudentStatus.labelOf(s.getStatus()),
                     s.getParentName(), s.getParentPhone(), s.getSchool(), s.getAddress(), s.getRemark(),
                     pricesByStudent.getOrDefault(s.getId(), List.of()),
@@ -220,7 +227,7 @@ public class StudentService {
         Student student = new Student();
         student.setName(req.name());
         student.setGender(normalizeGender(req.gender()));
-        student.setGrade(req.grade());
+        student.setGradeCode(req.gradeCode().trim());
         student.setAddress(nvl(req.address()));
         student.setParentName(nvl(req.parentName()));
         student.setParentPhone(nvl(req.parentPhone()));
@@ -260,7 +267,7 @@ public class StudentService {
         if (req == null) {
             throw BizException.param("body", "请求体不能为空");
         }
-        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
+        validateProfile(req.name(), req.gender(), req.gradeCode(), req.address(),
                 req.parentName(), req.parentPhone(), req.school(), req.remark());
 
         List<PriceItemRequest> prices = req.prices();
@@ -297,7 +304,7 @@ public class StudentService {
                 .eq(Student::getId, existing.getId())
                 .set(Student::getName, req.name())
                 .set(Student::getGender, normalizeGender(req.gender()))
-                .set(Student::getGrade, req.grade())
+                .set(Student::getGradeCode, req.gradeCode().trim())
                 .set(Student::getAddress, nvl(req.address()))
                 .set(Student::getParentName, nvl(req.parentName()))
                 .set(Student::getParentPhone, nvl(req.parentPhone()))
@@ -314,7 +321,7 @@ public class StudentService {
         if (req == null) {
             throw BizException.param("body", "请求体不能为空");
         }
-        validateProfile(req.name(), req.gender(), req.grade(), req.address(),
+        validateProfile(req.name(), req.gender(), req.gradeCode(), req.address(),
                 req.parentName(), req.parentPhone(), req.school(), req.remark());
     }
 
@@ -331,8 +338,10 @@ public class StudentService {
         List<StudentPriceVO> prices = loadPrices(List.of(id)).getOrDefault(id, List.of());
         List<CourseVO> courses = loadCourses(teacherId, id);
         StudentSummaryVO summary = loadSummary(teacherId, id);
+        String gradeLabel = dictService.labelOf(DictType.GRADE, student.getGradeCode());
         return new StudentDetailVO(
-                id, student.getName(), student.getGender(), Gender.labelOf(student.getGender()), student.getGrade(),
+                id, student.getName(), student.getGender(), Gender.labelOf(student.getGender()),
+                student.getGradeCode(), gradeLabel,
                 student.getStatus(), StudentStatus.labelOf(student.getStatus()),
                 student.getParentName(), student.getParentPhone(), student.getSchool(),
                 student.getAddress(), student.getRemark(),
@@ -860,7 +869,7 @@ public class StudentService {
     // ------------------------------------------------------------------ 校验与归一化
 
     /** 服务层兜底校验档案字段（Controller 已由 @Valid 触发，直接调用服务时同样生效）。 */
-    private void validateProfile(String name, String gender, String grade, String address,
+    private void validateProfile(String name, String gender, String gradeCode, String address,
                                  String parentName, String parentPhone, String school, String remark) {
         if (name == null || name.isBlank()) {
             throw BizException.param("name", "学生姓名不能为空");
@@ -869,12 +878,7 @@ public class StudentService {
             throw BizException.param("name", "学生姓名长度须为 1–20 个字符");
         }
         normalizeGender(gender);
-        if (grade == null || grade.isBlank()) {
-            throw BizException.param("grade", "年级不能为空");
-        }
-        if (grade.length() > GRADE_MAX) {
-            throw BizException.param("grade", "年级长度须为 1–10 个字符");
-        }
+        dictService.requireEnabled(DictType.GRADE, gradeCode, "gradeCode", "请选择有效的年级");
         checkMaxLength(address, ADDRESS_MAX, "address", "家庭住址不能超过 60 个字符");
         checkMaxLength(parentName, PARENT_NAME_MAX, "parentName", "家长联系人不能超过 20 个字符");
         if (parentPhone != null && !parentPhone.isEmpty() && !PARENT_PHONE.matcher(parentPhone).matches()) {

@@ -18,8 +18,8 @@ public record StudentUpdateRequest(
         String gender,
 
         @NotBlank(message = "年级不能为空")
-        @Size(min = 1, max = 10, message = "年级长度须为 1–10 个字符")
-        String grade,
+        @Size(max = 32, message = "年级取值非法")
+        String gradeCode,
 
         @Size(max = 60, message = "家庭住址不能超过 60 个字符")
         String address,

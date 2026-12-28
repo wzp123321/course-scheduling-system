@@ -50,6 +50,9 @@ public class Lesson {
 
     private Long originLessonId;
 
+    /** 顺延原日期：进入待排时从原课次复制；暂停恢复在清空 lesson_date 前保留；历史不可追溯为 null。 */
+    private LocalDate deferredFromDate;
+
     /** 暂停待排标记：true=学生暂停期间挂起（状态仍为 PENDING）。 */
     private Boolean pausedPending;
 

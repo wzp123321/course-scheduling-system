@@ -153,7 +153,7 @@ class AgentRealChainEndToEndTest extends AbstractApiTest {
         Student student = new Student();
         student.setName(STUDENT_NAME);
         student.setGender("UNKNOWN");
-        student.setGrade("三年级");
+        student.setGradeCode("PRIMARY_3");
         student.setStatus("ACTIVE");
         studentMapper.insert(student);
         studentId = student.getId();

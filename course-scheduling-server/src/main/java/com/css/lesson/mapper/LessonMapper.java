@@ -20,7 +20,7 @@ public interface LessonMapper extends BaseMapper<Lesson> {
             SELECT l.id, l.student_id, s.name AS student_name, c.subject_id, sub.name AS subject_name, l.course_id,
                    l.lesson_date, l.slot_id, l.slot_name, l.slot_start, l.slot_end, l.planned_minutes,
                    l.actual_minutes, l.short_minutes, l.status, l.paused_pending, l.origin_type, l.origin_lesson_id,
-                   ol.lesson_date AS origin_lesson_date, l.bill_id, b.month AS bill_month,
+                   ol.lesson_date AS origin_lesson_date, l.deferred_from_date, l.bill_id, b.month AS bill_month,
                    l.deduction_state, l.deduction_amount, l.belong_month, l.remark, l.created_at, l.updated_at,
                    (n.id IS NOT NULL) AS has_note
             FROM lesson l
@@ -36,9 +36,14 @@ public interface LessonMapper extends BaseMapper<Lesson> {
             <if test="q.startDate != null"> AND l.lesson_date &gt;= #{q.startDate}</if>
             <if test="q.endDate != null"> AND l.lesson_date &lt;= #{q.endDate}</if>
             <if test="q.studentId != null"> AND l.student_id = #{q.studentId}</if>
+            <if test="q.belongMonth != null and q.belongMonth != ''"> AND l.belong_month = #{q.belongMonth}</if>
+            <if test="q.belongMonthBefore != null and q.belongMonthBefore != ''"> AND l.belong_month &lt; #{q.belongMonthBefore}</if>
             <if test="q.keyword != null and q.keyword != ''"> AND s.name LIKE CONCAT('%', #{q.keyword}, '%')</if>
             <if test="q.subjectId != null"> AND c.subject_id = #{q.subjectId}</if>
             <if test="q.statusCode != null"> AND l.status = #{q.statusCode}</if>
+            <if test="q.statuses != null and q.statuses.size() > 0"> AND l.status IN
+                <foreach collection="q.statuses" item="st" open="(" separator="," close=")">#{st}</foreach>
+            </if>
             <if test="q.pausedOnly"> AND l.paused_pending = 1</if>
             <if test="q.liveOnly"> AND l.status IN
                 <foreach collection="q.liveStatuses" item="st" open="(" separator="," close=")">#{st}</foreach>

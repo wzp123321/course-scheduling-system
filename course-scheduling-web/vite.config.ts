@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
-const BACKEND = "http://127.0.0.1:8080";
+const BACKEND = "http://47.116.35.76:8080/";
 const BASE_PATH = "/web/";
 
 // 生产构建部署到 Nginx html/web 子路径；开发保持根路径
@@ -29,11 +29,20 @@ export default defineConfig(({ mode }) => {
 
     // 开发期预构建重依赖，减少冷启动与首次打开卡顿
     optimizeDeps: {
-      include: ["vue", "vue-router", "pinia", "element-plus", "@element-plus/icons-vue", "axios"],
+      include: [
+        "vue",
+        "vue-router",
+        "pinia",
+        "element-plus",
+        "@element-plus/icons-vue",
+        "axios",
+      ],
     },
 
     // 生产去除 console / debugger（ElMessage 承担用户提示，不依赖 console）
-    esbuild: isProd ? { drop: ["console", "debugger"], legalComments: "none" } : {},
+    esbuild: isProd
+      ? { drop: ["console", "debugger"], legalComments: "none" }
+      : {},
 
     build: {
       outDir: "dist",

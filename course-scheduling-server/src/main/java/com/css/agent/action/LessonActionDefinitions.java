@@ -15,6 +15,8 @@ import com.css.agent.vo.AgentLessonPreviewVO;
 import com.css.agent.vo.AgentResultFieldVO;
 import com.css.agent.vo.AgentResultObjectVO;
 import com.css.common.enums.LessonStatus;
+import com.css.common.dict.DictService;
+import com.css.common.dict.DictType;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.lesson.dto.LessonCompleteRequest;
@@ -273,10 +275,12 @@ public class LessonActionDefinitions {
     public static class LessonLeaveDefinition implements ExecutableActionDefinition<LessonLeavePayload> {
         private final LessonService lessonService;
         private final LessonTransitionRules rules;
+        private final DictService dictService;
 
-        public LessonLeaveDefinition(LessonService lessonService, LessonTransitionRules rules) {
+        public LessonLeaveDefinition(LessonService lessonService, LessonTransitionRules rules, DictService dictService) {
             this.lessonService = lessonService;
             this.rules = rules;
+            this.dictService = dictService;
         }
 
         @Override
@@ -301,16 +305,23 @@ public class LessonActionDefinitions {
 
         @Override
         public AgentActionPreviewVO preview(AgentActionPreviewContext ctx, LessonLeavePayload p) {
+            String reasonType = dictService.requireAttendanceReasonType(p.reasonType());
+            String reasonDetail = dictService.requireAttendanceReasonDetail(p.reasonDetail());
+            String reasonLabel = dictService.labelOf(DictType.ATTENDANCE_REASON, reasonType);
             List<String> warnings = new ArrayList<>();
             warnings.add("将生成本课次的顺延待排记录，原课次标记为请假");
+            warnings.add("原因：" + reasonLabel + " · " + reasonDetail);
+            List<AgentFieldChangeVO> changes = new ArrayList<>();
+            changes.add(new AgentFieldChangeVO("reasonType", "原因类目", null, reasonLabel));
+            changes.add(new AgentFieldChangeVO("reasonDetail", "原因说明", null, reasonDetail));
             return pendingPreview(lessonService, rules, ctx, p.lessonId(), "课次请假", "LEAVE", null, null, null,
-                    null, "将课次标记为请假并生成顺延待排记录", new ArrayList<>(), warnings);
+                    null, "将课次标记为请假并生成顺延待排记录", changes, warnings);
         }
 
         @Override
         public ActionBusinessResult execute(AgentActionExecutionContext ctx, LessonLeavePayload p) {
             LessonActionVO vo = lessonService.leave(ctx.getTeacherId(), ctx.getSource(), p.lessonId(),
-                    new LessonLeaveRequest(p.remark(), null));
+                    new LessonLeaveRequest(p.remark(), null, p.reasonType(), p.reasonDetail()));
             return ActionBusinessResult.success(vo);
         }
 
@@ -324,10 +335,12 @@ public class LessonActionDefinitions {
     public static class LessonCorrectDefinition implements ExecutableActionDefinition<LessonCorrectPayload> {
         private final LessonService lessonService;
         private final LessonTransitionRules rules;
+        private final DictService dictService;
 
-        public LessonCorrectDefinition(LessonService lessonService, LessonTransitionRules rules) {
+        public LessonCorrectDefinition(LessonService lessonService, LessonTransitionRules rules, DictService dictService) {
             this.lessonService = lessonService;
             this.rules = rules;
+            this.dictService = dictService;
         }
 
         @Override
@@ -368,6 +381,8 @@ public class LessonActionDefinitions {
             Integer unitPrice = null;
             Integer deduction = null;
             List<String> warnings = new ArrayList<>();
+            String reasonLabel = null;
+            String reasonDetail = null;
             if (LessonStatus.COMPLETED.getCode().equals(target)) {
                 rules.requireDeferredChild(lesson);
                 actual = planned;
@@ -382,6 +397,10 @@ public class LessonActionDefinitions {
                 warnings.add("改判部分上课将取消顺延待排记录，少上 " + calc.shortMinutes() + " 分钟，折价 "
                         + calc.deductionAmount() + " 分");
             } else if (LessonStatus.LEAVE.getCode().equals(target)) {
+                String reasonType = dictService.requireAttendanceReasonType(p.reasonType());
+                reasonDetail = dictService.requireAttendanceReasonDetail(p.reasonDetail());
+                reasonLabel = dictService.labelOf(DictType.ATTENDANCE_REASON, reasonType);
+                warnings.add("原因：" + reasonLabel + " · " + reasonDetail);
                 warnings.add("改判请假将生成顺延待排记录");
             }
             AgentLessonPreviewVO node = lessonNode(d, target, actual, shortMinutes, unitPrice, deduction, warnings);
@@ -394,6 +413,10 @@ public class LessonActionDefinitions {
             if (deduction != null) {
                 changes.add(new AgentFieldChangeVO("deductionAmount", "折价金额",
                         d.deductionAmount() == null ? null : d.deductionAmount() + " 分", deduction + " 分"));
+            }
+            if (reasonLabel != null) {
+                changes.add(new AgentFieldChangeVO("reasonType", "原因类目", null, reasonLabel));
+                changes.add(new AgentFieldChangeVO("reasonDetail", "原因说明", null, reasonDetail));
             }
             List<AgentImpactVO> impacts = new ArrayList<>();
             impacts.add(AgentImpactVO.builder().type("STATUS").label("课次状态")
@@ -412,7 +435,8 @@ public class LessonActionDefinitions {
         @Override
         public ActionBusinessResult execute(AgentActionExecutionContext ctx, LessonCorrectPayload p) {
             LessonActionVO vo = lessonService.correct(ctx.getTeacherId(), ctx.getSource(), p.lessonId(),
-                    new LessonCorrectRequest(p.targetStatus(), p.actualMinutes(), p.remark(), null, noteReq(p.note())));
+                    new LessonCorrectRequest(p.targetStatus(), p.actualMinutes(), p.remark(), null, noteReq(p.note()),
+                            p.reasonType(), p.reasonDetail()));
             return ActionBusinessResult.success(vo);
         }
 

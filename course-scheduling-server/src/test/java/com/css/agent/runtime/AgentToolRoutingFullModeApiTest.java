@@ -359,7 +359,7 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
     }
 
     private StudentDetailVO createStudent(String name) {
-        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "四年级", "测试地址",
+        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "PRIMARY_4", "测试地址",
                 "测试家长", "13900001111", "测试学校", "原备注",
                 List.of(new PriceItemRequest(subjectId, 12000))));
     }

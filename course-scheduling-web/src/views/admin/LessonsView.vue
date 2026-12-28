@@ -13,6 +13,7 @@ import CorrectLessonDialog from '@/components/lesson/CorrectLessonDialog.vue'
 import LessonNoteDialog from '@/components/lesson/LessonNoteDialog.vue'
 import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
+import { useDictsStore } from '@/stores/dicts'
 import { useSubjectsStore } from '@/stores/subjects'
 import { useAgentContextStore } from '@/stores/agentContext'
 import type { OpConfirmPayload } from '@/types/common'
@@ -37,6 +38,10 @@ import type { LessonCorrectionAct } from './lessons/lessonActions'
  * 管理后台不提供待上课次的完成 / 部分上课 / 请假入口（仅工作台）。
  */
 const enums = useEnumsStore()
+const dicts = useDictsStore()
+const reasonType = ref('')
+const reasonDetail = ref('')
+const reasonOptions = computed(() => dicts.options('attendance_reason'))
 const subjectsStore = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
@@ -169,6 +174,9 @@ function onRowCommand(row: LessonRow, command: unknown): void {
   correctState.lesson = row
   correctState.act = act
   correctState.visible = true
+  reasonType.value = ''
+  reasonDetail.value = ''
+  if (act === 'leave') void dicts.ensureLoaded()
 }
 
 /** 刷新列表 + 若抽屉打开且为同一课次则刷新详情 */
@@ -185,10 +193,24 @@ async function onConfirmCorrect(payload: OpConfirmPayload): Promise<void> {
   if (!lesson || !act || correctState.loading) return
   const targetStatus = correctionTargetStatus(act)
   if (!targetStatus) return
+  let reason: { reasonType?: string; reasonDetail?: string } = {}
+  if (act === 'leave') {
+    const detail = reasonDetail.value.trim()
+    if (!reasonType.value) {
+      ElMessage.warning('请选择请假原因')
+      return
+    }
+    if (!detail) {
+      ElMessage.warning('请填写原因说明')
+      return
+    }
+    reason = { reasonType: reasonType.value, reasonDetail: detail }
+  }
   correctState.loading = true
   try {
     await correctLesson(lesson.id, {
       targetStatus,
+      ...reason,
       remark: payload.remark,
       attachmentIds: payload.attachmentIds,
     })
@@ -224,6 +246,7 @@ function openNote(row: LessonRow): void {
 
 onMounted(() => {
   void enums.ensureLoaded()
+  void dicts.ensureLoaded()
   void subjectsStore.loadAll()
   void refreshAll()
 })
@@ -367,7 +390,13 @@ watch(
         >
           <el-option v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </el-select>
-        <el-checkbox v-model="query.includeDead" @change="onFilterChange">含留痕记录（调课/请假/顺延已补/已作废）</el-checkbox>
+        <el-checkbox
+          v-model="query.includeDead"
+          title="包含调课、请假、顺延已补、已作废的留痕记录"
+          @change="onFilterChange"
+        >
+          含留痕记录
+        </el-checkbox>
         <el-button @click="resetFilters">重置</el-button>
       </div>
     </div>
@@ -455,7 +484,7 @@ watch(
 
     <div class="panel-foot" :class="deferredTotal > 0 ? 'between' : ''">
       <span v-if="deferredTotal > 0" class="muted deferred-hint">
-        共 {{ total }} 条 · 另有顺延待排 {{ deferredTotal }} 条（置顶展示，不计入分页）
+        另有顺延待排 {{ deferredTotal }} 条
       </span>
       <el-pagination
         background
@@ -488,7 +517,18 @@ watch(
     :danger="correctState.act === 'leave'"
     :loading="correctState.loading"
     @confirm="onConfirmCorrect"
-  />
+  >
+    <template v-if="correctState.act === 'leave'">
+      <el-form-item label="请假原因类目（必填）">
+        <el-select v-model="reasonType" placeholder="请选择原因类目" style="width: 100%">
+          <el-option v-for="opt in reasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="原因说明（必填）">
+        <el-input v-model="reasonDetail" type="textarea" :rows="3" :maxlength="500" show-word-limit placeholder="请具体说明原因" />
+      </el-form-item>
+    </template>
+  </OpConfirmDialog>
 
   <!-- 改判部分上课 -->
   <CorrectLessonDialog

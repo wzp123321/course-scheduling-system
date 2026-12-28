@@ -31,7 +31,8 @@ export interface GridLessonVO {
 export interface ScheduleStudentVO {
   id: number
   name: string
-  grade: string
+  gradeCode: string
+  gradeLabel: string
   /** 该生该学科当前单价（分） */
   unitPrice: number
 }

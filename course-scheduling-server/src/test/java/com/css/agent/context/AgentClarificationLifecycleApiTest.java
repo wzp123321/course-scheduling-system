@@ -461,7 +461,7 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
     }
 
     private StudentDetailVO createStudent(String name) {
-        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "四年级", "测试地址",
+        return studentService.create(TEACHER, new StudentCreateRequest(name, "FEMALE", "PRIMARY_4", "测试地址",
                 "测试家长", "13900001234", "测试学校", "原备注",
                 List.of(new PriceItemRequest(subjectId, 12000))));
     }
@@ -471,7 +471,7 @@ class AgentClarificationLifecycleApiTest extends AbstractApiTest {
         map.put("tool", "student_search");
         map.put("name", name);
         map.put("status", "");
-        map.put("grade", "");
+        map.put("gradeCode", "");
         map.put("page", 1);
         map.put("size", 20);
         return "student_search:v1:" + objectMapper.writeValueAsString(map);

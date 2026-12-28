@@ -107,7 +107,7 @@ public abstract class ScheduleTestSupport extends AbstractApiTest {
         Student student = new Student();
         student.setName(name);
         student.setGender("UNKNOWN");
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setStatus(status);
         studentMapper.insert(student);
         return student;

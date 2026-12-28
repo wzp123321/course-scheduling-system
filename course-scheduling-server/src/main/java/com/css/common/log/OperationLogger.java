@@ -84,6 +84,9 @@ public class OperationLogger {
         log.setFromStatus(cmd.fromStatus());
         log.setToStatus(cmd.toStatus());
         log.setRemark(truncate(cmd.remark(), REMARK_MAX_LENGTH));
+        log.setReasonType(cmd.reasonType());
+        log.setReasonDetail(cmd.reasonDetail());
+        log.setReasonSourceLogId(cmd.reasonSourceLogId());
         log.setExtra(cmd.extra());
         log.setActorId(teacherId);
         log.setSourceClient(sourceClient.getCode());

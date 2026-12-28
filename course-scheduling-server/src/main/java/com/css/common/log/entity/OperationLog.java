@@ -35,6 +35,14 @@ public class OperationLog {
 
     private String remark;
 
+    /** 结构化异常原因（仅请假/改判请假以及暂停联动的 pause-pending/resume 记录写入）。 */
+    private String reasonType;
+
+    private String reasonDetail;
+
+    /** 暂停课次记录指向 STUDENT_PAUSE 主记录，附件统一从主记录读取。 */
+    private Long reasonSourceLogId;
+
     /** 扩展信息 JSON 字符串。 */
     private String extra;
 

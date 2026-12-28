@@ -16,6 +16,9 @@ vi.mock('element-plus', () => ({ ElMessage: elMessage, ElMessageBox: elMessageBo
 const scheduleApi = vi.hoisted(() => ({ getSchedule: vi.fn(), saveSchedule: vi.fn() }))
 vi.mock('@/api/schedule', () => scheduleApi)
 
+const exportApi = vi.hoisted(() => ({ exportScheduleFiles: vi.fn() }))
+vi.mock('@/views/admin/schedule/scheduleExportDownload', () => exportApi)
+
 const subjectApi = vi.hoisted(() => ({ listSubjects: vi.fn() }))
 vi.mock('@/api/subject', () => subjectApi)
 
@@ -104,8 +107,8 @@ const ElButtonStub = defineComponent({
   name: 'ElButton',
   props: { type: String, link: Boolean, loading: Boolean, disabled: Boolean, size: String },
   emits: ['click'],
-  setup(_, { slots }) {
-    return () => h('button', { class: 'el-button' }, slots.default?.())
+  setup(_, { slots, emit }) {
+    return () => h('button', { class: 'el-button', onClick: () => emit('click') }, slots.default?.())
   },
 })
 
@@ -116,6 +119,24 @@ const ElAlertStub = defineComponent({
   setup(props) {
     return () => h('div', { class: 'el-alert' }, props.title)
   },
+})
+
+const ElIconStub = defineComponent({
+  name: 'ElIcon',
+  setup: (_, { slots }) => () => h('span', { class: 'el-icon' }, slots.default?.()),
+})
+
+const ScheduleExportDialogStub = defineComponent({
+  name: 'ScheduleExportDialog',
+  props: {
+    modelValue: Boolean,
+    students: { type: Array, default: () => [] },
+    month: String,
+    subjectName: String,
+    loading: Boolean,
+  },
+  emits: ['update:modelValue', 'export'],
+  setup: () => () => h('div', { class: 'export-dialog-stub' }),
 })
 
 async function settle(): Promise<void> {
@@ -148,6 +169,7 @@ async function mountView() {
         ElTag: ElTagStub,
         ElButton: ElButtonStub,
         ElAlert: ElAlertStub,
+        ElIcon: ElIconStub,
       },
       stubs: {
         MonthSwitcher: MonthSwitcherStub,
@@ -156,6 +178,7 @@ async function mountView() {
         ScheduleGrid: true,
         DeferredConfirmDialog: true,
         ScheduleResultDialog: true,
+        ScheduleExportDialog: ScheduleExportDialogStub,
       },
       directives: { loading: {} },
     },
@@ -170,6 +193,7 @@ beforeEach(() => {
   elMessageBox.confirm.mockReset()
   scheduleApi.getSchedule.mockReset()
   scheduleApi.saveSchedule.mockReset()
+  exportApi.exportScheduleFiles.mockReset().mockResolvedValue(1)
   subjectApi.listSubjects.mockReset().mockResolvedValue(subjects)
   metaApi.getEnums.mockReset().mockResolvedValue({})
   for (const fn of Object.values(authApi)) fn.mockReset()
@@ -243,6 +267,71 @@ describe('views/admin/ScheduleView 排序选择恢复', () => {
     expect(loadScheduleSelection(1)).toEqual({ month: defaultMonth, subjectId: 1 })
     expect(loadScheduleSelection(2)).toEqual({ month: '2027-03', subjectId: 2 })
 
+    wrapper.unmount()
+  })
+})
+
+describe('views/admin/ScheduleView 按学生导出排课', () => {
+  it('工具栏打开导出弹窗，并把勾选学生（且仅这些学生）交给 Excel 导出', async () => {
+    const wrapper = await mountView()
+    const exportButton = wrapper.findAll('button').find((button) => button.text().includes('导出课表'))
+    expect(exportButton).toBeTruthy()
+    await exportButton!.trigger('click')
+    await nextTick()
+
+    const dialog = wrapper.findComponent(ScheduleExportDialogStub)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('loading')).toBe(false)
+    expect(dialog.props('month')).toBe(nextMonth(currentMonth()))
+    expect(dialog.props('subjectName')).toBe('语文')
+    expect(dialog.props('students')).toEqual([
+      expect.objectContaining({ id: 3, name: '张伟', gradeLabel: '高一' }),
+    ])
+
+    const month = dialog.props('month') as string
+    dialog.vm.$emit('export', { studentIds: [3], format: 'xlsx' })
+    await settle()
+
+    expect(exportApi.exportScheduleFiles).toHaveBeenCalledTimes(1)
+    const [students, matrix, meta, format] = exportApi.exportScheduleFiles.mock.calls[0]
+    expect(students).toHaveLength(1)
+    expect(students[0]).toMatchObject({ id: 3, name: '张伟', gradeLabel: '高一' })
+    expect(students[0].lessons[0]).toMatchObject({ date: '2027-02-06', subjectName: '语文', statusLabel: '待上课' })
+    expect(matrix.slots.map((slot: { name: string }) => slot.name)).toEqual(['上午', '下午'])
+    expect(matrix.days.map((day: { date: string }) => day.date)).toEqual(['2027-02-06', '2027-02-07'])
+    expect(matrix.days[0].cells.map((cell: { studentNames: string[] }) => cell.studentNames)).toEqual([['张伟'], []])
+    expect(meta).toMatchObject({ month, subjectName: '语文' })
+    expect(meta.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(format).toBe('xlsx')
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(elMessage.success).toHaveBeenCalledWith('已导出 1 名学生的排课表 Excel')
+    wrapper.unmount()
+  })
+
+  it('只选择无课学生导出图片时，网格为空且不包含未选学生姓名', async () => {
+    scheduleApi.getSchedule.mockImplementation(async (params: { month: string; subjectId: number }) => {
+      const grid = makeGridFor(params.month, params.subjectId)
+      grid.students.push({ id: 4, name: '李四', gradeCode: 'SENIOR_2', gradeLabel: '高二', unitPrice: 18000 })
+      return grid
+    })
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((button) => button.text().includes('导出课表'))!.trigger('click')
+    await nextTick()
+    const dialog = wrapper.findComponent(ScheduleExportDialogStub)
+    expect(dialog.props('students')).toHaveLength(2)
+
+    dialog.vm.$emit('export', { studentIds: [4], format: 'png' })
+    await settle()
+
+    const [students, matrix, meta, format] = exportApi.exportScheduleFiles.mock.calls[0]
+    expect(format).toBe('png')
+    expect(students).toHaveLength(1)
+    expect(students[0]).toMatchObject({ id: 4, name: '李四' })
+    expect(students[0].lessons).toEqual([])
+    expect(meta).toMatchObject({ month: dialog.props('month'), subjectName: '语文' })
+    expect(matrix.days.flatMap((day: { cells: { studentNames: string[] }[] }) => day.cells.flatMap((cell) => cell.studentNames))).toEqual([])
+    expect(JSON.stringify(matrix)).not.toContain('张伟')
+    expect(elMessage.success).toHaveBeenCalledWith('排课表图片已生成，请查看浏览器下载')
     wrapper.unmount()
   })
 })

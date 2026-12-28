@@ -33,6 +33,7 @@ public record LessonListItemVO(
         @JsonProperty("isMakeup") boolean isMakeup,
         Long originLessonId,
         LocalDate originLessonDate,
+        LocalDate deferredFromDate,
         Long billId,
         String billMonth,
         String deductionState,

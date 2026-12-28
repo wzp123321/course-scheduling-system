@@ -10,6 +10,8 @@
 !.env.example
 application-*.local.yml
 application-local.yml
+.pnpm-store
+.npm-cache
 
 # 真实模型评估：本地隔离夹具与报告可能含业务数据 / 令牌，不纳入版本库
 scripts/agent-eval/fixtures.local.json

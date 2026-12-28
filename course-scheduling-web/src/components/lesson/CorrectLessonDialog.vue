@@ -203,7 +203,6 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
         @input="onInput('feedback')"
       />
     </el-form-item>
-    <div class="cell-sub correct-note-hint">课后记录可跳过；已有记录时非空字段覆盖。</div>
   </OpConfirmDialog>
 </template>
 
@@ -214,9 +213,5 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 }
 .warn-text {
   color: #d46b08;
-}
-.correct-note-hint {
-  margin-top: -6px;
-  margin-bottom: 8px;
 }
 </style>

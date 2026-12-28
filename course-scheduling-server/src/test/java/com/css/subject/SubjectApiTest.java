@@ -112,7 +112,7 @@ class SubjectApiTest extends AbstractApiTest {
     private Student insertStudent(String name, String status) {
         Student student = new Student();
         student.setName(name);
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setStatus(status);
         studentMapper.insert(student);
         assertNotNull(student.getId());

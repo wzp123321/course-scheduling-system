@@ -63,9 +63,6 @@ async function submit(): Promise<void> {
     :show-close="false"
     append-to-body
   >
-    <div class="task-tip" style="margin-bottom: 14px">
-      首次登录请完善姓名 / 称呼与所在城市，保存后即可开始使用。
-    </div>
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
       <el-form-item label="账号">
         <el-input :model-value="auth.teacher?.phone ?? ''" disabled />
@@ -76,7 +73,6 @@ async function submit(): Promise<void> {
           maxlength="20"
           show-word-limit
           clearable
-          placeholder="如 李老师"
           @input="clearErr('name')"
           @keyup.enter="submit"
         />
@@ -87,7 +83,6 @@ async function submit(): Promise<void> {
           maxlength="20"
           show-word-limit
           clearable
-          placeholder="如 北京"
           @input="clearErr('city')"
           @keyup.enter="submit"
         />

@@ -10,6 +10,8 @@ import com.css.agent.vo.AgentImpactVO;
 import com.css.agent.vo.AgentResultFieldVO;
 import com.css.agent.vo.AgentResultObjectVO;
 import com.css.common.web.BizException;
+import com.css.common.dict.DictService;
+import com.css.common.dict.DictType;
 import com.css.student.dto.PriceItemRequest;
 import com.css.student.dto.StudentCreateRequest;
 import com.css.student.dto.StudentUpdateRequest;
@@ -46,9 +48,11 @@ public class StudentActionDefinitions {
     @Component
     public static class StudentCreateDefinition implements ExecutableActionDefinition<StudentCreatePayload> {
         private final StudentService studentService;
+        private final DictService dictService;
 
-        public StudentCreateDefinition(StudentService studentService) {
+        public StudentCreateDefinition(StudentService studentService, DictService dictService) {
             this.studentService = studentService;
+            this.dictService = dictService;
         }
 
         @Override
@@ -74,10 +78,13 @@ public class StudentActionDefinitions {
         @Override
         public AgentActionPreviewVO preview(AgentActionPreviewContext ctx, StudentCreatePayload p) {
             studentService.validateCreateRequest(toRequest(p));
+            String gradeCode = dictService.requireEnabled(DictType.GRADE, p.gradeCode(),
+                    "gradeCode", "请选择有效的年级");
             List<AgentFieldChangeVO> changes = new ArrayList<>();
             changes.add(new AgentFieldChangeVO("name", "姓名", null, p.name()));
             changes.add(new AgentFieldChangeVO("gender", "性别", null, genderNorm(p.gender())));
-            changes.add(new AgentFieldChangeVO("grade", "年级", null, p.grade()));
+            changes.add(new AgentFieldChangeVO("gradeCode", "年级", null,
+                    dictService.labelOf(DictType.GRADE, gradeCode)));
             changes.add(new AgentFieldChangeVO("address", "家庭住址", null, nvl(p.address())));
             changes.add(new AgentFieldChangeVO("parentName", "家长联系人", null, nvl(p.parentName())));
             changes.add(new AgentFieldChangeVO("parentPhone", "家长电话", null, nvl(p.parentPhone())));
@@ -103,7 +110,8 @@ public class StudentActionDefinitions {
         }
 
         private StudentCreateRequest toRequest(StudentCreatePayload p) {
-            return new StudentCreateRequest(p.name(), p.gender(), p.grade(), nvl(p.address()), nvl(p.parentName()),
+            return new StudentCreateRequest(p.name(), p.gender(),
+                    p.gradeCode() == null ? null : p.gradeCode().trim(), nvl(p.address()), nvl(p.parentName()),
                     nvl(p.parentPhone()), nvl(p.school()), nvl(p.remark()), priceItems(p));
         }
 
@@ -129,9 +137,11 @@ public class StudentActionDefinitions {
     @Component
     public static class StudentUpdateDefinition implements ExecutableActionDefinition<StudentUpdatePayload> {
         private final StudentService studentService;
+        private final DictService dictService;
 
-        public StudentUpdateDefinition(StudentService studentService) {
+        public StudentUpdateDefinition(StudentService studentService, DictService dictService) {
             this.studentService = studentService;
+            this.dictService = dictService;
         }
 
         @Override
@@ -157,11 +167,14 @@ public class StudentActionDefinitions {
         @Override
         public AgentActionPreviewVO preview(AgentActionPreviewContext ctx, StudentUpdatePayload p) {
             StudentDetailVO before = studentService.detail(ctx.getTeacherId(), p.studentId());
-            studentService.validateUpdateRequest(toRequest(p));
+            StudentUpdateRequest updateRequest = toRequest(p);
+            studentService.validateUpdateRequest(updateRequest);
+            String gradeCode = updateRequest.gradeCode().trim();
+            String gradeLabel = dictService.labelOf(DictType.GRADE, gradeCode);
             List<AgentFieldChangeVO> changes = new ArrayList<>();
             addChange(changes, "name", "姓名", before.name(), p.name());
             addChange(changes, "gender", "性别", before.gender(), genderNorm(p.gender()));
-            addChange(changes, "grade", "年级", before.grade(), p.grade());
+            addChange(changes, "gradeCode", "年级", before.gradeLabel(), gradeLabel);
             addChange(changes, "address", "家庭住址", before.address(), nvl(p.address()));
             addChange(changes, "parentName", "家长联系人", before.parentName(), nvl(p.parentName()));
             addChange(changes, "parentPhone", "家长电话", before.parentPhone(), nvl(p.parentPhone()));
@@ -191,7 +204,8 @@ public class StudentActionDefinitions {
         }
 
         private StudentUpdateRequest toRequest(StudentUpdatePayload p) {
-            return new StudentUpdateRequest(p.name(), p.gender(), p.grade(), nvl(p.address()), nvl(p.parentName()),
+            return new StudentUpdateRequest(p.name(), p.gender(),
+                    p.gradeCode() == null ? null : p.gradeCode().trim(), nvl(p.address()), nvl(p.parentName()),
                     nvl(p.parentPhone()), nvl(p.school()), nvl(p.remark()));
         }
 

@@ -34,6 +34,7 @@ public record LessonDetailVO(
         @JsonProperty("isMakeup") boolean isMakeup,
         Long originLessonId,
         LocalDate originLessonDate,
+        LocalDate deferredFromDate,
         Long billId,
         String billMonth,
         String deductionState,
@@ -54,7 +55,7 @@ public record LessonDetailVO(
                 item.plannedMinutes(), item.actualMinutes(), item.shortMinutes(),
                 item.status(), item.statusLabel(), item.pausedPending(),
                 item.originType(), item.originTypeLabel(), item.isMakeup(),
-                item.originLessonId(), item.originLessonDate(), item.billId(), item.billMonth(),
+                item.originLessonId(), item.originLessonDate(), item.deferredFromDate(), item.billId(), item.billMonth(),
                 item.deductionState(), item.deductionStateLabel(), item.deductionAmount(),
                 item.remark(), item.hasNote(), item.createdAt(), item.updatedAt(),
                 note, operationLogs == null ? List.of() : operationLogs);

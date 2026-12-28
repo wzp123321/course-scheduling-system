@@ -7,7 +7,7 @@ import StatCard from '@/components/StatCard.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import type { DashboardStatsVO } from '@/types/dashboard'
 import type { LessonListItemVO } from '@/types/lesson'
-import { currentMonth, monthLabel } from '@/utils/date'
+import { currentMonth } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
 import { useAgentContextStore } from '@/stores/agentContext'
 import { monthQuery } from '@/utils/agent'
@@ -41,7 +41,6 @@ const scheduledCount = computed<string | number>(() => stats.value?.scheduledLes
 const completedCount = computed<string | number>(() => stats.value?.completedLessonCount ?? '—')
 const income = computed(() => (stats.value ? formatYuan(stats.value.actualIncome) : '—'))
 const activeCount = computed<string | number>(() => stats.value?.activeStudentCount ?? '—')
-const hint = computed(() => `统计月份：${monthLabel(month.value)} · 实收按已收收费单的收款日期统计`)
 
 /** 状态分布：按 statusLabel 聚合，活记录优先展示 */
 const statusRows = computed(() => {
@@ -124,23 +123,19 @@ watch(month, () => { void fetchData() }, { immediate: true })
   <div class="dashboard-page" v-loading="loading">
     <div class="sched-bar">
       <MonthSwitcher v-model="month" />
-      <span class="muted">{{ hint }}</span>
     </div>
 
     <div class="stats">
-      <StatCard label="本月排课节数" :value="scheduledCount" unit="节" foot="待上 / 已完成 / 部分上课 / 顺延待排" />
-      <StatCard label="本月已完成节数" :value="completedCount" unit="节" foot="已完成 + 部分上课（部分计 1 节）" />
-      <StatCard label="本月实际收入" :value="income" foot="已收收费单合计（收款日期在本月）" accent="success" />
-      <StatCard label="在读学生数" :value="activeCount" unit="人" foot="当前在读学生（与月份无关）" />
+      <StatCard label="本月排课节数" :value="scheduledCount" unit="节" />
+      <StatCard label="本月已完成节数" :value="completedCount" unit="节" foot="部分上课计 1 节" />
+      <StatCard label="本月实际收入" :value="income" foot="按收款日期统计" accent="success" />
+      <StatCard label="在读学生数" :value="activeCount" unit="人" foot="与月份无关" />
     </div>
 
     <div class="ana-grid">
       <div class="panel">
         <div class="panel-head br">
-          <div class="panel-title-wrap">
-            <span class="panel-title">课次状态分布</span>
-            <span class="panel-sub">{{ monthLabel(month) }} · 共 {{ lessons.length }} 节</span>
-          </div>
+          <span class="panel-title">课次状态分布</span>
         </div>
         <div class="dist-body">
           <div v-for="row in statusRows" :key="row.label" class="bar-row">
@@ -154,10 +149,7 @@ watch(month, () => { void fetchData() }, { immediate: true })
 
       <div class="panel">
         <div class="panel-head br">
-          <div class="panel-title-wrap">
-            <span class="panel-title">学生课时排行</span>
-            <span class="panel-sub">按本月课次节数</span>
-          </div>
+          <span class="panel-title">学生课时排行</span>
         </div>
         <div class="dist-body">
           <div v-for="(row, i) in studentRows" :key="row.name" class="bar-row">
@@ -172,10 +164,7 @@ watch(month, () => { void fetchData() }, { immediate: true })
 
     <div class="panel">
       <div class="panel-head br">
-        <div class="panel-title-wrap">
-          <span class="panel-title">最近课次</span>
-          <span class="panel-sub">{{ monthLabel(month) }} · 最新 8 节</span>
-        </div>
+        <span class="panel-title">最近课次</span>
       </div>
       <el-table :data="recentLessons" style="width: 100%">
         <el-table-column label="日期" width="112">
@@ -214,8 +203,9 @@ watch(month, () => { void fetchData() }, { immediate: true })
 .dashboard-page > * {
   flex-shrink: 0;
 }
-.sched-bar .muted {
-  font-size: 12px;
+.panel-head {
+  min-height: 42px;
+  padding: 8px 14px;
 }
 .dist-body {
   padding: 10px 14px;

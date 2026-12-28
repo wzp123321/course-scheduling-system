@@ -122,7 +122,7 @@ abstract class LessonTestSupport extends AbstractApiTest {
     protected Student createStudent(String name) {
         Student student = new Student();
         student.setName(name);
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setStatus("ACTIVE");
         studentMapper.insert(student);
         return student;

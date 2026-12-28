@@ -91,7 +91,7 @@ abstract class StudentStateTestSupport extends AbstractApiTest {
         Student student = new Student();
         student.setName(name);
         student.setGender("");
-        student.setGrade("高一");
+        student.setGradeCode("SENIOR_1");
         student.setAddress("");
         student.setParentName("");
         student.setParentPhone("");

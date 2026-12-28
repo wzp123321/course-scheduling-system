@@ -244,6 +244,7 @@ abstract class ReadToolSupport {
         n.put("isMakeup", v.isMakeup());
         n.put("originLessonId", v.originLessonId());
         n.put("originLessonDate", date(v.originLessonDate()));
+        n.put("deferredFromDate", date(v.deferredFromDate()));
         n.put("billId", v.billId());
         n.put("billMonth", v.billMonth());
         n.put("deductionState", v.deductionState());
@@ -260,7 +261,7 @@ abstract class ReadToolSupport {
                 v.subjectName(), v.courseId(), v.lessonDate(), v.slotId(), v.slotName(), v.slotStart(), v.slotEnd(),
                 v.plannedMinutes(), v.actualMinutes(), v.shortMinutes(), v.status(), v.statusLabel(),
                 v.pausedPending(), v.originType(), v.originTypeLabel(), v.isMakeup(), v.originLessonId(),
-                v.originLessonDate(), v.billId(), v.billMonth(), v.deductionState(), v.deductionStateLabel(),
+                v.originLessonDate(), v.deferredFromDate(), v.billId(), v.billMonth(), v.deductionState(), v.deductionStateLabel(),
                 v.deductionAmount(), v.remark(), v.hasNote(), v.createdAt(), v.updatedAt());
         ObjectNode n = lessonListItem(item);
         n.put("operable", operable);
