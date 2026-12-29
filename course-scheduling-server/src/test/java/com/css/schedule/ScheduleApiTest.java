@@ -429,7 +429,7 @@ class ScheduleApiTest extends ScheduleTestSupport {
 
         JsonNode data = saveOk(next, List.of(
                 addChange("c1", a.student().getId(), date, morning.getId()),
-                addChange("c2", b.student().getId(), date, lateMorning.getId())));
+                addChange("c2", b.student().getId(), date, noon.getId())));
 
         assertEquals(2, data.path("saved").size());
         JsonNode bills = data.path("bills");

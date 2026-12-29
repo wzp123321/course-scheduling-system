@@ -699,7 +699,8 @@ class StudentApiTest extends AbstractApiTest {
         // 列表项字段形状（与契约 §5.1 StudentListItemVO 一致；不含 courses/summary/operationLogs）
         JsonNode first = all.get("list").get(0);
         assertEquals(List.of("id", "name", "gender", "genderLabel", "gradeCode", "gradeLabel", "status", "statusLabel",
-                        "parentName", "parentPhone", "school", "address", "remark", "prices", "createdAt", "updatedAt"),
+                        "parentName", "parentPhone", "school", "address", "provinceCode", "provinceName",
+                        "cityCode", "cityName", "districtCode", "districtName", "remark", "prices", "createdAt", "updatedAt"),
                 propertyNames(first));
         assertEquals("王暂停", first.get("name").asText());
         assertEquals("PAUSED", first.get("status").asText());
@@ -983,7 +984,8 @@ class StudentApiTest extends AbstractApiTest {
 
         // 契约 §5.4 StudentDetailVO 字段齐全且无 operationLogs
         assertEquals(List.of("id", "name", "gender", "genderLabel", "gradeCode", "gradeLabel", "status", "statusLabel",
-                        "parentName", "parentPhone", "school", "address", "remark", "prices", "courses",
+                        "parentName", "parentPhone", "school", "address", "provinceCode", "provinceName",
+                        "cityCode", "cityName", "districtCode", "districtName", "remark", "prices", "courses",
                         "summary", "createdAt", "updatedAt"), propertyNames(data));
         assertEquals(studentId, data.get("id").asLong());
         assertEquals("张伟", data.get("name").asText());

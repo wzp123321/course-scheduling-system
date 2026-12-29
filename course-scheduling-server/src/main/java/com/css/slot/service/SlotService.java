@@ -65,7 +65,7 @@ public class SlotService {
 
         Slot slot = new Slot();
         slot.setTeacherId(teacherId);
-        slot.setName(req.name());
+        slot.setName(resolveName(req.name(), start, end));
         slot.setStartTime(start);
         slot.setEndTime(end);
         slot.setSortOrder(nextSortOrder(teacherId));
@@ -85,7 +85,7 @@ public class SlotService {
         int rows = slotMapper.update(null, new LambdaUpdateWrapper<Slot>()
                 .eq(Slot::getId, existing.getId())
                 .eq(Slot::getTeacherId, teacherId)
-                .set(Slot::getName, req.name())
+                .set(Slot::getName, resolveName(req.name(), start, end))
                 .set(Slot::getStartTime, start)
                 .set(Slot::getEndTime, end));
         if (rows != 1) {
@@ -167,31 +167,11 @@ public class SlotService {
     }
 
     /**
-     * 教师维度的新增/编辑校验：在基础校验之外检查与当前教师其他时段模板不重叠（编辑排除自身）。
-     * 新增、保存与助手预览共用，相邻端点不算重叠。
+     * 教师维度的新增/编辑校验：时段模板允许重叠（标准排课表含并行时间列），
+     * 仅校验名称、HH:mm 格式与起止先后；课次时间重叠仍由排课保存层拦截。
      */
     public LocalTime[] validateSaveRequest(Long teacherId, Long excludeSlotId, SlotSaveRequest req) {
-        LocalTime[] range = validateSaveRequest(req);
-        List<Slot> others = slotMapper.selectList(new LambdaQueryWrapper<Slot>()
-                .eq(Slot::getTeacherId, teacherId));
-        for (Slot other : others) {
-            if (excludeSlotId != null && excludeSlotId.equals(other.getId())) {
-                continue;
-            }
-            if (overlaps(range[0], range[1], other.getStartTime(), other.getEndTime())) {
-                throw BizException.param("startTime",
-                        "与已有时段「" + other.getName() + "」（" + other.getStartTime() + "-"
-                                + other.getEndTime() + "）时间重叠");
-            }
-        }
-        return range;
-    }
-
-    private boolean overlaps(LocalTime aStart, LocalTime aEnd, LocalTime bStart, LocalTime bEnd) {
-        if (aStart == null || aEnd == null || bStart == null || bEnd == null) {
-            return false;
-        }
-        return aStart.isBefore(bEnd) && bStart.isBefore(aEnd);
+        return validateSaveRequest(req);
     }
 
     /** 归属校验：时段不存在或非当前教师 → 40401（不区分，避免泄露存在性）。 */
@@ -221,12 +201,17 @@ public class SlotService {
             throw BizException.param("body", "请求体不能为空");
         }
         String name = req.name();
-        if (name == null || name.isBlank()) {
-            throw BizException.param("name", "时段名称不能为空");
-        }
-        if (name.length() < NAME_MIN_LENGTH || name.length() > NAME_MAX_LENGTH) {
+        if (name != null && !name.isBlank()
+                && (name.length() < NAME_MIN_LENGTH || name.length() > NAME_MAX_LENGTH)) {
             throw BizException.param("name", "时段名称长度须为 1–10 个字符");
         }
+    }
+
+    /** 名称非必填：缺省时按起止时间生成（如 09:00-10:30），供课次快照沿用。 */
+    private String resolveName(String name, LocalTime start, LocalTime end) {
+        return name == null || name.isBlank()
+                ? start.format(HH_MM) + "-" + end.format(HH_MM)
+                : name;
     }
 
     private LocalTime parseTime(String value, String field) {

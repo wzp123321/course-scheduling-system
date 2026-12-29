@@ -12,7 +12,7 @@ import { useAgentContextStore } from '@/stores/agentContext'
 
 /**
  * 时段模板（frontend-design §4.5.1 / 契约 §6）：
- * 列表展示名称、起止时间、计划时长（服务端推导）、排序；支持新增 / 编辑 / 删除 / 上移下移排序。
+ * 列表展示起止时间、计划时长（服务端推导）、排序；支持新增 / 编辑 / 删除 / 上移下移排序。
  * 修改只影响以后排课，已排课次保留当时的时间快照。
  */
 const slots = ref<SlotVO[]>([])
@@ -106,7 +106,7 @@ async function move(index: number, delta: number): Promise<void> {
 async function onDelete(row: SlotVO): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `删除时段「${row.name}」后将不再出现在排课网格；已排课次保留原时段快照，不受影响。是否继续？`,
+      `删除时段 ${row.startTime}-${row.endTime} 后将不再出现在排课网格；已排课次保留原时段快照，不受影响。是否继续？`,
       '删除时段',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -131,22 +131,17 @@ async function onDelete(row: SlotVO): Promise<void> {
     </div>
     <div class="table-scroll">
       <el-table :data="slots" v-loading="loading" row-key="id" empty-text="暂无时段模板" height="100%">
-      <el-table-column label="时段名称" min-width="140">
-        <template #default="{ row }">
-          <span class="cell-strong">{{ row.name }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="开始时间" width="120">
+      <el-table-column label="开始时间" min-width="120">
         <template #default="{ row }">
           <span class="num">{{ row.startTime }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="结束时间" width="120">
+      <el-table-column label="结束时间" min-width="120">
         <template #default="{ row }">
           <span class="num">{{ row.endTime }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="计划时长" width="140">
+      <el-table-column label="计划时长" min-width="140">
         <template #default="{ row }">
           <span class="num">{{ formatMinutes(row.plannedMinutes) }}</span>
         </template>

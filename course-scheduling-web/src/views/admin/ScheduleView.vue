@@ -19,7 +19,7 @@ import ScheduleExportDialog from './schedule/ScheduleExportDialog.vue'
 import ScheduleGrid from './schedule/ScheduleGrid.vue'
 import ScheduleResultDialog from './schedule/ScheduleResultDialog.vue'
 import StudentPool from './schedule/StudentPool.vue'
-import { exportScheduleFiles } from './schedule/scheduleExportDownload'
+import { exportScheduleFiles, exportScheduleTemplate } from './schedule/scheduleExportDownload'
 import {
   buildScheduleExportMatrix,
   buildScheduleExportStudents,
@@ -58,6 +58,7 @@ const resultVisible = ref(false)
 const saveResult = ref<ScheduleSaveResultVO | null>(null)
 const exportVisible = ref(false)
 const exporting = ref(false)
+const templateExporting = ref(false)
 const copyingPrevious = ref(false)
 const repeatVisible = ref(false)
 const repeatForm = ref<{
@@ -273,6 +274,19 @@ async function handleScheduleExport(payload: { studentIds: number[]; format: Sch
   }
 }
 
+async function handleTemplateExport(): Promise<void> {
+  if (!grid.value || templateExporting.value) return
+  templateExporting.value = true
+  try {
+    await exportScheduleTemplate({ month: grid.value.month, slots: grid.value.slots })
+    ElMessage.success('排课模板已导出，请查看浏览器下载')
+  } catch {
+    ElMessage.error('模板导出失败，请稍后重试')
+  } finally {
+    templateExporting.value = false
+  }
+}
+
 async function discardDraft(): Promise<void> {
   try {
     await ElMessageBox.confirm('确定放弃当前未保存的排课改动吗？', '放弃草稿', {
@@ -456,6 +470,10 @@ onMounted(async () => {
       </el-button>
       <span class="push" />
       <el-button v-if="draft.dirty.value" link type="danger" @click="discardDraft">放弃草稿</el-button>
+      <el-button :loading="templateExporting" :disabled="!grid" @click="handleTemplateExport">
+        <el-icon><Download /></el-icon>
+        导出模板
+      </el-button>
       <el-button :disabled="!grid" @click="openExportDialog">
         <el-icon><Download /></el-icon>
         导出课表

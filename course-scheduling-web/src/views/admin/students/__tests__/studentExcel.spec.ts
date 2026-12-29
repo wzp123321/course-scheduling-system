@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import { buildStudentExportBlob, parseStudentImportFile } from '../studentExcel'
+import { describe, expect, it, vi } from 'vitest'
+import ExcelJS from 'exceljs'
+import { buildStudentExportBlob, downloadStudentTemplate, parseStudentImportFile } from '../studentExcel'
 import type { DictItem, Option } from '@/types/common'
 import type { StudentListItemVO } from '@/types/student'
+
+const downloaded: Blob[] = []
+vi.mock('@/utils/download', () => ({
+  downloadBlob: (blob: Blob) => { downloaded.push(blob) },
+}))
 
 const subjects = [{ id: 1, name: '语文' }]
 const gradeItems: DictItem[] = [
@@ -11,6 +17,22 @@ const genderOptions: Option[] = [
   { value: 'MALE', label: '男' },
   { value: 'FEMALE', label: '女' },
 ]
+
+async function readWorkbook(blob: Blob): Promise<ExcelJS.Workbook> {
+  const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as ArrayBuffer)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsArrayBuffer(blob)
+  })
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(buffer)
+  return wb
+}
+
+function gradeValidation(wb: ExcelJS.Workbook): Record<string, { type?: string }> {
+  return (wb.getWorksheet('学生档案')?.dataValidations.model ?? {}) as Record<string, { type?: string }>
+}
 
 describe('studentExcel', () => {
   it('parses csv with label mapping and skips invalid rows', async () => {
@@ -65,5 +87,16 @@ describe('studentExcel', () => {
     expect(result.rows[0].name).toBe('王五')
     expect(result.rows[0].gradeCode).toBe('PRIMARY_3')
     expect(result.rows[0].prices).toEqual([{ subjectId: 1, unitPrice: 18000 }])
+    const validation = gradeValidation(await readWorkbook(blob))
+    expect(validation.C2?.type).toBe('list')
+  })
+
+  it('template grade column has dropdown validation for enabled grades', async () => {
+    await downloadStudentTemplate(subjects, ['一年级', '三年级'])
+    // ExcelJS 读回时按单元格展开范围，不保留 sqref
+    const validation = gradeValidation(await readWorkbook(downloaded[0]))
+    expect(Object.keys(validation)).toContain('C2')
+    expect(Object.keys(validation)).toContain('C201')
+    expect(validation.C2?.type).toBe('list')
   })
 })

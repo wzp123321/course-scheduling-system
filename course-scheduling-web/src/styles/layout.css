@@ -133,6 +133,7 @@ body {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
   padding: 0 8px 10px;
   --el-menu-bg-color: transparent;
   --el-menu-text-color: var(--css-sidebar-text);
@@ -143,6 +144,9 @@ body {
   /* 菜单项缩进交给 Element Plus 层级变量（默认 20px 与 .menu-group 错位） */
   --el-menu-base-level-padding: 10px;
   --el-menu-level-padding: 10px;
+}
+.side-menu::-webkit-scrollbar {
+  display: none;
 }
 .menu-group {
   list-style: none;
@@ -185,12 +189,12 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.aside-foot :deep(.app-switcher-icon) {
+.aside-foot button.app-switcher-icon {
   color: var(--css-sidebar-text);
   border-color: var(--css-sidebar-hover);
   background: transparent;
 }
-.aside-foot :deep(.app-switcher-icon:hover) {
+.aside-foot button.app-switcher-icon:hover {
   color: var(--el-bg-color);
   border-color: var(--el-color-primary-light-5);
   background: var(--css-sidebar-hover);

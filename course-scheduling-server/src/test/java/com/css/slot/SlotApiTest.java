@@ -259,17 +259,7 @@ class SlotApiTest extends AbstractApiTest {
                 "{\"name\":\"上午\",\"startTime\":\"09:00\",\"endTime\":\"09:00\"}");
         assertEquals(40001, jsonOf(equal).get("code").asInt());
 
-        // name 缺失 / 空串 / 超长（11 字符）→ 40001
-        MvcResult missingName = performPost(TEACHER_A,
-                "{\"startTime\":\"09:00\",\"endTime\":\"10:00\"}");
-        assertEquals(40001, jsonOf(missingName).get("code").asInt());
-        assertTrue(errorFields(missingName).contains("name"));
-
-        MvcResult emptyName = performPost(TEACHER_A,
-                "{\"name\":\"\",\"startTime\":\"09:00\",\"endTime\":\"10:00\"}");
-        assertEquals(40001, jsonOf(emptyName).get("code").asInt());
-        assertTrue(errorFields(emptyName).contains("name"));
-
+        // name 超长（11 字符）→ 40001；name 缺失/空串由另一用例覆盖
         MvcResult longName = performPost(TEACHER_A,
                 "{\"name\":\"一二三四五六七八九十甲\",\"startTime\":\"09:00\",\"endTime\":\"10:00\"}");
         assertEquals(40001, jsonOf(longName).get("code").asInt());
@@ -316,6 +306,28 @@ class SlotApiTest extends AbstractApiTest {
         assertEquals("23:00", list.get(0).get("startTime").asText());
         assertEquals("23:59", list.get(0).get("endTime").asText());
         assertEquals(59, list.get(0).get("plannedMinutes").asInt());
+    }
+
+    @Test
+    void nameIsOptionalAndDerivedFromStartEndTime() throws Exception {
+        JsonNode created = dataOf(performPost(TEACHER_A,
+                "{\"startTime\":\"09:00\",\"endTime\":\"10:30\"}"));
+        assertEquals("09:00-10:30", created.get("name").asText());
+        assertEquals(90, created.get("plannedMinutes").asInt());
+
+        JsonNode updated = dataOf(performPut(TEACHER_A, "/api/slots/" + created.get("id").asLong(),
+                "{\"startTime\":\"14:00\",\"endTime\":\"15:15\"}"));
+        assertEquals("14:00-15:15", updated.get("name").asText());
+        assertEquals(75, updated.get("plannedMinutes").asInt());
+
+        JsonNode emptyNamed = dataOf(performPost(TEACHER_A,
+                "{\"name\":\"\",\"startTime\":\"18:00\",\"endTime\":\"19:00\"}"));
+        assertEquals("18:00-19:00", emptyNamed.get("name").asText());
+
+        // 传入非空 name 仍保留（助手/历史调用方兼容）
+        JsonNode named = dataOf(performPost(TEACHER_A,
+                "{\"name\":\"晚上\",\"startTime\":\"20:00\",\"endTime\":\"21:00\"}"));
+        assertEquals("晚上", named.get("name").asText());
     }
 
     @Test

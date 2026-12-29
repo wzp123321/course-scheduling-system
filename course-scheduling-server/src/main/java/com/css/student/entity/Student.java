@@ -26,6 +26,18 @@ public class Student {
 
     private String address;
 
+    private String provinceCode;
+
+    private String provinceName;
+
+    private String cityCode;
+
+    private String cityName;
+
+    private String districtCode;
+
+    private String districtName;
+
     private String parentName;
 
     private String parentPhone;

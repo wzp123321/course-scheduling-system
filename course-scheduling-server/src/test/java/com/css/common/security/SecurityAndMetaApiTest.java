@@ -94,7 +94,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
     @Test
     void deletedTeacherTokenAndNeverExistedTeacherTokenAreRejected() throws Exception {
         String existingToken = bearer();
-        mockMvc.perform(get("/api/test/probe/me").header(HttpHeaders.AUTHORIZATION, existingToken))
+        mockMvc.perform(post("/api/test/probe/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, existingToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.teacherId").value(1));
 
@@ -102,7 +102,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
         mockMvc.perform(get("/api/meta/enums").header(HttpHeaders.AUTHORIZATION, existingToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
-        mockMvc.perform(get("/api/test/probe/me").header(HttpHeaders.AUTHORIZATION, existingToken))
+        mockMvc.perform(post("/api/test/probe/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, existingToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
@@ -147,7 +147,7 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.operationAction[32].objectType").value("STUDENT"))
                 .andExpect(jsonPath("$.data.gender.length()").value(3))
                 .andExpect(jsonPath("$.data.scheduleChangeType.length()").value(5))
-                .andExpect(jsonPath("$.data.scheduleConflictReason.length()").value(14))
+                .andExpect(jsonPath("$.data.scheduleConflictReason.length()").value(15))
                 .andExpect(jsonPath("$.data.billGenerateAction.length()").value(4))
                 .andExpect(jsonPath("$.data.deferredOutcome.length()").value(3));
     }

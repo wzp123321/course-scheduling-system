@@ -1,6 +1,8 @@
+import { monthLabel } from '@/utils/date'
 import { downloadBlob } from '@/utils/download'
 import { createScheduleExcelBlob } from './scheduleExcel'
 import { renderScheduleImage } from './scheduleImage'
+import { createScheduleTemplateBlob, type ScheduleTemplateInput } from './scheduleTemplate'
 import {
   scheduleExportFileBase,
   type ScheduleExportFormat,
@@ -31,4 +33,10 @@ export async function exportScheduleFiles(
   const blob = await renderScheduleImage(students, matrix, meta)
   downloadBlob(blob, `${baseName}.png`)
   return 1
+}
+
+/** 生成并下载空白排课模板（日期 × 时段，单元格留空）。 */
+export async function exportScheduleTemplate(input: ScheduleTemplateInput): Promise<void> {
+  const blob = await createScheduleTemplateBlob(input)
+  downloadBlob(blob, `排课模板_${monthLabel(input.month).replace(/\s+/g, '')}.xlsx`)
 }

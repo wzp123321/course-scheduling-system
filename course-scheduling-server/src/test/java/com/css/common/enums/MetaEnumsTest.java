@@ -102,6 +102,7 @@ class MetaEnumsTest {
         assertItems(dictionary.get("scheduleConflictReason"), List.of(
                 Map.entry("CELL_OCCUPIED", "该格已有排课"),
                 Map.entry("TIME_OVERLAP", "该学生同日已有时间重叠的课次"),
+                Map.entry("TEACHER_TIME_OVERLAP", "教师同日已有时间重叠的课次"),
                 Map.entry("STUDENT_NOT_AVAILABLE", "学生非在读或无该学科在读课程"),
                 Map.entry("SUBJECT_MISMATCH", "学科与当前排课学科不一致"),
                 Map.entry("LESSON_NOT_FOUND", "课次不存在"),

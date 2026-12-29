@@ -62,7 +62,7 @@ export APP_AGENT_ALLOWED_BASE_URLS='<与 BASE_URL 相同的规范化值>'
 java -jar course-scheduling-server-1.0.0.jar
 ```
 
-建表脚本在 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（统一 `css_` 前缀，按文件名顺序导入，含 `agent_run.tool_route_json` 可空列），后端启动不再执行 Flyway 迁移。已有库升级按 `db/upgrade/*.sql` 中的增量脚本执行（如 `2026-12-28-teacher-security.sql` 为 `css_teacher` 增加 `token_version` 与 `deleted_at`），脚本幂等，升级前先备份数据。
+建表脚本在 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（统一 `css_` 前缀，按文件名顺序导入，含 `agent_run.tool_route_json` 可空列），后端启动不再执行 Flyway 迁移。当前无历史库兼容需求，增量变更直接合入 v1.0 建表与预制数据脚本。
 
 ## 验证是否生效
 

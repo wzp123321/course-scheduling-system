@@ -2,7 +2,9 @@ import { fileURLToPath, URL } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
-const BACKEND = "http://47.116.35.76:18080/";
+// 后端 18080 仅服务器本机/内网可达，公网需经 Nginx 对外端口 10097 反代
+// 本地联调可用 VITE_PROXY_TARGET 覆盖为 http://127.0.0.1:8080/
+const BACKEND = process.env.VITE_PROXY_TARGET || "http://47.116.35.76:10097/";
 const BASE_PATH = "/web/courseSchedulingWeb/";
 
 // 生产构建部署到 Nginx html/web/courseSchedulingWeb/ 子路径；开发保持根路径

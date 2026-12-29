@@ -25,6 +25,8 @@ import com.css.common.enums.SourceClient;
 import com.css.common.enums.StudentStatus;
 import com.css.common.dict.DictService;
 import com.css.common.dict.DictType;
+import com.css.common.region.RegionResolver;
+import com.css.common.region.ResolvedAddress;
 import com.css.common.log.OperationLogger;
 import com.css.common.log.dto.OperationWriteCommand;
 import com.css.common.lock.TeacherWriteLock;
@@ -129,6 +131,7 @@ public class StudentService {
     private final ObjectMapper objectMapper;
     private final TeacherWriteLock teacherWriteLock;
     private final DictService dictService;
+    private final RegionResolver regionResolver;
     private final TransactionTemplate rowTransactionTemplate;
 
     public StudentService(StudentMapper studentMapper,
@@ -148,6 +151,7 @@ public class StudentService {
                           ObjectMapper objectMapper,
                           TeacherWriteLock teacherWriteLock,
                           DictService dictService,
+                          RegionResolver regionResolver,
                           PlatformTransactionManager transactionManager) {
         this.studentMapper = studentMapper;
         this.studentPriceMapper = studentPriceMapper;
@@ -166,6 +170,7 @@ public class StudentService {
         this.objectMapper = objectMapper;
         this.teacherWriteLock = teacherWriteLock;
         this.dictService = dictService;
+        this.regionResolver = regionResolver;
         this.rowTransactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -209,7 +214,9 @@ public class StudentService {
                     s.getId(), s.getName(), s.getGender(), Gender.labelOf(s.getGender()),
                     s.getGradeCode(), gradeLabels.getOrDefault(s.getGradeCode(), s.getGradeCode()),
                     s.getStatus(), StudentStatus.labelOf(s.getStatus()),
-                    s.getParentName(), s.getParentPhone(), s.getSchool(), s.getAddress(), s.getRemark(),
+                    s.getParentName(), s.getParentPhone(), s.getSchool(), s.getAddress(),
+                    s.getProvinceCode(), s.getProvinceName(), s.getCityCode(), s.getCityName(),
+                    s.getDistrictCode(), s.getDistrictName(), s.getRemark(),
                     pricesByStudent.getOrDefault(s.getId(), List.of()),
                     s.getCreatedAt(), s.getUpdatedAt()));
         }
@@ -236,7 +243,7 @@ public class StudentService {
         student.setName(req.name());
         student.setGender(normalizeGender(req.gender()));
         student.setGradeCode(req.gradeCode().trim());
-        student.setAddress(nvl(req.address()));
+        applyResolvedAddress(student, nvl(req.address()));
         student.setParentName(nvl(req.parentName()));
         student.setParentPhone(nvl(req.parentPhone()));
         student.setSchool(nvl(req.school()));
@@ -278,6 +285,10 @@ public class StudentService {
         for (int i = 0; i < rows.size(); i++) {
             StudentCreateRequest row = rows.get(i);
             String name = row == null ? "" : (row.name() == null ? "" : row.name().trim());
+            if (row != null && regionResolver.resolve(nvl(row.address())) == null) {
+                errors.add(new StudentImportErrorVO(i + 2, name, "家庭住址无法解析出省市区，请填写完整的省/市/区地址"));
+                continue;
+            }
             try {
                 rowTransactionTemplate.executeWithoutResult(status -> create(teacherId, row));
                 success++;
@@ -330,13 +341,21 @@ public class StudentService {
     public StudentDetailVO update(Long teacherId, Long studentId, StudentUpdateRequest req) {
         Student existing = lockOwnedForUpdate(teacherId, studentId);
         validateUpdateRequest(req);
+        String address = nvl(req.address());
+        ResolvedAddress region = regionResolver.resolve(address);
         // 只 SET 档案列：不触碰 status / student_price / course
         int rows = studentMapper.update(null, new LambdaUpdateWrapper<Student>()
                 .eq(Student::getId, existing.getId())
                 .set(Student::getName, req.name())
                 .set(Student::getGender, normalizeGender(req.gender()))
                 .set(Student::getGradeCode, req.gradeCode().trim())
-                .set(Student::getAddress, nvl(req.address()))
+                .set(Student::getAddress, address)
+                .set(Student::getProvinceCode, resolved(region, ResolvedAddress::provinceCode))
+                .set(Student::getProvinceName, resolved(region, ResolvedAddress::provinceName))
+                .set(Student::getCityCode, resolved(region, ResolvedAddress::cityCode))
+                .set(Student::getCityName, resolved(region, ResolvedAddress::cityName))
+                .set(Student::getDistrictCode, resolved(region, ResolvedAddress::districtCode))
+                .set(Student::getDistrictName, resolved(region, ResolvedAddress::districtName))
                 .set(Student::getParentName, nvl(req.parentName()))
                 .set(Student::getParentPhone, nvl(req.parentPhone()))
                 .set(Student::getSchool, nvl(req.school()))
@@ -375,7 +394,9 @@ public class StudentService {
                 student.getGradeCode(), gradeLabel,
                 student.getStatus(), StudentStatus.labelOf(student.getStatus()),
                 student.getParentName(), student.getParentPhone(), student.getSchool(),
-                student.getAddress(), student.getRemark(),
+                student.getAddress(), student.getProvinceCode(), student.getProvinceName(),
+                student.getCityCode(), student.getCityName(), student.getDistrictCode(),
+                student.getDistrictName(), student.getRemark(),
                 prices, courses, summary,
                 student.getCreatedAt(), student.getUpdatedAt());
     }
@@ -895,6 +916,22 @@ public class StudentService {
             return 0;
         }
         return (int) Math.min(value.longValue(), Integer.MAX_VALUE);
+    }
+
+    /** 按预制行政区划解析地址并写入学生独立省市区字段；解析不出则留空。 */
+    private void applyResolvedAddress(Student student, String address) {
+        student.setAddress(address);
+        ResolvedAddress region = regionResolver.resolve(address);
+        student.setProvinceCode(resolved(region, ResolvedAddress::provinceCode));
+        student.setProvinceName(resolved(region, ResolvedAddress::provinceName));
+        student.setCityCode(resolved(region, ResolvedAddress::cityCode));
+        student.setCityName(resolved(region, ResolvedAddress::cityName));
+        student.setDistrictCode(resolved(region, ResolvedAddress::districtCode));
+        student.setDistrictName(resolved(region, ResolvedAddress::districtName));
+    }
+
+    private static String resolved(ResolvedAddress region, java.util.function.Function<ResolvedAddress, String> getter) {
+        return region == null ? "" : getter.apply(region);
     }
 
     // ------------------------------------------------------------------ 校验与归一化

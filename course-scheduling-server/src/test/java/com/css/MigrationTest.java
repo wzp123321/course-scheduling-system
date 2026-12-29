@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 建表脚本验证（db/v1.0）：23 张 css_ 前缀业务表存在、公共字段齐全、语文学科与字典种子存在，
+ * 建表脚本验证（db/v1.0）：25 张 css_ 前缀业务表存在、公共字段齐全、语文学科、字典、行政区划与默认时段种子存在，
  * 以及 agent_run.tool_route_json 为可空 TEXT 列（位于 context_json 之后、不建索引、未写入时保持 NULL）。
  */
 class MigrationTest extends AbstractApiTest {
@@ -26,7 +26,7 @@ class MigrationTest extends AbstractApiTest {
             "css_teacher", "css_subject", "css_student", "css_student_price", "css_course",
             "css_slot", "css_lesson", "css_lesson_note",
             "css_bill", "css_bill_item", "css_bill_deduction", "css_refund", "css_refund_item", "css_refund_pending",
-            "css_operation_log", "css_attachment", "css_dict_item",
+            "css_operation_log", "css_attachment", "css_dict_item", "css_region", "css_default_slot",
             "css_agent_conversation", "css_agent_message", "css_agent_run", "css_agent_run_event",
             "css_agent_tool_call", "css_agent_action");
 
@@ -42,9 +42,9 @@ class MigrationTest extends AbstractApiTest {
         for (String table : TABLES) {
             assertTrue(actualSet.contains(table), "缺少表: " + table);
         }
-        assertEquals(23, TABLES.size(), "业务表清单应为 17 张业务表 + 6 张助手表");
+        assertEquals(25, TABLES.size(), "业务表清单应为 19 张业务表 + 6 张助手表");
 
-        assertEquals(new HashSet<>(TABLES), actualSet, "库中表集合应恰为 23 张 css_ 前缀业务表");
+        assertEquals(new HashSet<>(TABLES), actualSet, "库中表集合应恰为 25 张 css_ 前缀业务表");
     }
 
     @Test
@@ -75,6 +75,22 @@ class MigrationTest extends AbstractApiTest {
                 "SELECT COUNT(*) FROM css_dict_item WHERE dict_type = 'grade' AND enabled = 1", Integer.class));
         assertEquals(4, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM css_dict_item WHERE dict_type = 'attendance_reason' AND enabled = 1", Integer.class));
+    }
+
+    @Test
+    void seedRegionsExist() {
+        assertEquals(34, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM css_region WHERE level = 1", Integer.class));
+        assertEquals(365, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM css_region WHERE level = 2", Integer.class));
+        assertEquals(3241, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM css_region WHERE level = 3", Integer.class));
+    }
+
+    @Test
+    void seedDefaultSlotsExist() {
+        assertEquals(6, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM css_default_slot", Integer.class));
     }
 
     @Test

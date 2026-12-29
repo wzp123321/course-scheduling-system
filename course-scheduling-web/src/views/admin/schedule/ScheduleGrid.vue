@@ -56,7 +56,6 @@ function tip(chip: BoardChip): string {
       <tr>
         <th class="col-date">日期</th>
         <th v-for="slot in slots" :key="slot.id">
-          {{ slot.name }}
           <span class="th-time">{{ slot.startTime }}-{{ slot.endTime }}</span>
         </th>
       </tr>

@@ -1,5 +1,6 @@
 package com.css.student.service;
 
+import com.css.common.region.RegionResolver;
 import com.css.common.web.BizException;
 import com.css.common.web.PageResult;
 import com.css.student.dto.PriceItemRequest;
@@ -33,13 +34,16 @@ public class StudentImportUpsertService {
 
     private final StudentService studentService;
     private final StudentSubjectService studentSubjectService;
+    private final RegionResolver regionResolver;
     private final TransactionTemplate rowTransactionTemplate;
 
     public StudentImportUpsertService(StudentService studentService,
                                       StudentSubjectService studentSubjectService,
+                                      RegionResolver regionResolver,
                                       PlatformTransactionManager transactionManager) {
         this.studentService = studentService;
         this.studentSubjectService = studentSubjectService;
+        this.regionResolver = regionResolver;
         this.rowTransactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -55,6 +59,12 @@ public class StudentImportUpsertService {
             String name = row == null ? "" : (row.name() == null ? "" : row.name());
             if (row == null) {
                 errors.add(new StudentImportErrorVO(excelRow, "", "导入行不能为空"));
+                continue;
+            }
+            String address = row.address() == null ? "" : row.address();
+            if (regionResolver.resolve(address) == null) {
+                errors.add(new StudentImportErrorVO(excelRow, name,
+                        "家庭住址无法解析出省市区，请填写完整的省/市/区地址"));
                 continue;
             }
             String key = keyOf(row);

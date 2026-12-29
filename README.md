@@ -45,7 +45,7 @@ course-scheduling-system/
 │  │  ├─ application.yml            公共配置（端口、MyBatis、Jackson、助手调优默认值等）
 │  │  ├─ application-dev.yml        本机开发 profile：本机 MySQL、开发占位 JWT、上传目录
 │  │  ├─ application-prod.yml       生产 profile：只读环境变量，无默认口令 / 密钥
-│  │  └─ db/v1.0/                   建表脚本（v1.0，按模块拆分：01_auth.sql ~ 09_agent.sql）
+│  │  └─ db/v1.0/                   建表脚本（v1.0，按模块拆分：01_auth.sql ~ 10_region.sql）
 │  ├─ src/test/                     单元 / 集成测试（application-test.yml 指向测试库）
 │  └─ pom.xml
 ├─ course-scheduling-web/                        Vue 3 + Vite + Element Plus 前端
@@ -278,7 +278,7 @@ java -jar course-scheduling-server-1.0.0.jar
 ```
 
 - `prod` profile 不提供默认口令或密钥：上面 `SPRING_PROFILES_ACTIVE`、`APP_JWT_SECRET`、`APP_UPLOAD_DIR`、`SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` 少任意一项都会启动失败（fail fast），不会退回本机开发库或占位 JWT。教师助手默认仍关闭，启用时再按上文注入 `APP_AGENT_*`（`APP_AGENT_API_KEY` 只放服务端进程环境，不写入配置文件）。
-- 启动前先确保目标库已创建，并按文件名顺序导入 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（含学科与字典种子）。
+- 启动前先确保目标库已创建，并按文件名顺序导入 `course-scheduling-server/src/main/resources/db/v1.0/*.sql`（含学科、字典与行政区划种子）。
 - 上述为前台启动示例；生产建议由 systemd 等进程管理器托管，并保证环境变量随服务注入。
 - 后端默认监听 `8080`，应与 Nginx 配置中的反代地址一致；如需改端口，同时调整 `deploy/nginx.conf` 的 `proxy_pass`。
 
@@ -359,6 +359,6 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - 签到定位、课堂录像、到课自动置状态（课次由老师手动点完成 / 部分上课 / 请假）。
 - 周期规则自动生成排课、跨月调课。
 - 学科增删改（第一版仅只读展示）、给学生增加第二门课的入口。
-- 教师注销与学生物理删除已支持：账号注销（`POST /api/teachers/me/delete`）为软删除并自增 `token_version` 使全部旧 JWT 失效；JWT 解析后校验账号存在、未注销与令牌版本，杜绝不存在账号凭有效签名访问。学生物理删除（`POST /api/students/{id}/delete`）级联清理名下课次、课后记录、收费单、退费单、未挂账退款与操作记录，不可恢复。已有库升级先执行 `course-scheduling-server/src/main/resources/db/upgrade/2026-12-28-teacher-security.sql`。
+- 教师注销与学生物理删除已支持：账号注销（`POST /api/teachers/me/delete`）为软删除并自增 `token_version` 使全部旧 JWT 失效；JWT 解析后校验账号存在、未注销与令牌版本，杜绝不存在账号凭有效签名访问。学生物理删除（`POST /api/students/{id}/delete`）级联清理名下课次、课后记录、收费单、退费单、未挂账退款与操作记录，不可恢复。
 - 语音识别
 - 安全-国密

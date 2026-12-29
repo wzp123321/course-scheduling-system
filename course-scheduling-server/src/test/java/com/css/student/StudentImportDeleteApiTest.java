@@ -58,11 +58,11 @@ class StudentImportDeleteApiTest extends AbstractApiTest {
     void importStudentsProcessesEachRowIndependently() throws Exception {
         Teacher teacher = createTeacher("13920000001");
         StudentImportRequest req = new StudentImportRequest(List.of(
-                new StudentCreateRequest("导入甲", "MALE", "PRIMARY_3", "", "甲家长", "13800138001", "示例小学", "",
+                new StudentCreateRequest("导入甲", "MALE", "PRIMARY_3", "浙江省杭州市西湖区文三路100号", "甲家长", "13800138001", "示例小学", "",
                         List.of(new PriceItemRequest(1L, 20000))),
-                new StudentCreateRequest("导入乙", "FEMALE", "", "", "乙家长", "", "", "",
+                new StudentCreateRequest("导入乙", "FEMALE", "", "示例地址", "乙家长", "", "", "",
                         List.of(new PriceItemRequest(1L, 20000))),
-                new StudentCreateRequest("导入丙", "FEMALE", "PRIMARY_4", "", "", "", "", "",
+                new StudentCreateRequest("导入丙", "FEMALE", "PRIMARY_4", "北京市海淀区中关村大街1号", "", "", "", "",
                         List.of(new PriceItemRequest(1L, 18000)))
         ));
 

@@ -45,7 +45,11 @@ function styleHeader(worksheet: ExcelJS.Worksheet, headers: readonly string[]): 
   row.alignment = { vertical: 'middle', horizontal: 'center' }
 }
 
-async function buildWorkbook(headers: readonly string[], data: readonly (readonly string[])[]): Promise<Blob> {
+async function buildWorkbook(
+  headers: readonly string[],
+  data: readonly (readonly string[])[],
+  gradeLabels: readonly string[] = [],
+): Promise<Blob> {
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet('学生档案', { views: [{ state: 'frozen', ySplit: 1 }] })
   styleHeader(sheet, headers)
@@ -53,6 +57,20 @@ async function buildWorkbook(headers: readonly string[], data: readonly (readonl
     const row = sheet.addRow(values)
     row.font = { name: FONT_NAME, size: 10 }
     row.alignment = { vertical: 'middle' }
+  }
+  const gradeIndex = headers.indexOf('年级')
+  if (gradeIndex >= 0 && gradeLabels.length > 0) {
+    const col = sheet.getColumn(gradeIndex + 1).letter
+    const lastRow = Math.max(MAX_IMPORT_ROWS + 1, data.length + 1)
+    sheet.dataValidations.add(`${col}2:${col}${lastRow}`, {
+      type: 'list',
+      allowBlank: true,
+      formulae: [`"${gradeLabels.join(',')}"`],
+      showErrorMessage: true,
+      errorStyle: 'stop',
+      errorTitle: '年级无效',
+      error: '请从下拉列表中选择年级',
+    })
   }
   const buffer = await workbook.xlsx.writeBuffer()
   return new Blob([buffer], {
@@ -85,14 +103,22 @@ export async function buildStudentExportBlob(
         return price ? (price.unitPrice / 100).toFixed(2) : ''
       }),
     ]),
+    gradeItems.filter((item) => item.enabled).map((item) => item.label),
   )
 }
 
-/** 下载导入模板（表头 + 1 行示例，不含真实数据）。 */
-export async function downloadStudentTemplate(subjects: readonly StudentSubjectColumn[]): Promise<void> {
-  const blob = await buildWorkbook(headersOf(subjects), [
-    ['张三', '男', '三年级', '张家长', '13800138000', '示例小学', '示例地址', '', ...subjects.map(() => '200')],
-  ])
+/** 下载导入模板（表头 + 1 行示例，年级列为启用年级下拉，不含真实数据）。 */
+export async function downloadStudentTemplate(
+  subjects: readonly StudentSubjectColumn[],
+  gradeLabels: readonly string[] = [],
+): Promise<void> {
+  const blob = await buildWorkbook(
+    headersOf(subjects),
+    [
+      ['张三', '男', '三年级', '张家长', '13800138000', '示例小学', '浙江省杭州市西湖区文三路100号', '', ...subjects.map(() => '200')],
+    ],
+    gradeLabels,
+  )
   downloadBlob(blob, '学生导入模板.xlsx')
 }
 

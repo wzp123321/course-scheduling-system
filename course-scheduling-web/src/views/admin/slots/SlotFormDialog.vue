@@ -9,14 +9,13 @@ import {
   applyServerErrors,
   clearServerError,
   slotEndTimeRule,
-  slotNameRule,
   slotStartTimeRule,
 } from '@/utils/form'
 import { diffMinutes } from '@/utils/time'
 
 /**
  * 时段模板新增 / 编辑弹窗（frontend-design §4.5.2 / 契约 §6.2、§6.3）：
- * 字段 name（必填 1–10）、startTime / endTime（HH:mm，结束晚于开始）；计划时长由服务端推导，前端仅预览。
+ * 字段 startTime / endTime（HH:mm，结束晚于开始）；计划时长由服务端推导，前端仅预览。
  */
 const visible = defineModel<boolean>({ default: false })
 
@@ -35,18 +34,16 @@ const emit = defineEmits<{
 }>()
 
 interface SlotForm {
-  name: string
   startTime: string
   endTime: string
 }
 
 const formRef = ref<FormInstance>()
-const form = reactive<SlotForm>({ name: '', startTime: '', endTime: '' })
+const form = reactive<SlotForm>({ startTime: '', endTime: '' })
 const serverErrors = ref<Record<string, string>>({})
 const submitting = ref(false)
 
 const rules: FormRules = {
-  name: [slotNameRule],
   startTime: [slotStartTimeRule],
   endTime: [slotEndTimeRule(() => form.startTime)],
 }
@@ -59,7 +56,6 @@ const previewMinutes = computed(() => {
 })
 
 function resetForm(): void {
-  form.name = props.slot?.name ?? ''
   form.startTime = props.slot?.startTime ?? ''
   form.endTime = props.slot?.endTime ?? ''
   serverErrors.value = {}
@@ -77,10 +73,6 @@ function clearErr(field: keyof SlotForm): void {
   clearServerError(serverErrors, field)
 }
 
-function onNameInput(): void {
-  clearErr('name')
-}
-
 function onStartChange(): void {
   clearErr('startTime')
   // 开始时间变化后重新校验结束时间（结束须晚于开始）
@@ -96,7 +88,6 @@ async function submit(): Promise<void> {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   const payload = {
-    name: form.name.trim(),
     startTime: form.startTime,
     endTime: form.endTime,
   }
@@ -125,17 +116,6 @@ async function submit(): Promise<void> {
     append-to-body
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-width="84px" @submit.prevent="submit">
-      <el-form-item label="时段名称" prop="name" :error="serverErrors.name">
-        <el-input
-          v-model="form.name"
-          maxlength="10"
-          show-word-limit
-          clearable
-          placeholder="如 上午"
-          @input="onNameInput"
-          @keyup.enter="submit"
-        />
-      </el-form-item>
       <el-form-item label="开始时间" prop="startTime" :error="serverErrors.startTime">
         <el-time-select
           v-model="form.startTime"

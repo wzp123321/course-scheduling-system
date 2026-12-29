@@ -5,6 +5,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { createStudent, getStudent, updateStudent } from '@/api/student'
 import { useEnumsStore } from '@/stores/enums'
 import { useDictsStore } from '@/stores/dicts'
+import { useRegionsStore } from '@/stores/regions'
 import { useSubjectsStore } from '@/stores/subjects'
 import type { StudentCreateReq, StudentDetailVO, StudentUpdateReq } from '@/types/student'
 import { applyServerErrors, clearServerError, maxLenRule, optionalPhoneRule, required } from '@/utils/form'
@@ -45,7 +46,10 @@ interface StudentForm {
   parentName: string
   parentPhone: string
   school: string
-  address: string
+  provinceCode: string
+  cityCode: string
+  districtCode: string
+  addressDetail: string
   remark: string
 }
 
@@ -55,8 +59,11 @@ interface PriceRow {
   unitPriceYuan: number | null
 }
 
+const ADDRESS_MAX = 60
+
 const enums = useEnumsStore()
 const dicts = useDictsStore()
+const regions = useRegionsStore()
 const subjectsStore = useSubjectsStore()
 
 const formRef = ref<FormInstance>()
@@ -67,9 +74,13 @@ const form = reactive<StudentForm>({
   parentName: '',
   parentPhone: '',
   school: '',
-  address: '',
+  provinceCode: '',
+  cityCode: '',
+  districtCode: '',
+  addressDetail: '',
   remark: '',
 })
+const restoringAddress = ref(false)
 const priceRows = ref<PriceRow[]>([])
 const priceErrors = ref<Record<number, string>>({})
 const serverErrors = ref<Record<string, string>>({})
@@ -83,6 +94,20 @@ const isEdit = computed(() => props.studentId !== null && props.studentId !== un
 const dialogTitle = computed(() => (isEdit.value ? '编辑学生' : '新增学生'))
 const genderOptions = computed(() => enums.options('gender'))
 const gradeOptions = computed(() => dicts.options('grade'))
+const provinceOptions = computed(() => regions.options(1))
+const cityOptions = computed(() => regions.options(2, form.provinceCode))
+const districtParentCode = computed(() => form.cityCode || form.provinceCode)
+const districtOptions = computed(() => regions.options(3, districtParentCode.value))
+const addressPrefix = computed(() => {
+  const provinceName = regions.nameOf(form.provinceCode)
+  const cityName = form.cityCode ? regions.nameOf(form.cityCode) : ''
+  const districtName = regions.nameOf(form.districtCode)
+  return [provinceName, cityName && cityName !== provinceName ? cityName : '', districtName]
+    .filter(Boolean)
+    .join('')
+})
+const addressDetailMax = computed(() => Math.max(0, ADDRESS_MAX - addressPrefix.value.length))
+const fullAddress = computed(() => addressPrefix.value + form.addressDetail.trim())
 /** 新增且无启用学科时无法建档 */
 const noEnabledSubject = computed(() => !isEdit.value && !loadingSubjects.value && priceRows.value.length === 0)
 
@@ -92,9 +117,40 @@ const rules: FormRules = {
   parentName: [maxLenRule(20)],
   parentPhone: [optionalPhoneRule],
   school: [maxLenRule(30)],
-  address: [maxLenRule(60)],
+  addressDetail: [
+    {
+      trigger: ['blur', 'change'],
+      validator: (_rule, value, callback) => {
+        if ((addressPrefix.value + String(value ?? '').trim()).length > ADDRESS_MAX) {
+          callback(new Error(`家庭住址不能超过 ${ADDRESS_MAX} 个字符`))
+          return
+        }
+        callback()
+      },
+    },
+  ],
   remark: [maxLenRule(100)],
 }
+
+watch(
+  () => form.provinceCode,
+  (code) => {
+    if (restoringAddress.value) return
+    form.cityCode = ''
+    form.districtCode = ''
+    if (code) void regions.load(2, code)
+  },
+)
+watch(
+  () => form.cityCode,
+  () => {
+    if (restoringAddress.value) return
+    form.districtCode = ''
+  },
+)
+watch(districtParentCode, (code) => {
+  if (code && !restoringAddress.value) void regions.load(3, code)
+})
 
 function resetForm(): void {
   form.name = ''
@@ -103,7 +159,10 @@ function resetForm(): void {
   form.parentName = ''
   form.parentPhone = ''
   form.school = ''
-  form.address = ''
+  form.provinceCode = ''
+  form.cityCode = ''
+  form.districtCode = ''
+  form.addressDetail = ''
   form.remark = ''
   priceRows.value = []
   priceErrors.value = {}
@@ -137,11 +196,18 @@ async function initEdit(id: number, my: number): Promise<void> {
     form.parentName = detail.parentName ?? ''
     form.parentPhone = detail.parentPhone ?? ''
     form.school = detail.school ?? ''
-    form.address = detail.address ?? ''
+    restoringAddress.value = true
+    const parsed = await regions.parseAddress(detail.address ?? '')
+    if (my !== initSeq) return
+    form.provinceCode = detail.provinceCode || parsed.provinceCode
+    form.cityCode = detail.cityCode || parsed.cityCode
+    form.districtCode = detail.districtCode || parsed.districtCode
+    form.addressDetail = parsed.detail
     form.remark = detail.remark ?? ''
   } catch {
     // 错误提示已由请求层统一弹出；表单保持空白
   } finally {
+    restoringAddress.value = false
     if (my === initSeq) loadingDetail.value = false
   }
 }
@@ -151,6 +217,7 @@ async function init(): Promise<void> {
   resetForm()
   void enums.ensureLoaded()
   void dicts.ensureLoaded()
+  void regions.load(1)
   if (props.studentId !== null && props.studentId !== undefined) {
     await initEdit(props.studentId, my)
   } else {
@@ -206,7 +273,7 @@ async function submit(): Promise<void> {
     name: form.name.trim(),
     gender: form.gender || undefined,
     gradeCode: form.gradeCode,
-    address: form.address.trim(),
+    address: fullAddress.value,
     parentName: form.parentName.trim(),
     parentPhone: form.parentPhone.trim(),
     school: form.school.trim(),
@@ -310,8 +377,50 @@ async function submit(): Promise<void> {
           </el-form-item>
         </el-col>
         <el-col :span="24">
-          <el-form-item label="家庭住址" prop="address" :error="serverErrors.address">
-            <el-input v-model="form.address" maxlength="60" show-word-limit clearable placeholder="选填" @input="clearErr('address')" />
+          <el-form-item label="家庭住址" :error="serverErrors.address">
+            <div class="stu-address">
+              <el-select
+                v-model="form.provinceCode"
+                filterable
+                clearable
+                placeholder="省 / 直辖市"
+                @change="clearErr('address')"
+              >
+                <el-option v-for="opt in provinceOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
+              <el-select
+                v-model="form.cityCode"
+                :disabled="!form.provinceCode"
+                filterable
+                clearable
+                placeholder="市"
+                @change="clearErr('address')"
+              >
+                <el-option v-for="opt in cityOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
+              <el-select
+                v-model="form.districtCode"
+                :disabled="!districtParentCode"
+                filterable
+                clearable
+                placeholder="区 / 县"
+                @change="clearErr('address')"
+              >
+                <el-option v-for="opt in districtOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
+            </div>
+          </el-form-item>
+        </el-col>
+        <el-col :span="24">
+          <el-form-item label="具体地址" prop="addressDetail" :error="serverErrors.address">
+            <el-input
+              v-model="form.addressDetail"
+              :maxlength="addressDetailMax"
+              show-word-limit
+              clearable
+              placeholder="街道、门牌号等，选填"
+              @input="clearErr('address')"
+            />
           </el-form-item>
         </el-col>
         <el-col :span="24">
@@ -368,6 +477,15 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.stu-address {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.stu-address .el-select {
+  flex: 1;
+  min-width: 0;
+}
 .stu-price-sec {
   min-height: 40px;
 }

@@ -14,6 +14,9 @@ import com.css.common.security.LoginTeacher;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
+import com.css.slot.mapper.DefaultSlotMapper;
+import com.css.slot.mapper.SlotMapper;
+import com.css.slot.service.SlotDefaults;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,13 +33,19 @@ public class AuthService {
     private final TeacherMapper teacherMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final SlotMapper slotMapper;
+    private final DefaultSlotMapper defaultSlotMapper;
 
     public AuthService(TeacherMapper teacherMapper,
                        PasswordEncoder passwordEncoder,
-                       JwtTokenProvider jwtTokenProvider) {
+                       JwtTokenProvider jwtTokenProvider,
+                       SlotMapper slotMapper,
+                       DefaultSlotMapper defaultSlotMapper) {
         this.teacherMapper = teacherMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.slotMapper = slotMapper;
+        this.defaultSlotMapper = defaultSlotMapper;
     }
 
     /**
@@ -72,6 +81,8 @@ public class AuthService {
             throw BizException.of(ErrorCode.PHONE_EXISTS);
         }
 
+        SlotDefaults.seed(slotMapper, defaultSlotMapper, teacher.getId());
+
         String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone());
         return new LoginResultVO(token, TeacherVO.from(teacher));
     }
@@ -96,6 +107,7 @@ public class AuthService {
                 .set(Teacher::getUpdatedAt, now));
         teacher.setLastLoginAt(now);
         teacher.setUpdatedAt(now);
+        SlotDefaults.seed(slotMapper, defaultSlotMapper, teacher.getId());
 
         int tokenVersion = teacher.getTokenVersion() == null ? 0 : teacher.getTokenVersion();
         String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), tokenVersion);

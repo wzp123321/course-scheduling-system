@@ -161,6 +161,7 @@ describe('layouts/AdminLayout', () => {
     ])
     expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
       '学生管理',
+      '停课与待复课',
       '排课管理',
       '课次管理',
       '时段模板',
@@ -169,6 +170,7 @@ describe('layouts/AdminLayout', () => {
       '统计看板',
       '操作记录',
       '学科管理',
+      '开发者收件箱',
     ])
     expect(wrapper.find('.hd-title').text()).toBe('收费单')
     expect(wrapper.find('.hd-desc').exists()).toBe(false)

@@ -27,6 +27,12 @@ export interface StudentListItemVO {
   parentPhone: string
   school: string
   address: string
+  provinceCode?: string
+  provinceName?: string
+  cityCode?: string
+  cityName?: string
+  districtCode?: string
+  districtName?: string
   remark: string
   prices: StudentPriceVO[]
   createdAt: string

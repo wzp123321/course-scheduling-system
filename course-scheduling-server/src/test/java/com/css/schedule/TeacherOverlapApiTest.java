@@ -10,7 +10,6 @@ import com.css.agent.vo.AgentActionPreviewVO;
 import com.css.auth.entity.Teacher;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
-import com.css.common.web.BizException;
 import com.css.lesson.entity.Lesson;
 import com.css.slot.entity.Slot;
 import com.css.student.entity.Course;
@@ -28,11 +27,10 @@ import java.time.YearMonth;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 教师维度时段重叠集成测试：模板维护、排课保存、助手预览与顺延补课共用同一约束。
+ * 教师维度时间重叠集成测试：时段模板允许重叠，排课保存、助手预览与顺延补课仍拦截课次时间重叠。
  */
 class TeacherOverlapApiTest extends ScheduleTestSupport {
 
@@ -71,29 +69,21 @@ class TeacherOverlapApiTest extends ScheduleTestSupport {
     }
 
     @Test
-    void slotTemplateRejectsOverlapAllowsAdjacentAndExcludesSelfOnUpdate() throws Exception {
+    void slotTemplateAllowsOverlapWhileKeepingTimeRangeValidation() throws Exception {
         Slot first = createSlot(teacher.getId(), "上午", LocalTime.of(9, 0), LocalTime.of(11, 0), 1);
 
-        assertCode(40001, postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/create",
+        JsonNode overlapping = dataOf(postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/create",
                 "{\"name\":\"重叠\",\"startTime\":\"10:00\",\"endTime\":\"12:00\"}"));
-        BizException preview = assertThrows(BizException.class, () -> slotCreateDefinition.preview(
-                previewContext(), new SlotSavePayload(null, "重叠", "10:00", "11:00")));
-        assertEquals(40001, preview.getErrorCode().getCode());
-
-        JsonNode adjacent = dataOf(postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/create",
-                "{\"name\":\"中午\",\"startTime\":\"11:00\",\"endTime\":\"12:00\"}"));
-        long secondId = adjacent.path("id").asLong();
-
-        assertCode(40001, postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/" + first.getId(),
-                "{\"name\":\"上午\",\"startTime\":\"10:30\",\"endTime\":\"11:30\"}"));
-        assertEquals(LocalTime.of(9, 0), slotMapper.selectById(first.getId()).getStartTime());
-        assertEquals(LocalTime.of(11, 0), slotMapper.selectById(first.getId()).getEndTime());
+        assertTrue(overlapping.path("id").asLong() > 0, "标准排课表含并行时段，模板应允许重叠");
+        slotCreateDefinition.preview(
+                previewContext(), new SlotSavePayload(null, "重叠预览", "10:00", "11:00"));
+        assertCode(40001, postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/create",
+                "{\"name\":\"倒置\",\"startTime\":\"12:00\",\"endTime\":\"10:00\"}"));
 
         JsonNode edited = dataOf(postReq(teacher.getId(), SOURCE_ADMIN, "/api/slots/" + first.getId(),
-                "{\"name\":\"上午早\",\"startTime\":\"09:30\",\"endTime\":\"10:30\"}"));
-        assertEquals("上午早", edited.path("name").asText());
+                "{\"name\":\"上午重叠\",\"startTime\":\"09:30\",\"endTime\":\"11:30\"}"));
+        assertEquals("上午重叠", edited.path("name").asText());
         assertEquals("09:30", edited.path("startTime").asText());
-        assertEquals(LocalTime.of(11, 0), slotMapper.selectById(secondId).getStartTime());
     }
 
     @Test

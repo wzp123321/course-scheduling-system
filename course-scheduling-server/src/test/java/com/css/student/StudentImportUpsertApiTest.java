@@ -44,26 +44,41 @@ class StudentImportUpsertApiTest extends StudentStateTestSupport {
         List<Map<String, Object>> rows = List.of(
                 Map.of("name", "张伟", "gender", "MALE", "gradeCode", "SENIOR_2",
                         "parentName", "张父", "parentPhone", "13800138000", "school", "新学校",
-                        "address", "", "remark", "导入更新",
+                        "address", "浙江省杭州市西湖区文三路100号", "remark", "导入更新",
                         "prices", List.of(price(chinese, 21000), price(math.getId(), 18000))),
                 Map.of("name", "李四", "gradeCode", "SENIOR_1", "parentPhone", "13900139000",
+                        "address", "北京市海淀区中关村大街1号",
                         "prices", List.of(price(chinese, 20000))),
                 Map.of("name", "李四", "gradeCode", "SENIOR_1", "parentPhone", "13900139000",
+                        "address", "北京市海淀区中关村大街1号",
+                        "prices", List.of(price(chinese, 20000))),
+                Map.of("name", "王五", "gradeCode", "SENIOR_1", "parentPhone", "13700137000",
+                        "address", "示例地址",
                         "prices", List.of(price(chinese, 20000)))
         );
 
         JsonNode data = dataOf(postJson(TEACHER_A, "/api/students/import-upsert", Map.of("rows", rows), SOURCE));
 
-        assertEquals(3, data.path("total").asInt());
+        assertEquals(4, data.path("total").asInt());
         assertEquals(1, data.path("created").asInt());
         assertEquals(1, data.path("updated").asInt());
-        assertEquals(1, data.path("failed").asInt());
+        assertEquals(2, data.path("failed").asInt());
         assertEquals(4, data.path("errors").get(0).path("row").asInt());
         assertTrue(data.path("errors").get(0).path("message").asText().contains("文件内重复"));
+        assertEquals(5, data.path("errors").get(1).path("row").asInt());
+        assertTrue(data.path("errors").get(1).path("message").asText().contains("无法解析出省市区"));
+        assertEquals(0, studentMapper.selectCount(new LambdaQueryWrapper<Student>()
+                .eq(Student::getName, "王五")));
 
         Student reloaded = studentMapper.selectById(existing.getId());
         assertEquals("SENIOR_2", reloaded.getGradeCode());
         assertEquals("新学校", reloaded.getSchool());
+        assertEquals("330000", reloaded.getProvinceCode());
+        assertEquals("浙江省", reloaded.getProvinceName());
+        assertEquals("330100", reloaded.getCityCode());
+        assertEquals("杭州市", reloaded.getCityName());
+        assertEquals("330106", reloaded.getDistrictCode());
+        assertEquals("西湖区", reloaded.getDistrictName());
         List<StudentPrice> prices = studentPriceMapper.selectList(new LambdaQueryWrapper<StudentPrice>()
                 .eq(StudentPrice::getStudentId, existing.getId()));
         assertEquals(2, prices.size());
@@ -84,6 +99,7 @@ class StudentImportUpsertApiTest extends StudentStateTestSupport {
 
         List<Map<String, Object>> rows = List.of(
                 Map.of("name", "王五", "gradeCode", "SENIOR_1", "parentPhone", "13700137000",
+                        "address", "浙江省杭州市西湖区文三路100号",
                         "prices", List.of(price(chineseId(), 20000)))
         );
         JsonNode data = dataOf(postJson(TEACHER_A, "/api/students/import-upsert", Map.of("rows", rows), SOURCE));

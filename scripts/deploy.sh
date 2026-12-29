@@ -74,7 +74,7 @@ DIST="$ROOT/course-scheduling-web/dist"
 
 export MYSQL_PWD="$DB_PASSWORD"
 MYSQL="mysql -h$DB_HOST -P$DB_PORT -u$DB_USER --default-character-set=utf8mb4"
-log "初始化数据库 $DB_NAME（仅空库导入 v1.0 建表脚本；已有库执行 upgrade 增量脚本）"
+log "初始化数据库 $DB_NAME（仅空库导入 v1.0 建表脚本）"
 run bash -c "$MYSQL -e \"CREATE DATABASE IF NOT EXISTS \\\`$DB_NAME\\\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\""
 if [ "$DRY_RUN" = "0" ]; then
   TABLE_COUNT="$($MYSQL -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME'" 2>/dev/null || echo 0)"
@@ -86,10 +86,6 @@ if [ "$TABLE_COUNT" = "0" ]; then
     run bash -c "$MYSQL '$DB_NAME' < '$f'"
   done
 fi
-for f in "$ROOT"/course-scheduling-server/src/main/resources/db/upgrade/*.sql; do
-  [ -f "$f" ] || continue
-  run bash -c "$MYSQL '$DB_NAME' < '$f'"
-done
 
 log "部署制品到 $DEPLOY_DIR"
 run mkdir -p "$DEPLOY_DIR/server" "$DEPLOY_DIR/data/uploads" "$NGINX_HTML_ROOT/web"

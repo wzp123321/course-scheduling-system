@@ -37,8 +37,11 @@ function reset(): void {
 }
 
 async function onTemplate(): Promise<void> {
-  const subjects = await subjectsStore.loadEnabled()
-  await downloadStudentTemplate(subjects ?? [])
+  const [subjects] = await Promise.all([subjectsStore.loadEnabled(), dictsStore.ensureLoaded()])
+  await downloadStudentTemplate(
+    subjects ?? [],
+    dictsStore.options('grade').map((item) => item.label),
+  )
 }
 
 async function onFileChange(file: { raw: File }): Promise<void> {
@@ -88,7 +91,7 @@ async function submit(): Promise<void> {
     <div class="import-head">
       <el-button :icon="Download" @click="onTemplate">下载导入模板</el-button>
       <span class="import-hint">
-        支持 .xlsx / .csv，单次最多 200 行；按姓名 + 家长电话匹配，已有学生更新档案与已填单价，未匹配则新增
+        支持 .xlsx / .csv，单次最多 200 行；家庭住址须含省/市/区，无法解析出省市区的行不允许导入；按姓名 + 家长电话匹配更新或新增
       </span>
     </div>
     <el-upload

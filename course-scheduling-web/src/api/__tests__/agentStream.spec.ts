@@ -83,7 +83,7 @@ describe('streamAgentRunEvents（SSE 客户端）', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('/api/agent/runs/7/events')
     expect(String(url)).not.toContain('tok-abc')
-    expect(init.method).toBe('GET')
+    expect(init.method).toBe('POST')
     expect(init.headers.Authorization).toBe('Bearer tok-abc')
     expect(init.headers.Accept).toBe('text/event-stream')
     expect(init.headers['Cache-Control']).toBe('no-cache')

@@ -51,6 +51,14 @@ export interface DictItem {
 
 export type DictMap = Record<string, DictItem[]>
 
+/** 行政区划联动项（省市区预制数据） */
+export interface RegionVO {
+  code: string
+  name: string
+  parentCode: string
+  level: number
+}
+
 export interface OperationLogVO {
   id: number
   studentId: number
