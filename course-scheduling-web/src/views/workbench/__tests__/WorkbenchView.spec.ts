@@ -278,6 +278,11 @@ const LeaveLessonDialog = makeDialogStub('LeaveLessonDialog', 'leave-dialog-stub
   'success',
   'invalidated',
 ])
+const BatchLessonDialog = makeDialogStub('BatchLessonDialog', 'batch-lesson-dialog-stub', [
+  'update:modelValue',
+  'success',
+  'invalidated',
+])
 const OpConfirmDialog = makeDialogStub('OpConfirmDialog', 'op-confirm-dialog-stub', ['update:modelValue', 'confirm'])
 const BillDetailDialog = makeDialogStub('BillDetailDialog', 'bill-detail-dialog-stub', ['update:modelValue'])
 
@@ -464,6 +469,7 @@ async function mountWorkbench(path = '/workbench') {
         CompleteLessonDialog,
         PartialLessonDialog,
         LeaveLessonDialog,
+        BatchLessonDialog,
         OpConfirmDialog,
         BillDetailDialog,
       },
