@@ -65,7 +65,7 @@ public class SlotActionDefinitions {
 
         @Override
         public AgentActionPreviewVO preview(AgentActionPreviewContext ctx, SlotSavePayload p) {
-            java.time.LocalTime[] range = slotService.validateSaveRequest(req(p));
+            java.time.LocalTime[] range = slotService.validateSaveRequest(ctx.getTeacherId(), null, req(p));
             List<SlotVO> before = slotService.list(ctx.getTeacherId());
             int nextSort = before.stream().mapToInt(SlotVO::sortOrder).max().orElse(0) + 1;
             int minutes = (int) Duration.between(range[0], range[1]).toMinutes();
@@ -132,7 +132,7 @@ public class SlotActionDefinitions {
         @Override
         public AgentActionPreviewVO preview(AgentActionPreviewContext ctx, SlotSavePayload p) {
             Slot old = slotService.assertOwned(ctx.getTeacherId(), p.slotId());
-            java.time.LocalTime[] range = slotService.validateSaveRequest(req(p));
+            java.time.LocalTime[] range = slotService.validateSaveRequest(ctx.getTeacherId(), p.slotId(), req(p));
             List<AgentFieldChangeVO> changes = new ArrayList<>();
             if (!old.getName().equals(p.name())) {
                 changes.add(new AgentFieldChangeVO("name", "时段名称", old.getName(), p.name()));

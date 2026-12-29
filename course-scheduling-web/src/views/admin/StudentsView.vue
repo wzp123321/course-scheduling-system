@@ -13,6 +13,7 @@ import { useAgentContextStore } from '@/stores/agentContext'
 import { downloadBlob } from '@/utils/download'
 import type {
   StudentAction,
+  StudentBatchStatusAction,
   StudentDetailVO,
   StudentListItemVO,
   StudentStateResultVO,
@@ -23,10 +24,13 @@ import { positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agen
 import StatusTag from '@/components/StatusTag.vue'
 import StudentFormDialog from './students/StudentFormDialog.vue'
 import StudentPriceDialog from './students/StudentPriceDialog.vue'
+import StudentSubjectDialog from './students/StudentSubjectDialog.vue'
 import StudentActionDialog from './students/StudentActionDialog.vue'
 import StudentDetailDrawer from './students/StudentDetailDrawer.vue'
 import StudentImportDialog from './students/StudentImportDialog.vue'
 import StudentDeleteDialog from './students/StudentDeleteDialog.vue'
+import StudentBatchGradeDialog from './students/StudentBatchGradeDialog.vue'
+import StudentBatchStatusDialog from './students/StudentBatchStatusDialog.vue'
 import WithdrawResultDialog from './students/WithdrawResultDialog.vue'
 import { buildStudentExportBlob } from './students/studentExcel'
 import { isStudentAction, statusActions, studentMenuItems } from './students/studentActions'
@@ -44,7 +48,12 @@ const router = useRouter()
 const agentContext = useAgentContextStore()
 const CONTEXT_OWNER = 'admin-students'
 
-const query = reactive({ keyword: '', gradeCode: '', status: '' })
+const query = reactive({
+  keyword: '',
+  gradeCode: '',
+  status: '',
+  subjectId: '' as number | '',
+})
 const statusOptions = computed(() => enums.options('studentStatus'))
 const gradeOptions = computed(() => dicts.options('grade'))
 
@@ -55,6 +64,7 @@ const { page, size, total, list, loading, search, reload, onSizeChange, onPageCh
         keyword: query.keyword.trim() || undefined,
         gradeCode: query.gradeCode || undefined,
         status: query.status || undefined,
+        subjectId: query.subjectId || undefined,
       }),
       page: p.page,
       size: p.size,
@@ -85,12 +95,14 @@ function resetFilters(): void {
   query.keyword = ''
   query.gradeCode = ''
   query.status = ''
+  query.subjectId = ''
   void search()
 }
 
 onMounted(() => {
   void enums.ensureLoaded()
   void dicts.ensureLoaded()
+  void subjectsStore.loadEnabled()
   void search()
 })
 
@@ -105,6 +117,10 @@ const formState = reactive<{ visible: boolean; studentId: number | null }>({
   studentId: null,
 })
 const priceState = reactive<{ visible: boolean; student: StudentListItemVO | null }>({
+  visible: false,
+  student: null,
+})
+const subjectState = reactive<{ visible: boolean; student: StudentDetailVO | null }>({
   visible: false,
   student: null,
 })
@@ -135,6 +151,48 @@ const deleteState = reactive<{ visible: boolean; student: StudentListItemVO | nu
   visible: false,
   student: null,
 })
+const batchGradeVisible = ref(false)
+const batchStatusVisible = ref(false)
+const batchStatusAction = ref<StudentBatchStatusAction | null>(null)
+const selectedStudents = ref<StudentListItemVO[]>([])
+const tableRef = ref<{ clearSelection: () => void } | null>(null)
+const canBatchGrade = computed(
+  () =>
+    selectedStudents.value.length > 0 &&
+    selectedStudents.value.every((student) => student.status === 'ACTIVE' || student.status === 'PAUSED'),
+)
+const canBatchPause = computed(
+  () => selectedStudents.value.length > 0 && selectedStudents.value.every((student) => student.status === 'ACTIVE'),
+)
+const canBatchResume = computed(
+  () => selectedStudents.value.length > 0 && selectedStudents.value.every((student) => student.status === 'PAUSED'),
+)
+const canBatchClose = computed(
+  () => selectedStudents.value.length > 0 && selectedStudents.value.every((student) => student.status === 'ACTIVE'),
+)
+const canAnyBatchStatus = computed(
+  () => canBatchPause.value || canBatchResume.value || canBatchClose.value,
+)
+
+function onSelectionChange(rows: StudentListItemVO[]): void {
+  selectedStudents.value = rows
+}
+
+function clearSelection(): void {
+  tableRef.value?.clearSelection()
+  selectedStudents.value = []
+}
+
+function onBatchDone(): void {
+  clearSelection()
+  void reload()
+}
+
+function openBatchStatus(command: unknown): void {
+  if (command !== 'pause' && command !== 'resume' && command !== 'close') return
+  batchStatusAction.value = command
+  batchStatusVisible.value = true
+}
 
 const drawerRef = ref<InstanceType<typeof StudentDetailDrawer> | null>(null)
 
@@ -188,6 +246,7 @@ async function onExport(): Promise<void> {
       keyword: query.keyword.trim() || undefined,
       gradeCode: query.gradeCode || undefined,
       status: query.status || undefined,
+      subjectId: query.subjectId || undefined,
     })
     const all: StudentListItemVO[] = []
     let p = 1
@@ -235,6 +294,16 @@ function onPriceSaved(): void {
   if (studentId !== undefined) syncDrawer(studentId)
 }
 
+function onDrawerAddSubject(detail: StudentDetailVO): void {
+  subjectState.student = detail
+  subjectState.visible = true
+}
+
+function onSubjectSaved(detail: StudentDetailVO): void {
+  void reload()
+  syncDrawer(detail.id)
+}
+
 function onActionSuccess(result: StudentStateResultVO): void {
   const action = actionState.action
   const student = actionState.student
@@ -264,6 +333,7 @@ const contextStudentId = computed<number | null>(() => {
   if (drawerState.visible && drawerState.studentId !== null) return drawerState.studentId
   if (formState.visible) return formState.studentId
   if (priceState.visible && priceState.student) return priceState.student.id
+  if (subjectState.visible && subjectState.student) return subjectState.student.id
   if (actionState.visible && actionState.student) return actionState.student.id
   return null
 })
@@ -362,6 +432,19 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => [route.query.intent, route.query.studentId],
+  () => {
+    if (singleQueryValue(route.query.intent)) return
+    const id = positiveIdQuery(singleQueryValue(route.query.studentId))
+    if (id === null) return
+    drawerState.studentId = id
+    drawerState.visible = true
+    void router.replace({ path: route.path, query: stripGuideQuery(route.query as Record<string, unknown>, ['studentId']) })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -393,16 +476,51 @@ watch(
         >
           <el-option v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </el-select>
+        <el-select
+          v-model="query.subjectId"
+          placeholder="全部学科"
+          clearable
+          style="width: 130px"
+          @change="onStatusChange"
+        >
+          <el-option v-for="item in subjectsStore.enabled" :key="item.id" :label="item.name" :value="item.id" />
+        </el-select>
         <el-button @click="resetFilters">重置</el-button>
       </div>
       <div class="push"></div>
+      <template v-if="selectedStudents.length > 0">
+        <span class="muted batch-count">已选 {{ selectedStudents.length }} 人</span>
+        <el-button :disabled="!canBatchGrade" @click="batchGradeVisible = true">批量升年级</el-button>
+        <el-dropdown trigger="click" @command="openBatchStatus">
+          <el-button :disabled="!canAnyBatchStatus">
+            批量状态<el-icon class="more-icon"><ArrowDown /></el-icon>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="pause" :disabled="!canBatchPause">批量暂停</el-dropdown-item>
+              <el-dropdown-item command="resume" :disabled="!canBatchResume">批量恢复</el-dropdown-item>
+              <el-dropdown-item command="close" :disabled="!canBatchClose">批量结课</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-button link @click="clearSelection">取消选择</el-button>
+      </template>
       <el-button :icon="Upload" @click="importVisible = true">导入</el-button>
       <el-button :icon="Download" @click="onExport">导出</el-button>
       <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
     </div>
 
     <div class="table-scroll">
-      <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无学生" height="100%">
+      <el-table
+        ref="tableRef"
+        :data="list"
+        v-loading="loading"
+        row-key="id"
+        empty-text="暂无学生"
+        height="100%"
+        @selection-change="onSelectionChange"
+      >
+      <el-table-column type="selection" width="42" />
       <el-table-column label="姓名" min-width="100">
         <template #default="{ row }">
           <el-button link type="primary" class="link-btn" @click="openDetail(row)">{{ row.name }}</el-button>
@@ -492,6 +610,15 @@ watch(
     @saved="onPriceSaved"
   />
 
+  <!-- 既有学生新增学科 -->
+  <StudentSubjectDialog
+    v-model="subjectState.visible"
+    :student-id="subjectState.student?.id ?? 0"
+    :student-name="subjectState.student?.name ?? ''"
+    :existing-subject-ids="(subjectState.student?.prices ?? []).map((p) => p.subjectId)"
+    @saved="onSubjectSaved"
+  />
+
   <!-- 状态操作（结课 / 暂停 / 恢复 / 退课 / 复课） -->
   <StudentActionDialog
     v-if="actionState.student && actionState.action"
@@ -508,6 +635,7 @@ watch(
     :student-id="drawerState.studentId"
     @edit="onDrawerEdit"
     @edit-price="onDrawerEditPrice"
+    @add-subject="onDrawerAddSubject"
   />
 
   <!-- 退课结算结果 -->
@@ -520,6 +648,15 @@ watch(
   <!-- 批量导入 -->
   <StudentImportDialog v-model="importVisible" @done="reload" />
 
+  <!-- 批量升年级 / 批量状态调整 -->
+  <StudentBatchGradeDialog v-model="batchGradeVisible" :students="selectedStudents" @done="onBatchDone" />
+  <StudentBatchStatusDialog
+    v-model="batchStatusVisible"
+    :students="selectedStudents"
+    :action="batchStatusAction"
+    @done="onBatchDone"
+  />
+
   <!-- 物理删除 -->
   <StudentDeleteDialog
     v-model="deleteState.visible"
@@ -527,6 +664,13 @@ watch(
     @done="onDeleteDone"
   />
 </template>
+
+<style scoped>
+.batch-count {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+</style>
 
 <style scoped>
 .more-icon {

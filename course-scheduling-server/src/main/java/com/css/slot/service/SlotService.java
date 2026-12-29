@@ -59,7 +59,7 @@ public class SlotService {
     @Transactional(rollbackFor = Exception.class)
     public SlotVO create(Long teacherId, SlotSaveRequest req) {
         teacherWriteLock.lock(teacherId);
-        LocalTime[] range = validateSaveRequest(req);
+        LocalTime[] range = validateSaveRequest(teacherId, null, req);
         LocalTime start = range[0];
         LocalTime end = range[1];
 
@@ -78,7 +78,7 @@ public class SlotService {
     public SlotVO update(Long teacherId, Long slotId, SlotSaveRequest req) {
         teacherWriteLock.lock(teacherId);
         Slot existing = assertOwned(teacherId, slotId);
-        LocalTime[] range = validateSaveRequest(req);
+        LocalTime[] range = validateSaveRequest(teacherId, existing.getId(), req);
         LocalTime start = range[0];
         LocalTime end = range[1];
 
@@ -164,6 +164,34 @@ public class SlotService {
         LocalTime end = parseTime(req.endTime(), "endTime");
         validateTimeRange(start, end);
         return new LocalTime[]{start, end};
+    }
+
+    /**
+     * 教师维度的新增/编辑校验：在基础校验之外检查与当前教师其他时段模板不重叠（编辑排除自身）。
+     * 新增、保存与助手预览共用，相邻端点不算重叠。
+     */
+    public LocalTime[] validateSaveRequest(Long teacherId, Long excludeSlotId, SlotSaveRequest req) {
+        LocalTime[] range = validateSaveRequest(req);
+        List<Slot> others = slotMapper.selectList(new LambdaQueryWrapper<Slot>()
+                .eq(Slot::getTeacherId, teacherId));
+        for (Slot other : others) {
+            if (excludeSlotId != null && excludeSlotId.equals(other.getId())) {
+                continue;
+            }
+            if (overlaps(range[0], range[1], other.getStartTime(), other.getEndTime())) {
+                throw BizException.param("startTime",
+                        "与已有时段「" + other.getName() + "」（" + other.getStartTime() + "-"
+                                + other.getEndTime() + "）时间重叠");
+            }
+        }
+        return range;
+    }
+
+    private boolean overlaps(LocalTime aStart, LocalTime aEnd, LocalTime bStart, LocalTime bEnd) {
+        if (aStart == null || aEnd == null || bStart == null || bEnd == null) {
+            return false;
+        }
+        return aStart.isBefore(bEnd) && bStart.isBefore(aEnd);
     }
 
     /** 归属校验：时段不存在或非当前教师 → 40401（不区分，避免泄露存在性）。 */

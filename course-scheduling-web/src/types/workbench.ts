@@ -42,6 +42,12 @@ export interface WorkbenchStatsVO {
   monthPendingCount: number
   todoCount: number
   missedCount: number
+  /** 早于上月第一天、仍未办理的历史待上课 */
+  legacyPendingCount: number
+  /** 全部顺延待补记录 */
+  deferredPendingCount: number
+  /** 当前停课学生数 */
+  pausedStudentCount: number
 }
 
 /** #45 GET /api/workbench/overview */

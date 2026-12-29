@@ -350,6 +350,48 @@ public class LessonStateService {
         return new CorrectResult(lesson, null, child);
     }
 
+    /**
+     * 实上时长纠错：仅处理 COMPLETED 与 PARTIAL 之间的改判及 PARTIAL 重算，不涉及顺延子记录。
+     * 目标为 COMPLETED 时清除实上/少上与折价；目标为 PARTIAL 时按新实上时长重算并重置为 PENDING。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public CorrectResult correctActual(Lesson lesson, SourceClient source, OpMeta meta, String targetStatus,
+                                       Integer actualMinutes, LessonNoteCommand note) {
+        lockCurrent(lesson);
+        transitionRules.assertActualCorrectionAllowed(lesson, targetStatus, actualMinutes);
+        String current = lesson.getStatus();
+        OpMeta m = metaOf(meta);
+        ExpectedLessonState expected = ExpectedLessonState.of(lesson).guardDeductionState();
+        if (LessonStatus.COMPLETED.getCode().equals(targetStatus)) {
+            lesson.setStatus(LessonStatus.COMPLETED.getCode());
+            lesson.setActualMinutes(lesson.getPlannedMinutes());
+            lesson.setShortMinutes(0);
+            lesson.setDeductionState(null);
+            lesson.setDeductionAmount(0);
+            persistGuarded(lesson, expected);
+            upsertNoteKeepExisting(lesson.getId(), note);
+            writeLog(lesson, OperationAction.LESSON_CORRECT_TO_COMPLETED, current,
+                    LessonStatus.COMPLETED.getCode(), remarkOf(m), null, attachmentsOf(m), source);
+            return new CorrectResult(lesson, null, null);
+        }
+        int actual = actualMinutes;
+        LessonTransitionRules.PartialLessonCalculation calc = transitionRules.calculatePartial(lesson, actual);
+        lesson.setStatus(LessonStatus.PARTIAL.getCode());
+        lesson.setActualMinutes(actual);
+        lesson.setShortMinutes(calc.shortMinutes());
+        lesson.setDeductionState(DeductionState.PENDING.getCode());
+        lesson.setDeductionAmount(calc.deductionAmount());
+        persistGuarded(lesson, expected);
+        upsertNoteKeepExisting(lesson.getId(), note);
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("actualMinutes", actual);
+        extra.put("shortMinutes", calc.shortMinutes());
+        extra.put("deductionAmount", calc.deductionAmount());
+        writeLog(lesson, OperationAction.LESSON_CORRECT_TO_PARTIAL, current,
+                LessonStatus.PARTIAL.getCode(), remarkOf(m), toJson(extra), attachmentsOf(m), source);
+        return new CorrectResult(lesson, null, null);
+    }
+
     // ------------------------------------------------------------------ 流转 8：调课
 
     /**

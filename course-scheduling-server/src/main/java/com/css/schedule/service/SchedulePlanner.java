@@ -61,10 +61,11 @@ public class SchedulePlanner {
     private final StudentMapper studentMapper;
     private final SubjectMapper subjectMapper;
     private final ScheduleConflictChecker conflictChecker;
+    private final ScheduleEditablePolicy editablePolicy;
 
     public SchedulePlanner(SubjectService subjectService, SlotMapper slotMapper, LessonMapper lessonMapper,
                            CourseMapper courseMapper, StudentMapper studentMapper, SubjectMapper subjectMapper,
-                           ScheduleConflictChecker conflictChecker) {
+                           ScheduleConflictChecker conflictChecker, ScheduleEditablePolicy editablePolicy) {
         this.subjectService = subjectService;
         this.slotMapper = slotMapper;
         this.lessonMapper = lessonMapper;
@@ -72,6 +73,7 @@ public class SchedulePlanner {
         this.studentMapper = studentMapper;
         this.subjectMapper = subjectMapper;
         this.conflictChecker = conflictChecker;
+        this.editablePolicy = editablePolicy;
     }
 
     /**
@@ -88,8 +90,8 @@ public class SchedulePlanner {
         }
         LocalDate day = today == null ? DateTimeUtil.today() : today;
         YearMonth cur = currentMonth == null ? YearMonth.from(day) : currentMonth;
-        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
-            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份只能是当月或下月");
+        if (!editablePolicy.isMonthEditable(month, day)) {
+            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份超出可编辑范围");
         }
 
         // ---- 请求级校验（失败整单拒绝）----
@@ -118,8 +120,8 @@ public class SchedulePlanner {
                 if (!YearMonth.from(targetDate).equals(month)) {
                     throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
                 }
-                if (month.equals(cur) && targetDate.isBefore(day)) {
-                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "当月已过日期不可编辑");
+                if (!editablePolicy.isDateEditable(month, targetDate, day)) {
+                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
                 }
             }
         }
@@ -240,6 +242,13 @@ public class SchedulePlanner {
                     ScheduleConflictReason.TIME_OVERLAP, overlap), studentNameById, "新增排课");
             return;
         }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId(plan), date, slot, null).orElse(null);
+        if (teacherOverlap != null) {
+            addConflict(plan, change, conflict(change, null, date, slot.getId(), change.studentId(), null, null,
+                    ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap), studentNameById, "新增排课");
+            return;
+        }
         Course course = poolCourse.get(change.studentId());
         Lesson created = synthetic(teacherId(plan), syntheticId, course.getStudentId(), course.getId(), date, slot,
                 null, LessonOriginType.NEW.getCode(), null);
@@ -318,6 +327,15 @@ public class SchedulePlanner {
         if (overlap != null) {
             addConflict(plan, change, conflict(change, change.lessonId(), toDate, toSlot.getId(),
                     lesson.getStudentId(), lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap),
+                    studentNameById, type.getLabel());
+            return;
+        }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, lesson.getTeacherId(), toDate, toSlot, lesson.getId()).orElse(null);
+        if (teacherOverlap != null) {
+            addConflict(plan, change, conflict(change, change.lessonId(), toDate, toSlot.getId(),
+                    lesson.getStudentId(), lesson.getId(), null,
+                    ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
                     studentNameById, type.getLabel());
             return;
         }
@@ -455,6 +473,15 @@ public class SchedulePlanner {
                         studentNameById, type.getLabel());
                 return;
             }
+            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                    state, lesson.getTeacherId(), targetDate, targetSlot, lesson.getId()).orElse(null);
+            if (teacherOverlap != null) {
+                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
+                        change.studentId(), lesson.getId(), null,
+                        ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
+                        studentNameById, type.getLabel());
+                return;
+            }
             Course newCourse = poolCourse.get(change.studentId());
             state.removeLesson(lesson);
             state.addLesson(synthetic(lesson.getTeacherId(), syntheticId, change.studentId(), newCourse.getId(),
@@ -488,6 +515,15 @@ public class SchedulePlanner {
             if (overlap != null) {
                 addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
                         lesson.getStudentId(), lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap),
+                        studentNameById, type.getLabel());
+                return;
+            }
+            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                    state, lesson.getTeacherId(), targetDate, targetSlot, lesson.getId()).orElse(null);
+            if (teacherOverlap != null) {
+                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
+                        lesson.getStudentId(), lesson.getId(), null,
+                        ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
                         studentNameById, type.getLabel());
                 return;
             }
@@ -575,6 +611,14 @@ public class SchedulePlanner {
                     origin.getId(), ScheduleConflictReason.TIME_OVERLAP, overlap), studentNameById, type.getLabel());
             return;
         }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, date, slot, null).orElse(null);
+        if (teacherOverlap != null) {
+            addConflict(plan, change, conflict(change, null, date, slot.getId(), origin.getStudentId(), null,
+                    origin.getId(), ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
+                    studentNameById, type.getLabel());
+            return;
+        }
         state.addLesson(synthetic(teacherId, syntheticId, origin.getStudentId(), activeCourse.getId(), date, slot,
                 origin.getBillId(), LessonOriginType.MAKEUP.getCode(), origin.getId()),
                 studentNameById.get(origin.getStudentId()));
@@ -658,7 +702,7 @@ public class SchedulePlanner {
         if (!Objects.equals(subjectOfLesson, subjectId)) {
             return ScheduleConflictReason.SUBJECT_MISMATCH.getCode();
         }
-        if (!isDateEditable(month, lesson.getLessonDate(), today)) {
+        if (!editablePolicy.isDateEditable(month, lesson.getLessonDate(), today)) {
             return ScheduleConflictReason.LESSON_DATE_READONLY.getCode();
         }
         if (!LessonStatus.PENDING.getCode().equals(lesson.getStatus())
@@ -666,20 +710,6 @@ public class SchedulePlanner {
             return ScheduleConflictReason.LESSON_NOT_MOVABLE.getCode();
         }
         return null;
-    }
-
-    private static boolean isDateEditable(YearMonth month, LocalDate date, LocalDate today) {
-        if (month == null || date == null || today == null) {
-            return false;
-        }
-        YearMonth cur = YearMonth.from(today);
-        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
-            return false;
-        }
-        if (!YearMonth.from(date).equals(month)) {
-            return false;
-        }
-        return !month.equals(cur) || !date.isBefore(today);
     }
 
     private void validateRequiredFields(ScheduleChangeRequest change, ScheduleChangeType type) {

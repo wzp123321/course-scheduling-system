@@ -8,5 +8,8 @@ public record WorkbenchStatsVO(
         int todayLessonCount,
         int monthPendingCount,
         int todoCount,
-        int missedCount) {
+        int missedCount,
+        int legacyPendingCount,
+        int deferredPendingCount,
+        int pausedStudentCount) {
 }

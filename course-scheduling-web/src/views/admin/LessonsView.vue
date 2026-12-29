@@ -4,11 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { cleanParams } from '@/api/request'
-import { correctLesson, getLesson, listLessons } from '@/api/lesson'
+import { correctLesson, correctLessonActual, getLesson, listLessons } from '@/api/lesson'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import StudentSelect from '@/components/StudentSelect.vue'
 import { exportLessons } from './exports/adminExport'
+import LegacyPendingDrawer from './lessons/LegacyPendingDrawer.vue'
+import DeferredPendingDrawer from './lessons/DeferredPendingDrawer.vue'
 import LessonDetailDrawer from './lessons/LessonDetailDrawer.vue'
 import CorrectLessonDialog from '@/components/lesson/CorrectLessonDialog.vue'
 import LessonNoteDialog from '@/components/lesson/LessonNoteDialog.vue'
@@ -145,6 +147,8 @@ const drawerState = reactive<{ visible: boolean; lessonId: number | null }>({
   visible: false,
   lessonId: null,
 })
+const legacyVisible = ref(false)
+const deferredVisible = ref(false)
 const drawerRef = ref<InstanceType<typeof LessonDetailDrawer> | null>(null)
 
 /** 改判请假 / 已完成：本页 OpConfirmDialog */
@@ -222,13 +226,14 @@ async function onConfirmCorrect(payload: OpConfirmPayload): Promise<void> {
   }
   correctState.loading = true
   try {
-    await correctLesson(lesson.id, {
+    const request = lesson.status === 'PARTIAL' ? correctLessonActual : correctLesson
+    await request(lesson.id, {
       targetStatus,
       ...reason,
       remark: payload.remark,
       attachmentIds: payload.attachmentIds,
     })
-    ElMessage.success(correctSuccessText(act, lesson.studentName))
+    ElMessage.success(correctSuccessText(act, lesson.studentName, lesson.status))
     correctState.visible = false
     refreshWithDrawer(lesson.id)
   } catch {
@@ -251,6 +256,10 @@ function onNoteSaved(): void {
 function onDrawerEditNote(detail: LessonDetailVO): void {
   noteState.lessonId = detail.id
   noteState.visible = true
+}
+
+function onLegacyChanged(): void {
+  void refreshAll()
 }
 
 function openNote(row: LessonRow): void {
@@ -370,6 +379,15 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => route.query.open,
+  (open) => {
+    if (open === 'legacy') legacyVisible.value = true
+    if (open === 'deferred') deferredVisible.value = true
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -413,6 +431,7 @@ watch(
         </el-checkbox>
         <el-button @click="resetFilters">重置</el-button>
         <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
+        <el-button type="warning" plain @click="legacyVisible = true">历史遗留待上课</el-button>
       </div>
     </div>
 
@@ -498,9 +517,9 @@ watch(
     </div>
 
     <div class="panel-foot" :class="deferredTotal > 0 ? 'between' : ''">
-      <span v-if="deferredTotal > 0" class="muted deferred-hint">
-        另有顺延待排 {{ deferredTotal }} 条
-      </span>
+      <el-button v-if="deferredTotal > 0" link type="primary" class="deferred-hint" @click="deferredVisible = true">
+        另有顺延待排 {{ deferredTotal }} 条，管理顺延待补
+      </el-button>
       <el-pagination
         background
         layout="total, sizes, prev, pager, next"
@@ -521,6 +540,10 @@ watch(
     :lesson-id="drawerState.lessonId"
     @edit-note="onDrawerEditNote"
   />
+
+  <!-- 历史遗留待上课补录 -->
+  <LegacyPendingDrawer v-model="legacyVisible" @changed="onLegacyChanged" />
+  <DeferredPendingDrawer v-model="deferredVisible" />
 
   <!-- 改判请假 / 已完成（备注 + 图片） -->
   <OpConfirmDialog

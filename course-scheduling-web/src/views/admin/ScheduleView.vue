@@ -12,7 +12,7 @@ import { useSubjectsStore } from '@/stores/subjects'
 import { useAgentContextStore } from '@/stores/agentContext'
 import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import type { ScheduleGridVO, ScheduleSaveReq, ScheduleSaveResultVO } from '@/types/schedule'
-import { currentMonth, nextMonth } from '@/utils/date'
+import { currentMonth, formatDate, nextMonth, prevMonth } from '@/utils/date'
 import DeferredConfirmDialog from './schedule/DeferredConfirmDialog.vue'
 import DeferredPool from './schedule/DeferredPool.vue'
 import ScheduleExportDialog from './schedule/ScheduleExportDialog.vue'
@@ -29,6 +29,12 @@ import {
 } from './schedule/scheduleExport'
 import { toApiChange, useScheduleBoard } from './schedule/useScheduleBoard'
 import { loadScheduleSelection, saveScheduleSelection } from './schedule/scheduleSelection'
+import {
+  copyPreviousMonthAdditions,
+  repeatWeeklyAdditions,
+  type ScheduleAddition,
+} from './schedule/scheduleBatch'
+import { summarizeScheduleBoard } from './schedule/scheduleInfo'
 
 /** 排课页壳（frontend-design §4.6.2）：工具栏、banner、三栏布局、加载 / 保存编排 */
 const router = useRouter()
@@ -52,6 +58,14 @@ const resultVisible = ref(false)
 const saveResult = ref<ScheduleSaveResultVO | null>(null)
 const exportVisible = ref(false)
 const exporting = ref(false)
+const copyingPrevious = ref(false)
+const repeatVisible = ref(false)
+const repeatForm = ref<{
+  studentId: number | null
+  slotId: number | null
+  startDate: string
+  weeks: number
+}>({ studentId: null, slotId: null, startDate: '', weeks: 4 })
 let loadSeq = 0
 
 const draft = useScheduleDraft()
@@ -65,6 +79,76 @@ const conflictCount = computed(() => board.conflictCount.value)
 const exportRoster = computed(() =>
   grid.value ? buildScheduleExportStudents(grid.value, board.days.value) : [],
 )
+const scheduleInfo = computed(() => summarizeScheduleBoard(board.days.value, subjectId.value))
+
+function applyAdditions(additions: ScheduleAddition[]): number {
+  for (const item of additions) {
+    draft.addFromPool(item.studentId, item.date, item.slotId)
+  }
+  return additions.length
+}
+
+async function copyPreviousMonth(): Promise<void> {
+  if (!grid.value || !subjectId.value || !grid.value.editable || copyingPrevious.value) return
+  const targetGrid = grid.value
+  const targetSubjectId = subjectId.value
+  const targetMonth = month.value
+  copyingPrevious.value = true
+  try {
+    const source = await getSchedule({ subjectId: targetSubjectId, month: prevMonth(targetMonth) })
+    if (grid.value !== targetGrid || subjectId.value !== targetSubjectId || month.value !== targetMonth) return
+    const additions = copyPreviousMonthAdditions(source, targetGrid, targetSubjectId)
+    const added = applyAdditions(additions)
+    if (added > 0) {
+      ElMessage.success(`已按周内位置生成 ${added} 节新增草稿，请核对后保存`)
+    } else {
+      ElMessage.info('上月没有可复制的新增课次（已排除顺延、暂停待排、重复课次与不可排日期）')
+    }
+  } catch {
+    // 请求层统一提示，保留当前草稿
+  } finally {
+    copyingPrevious.value = false
+  }
+}
+
+function openRepeatDialog(): void {
+  if (!grid.value || !grid.value.editable) return
+  const firstDay = grid.value.days.find((day) => day.editable)?.date ?? grid.value.days[0]?.date ?? ''
+  repeatForm.value = {
+    studentId: grid.value.students[0]?.id ?? null,
+    slotId: grid.value.slots[0]?.id ?? null,
+    startDate: firstDay,
+    weeks: 4,
+  }
+  repeatVisible.value = true
+}
+
+function isRepeatDateDisabled(date: Date): boolean {
+  const day = grid.value?.days.find((item) => item.date === formatDate(date))
+  return !day?.editable
+}
+
+function confirmRepeat(): void {
+  if (!grid.value) return
+  const form = repeatForm.value
+  if (form.studentId === null || form.slotId === null || !form.startDate) {
+    ElMessage.warning('请选择学生、时段与起始日期')
+    return
+  }
+  const additions = repeatWeeklyAdditions(grid.value, {
+    studentId: form.studentId!,
+    slotId: form.slotId!,
+    startDate: form.startDate,
+    weeks: form.weeks,
+  }, draft.changes.value)
+  const added = applyAdditions(additions)
+  if (added === 0) {
+    ElMessage.info('所选日期没有可新增的周次（可能超出可排范围或与已有草稿重复）')
+    return
+  }
+  repeatVisible.value = false
+  ElMessage.success(`已生成 ${added} 节按周重复草稿，请核对后保存`)
+}
 
 async function loadGrid(): Promise<void> {
   if (!subjectId.value) {
@@ -72,6 +156,7 @@ async function loadGrid(): Promise<void> {
     return
   }
   loading.value = true
+  board.clearDrag()
   staleWarning.value = null
   const my = ++loadSeq
   try {
@@ -347,7 +432,7 @@ onMounted(async () => {
         v-if="grid && !grid.editable"
         type="info"
         effect="plain"
-        title="仅当月（今天及之后）与下月可排课"
+        title="可排课月份由系统排课范围配置决定，可编辑日期以服务端返回为准"
       >
         当前月份只读
       </el-tag>
@@ -359,6 +444,16 @@ onMounted(async () => {
       >
         可编辑至 {{ grid.editableToDate }}
       </el-tag>
+      <el-button
+        :loading="copyingPrevious"
+        :disabled="!grid?.editable || loading"
+        @click="copyPreviousMonth"
+      >
+        复制上月课表
+      </el-button>
+      <el-button :disabled="!grid?.editable || loading" @click="openRepeatDialog">
+        按周重复
+      </el-button>
       <span class="push" />
       <el-button v-if="draft.dirty.value" link type="danger" @click="discardDraft">放弃草稿</el-button>
       <el-button :disabled="!grid" @click="openExportDialog">
@@ -375,6 +470,18 @@ onMounted(async () => {
       :closable="false"
       :title="`有 ${conflictCount} 项变更保存时冲突，已在对应格子标红`"
     />
+    <div v-if="grid" class="sched-info">
+      <span>当前课表 {{ scheduleInfo.total }} 节（草稿 {{ scheduleInfo.draft }} 节）</span>
+      <span>顺延补课 {{ scheduleInfo.makeup }} 节</span>
+      <span>其他学科占用 {{ scheduleInfo.otherSubject }} 节</span>
+      <span>可编辑 {{ scheduleInfo.editableDays }} 天</span>
+      <span>顺延待补 {{ grid.deferredTotal ?? grid.deferred.length }} 节</span>
+      <span>学生 {{ grid.students.length }} 人</span>
+    </div>
+    <div v-if="board.pickTip.value" class="sched-pick-hint">
+      <span>{{ board.pickTip.value }}</span>
+      <el-button link type="primary" @click="board.clearDrag">取消选择</el-button>
+    </div>
 
     <div v-if="!subjectId" class="panel">
       <div class="empty-line">暂无启用学科，无法排课</div>
@@ -395,6 +502,8 @@ onMounted(async () => {
       <div class="sched-side">
         <StudentPool
           :students="grid?.students ?? []"
+          :picked-key="board.pickedKey.value"
+          @student-pick="board.onStudentPick"
           @student-drag-start="board.onStudentDragStart"
           @drag-end="board.onDragEnd"
           @cancel-drop="board.onCancelZoneDrop"
@@ -404,6 +513,8 @@ onMounted(async () => {
           :current-subject-id="subjectId ?? 0"
           :placements="board.placements.value"
           :dragging="board.dragging.value"
+          :picked-key="board.pickedKey.value"
+          @deferred-pick="board.onDeferredPick"
           @deferred-drag-start="board.onDeferredDragStart"
           @drag-end="board.onDragEnd"
           @cancel-drop="board.onCancelZoneDrop"
@@ -418,12 +529,15 @@ onMounted(async () => {
           :drag-over-key="board.dragOverKey.value"
           :editable="grid?.editable ?? false"
           :current-subject-id="subjectId ?? 0"
+          :picked-key="board.pickedKey.value"
           @cell-drag-over="board.onCellDragOver"
           @cell-drag-leave="board.onCellDragLeave"
           @cell-drop="board.onCellDrop"
           @chip-drag-start="board.onChipDragStart"
           @chip-drag-end="board.onDragEnd"
           @chip-remove="board.onRemoveChip"
+          @chip-pick="board.onChipPick"
+          @cell-click="board.onCellClick"
         />
       </div>
     </div>
@@ -444,6 +558,49 @@ onMounted(async () => {
       :loading="exporting"
       @export="handleScheduleExport"
     />
+    <el-dialog v-model="repeatVisible" title="按周重复排课" width="480px" append-to-body>
+      <el-form label-width="84px">
+        <el-form-item label="学生">
+          <el-select v-model="repeatForm.studentId" filterable placeholder="选择学生" style="width: 100%">
+            <el-option
+              v-for="student in grid?.students ?? []"
+              :key="student.id"
+              :label="student.name"
+              :value="student.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时段">
+          <el-select v-model="repeatForm.slotId" placeholder="选择时段" style="width: 100%">
+            <el-option
+              v-for="slot in grid?.slots ?? []"
+              :key="slot.id"
+              :label="`${slot.name} ${slot.startTime.slice(0, 5)}-${slot.endTime.slice(0, 5)}`"
+              :value="slot.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="起始日期">
+          <el-date-picker
+            v-model="repeatForm.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled-date="isRepeatDateDisabled"
+            placeholder="选择起始日期"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="重复周数">
+          <el-input-number v-model="repeatForm.weeks" :min="1" :max="12" />
+          <span class="repeat-hint">每周同一天、同一时段，跨月或超出可排范围的周次自动跳过</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="repeatVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmRepeat">加入草稿</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -465,5 +622,30 @@ onMounted(async () => {
 .schedule-page :deep(.grid-wrap) {
   max-height: none;
   height: 100%;
+}
+.repeat-hint {
+  margin-left: 10px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.sched-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 6px 2px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.sched-pick-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 12px;
 }
 </style>

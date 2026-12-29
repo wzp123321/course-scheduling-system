@@ -92,13 +92,14 @@ public class ScheduleService {
     private final TeacherWriteLock teacherWriteLock;
     private final SchedulePlanner schedulePlanner;
     private final DictService dictService;
+    private final ScheduleEditablePolicy editablePolicy;
 
     public ScheduleService(SubjectService subjectService, SubjectMapper subjectMapper, SlotMapper slotMapper,
                            LessonMapper lessonMapper, CourseMapper courseMapper, StudentMapper studentMapper,
                            StudentPriceMapper studentPriceMapper, LessonStateService lessonStateService,
                            BillingService billingService, ScheduleConflictChecker conflictChecker,
                            TeacherWriteLock teacherWriteLock, SchedulePlanner schedulePlanner,
-                           DictService dictService) {
+                           DictService dictService, ScheduleEditablePolicy editablePolicy) {
         this.subjectService = subjectService;
         this.subjectMapper = subjectMapper;
         this.slotMapper = slotMapper;
@@ -112,6 +113,7 @@ public class ScheduleService {
         this.teacherWriteLock = teacherWriteLock;
         this.schedulePlanner = schedulePlanner;
         this.dictService = dictService;
+        this.editablePolicy = editablePolicy;
     }
 
     // ================================================================== 查询
@@ -122,16 +124,10 @@ public class ScheduleService {
         YearMonth month = MonthUtil.parse(monthText);
         LocalDate today = DateTimeUtil.today();
         YearMonth cur = YearMonth.from(today);
-        boolean editable = month.equals(cur) || month.equals(cur.plusMonths(1));
-        LocalDate editableFrom = null;
-        LocalDate editableTo = null;
-        if (month.equals(cur)) {
-            editableFrom = today;
-            editableTo = month.atEndOfMonth();
-        } else if (month.equals(cur.plusMonths(1))) {
-            editableFrom = month.atDay(1);
-            editableTo = month.atEndOfMonth();
-        }
+        ScheduleEditablePolicy.EditableRange editableRange = editablePolicy.monthRange(month, today);
+        boolean editable = editableRange != null;
+        LocalDate editableFrom = editable ? editableRange.from() : null;
+        LocalDate editableTo = editable ? editableRange.to() : null;
 
         List<Slot> slotEntities = slotMapper.selectList(new LambdaQueryWrapper<Slot>()
                 .eq(Slot::getTeacherId, teacherId)
@@ -226,17 +222,7 @@ public class ScheduleService {
 
     /** 排课可编辑范围（§4.1 唯一实现）。 */
     public boolean isDateEditable(YearMonth month, LocalDate date, LocalDate today) {
-        if (month == null || date == null || today == null) {
-            return false;
-        }
-        YearMonth cur = YearMonth.from(today);
-        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
-            return false;
-        }
-        if (!YearMonth.from(date).equals(month)) {
-            return false;
-        }
-        return !month.equals(cur) || !date.isBefore(today);
+        return editablePolicy.isDateEditable(month, date, today);
     }
 
     /**
@@ -253,8 +239,8 @@ public class ScheduleService {
         YearMonth month = MonthUtil.parse(req.month());
         LocalDate today = DateTimeUtil.today();
         YearMonth cur = YearMonth.from(today);
-        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
-            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份只能是当月或下月");
+        if (!editablePolicy.isMonthEditable(month, today)) {
+            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份超出可编辑范围");
         }
 
         // 锁内重算计划：以当前数据库状态做归一化/冲突/可执行项判断，再应用，避免直接写业务表。
@@ -394,8 +380,8 @@ public class ScheduleService {
         YearMonth month = MonthUtil.parse(req.month());
         LocalDate today = DateTimeUtil.today();
         YearMonth cur = YearMonth.from(today);
-        if (!month.equals(cur) && !month.equals(cur.plusMonths(1))) {
-            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份只能是当月或下月");
+        if (!editablePolicy.isMonthEditable(month, today)) {
+            throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份超出可编辑范围");
         }
 
         Set<String> clientIds = new HashSet<>();
@@ -424,8 +410,8 @@ public class ScheduleService {
                 if (!YearMonth.from(targetDate).equals(month)) {
                     throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
                 }
-                if (month.equals(cur) && targetDate.isBefore(today)) {
-                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "当月已过日期不可编辑");
+                if (!editablePolicy.isDateEditable(month, targetDate, today)) {
+                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
                 }
             }
         }
@@ -581,6 +567,13 @@ public class ScheduleService {
                     ScheduleConflictReason.TIME_OVERLAP, overlap));
             return;
         }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, date, slot, null).orElse(null);
+        if (teacherOverlap != null) {
+            conflicts.add(conflict(change, null, date, slot.getId(), change.studentId(), null, null,
+                    ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+            return;
+        }
         Lesson created = lessonStateService.createOnSchedule(teacherId, poolCourse.get(change.studentId()),
                 date, slot, source, "排课新增");
         state.addLesson(created, studentNameById.get(created.getStudentId()));
@@ -640,6 +633,13 @@ public class ScheduleService {
         if (overlap != null) {
             conflicts.add(conflict(change, change.lessonId(), toDate, toSlot.getId(), lesson.getStudentId(),
                     lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
+            return;
+        }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, toDate, toSlot, lesson.getId()).orElse(null);
+        if (teacherOverlap != null) {
+            conflicts.add(conflict(change, change.lessonId(), toDate, toSlot.getId(), lesson.getStudentId(),
+                    lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
             return;
         }
         LessonStateService.RescheduleResult result = lessonStateService.reschedule(
@@ -759,6 +759,13 @@ public class ScheduleService {
                         lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
                 return;
             }
+            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                    state, teacherId, targetDate, targetSlot, lesson.getId()).orElse(null);
+            if (teacherOverlap != null) {
+                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, change.studentId(),
+                        lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+                return;
+            }
             lessonStateService.cancelUnbilled(lesson, source, new OpMeta("取消排课（更换学生）", null));
             Course newCourse = poolCourse.get(change.studentId());
             Lesson created = lessonStateService.createOnSchedule(teacherId, newCourse, targetDate, targetSlot,
@@ -781,6 +788,13 @@ public class ScheduleService {
             if (overlap != null) {
                 conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, lesson.getStudentId(),
                         lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
+                return;
+            }
+            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                    state, teacherId, targetDate, targetSlot, lesson.getId()).orElse(null);
+            if (teacherOverlap != null) {
+                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, lesson.getStudentId(),
+                        lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
                 return;
             }
             LessonStateService.RescheduleResult result = lessonStateService.reschedule(
@@ -864,6 +878,14 @@ public class ScheduleService {
             conflicts.add(conflict(change, null, date, slot.getId(), origin.getStudentId(), null,
                     origin.getId(), ScheduleConflictReason.TIME_OVERLAP, overlap));
             conflictOriginReason.put(origin.getId(), ScheduleConflictReason.TIME_OVERLAP);
+            return;
+        }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, date, slot, null).orElse(null);
+        if (teacherOverlap != null) {
+            conflicts.add(conflict(change, null, date, slot.getId(), origin.getStudentId(), null,
+                    origin.getId(), ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+            conflictOriginReason.put(origin.getId(), ScheduleConflictReason.TEACHER_TIME_OVERLAP);
             return;
         }
         LessonStateService.MakeupResult result = lessonStateService.makeupFromDeferred(

@@ -101,6 +101,14 @@ export interface LessonListQuery extends PageQuery {
   includeDead?: boolean
 }
 
+/** 管理端历史遗留待上课列表查询（当前教师范围内，服务端过滤后分页） */
+export interface LessonLegacyQuery extends PageQuery {
+  studentId?: number
+  subjectId?: number
+  /** 学生姓名关键词 */
+  keyword?: string
+}
+
 /** 完成课次请求（契约 §7.3.1） */
 export interface LessonCompleteReq {
   remark?: string
@@ -128,6 +136,35 @@ export interface LessonCorrectReq {
   /** targetStatus=PARTIAL 时必填 */
   actualMinutes?: number
   remark?: string
+  attachmentIds?: number[]
+  note?: LessonNoteInput
+  /** 仅 targetStatus=LEAVE 必填 */
+  reasonType?: string
+  reasonDetail?: string
+}
+
+/** 课次批量办理请求：仅完成或请假，请假共用原因 */
+export interface LessonBatchReq {
+  lessonIds: number[]
+  action: 'COMPLETED' | 'LEAVE'
+  remark?: string
+  attachmentIds?: number[]
+  reasonType?: string
+  reasonDetail?: string
+}
+
+/** 课次批量办理结果 */
+export interface LessonBatchResultVO {
+  successCount: number
+  lessonIds: number[]
+}
+
+/** 历史遗留待上课补录请求：目标状态仅支持三种，备注说明必填 */
+export interface LessonBackfillReq {
+  targetStatus: 'LEAVE' | 'COMPLETED' | 'PARTIAL'
+  /** targetStatus=PARTIAL 时必填 */
+  actualMinutes?: number
+  remark: string
   attachmentIds?: number[]
   note?: LessonNoteInput
   /** 仅 targetStatus=LEAVE 必填 */

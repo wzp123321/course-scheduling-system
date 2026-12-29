@@ -11,6 +11,7 @@ import com.css.common.enums.LessonOriginType;
 import com.css.common.enums.LessonStatus;
 import com.css.common.enums.LessonStatusView;
 import com.css.common.enums.RefundPendingStatus;
+import com.css.common.enums.StudentStatus;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
@@ -213,9 +214,27 @@ public class WorkbenchService {
 
         List<RefundPendingVO> todos = todos(teacherId);
         List<WorkbenchLessonVO> missed = missedLessonVOs(teacherId, targetMonth.minusMonths(1), currentMonth);
+        LocalDate legacyBefore = currentMonth.minusMonths(1).atDay(1);
+        long legacyPendingCount = lessonMapper.selectCount(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .eq(Lesson::getStatus, LessonStatus.PENDING.getCode())
+                .eq(Lesson::getPausedPending, false)
+                .lt(Lesson::getLessonDate, legacyBefore));
+        long deferredPendingCount = lessonMapper.selectCount(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .eq(Lesson::getStatus, LessonStatus.DEFERRED_PENDING.getCode()));
+        List<Long> ownedStudentIds = courseMapper.selectList(new LambdaQueryWrapper<Course>()
+                        .eq(Course::getTeacherId, teacherId)
+                        .select(Course::getStudentId))
+                .stream().map(Course::getStudentId).distinct().toList();
+        long pausedStudentCount = ownedStudentIds.isEmpty() ? 0
+                : studentMapper.selectCount(new LambdaQueryWrapper<Student>()
+                .in(Student::getId, ownedStudentIds)
+                .eq(Student::getStatus, StudentStatus.PAUSED.getCode()));
 
         WorkbenchStatsVO stats = new WorkbenchStatsVO(
-                todayLessons.size(), toInt(monthPendingCount), todos.size(), missed.size());
+                todayLessons.size(), toInt(monthPendingCount), todos.size(), missed.size(),
+                toInt(legacyPendingCount), toInt(deferredPendingCount), toInt(pausedStudentCount));
         return new WorkbenchOverviewVO(targetDate.toString(), MonthUtil.format(targetMonth),
                 stats, todayLessons, todos);
     }

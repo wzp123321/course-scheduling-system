@@ -23,6 +23,7 @@ import {
 } from "@/api/workbench";
 import OpConfirmDialog from "@/components/OpConfirmDialog.vue";
 import CompleteLessonDialog from "@/components/lesson/CompleteLessonDialog.vue";
+import BatchLessonDialog from "@/components/lesson/BatchLessonDialog.vue";
 import LeaveLessonDialog from "@/components/lesson/LeaveLessonDialog.vue";
 import PartialLessonDialog from "@/components/lesson/PartialLessonDialog.vue";
 import BillDetailDialog from "@/views/admin/billing/BillDetailDialog.vue";
@@ -137,6 +138,11 @@ const leaveState = reactive<{
   visible: boolean;
   target: LessonActionTarget | null;
 }>({ visible: false, target: null });
+const batchState = reactive<{
+  visible: boolean;
+  action: "COMPLETED" | "LEAVE";
+  lessonIds: number[];
+}>({ visible: false, action: "COMPLETED", lessonIds: [] });
 const transferState = reactive<{
   visible: boolean;
   todo: RefundPendingVO | null;
@@ -150,6 +156,9 @@ const billDetailState = reactive<{ visible: boolean; billId: number | null }>({
 const stats = computed(() => overview.value?.stats ?? null);
 const todayLessons = computed(() => overview.value?.todayLessons ?? []);
 const missedCount = computed(() => stats.value?.missedCount ?? 0);
+const legacyPendingCount = computed(() => stats.value?.legacyPendingCount ?? 0);
+const deferredPendingCount = computed(() => stats.value?.deferredPendingCount ?? 0);
+const pausedStudentCount = computed(() => stats.value?.pausedStudentCount ?? 0);
 const todayDone = computed(
   () =>
     todayLessons.value.filter(
@@ -181,7 +190,10 @@ const attentionTotal = computed(
   () =>
     attentionPendingCount.value +
     missedCount.value +
-    (overview.value?.todos?.length ?? 0),
+    (overview.value?.todos?.length ?? 0) +
+    legacyPendingCount.value +
+    deferredPendingCount.value +
+    pausedStudentCount.value,
 );
 const showAttentionAside = computed(
   () => overviewLoading.value || attentionPendingLoading.value || attentionTotal.value > 0,
@@ -463,9 +475,37 @@ function openLeave(lesson: WorkbenchLessonVO): void {
   leaveState.target = toActionTarget(lesson);
   leaveState.visible = true;
 }
+function openBatch(action: "COMPLETED" | "LEAVE", lessonIds: number[]): void {
+  batchState.action = action;
+  batchState.lessonIds = lessonIds;
+  batchState.visible = true;
+}
+function onBatchChanged(): void {
+  batchState.visible = false;
+  batchState.lessonIds = [];
+  void refreshAll();
+}
+function onBatchComplete(lessonIds: number[]): void {
+  openBatch("COMPLETED", lessonIds);
+}
+function onBatchLeave(lessonIds: number[]): void {
+  openBatch("LEAVE", lessonIds);
+}
 function openTransfer(todo: RefundPendingVO): void {
   transferState.todo = todo;
   transferState.visible = true;
+}
+
+function openLegacyPending(): void {
+  void router.push({ name: "admin-lessons", query: { open: "legacy" } });
+}
+
+function openDeferredPending(): void {
+  void router.push({ name: "admin-lessons", query: { open: "deferred" } });
+}
+
+function openPausedStudents(): void {
+  void router.push({ name: "admin-paused" });
 }
 function openBillDetail(billId: number): void {
   billDetailState.billId = billId;
@@ -824,6 +864,8 @@ watch(
               @complete="openComplete"
               @partial="openPartial"
               @leave="openLeave"
+              @batch-complete="onBatchComplete"
+              @batch-leave="onBatchLeave"
             />
           </div>
           <aside v-if="showAttentionAside" class="wbv-today-aside">
@@ -834,9 +876,15 @@ watch(
               :missed-count="missedCount"
               :missed-month="missedData?.month"
               :todos="overview?.todos ?? []"
+              :legacy-pending-count="legacyPendingCount"
+              :deferred-pending-count="deferredPendingCount"
+              :paused-student-count="pausedStudentCount"
               :loading="overviewLoading || attentionPendingLoading"
               @open-month="goMonthCourse"
               @open-missed="openMissed"
+              @open-legacy="openLegacyPending"
+              @open-deferred="openDeferredPending"
+              @open-paused="openPausedStudents"
               @transfer="openTransfer"
             />
           </aside>
@@ -1219,6 +1267,13 @@ watch(
       :lesson="leaveState.target"
       @success="onActionChanged"
       @invalidated="onActionChanged"
+    />
+    <BatchLessonDialog
+      v-model="batchState.visible"
+      :action="batchState.action"
+      :lesson-ids="batchState.lessonIds"
+      @success="onBatchChanged"
+      @invalidated="onBatchChanged"
     />
     <OpConfirmDialog
       v-model="transferState.visible"

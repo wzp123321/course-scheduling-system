@@ -69,6 +69,8 @@ export interface StudentListQuery extends PageQuery {
   gradeCode?: string
   /** studentStatus code */
   status?: StudentStatus | string
+  /** 按当前学科收费标准筛选 */
+  subjectId?: number
 }
 
 /** 建档 / 复课时提交的分学科单价（契约 §5.2、§5.6；单位分，1–9999900） */
@@ -92,6 +94,15 @@ export interface StudentImportResultVO {
   errors: StudentImportErrorVO[]
 }
 
+/** 学生批量导入（支持更新与查重）结果 */
+export interface StudentImportUpsertResultVO {
+  total: number
+  created: number
+  updated: number
+  failed: number
+  errors: StudentImportErrorVO[]
+}
+
 /** 新增学生（契约 §5.2） */
 export interface StudentCreateReq {
   name: string
@@ -110,6 +121,12 @@ export type StudentUpdateReq = Omit<StudentCreateReq, 'prices'>
 
 /** 改单价（契约 §5.5；单位分） */
 export interface StudentPriceUpdateReq {
+  unitPrice: number
+}
+
+/** 既有学生新增学科（单位分） */
+export interface StudentSubjectAddReq {
+  subjectId: number
   unitPrice: number
 }
 
@@ -186,4 +203,26 @@ export interface StudentStateResultVO {
   affectedLessonCount: number
   /** 仅退课非空 */
   settlement: WithdrawSettlementVO | null
+}
+
+/** 学生批量状态操作（仅支持共享同一原因的安全流转） */
+export type StudentBatchStatusAction = 'pause' | 'resume' | 'close'
+
+export interface StudentBatchGradeReq {
+  studentIds: number[]
+  targetGradeCode: string
+}
+
+export interface StudentBatchStatusReq {
+  studentIds: number[]
+  action: StudentBatchStatusAction
+  remark?: string
+  attachmentIds?: number[]
+  reasonType?: string
+  reasonDetail?: string
+}
+
+export interface StudentBatchResultVO {
+  count: number
+  studentIds: number[]
 }

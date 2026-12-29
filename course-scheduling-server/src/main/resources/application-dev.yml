@@ -11,6 +11,8 @@ app:
     secret: "${APP_JWT_SECRET:dev-only-local-secret-do-not-use-in-shared-env-2026}"
   upload:
     dir: "${APP_UPLOAD_DIR:./data/uploads}"
+  feedback:
+    developer-token: "${APP_FEEDBACK_DEVELOPER_TOKEN:dev-feedback-inbox}"
   agent:
     # 本机开发默认关闭；启用时只用当前进程环境里的 APP_AGENT_*，不要提交真实密钥
     enabled: ${APP_AGENT_ENABLED:false}

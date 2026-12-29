@@ -561,3 +561,53 @@ describe('useScheduleBoard 落点与取消', () => {
     expect(board.dragPayload.value).toBeNull()
   })
 })
+
+describe('useScheduleBoard 非拖拽点选', () => {
+  it('点击学生选中后点击格子排入，再次点击学生取消选择', () => {
+    const { board, draft, grid } = setup()
+
+    board.onStudentPick(grid.value!.students[0])
+    expect(board.pickedKey.value).toBe('student:3')
+    expect(board.pickTip.value).toContain('张伟')
+
+    board.onCellClick('2027-02-07', 2)
+    expect(draft.changes.value).toEqual([
+      expect.objectContaining({ type: 'ADD', studentId: 3, date: '2027-02-07', slotId: 2 }),
+    ])
+    expect(board.pickedKey.value).toBe('')
+
+    board.onStudentPick(grid.value!.students[0])
+    board.onStudentPick(grid.value!.students[0])
+    expect(board.dragPayload.value).toBeNull()
+  })
+
+  it('点击课次选中后点击目标格调课，未选来源点击格子无操作', () => {
+    const { board, draft } = setup()
+
+    board.onCellClick('2027-02-07', 1)
+    expect(draft.changes.value).toEqual([])
+
+    const day = board.days.value[0]
+    const cell = day.cells[0]
+    board.onChipPick(cell.chips[0], day, cell)
+    expect(board.pickedKey.value).toBe('server:101')
+    board.onCellClick('2027-02-07', 1)
+
+    expect(draft.changes.value).toEqual([
+      expect.objectContaining({ type: 'MOVE', lessonId: 101, toDate: '2027-02-07', toSlotId: 1 }),
+    ])
+  })
+
+  it('点击顺延卡片可补入格子，其他学科卡片提示不可补', () => {
+    const { board, draft, grid } = setup()
+    board.onDeferredPick(grid.value!.deferred[0])
+    expect(board.pickedKey.value).toBe('deferred:88')
+    board.onCellClick('2027-02-07', 1)
+    expect(draft.changes.value[0]).toMatchObject({ type: 'DEFER_MAKEUP', originLessonId: 88 })
+
+    const other = { ...grid.value!.deferred[0], subjectId: 2, subjectName: '数学' }
+    board.onDeferredPick(other)
+    expect(board.dragPayload.value).toBeNull()
+    expect(elMessage.warning).toHaveBeenCalledWith('其他学科顺延课，请在「数学」排课中补课')
+  })
+})

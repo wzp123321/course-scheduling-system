@@ -10,10 +10,12 @@ const props = defineProps<{
   currentSubjectId: number
   placements: Record<number, DeferredPlacement>
   dragging: boolean
+  pickedKey?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'deferred-drag-start', ev: DragEvent, card: DeferredCardVO): void
+  (e: 'deferred-pick', card: DeferredCardVO): void
   (e: 'drag-end'): void
   (e: 'cancel-drop'): void
   (e: 'cancel-placement', originLessonId: number): void
@@ -50,10 +52,12 @@ function onDragStart(e: DragEvent, card: DeferredCardVO): void {
           v-for="card in cards"
           :key="card.originLessonId"
           class="pool-chip mk"
-          :class="{ placed: !!placement(card) }"
+          :class="{ placed: !!placement(card), picked: pickedKey === `deferred:${card.originLessonId}` }"
           :draggable="card.subjectId === currentSubjectId ? 'true' : 'false'"
+          :title="card.subjectId === currentSubjectId ? '点击选中后点击格子补入，也可直接拖拽' : `其他学科，请在「${card.subjectName}」排课中补课`"
           @dragstart="onDragStart($event, card)"
           @dragend="emit('drag-end')"
+          @click="emit('deferred-pick', card)"
         >
           <span>
             {{ card.studentName }}
@@ -106,5 +110,9 @@ function onDragStart(e: DragEvent, card: DeferredCardVO): void {
 }
 .pool-chip:hover .cx {
   display: inline-block;
+}
+.pool-chip.picked {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
 }
 </style>

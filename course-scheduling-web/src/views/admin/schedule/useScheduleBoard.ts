@@ -284,6 +284,29 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
   const placements = computed(() => board.value.placements)
   const dragging = computed(() => dragPayload.value !== null)
   const conflictCount = computed(() => draft.conflictCount.value)
+  const pickedKey = computed(() => {
+    const payload = dragPayload.value
+    if (!payload) return ''
+    if (payload.kind === 'student') return `student:${payload.studentId}`
+    if (payload.kind === 'deferred') return `deferred:${payload.originLessonId}`
+    return payload.source === 'server' ? `server:${payload.lessonId}` : `draft:${payload.clientId}`
+  })
+  const pickTip = computed(() => {
+    const payload = dragPayload.value
+    const g = grid.value
+    if (!payload || !g) return ''
+    if (payload.kind === 'student') {
+      const student = g.students.find((s) => s.id === payload.studentId)
+      return `已选学生 ${student?.name ?? ''}：点击可编辑格子排入，再次点击学生取消`
+    }
+    if (payload.kind === 'deferred') {
+      const card = g.deferred.find((c) => c.originLessonId === payload.originLessonId)
+      return `已选顺延课 ${card?.studentName ?? ''}：点击可编辑格子补入，保存时确认`
+    }
+    const chip = days.value.flatMap((d) => d.cells.flatMap((c) => c.chips))
+      .find((c) => (payload.source === 'server' ? c.lessonId === payload.lessonId : c.clientId === payload.clientId))
+    return `已选课次 ${chip?.studentName ?? ''}：点击目标格子调课，再次点击课次取消`
+  })
 
   function slotOf(slotId: number): SlotVO | undefined {
     return grid.value?.slots.find((s) => s.id === slotId)
@@ -434,6 +457,30 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     setTransfer(e, `student:${student.id}`, 'copy')
   }
 
+  function togglePick(payload: DragPayload): void {
+    const key = payload.kind === 'student'
+      ? `student:${payload.studentId}`
+      : payload.kind === 'deferred'
+        ? `deferred:${payload.originLessonId}`
+        : payload.source === 'server'
+          ? `server:${payload.lessonId}`
+          : `draft:${payload.clientId}`
+    dragPayload.value = pickedKey.value === key ? null : payload
+    dragOverKey.value = ''
+  }
+
+  function onStudentPick(student: ScheduleStudentVO): void {
+    togglePick({ kind: 'student', studentId: student.id })
+  }
+
+  function onDeferredPick(card: DeferredCardVO): void {
+    if (card.subjectId !== subjectId.value) {
+      ElMessage.warning(`其他学科顺延课，请在「${card.subjectName}」排课中补课`)
+      return
+    }
+    togglePick({ kind: 'deferred', originLessonId: card.originLessonId })
+  }
+
   function onDeferredDragStart(e: DragEvent, card: DeferredCardVO): void {
     if (card.subjectId !== subjectId.value) {
       e.preventDefault()
@@ -474,6 +521,39 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
       setTransfer(e, `draft:${chip.clientId}`, 'move')
     }
+  }
+
+  function payloadOfChip(chip: BoardChip, day: BoardDayView, cell: BoardCellView): DragPayload | null {
+    if (!chip.movable) return null
+    if (chip.kind === 'server' || chip.kind === 'moved') {
+      if (chip.lessonId === undefined) return null
+      return {
+        kind: 'lesson',
+        source: 'server',
+        lessonId: chip.lessonId,
+        originDate: day.date,
+        originSlotId: cell.slotId,
+      }
+    }
+    if (chip.kind === 'added' || chip.kind === 'makeup') {
+      if (!chip.clientId) return null
+      return {
+        kind: 'lesson',
+        source: 'draft',
+        clientId: chip.clientId,
+        changeType: chip.kind === 'added' ? 'ADD' : 'DEFER_MAKEUP',
+      }
+    }
+    return null
+  }
+
+  function onChipPick(chip: BoardChip, day: BoardDayView, cell: BoardCellView): void {
+    const payload = payloadOfChip(chip, day, cell)
+    if (!payload) {
+      if (chip.reason) ElMessage.warning(chip.reason)
+      return
+    }
+    togglePick(payload)
   }
 
   function onCellDragOver(date: string, slotId: number, e?: DragEvent): void {
@@ -558,6 +638,11 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     }
   }
 
+  function onCellClick(date: string, slotId: number): void {
+    if (!dragPayload.value) return
+    onCellDrop(date, slotId)
+  }
+
   function findChipLocation(chip: BoardChip): string {
     for (const day of days.value) {
       if (day.cells.some((c) => c.chips.some((x) => x.key === chip.key))) return day.date
@@ -587,10 +672,16 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     placements,
     conflictCount,
     dragging,
+    pickedKey,
+    pickTip,
     checkDrop,
     onStudentDragStart,
     onDeferredDragStart,
     onChipDragStart,
+    onStudentPick,
+    onDeferredPick,
+    onChipPick,
+    onCellClick,
     onDragEnd: clearDrag,
     onCellDragOver,
     onCellDragLeave,

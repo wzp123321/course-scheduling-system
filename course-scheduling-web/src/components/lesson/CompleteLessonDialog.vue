@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { completeLesson } from '@/api/lesson'
+import { backfillLesson, completeLesson } from '@/api/lesson'
 import { ApiError } from '@/api/error'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
 import type { OpConfirmPayload } from '@/types/common'
@@ -18,8 +18,9 @@ const visible = defineModel<boolean>({ default: false })
 const props = withDefaults(
   defineProps<{
     lesson: LessonActionTarget | null
+    mode?: 'normal' | 'legacy-backfill'
   }>(),
-  { lesson: null },
+  { lesson: null, mode: 'normal' },
 )
 
 const emit = defineEmits<{
@@ -34,10 +35,15 @@ const feedback = ref('')
 const submitting = ref(false)
 const serverErrors = ref<Record<string, string>>({})
 
+const isBackfill = computed(() => props.mode === 'legacy-backfill')
+const dialogTitle = computed(() => (isBackfill.value ? '历史补录完成' : '完成课次'))
+const okText = computed(() => (isBackfill.value ? '确认补录完成' : '确认完成'))
+
 const tipText = computed(() => {
   const l = props.lesson
   if (!l) return ''
-  return `${l.studentName} · ${l.subjectName} · ${l.lessonDate ?? '—'} ${l.slotStart}-${l.slotEnd} · 计划 ${formatMinutes(l.plannedMinutes)}`
+  const base = `${l.studentName} · ${l.subjectName} · ${l.lessonDate ?? '—'} ${l.slotStart}-${l.slotEnd} · 计划 ${formatMinutes(l.plannedMinutes)}`
+  return isBackfill.value ? `${base} · 历史遗留课次补录，不会修改已生成的历史收费单` : base
 })
 
 function resetForm(): void {
@@ -72,14 +78,17 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   const l = props.lesson
   if (!l || submitting.value) return
   const note = buildNote()
+  const body = {
+    remark: payload.remark,
+    attachmentIds: payload.attachmentIds,
+    ...(note ? { note } : {}),
+  }
   submitting.value = true
   try {
-    const res = await completeLesson(l.lessonId, {
-      remark: payload.remark,
-      attachmentIds: payload.attachmentIds,
-      ...(note ? { note } : {}),
-    })
-    ElMessage.success(`已完成：${l.studentName} · ${l.lessonDate ?? '—'}`)
+    const res = isBackfill.value
+      ? await backfillLesson(l.lessonId, { targetStatus: 'COMPLETED', ...body })
+      : await completeLesson(l.lessonId, body)
+    ElMessage.success(`${isBackfill.value ? '历史补录完成' : '已完成'}：${l.studentName} · ${l.lessonDate ?? '—'}`)
     visible.value = false
     emit('success', res)
   } catch (err) {
@@ -99,9 +108,10 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 <template>
   <OpConfirmDialog
     v-model="visible"
-    title="完成课次"
+    :title="dialogTitle"
     width="520px"
-    ok-text="确认完成"
+    :ok-text="okText"
+    :require-remark="isBackfill"
     :loading="submitting"
     @confirm="onConfirm"
   >

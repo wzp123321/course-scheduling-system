@@ -11,6 +11,7 @@ defineProps<{
   dragOverKey: string
   editable: boolean
   currentSubjectId: number
+  pickedKey?: string
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +21,8 @@ const emit = defineEmits<{
   (e: 'chip-drag-start', ev: DragEvent, chip: BoardChip, day: BoardDayView, cell: BoardCellView): void
   (e: 'chip-drag-end'): void
   (e: 'chip-remove', chip: BoardChip): void
+  (e: 'chip-pick', chip: BoardChip, day: BoardDayView, cell: BoardCellView): void
+  (e: 'cell-click', date: string, slotId: number): void
 }>()
 
 function chipClass(chip: BoardChip): string[] {
@@ -34,8 +37,16 @@ function chipClass(chip: BoardChip): string[] {
 }
 
 function tip(chip: BoardChip): string {
-  if (chip.conflict) return conflictTooltip(chip.conflict)
-  return chip.reason ?? ''
+  const lines: string[] = []
+  if (chip.conflict) lines.push(conflictTooltip(chip.conflict))
+  const meta = [chip.subjectName, chip.statusLabel]
+  if (chip.isMakeup || chip.kind === 'makeup') meta.push('顺延补课')
+  if (chip.pausedPending) meta.push('暂停待排')
+  if (chip.kind !== 'server') meta.push('草稿未保存')
+  if (chip.billId === null) meta.push('未挂账')
+  lines.push(meta.join(' · '))
+  if (chip.reason) lines.push(chip.reason)
+  return lines.join('\n')
 }
 </script>
 
@@ -67,6 +78,7 @@ function tip(chip: BoardChip): string {
           @dragover.prevent="emit('cell-drag-over', day.date, cell.slotId, $event)"
           @dragleave="emit('cell-drag-leave', day.date, cell.slotId)"
           @drop.prevent.stop="emit('cell-drop', day.date, cell.slotId)"
+          @click="emit('cell-click', day.date, cell.slotId)"
         >
           <el-tooltip
             v-for="chip in cell.chips"
@@ -78,12 +90,16 @@ function tip(chip: BoardChip): string {
           >
             <div
               class="chip"
-              :class="chipClass(chip)"
+              :class="[...chipClass(chip), { picked: pickedKey === chip.key }]"
               :draggable="chip.movable ? 'true' : 'false'"
               @dragstart="emit('chip-drag-start', $event, chip, day, cell)"
               @dragend="emit('chip-drag-end')"
+              @click.stop="emit('chip-pick', chip, day, cell)"
             >
               <span class="cname">{{ chip.studentName }}</span>
+              <span v-if="chip.status === 'COMPLETED' || chip.status === 'PARTIAL' || chip.pausedPending" class="stat">
+                {{ chip.pausedPending ? '暂停' : chip.statusLabel }}
+              </span>
               <span v-if="chip.isMakeup" class="mktag">顺延</span>
               <span v-if="chip.subjectId !== currentSubjectId" class="sub">{{ chip.subjectName }}</span>
               <button
@@ -119,6 +135,15 @@ function tip(chip: BoardChip): string {
   font-size: 11px;
   color: #86909c;
   flex-shrink: 0;
+}
+.chip .stat {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--el-text-color-secondary);
+}
+.chip.picked {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
 }
 </style>
 

@@ -63,8 +63,8 @@ async function submit(): Promise<void> {
       type="error"
       :closable="false"
       show-icon
-      title="此操作不可恢复"
-      description="将永久删除该学生档案及其名下课次、课后记录、收费单、退费单、未挂账退款与操作记录，请谨慎确认。"
+      title="仅可删除在读且尚无教学或账务记录的误建档案"
+      description="已有课次、收费单、退费单或未挂账退款，或已结课、退课的学生不可删除；如需停止学习请办理退课或结课。确认删除后将永久移除档案、课程、收费标准与操作记录，不可恢复。"
     />
     <div v-if="student" class="delete-target">
       学生：<strong>{{ student.name }}</strong>（{{ student.gradeLabel }}）

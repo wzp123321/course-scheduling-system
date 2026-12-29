@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { partialLesson } from '@/api/lesson'
+import { backfillLesson, partialLesson } from '@/api/lesson'
 import { ApiError } from '@/api/error'
 import { getStudent } from '@/api/student'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
@@ -22,8 +22,9 @@ const visible = defineModel<boolean>({ default: false })
 const props = withDefaults(
   defineProps<{
     lesson: LessonActionTarget | null
+    mode?: 'normal' | 'legacy-backfill'
   }>(),
-  { lesson: null },
+  { lesson: null, mode: 'normal' },
 )
 
 const emit = defineEmits<{
@@ -37,6 +38,10 @@ const priceLoading = ref(false)
 const submitting = ref(false)
 const serverErrors = ref<Record<string, string>>({})
 
+const isBackfill = computed(() => props.mode === 'legacy-backfill')
+const dialogTitle = computed(() => (isBackfill.value ? '历史补录部分上课' : '部分上课'))
+const okText = computed(() => (isBackfill.value ? '确认补录部分上课' : '确认部分上课'))
+
 const plannedMinutes = computed(() => props.lesson?.plannedMinutes ?? 0)
 const actualMinutes = computed(() => (actualHours.value === null ? 0 : hoursToMinutes(actualHours.value)))
 const valid = computed(() => actualMinutes.value >= 1 && actualMinutes.value < plannedMinutes.value)
@@ -48,7 +53,8 @@ const estimateDeduction = computed(() =>
 const tipText = computed(() => {
   const l = props.lesson
   if (!l) return ''
-  return `${l.studentName} · ${l.subjectName} · ${l.lessonDate ?? '—'} ${l.slotStart}-${l.slotEnd} · 计划 ${formatMinutes(l.plannedMinutes)}`
+  const base = `${l.studentName} · ${l.subjectName} · ${l.lessonDate ?? '—'} ${l.slotStart}-${l.slotEnd} · 计划 ${formatMinutes(l.plannedMinutes)}`
+  return isBackfill.value ? `${base} · 历史遗留课次补录，不会修改已生成的历史收费单` : base
 })
 
 const previewText = computed(() => {
@@ -109,13 +115,20 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   }
   submitting.value = true
   try {
-    const res = await partialLesson(l.lessonId, {
-      actualMinutes: actualMinutes.value,
-      remark: payload.remark,
-      attachmentIds: payload.attachmentIds,
-    })
+    const res = isBackfill.value
+      ? await backfillLesson(l.lessonId, {
+          targetStatus: 'PARTIAL',
+          actualMinutes: actualMinutes.value,
+          remark: payload.remark,
+          attachmentIds: payload.attachmentIds,
+        })
+      : await partialLesson(l.lessonId, {
+          actualMinutes: actualMinutes.value,
+          remark: payload.remark,
+          attachmentIds: payload.attachmentIds,
+        })
     ElMessage.success(
-      `已记部分上课：实上 ${minutesToHours(actualMinutes.value)} 小时，少上 ${minutesToHours(shortMinutes.value)} 小时（折价将在次月收费单扣减）`,
+      `${isBackfill.value ? '历史补录部分上课' : '已记部分上课'}：实上 ${minutesToHours(actualMinutes.value)} 小时，少上 ${minutesToHours(shortMinutes.value)} 小时（折价将在次月收费单扣减）`,
     )
     visible.value = false
     emit('success', res)
@@ -136,9 +149,10 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 <template>
   <OpConfirmDialog
     v-model="visible"
-    title="部分上课"
+    :title="dialogTitle"
     width="480px"
-    ok-text="确认部分上课"
+    :ok-text="okText"
+    :require-remark="isBackfill"
     :loading="submitting || priceLoading"
     @confirm="onConfirm"
   >

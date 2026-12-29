@@ -15,10 +15,20 @@ export interface CorrectionOption {
   label: string
 }
 
-/** 合法流转（契约 §7.4）：已完成/部分上课 → 请假；请假 → 已完成/部分上课；其余无下拉 */
+/** 合法修正：已完成/部分上课可改判请假，二者之间可互改；请假可改判已完成/部分上课；其余无下拉 */
 export function correctionOptions(row: Pick<LessonListItemVO, 'status'>): CorrectionOption[] {
-  if (row.status === 'COMPLETED' || row.status === 'PARTIAL') {
-    return [{ act: 'leave', label: '改判为「请假」' }]
+  if (row.status === 'COMPLETED') {
+    return [
+      { act: 'partial', label: '改判为「部分上课」' },
+      { act: 'leave', label: '改判为「请假」' },
+    ]
+  }
+  if (row.status === 'PARTIAL') {
+    return [
+      { act: 'completed', label: '改判为「已完成」' },
+      { act: 'partial', label: '调整实上时长' },
+      { act: 'leave', label: '改判为「请假」' },
+    ]
   }
   if (row.status === 'LEAVE') {
     return [
@@ -51,16 +61,24 @@ export function correctHint(
 ): string {
   const brief = rowBrief(row)
   if (act === 'leave') {
-    return `${brief}：原课次置「请假」留痕，并挂一条顺延待补（继承原收费单，不重复收费）；部分上课未入账的折价将同时清除。`
+    const deduction = row.status === 'PARTIAL' ? '；未入账的折价将同时清除' : ''
+    return `${brief}：原课次置「请假」留痕，并挂一条顺延待补（继承原收费单，不重复收费）${deduction}。`
+  }
+  if (row.status === 'PARTIAL') {
+    return `${brief}：由「部分上课」改回已完成，实上/少上时长与未入账折价将清除，顺延待排不受影响。`
   }
   return `${brief}：由「请假」改回已完成，该课次对应的顺延待排（若尚未补课）一并撤销。`
 }
 
 /** 纠错成功文案 */
-export function correctSuccessText(act: 'leave' | 'completed', studentName: string): string {
-  return act === 'leave'
-    ? `${studentName} 已改判为请假，已生成顺延待排`
-    : `${studentName} 已改回已完成，对应顺延待排已撤销`
+export function correctSuccessText(
+  act: 'leave' | 'completed',
+  studentName: string,
+  fromStatus?: LessonListItemVO['status'],
+): string {
+  if (act === 'leave') return `${studentName} 已改判为请假，已生成顺延待排`
+  if (fromStatus === 'PARTIAL') return `${studentName} 已改回已完成，实上时长与折价已清除`
+  return `${studentName} 已改回已完成，对应顺延待排已撤销`
 }
 
 /** 列表「时长」列文案：PARTIAL 展示实上 / 少上 / 折价，其余展示计划时长 */

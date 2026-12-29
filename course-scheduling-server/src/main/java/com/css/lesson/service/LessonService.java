@@ -21,9 +21,11 @@ import com.css.common.util.MonthUtil;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.common.web.PageResult;
+import com.css.lesson.dto.LessonBackfillRequest;
 import com.css.lesson.dto.LessonCompleteRequest;
 import com.css.lesson.dto.LessonCorrectRequest;
 import com.css.lesson.dto.LessonLeaveRequest;
+import com.css.lesson.dto.LessonLegacyQuery;
 import com.css.lesson.dto.LessonNoteRequest;
 import com.css.lesson.dto.LessonPartialRequest;
 import com.css.lesson.dto.LessonQueryParam;
@@ -31,6 +33,7 @@ import com.css.lesson.entity.Lesson;
 import com.css.lesson.entity.LessonNote;
 import com.css.lesson.mapper.LessonListQuery;
 import com.css.lesson.mapper.LessonListRow;
+import com.css.lesson.mapper.LessonLegacyMapper;
 import com.css.lesson.mapper.LessonMapper;
 import com.css.lesson.mapper.LessonNoteMapper;
 import com.css.lesson.vo.LessonActionVO;
@@ -65,6 +68,7 @@ public class LessonService {
             .withResolverStyle(ResolverStyle.STRICT);
 
     private final LessonMapper lessonMapper;
+    private final LessonLegacyMapper lessonLegacyMapper;
     private final LessonNoteMapper lessonNoteMapper;
     private final LessonStateService lessonStateService;
     private final OperationLogService operationLogService;
@@ -73,6 +77,7 @@ public class LessonService {
     private final DictService dictService;
 
     public LessonService(LessonMapper lessonMapper,
+                         LessonLegacyMapper lessonLegacyMapper,
                          LessonNoteMapper lessonNoteMapper,
                          LessonStateService lessonStateService,
                          OperationLogService operationLogService,
@@ -80,6 +85,7 @@ public class LessonService {
                          LessonTransitionRules transitionRules,
                          DictService dictService) {
         this.lessonMapper = lessonMapper;
+        this.lessonLegacyMapper = lessonLegacyMapper;
         this.lessonNoteMapper = lessonNoteMapper;
         this.lessonStateService = lessonStateService;
         this.operationLogService = operationLogService;
@@ -218,6 +224,98 @@ public class LessonService {
         return new LessonActionVO(detail(teacherId, lessonId), result.deferred().getId(), null);
     }
 
+    // ------------------------------------------------------------------ 5.2 历史遗留待上课补录
+
+    /**
+     * 管理端历史遗留待上课列表：当前教师、PENDING、未暂停待排、日期早于上月第一天；
+     * 学生/学科/关键词筛选在 SQL 内完成后由 MyBatis-Plus 分页。
+     */
+    public PageResult<LessonListItemVO> pageLegacyPending(Long teacherId, LessonLegacyQuery param) {
+        LessonLegacyQuery p = param == null ? new LessonLegacyQuery(null, null, null, null, null) : param;
+        int page = p.page() == null ? 1 : p.page();
+        int size = p.size() == null ? 20 : p.size();
+        if (page < 1) {
+            throw BizException.param("page", "页码必须大于等于 1");
+        }
+        if (size < 1 || size > 100) {
+            throw BizException.param("size", "每页条数必须在 1 到 100 之间");
+        }
+        LocalDate cutoff = legacyCutoff(DateTimeUtil.today());
+        Page<LessonListRow> mpPage = new Page<>(page, size);
+        IPage<LessonListRow> result = lessonLegacyMapper.selectLegacyPending(
+                mpPage,
+                teacherId,
+                cutoff,
+                p.studentId(),
+                p.subjectId(),
+                hasText(p.keyword()) ? p.keyword().trim() : null);
+        List<LessonListItemVO> list = result.getRecords().stream().map(LessonService::toListItem).toList();
+        return PageResult.of(list, result.getTotal(), page, size);
+    }
+
+    /**
+     * 历史遗留待上课补录：仅管理后台来源；重新校验归属与资格后复用既有完成/部分上课/请假流转。
+     * 备注说明由请求校验保证非空，部分上课的实上时长与请假原因由服务层校验。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public LessonActionVO backfill(Long teacherId, SourceClient source, Long lessonId, LessonBackfillRequest req) {
+        if (source != SourceClient.WEB_ADMIN) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅管理后台可执行历史遗留补录");
+        }
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
+        assertLegacyBackfillEligible(lesson);
+        if (req == null || !hasText(req.remark())) {
+            throw BizException.param("remark", "补录备注说明不能为空");
+        }
+        if (!hasText(req.targetStatus())) {
+            throw BizException.param("targetStatus", "目标状态不能为空");
+        }
+        String target = req.targetStatus().trim();
+        OpMeta meta = req.toMeta();
+        LessonNoteCommand note = req.note() == null ? null : req.note().toCommand();
+        if (LessonStatus.COMPLETED.getCode().equals(target)) {
+            lessonStateService.complete(lesson, source, meta, note);
+            return new LessonActionVO(detail(teacherId, lessonId), null, null);
+        }
+        if (LessonStatus.PARTIAL.getCode().equals(target)) {
+            if (req.actualMinutes() == null) {
+                throw BizException.param("actualMinutes", "补录部分上课时实上时长不能为空");
+            }
+            transitionRules.validateActualMinutes(lesson, req.actualMinutes());
+            lessonStateService.partial(lesson, source, meta, req.actualMinutes(), note);
+            return new LessonActionVO(detail(teacherId, lessonId), null, null);
+        }
+        if (LessonStatus.LEAVE.getCode().equals(target)) {
+            String reasonType = dictService.requireAttendanceReasonType(req.reasonType());
+            String reasonDetail = dictService.requireAttendanceReasonDetail(req.reasonDetail());
+            meta = new OpMeta(meta.remark(), meta.attachmentIds(), reasonType, reasonDetail, null);
+            LessonStateService.DeferredResult result = lessonStateService.leave(lesson, source, meta);
+            return new LessonActionVO(detail(teacherId, lessonId), result.deferred().getId(), null);
+        }
+        throw BizException.param("targetStatus", "目标状态仅支持 COMPLETED、PARTIAL、LEAVE");
+    }
+
+    /** 历史遗留资格：待上课、未暂停待排、课次日期严格早于上月第一天。 */
+    private void assertLegacyBackfillEligible(Lesson lesson) {
+        if (lesson == null || !LessonStatus.PENDING.getCode().equals(lesson.getStatus())) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "仅待上课课次可执行历史遗留补录，请刷新后重试");
+        }
+        if (Boolean.TRUE.equals(lesson.getPausedPending())) {
+            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "暂停待排课次不可补录，请先恢复学生");
+        }
+        LocalDate cutoff = legacyCutoff(DateTimeUtil.today());
+        if (lesson.getLessonDate() == null || !lesson.getLessonDate().isBefore(cutoff)) {
+            throw BizException.of(ErrorCode.LESSON_TIME_RANGE,
+                    "仅早于上月的待上课课次可走历史遗留补录（本月、上月与未来日期请使用原有入口）");
+        }
+    }
+
+    /** 上月第一天：严格早于该日期才算历史遗留。 */
+    public static LocalDate legacyCutoff(LocalDate today) {
+        return YearMonth.from(today).minusMonths(1).atDay(1);
+    }
+
     // ------------------------------------------------------------------ 5.3 后台纠错
 
     /**
@@ -267,6 +365,25 @@ public class LessonService {
         }
         LessonStateService.CorrectResult result = lessonStateService.correctToLeave(lesson, source, meta, note);
         return new LessonActionVO(detail(teacherId, lessonId), result.deferredLesson().getId(), null);
+    }
+
+    /**
+     * 实上时长纠错：仅允许 COMPLETED ↔ PARTIAL 及 PARTIAL 调整实上时长，不改请假、不生成或撤销顺延子记录。
+     * 已入账或已转未挂账的 PARTIAL 折价拒绝修改（42208）；其余不合法来源或目标返回 42207。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public LessonActionVO correctActual(Long teacherId, SourceClient source, Long lessonId, LessonCorrectRequest req) {
+        teacherWriteLock.lock(teacherId);
+        Lesson lesson = lockOwned(teacherId, lessonId);
+        if (req == null || !hasText(req.targetStatus())) {
+            throw BizException.param("targetStatus", "目标状态不能为空");
+        }
+        String target = req.targetStatus().trim();
+        transitionRules.assertActualCorrectionAllowed(lesson, target, req.actualMinutes());
+        OpMeta meta = req.toMeta();
+        LessonNoteCommand note = req.note() == null ? null : req.note().toCommand();
+        lessonStateService.correctActual(lesson, source, meta, target, req.actualMinutes(), note);
+        return new LessonActionVO(detail(teacherId, lessonId), null, null);
     }
 
     // ------------------------------------------------------------------ 5.4 课后记录

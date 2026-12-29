@@ -10,6 +10,7 @@ public enum ScheduleConflictReason implements CodeEnum {
 
     CELL_OCCUPIED("该格已有排课"),
     TIME_OVERLAP("该学生同日已有时间重叠的课次"),
+    TEACHER_TIME_OVERLAP("教师同日已有时间重叠的课次"),
     STUDENT_NOT_AVAILABLE("学生非在读或无该学科在读课程"),
     SUBJECT_MISMATCH("学科与当前排课学科不一致"),
     LESSON_NOT_FOUND("课次不存在"),

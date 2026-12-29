@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { WorkbenchLessonVO } from '@/types/workbench'
 import LessonActionButtons from '@/components/LessonActionButtons.vue'
 
@@ -19,12 +19,45 @@ const emit = defineEmits<{
   (e: 'complete', lesson: WorkbenchLessonVO): void
   (e: 'partial', lesson: WorkbenchLessonVO): void
   (e: 'leave', lesson: WorkbenchLessonVO): void
+  (e: 'batch-complete', lessonIds: number[]): void
+  (e: 'batch-leave', lessonIds: number[]): void
 }>()
 
 const panelTitle = computed(() =>
   props.dayLabel && props.dayLabel !== '今天' ? '当天课表' : '今日课表',
 )
 const rows = computed(() => props.lessons)
+const operableRows = computed(() => rows.value.filter((lesson) => lesson.operable))
+const selectedIds = ref<Set<number>>(new Set())
+const selectedLessonIds = computed(() => Array.from(selectedIds.value))
+const allSelected = computed(
+  () => operableRows.value.length > 0 && selectedIds.value.size === operableRows.value.length,
+)
+
+watch(
+  () => operableRows.value.map((lesson) => lesson.lessonId).join(','),
+  () => {
+    const allowed = new Set(operableRows.value.map((lesson) => lesson.lessonId))
+    selectedIds.value = new Set(Array.from(selectedIds.value).filter((id) => allowed.has(id)))
+  },
+)
+
+function toggleSelected(id: number, checked: boolean): void {
+  const next = new Set(selectedIds.value)
+  if (checked) next.add(id)
+  else next.delete(id)
+  selectedIds.value = next
+}
+
+function toggleAll(checked: boolean): void {
+  selectedIds.value = checked ? new Set(operableRows.value.map((lesson) => lesson.lessonId)) : new Set()
+}
+
+function emitBatch(action: 'complete' | 'leave'): void {
+  if (selectedLessonIds.value.length === 0) return
+  if (action === 'complete') emit('batch-complete', selectedLessonIds.value)
+  else emit('batch-leave', selectedLessonIds.value)
+}
 const recorded = computed(
   () => rows.value.filter((lesson) => lesson.status === 'COMPLETED' || lesson.status === 'PARTIAL').length,
 )
@@ -72,6 +105,17 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
       </div>
     </header>
 
+    <div v-if="operableRows.length > 0" class="tl-batch">
+      <el-checkbox :model-value="allSelected" :indeterminate="selectedIds.size > 0 && !allSelected" @change="toggleAll">
+        全选可办理
+      </el-checkbox>
+      <span class="tl-batch-count">已选 {{ selectedIds.size }} / {{ operableRows.length }} 节</span>
+      <el-button size="small" type="primary" :disabled="selectedIds.size === 0" @click="emitBatch('complete')">
+        批量完成
+      </el-button>
+      <el-button size="small" :disabled="selectedIds.size === 0" @click="emitBatch('leave')">批量请假</el-button>
+    </div>
+
     <div v-loading="loading" class="tl-body">
       <div v-if="!loading && total === 0" class="tl-empty">
         <p>{{ props.dayLabel ?? '今天' }}没有课</p>
@@ -103,6 +147,12 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
         </div>
 
         <div class="tl-status">
+          <el-checkbox
+            v-if="lesson.operable"
+            :model-value="selectedIds.has(lesson.lessonId)"
+            :aria-label="`选择${lesson.studentName}的课次`"
+            @change="(checked) => toggleSelected(lesson.lessonId, checked === true)"
+          />
           <span :class="['tl-status-text', `tone-${statusTone(lesson.status)}`]">
             <i class="tl-dot" />
             {{ lesson.statusLabel }}
@@ -166,6 +216,19 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   color: var(--wbv-text-2, #656c75);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.tl-batch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--wbv-line-soft, #efede8);
+  background: var(--el-fill-color-lighter);
+}
+.tl-batch-count {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  margin-right: auto;
 }
 .tl-track {
   display: block;

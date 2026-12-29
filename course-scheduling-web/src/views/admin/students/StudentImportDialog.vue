@@ -2,11 +2,11 @@
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download, UploadFilled } from '@element-plus/icons-vue'
-import { importStudents } from '@/api/student'
+import { importStudentsUpsert } from '@/api/student'
 import { useDictsStore } from '@/stores/dicts'
 import { useEnumsStore } from '@/stores/enums'
 import { useSubjectsStore } from '@/stores/subjects'
-import type { StudentCreateReq, StudentImportResultVO } from '@/types/student'
+import type { StudentCreateReq, StudentImportUpsertResultVO } from '@/types/student'
 import { downloadStudentTemplate, parseStudentImportFile } from './studentExcel'
 
 const visible = defineModel<boolean>({ default: false })
@@ -19,7 +19,7 @@ const enumsStore = useEnumsStore()
 const fileName = ref('')
 const parsedRows = ref<StudentCreateReq[]>([])
 const parseErrors = ref<string[]>([])
-const result = ref<StudentImportResultVO | null>(null)
+const result = ref<StudentImportUpsertResultVO | null>(null)
 const submitting = ref(false)
 const parsing = ref(false)
 
@@ -69,13 +69,13 @@ async function submit(): Promise<void> {
   if (submitting.value || parsedRows.value.length === 0) return
   submitting.value = true
   try {
-    const res = await importStudents(parsedRows.value)
+    const res = await importStudentsUpsert(parsedRows.value)
     result.value = res
-    if (res.success > 0) {
+    if (res.created + res.updated > 0) {
       emit('done')
     }
     if (res.failed === 0) {
-      ElMessage.success(`成功导入 ${res.success} 名学生`)
+      ElMessage.success(`导入完成：新增 ${res.created} 名，更新 ${res.updated} 名`)
     }
   } finally {
     submitting.value = false
@@ -87,7 +87,9 @@ async function submit(): Promise<void> {
   <el-dialog v-model="visible" title="导入学生" width="620px" :close-on-click-modal="false">
     <div class="import-head">
       <el-button :icon="Download" @click="onTemplate">下载导入模板</el-button>
-      <span class="import-hint">支持 .xlsx / .csv，单次最多 200 行；单价列按启用学科生成</span>
+      <span class="import-hint">
+        支持 .xlsx / .csv，单次最多 200 行；按姓名 + 家长电话匹配，已有学生更新档案与已填单价，未匹配则新增
+      </span>
     </div>
     <el-upload
       class="import-upload"
@@ -112,7 +114,7 @@ async function submit(): Promise<void> {
     </div>
 
     <div v-if="parsedRows.length" class="import-summary">
-      已解析 {{ parsedRows.length }} 行待导入，确认后逐行校验并写入；失败行不影响其他行。
+      已解析 {{ parsedRows.length }} 行待导入，确认后逐行校验并查重：文件内姓名与家长电话重复的行会被拒绝，失败行不影响其他行。
     </div>
 
     <div v-if="result" class="import-result">
@@ -120,7 +122,7 @@ async function submit(): Promise<void> {
         :type="result.failed === 0 ? 'success' : 'warning'"
         :closable="false"
         show-icon
-        :title="`导入完成：成功 ${result.success} 条，失败 ${result.failed} 条`"
+        :title="`导入完成：新增 ${result.created} 条，更新 ${result.updated} 条，失败 ${result.failed} 条`"
       />
       <el-table v-if="result.errors.length" :data="result.errors" size="default" max-height="200" class="import-result-table">
         <el-table-column prop="row" label="行号" width="70" />

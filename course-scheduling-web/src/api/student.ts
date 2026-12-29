@@ -2,9 +2,13 @@ import { request } from './request'
 import type { RequestConfig } from './request'
 import type { PageResult } from '@/types/common'
 import type {
+  StudentBatchGradeReq,
+  StudentBatchResultVO,
+  StudentBatchStatusReq,
   StudentCreateReq,
   StudentDetailVO,
   StudentImportResultVO,
+  StudentImportUpsertResultVO,
   StudentListItemVO,
   StudentListQuery,
   StudentPriceUpdateReq,
@@ -12,6 +16,7 @@ import type {
   StudentReopenReq,
   StudentStateReq,
   StudentStateResultVO,
+  StudentSubjectAddReq,
   StudentUpdateReq,
 } from '@/types/student'
 
@@ -22,6 +27,9 @@ import type {
 
 /** #8 POST /api/students 学生列表（姓名模糊 / 年级精确 / 状态筛选，分页，id DESC） */
 export function listStudents(query: StudentListQuery = {}): Promise<PageResult<StudentListItemVO>> {
+  if (query.subjectId) {
+    return request.post<PageResult<StudentListItemVO>>('/students/filter', query)
+  }
   return request.post<PageResult<StudentListItemVO>>('/students', undefined, { params: query })
 }
 
@@ -38,6 +46,11 @@ export function getStudent(id: number, config?: RequestConfig): Promise<StudentD
 /** POST /api/students/import 批量导入学生（逐行建档，返回行级结果） */
 export function importStudents(rows: StudentCreateReq[]): Promise<StudentImportResultVO> {
   return request.post<StudentImportResultVO>('/students/import', { rows })
+}
+
+/** 批量导入（支持更新与查重）：姓名+家长电话匹配已有学生则更新档案与已填单价，否则新增 */
+export function importStudentsUpsert(rows: StudentCreateReq[]): Promise<StudentImportUpsertResultVO> {
+  return request.post<StudentImportUpsertResultVO>('/students/import-upsert', { rows })
 }
 
 /** POST /api/students/{id}/delete 物理删除学生及其全部关联业务数据 */
@@ -57,6 +70,21 @@ export function updateStudentPrice(
   req: StudentPriceUpdateReq,
 ): Promise<StudentPriceVO> {
   return request.post<StudentPriceVO>(`/students/${id}/prices/${subjectId}`, req)
+}
+
+/** 既有学生新增学科：新增收费标准与一轮在读课程，不生成课次 */
+export function addStudentSubject(id: number, req: StudentSubjectAddReq): Promise<StudentDetailVO> {
+  return request.post<StudentDetailVO>(`/students/${id}/subjects`, req)
+}
+
+/** 批量调整年级：把所选在读/暂停学生调整到同一启用年级，整批失败则回滚 */
+export function batchUpdateStudentGrade(req: StudentBatchGradeReq): Promise<StudentBatchResultVO> {
+  return request.post<StudentBatchResultVO>('/students/batch/grade', req)
+}
+
+/** 批量状态调整：暂停/恢复/结课，整批失败则回滚 */
+export function batchUpdateStudentStatus(req: StudentBatchStatusReq): Promise<StudentBatchResultVO> {
+  return request.post<StudentBatchResultVO>('/students/batch/status', req)
 }
 
 /** #13 POST /api/students/{id}/close 结课（学生与名下课程同步结课） */

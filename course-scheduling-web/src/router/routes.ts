@@ -44,6 +44,15 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'paused',
+        name: 'admin-paused',
+        component: () => import('@/views/admin/PausedStudentsView.vue'),
+        meta: {
+          title: '停课与待复课',
+          desc: '集中查看暂停学生及待复课课次，恢复后转入顺延待补',
+        },
+      },
+      {
         path: 'schedule',
         name: 'admin-schedule',
         component: () => import('@/views/admin/ScheduleView.vue'),
@@ -101,6 +110,15 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           title: '学科管理',
           desc: '学科由系统统一开通，当前仅语文；暂不支持在此增删改',
+        },
+      },
+      {
+        path: 'feedback-inbox',
+        name: 'admin-feedback-inbox',
+        component: () => import('@/views/admin/feedback/FeedbackInboxView.vue'),
+        meta: {
+          title: '开发者收件箱',
+          desc: '使用反馈处理：查看 AI 追问与用户补充，更新状态并回复用户',
         },
       },
     ],

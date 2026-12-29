@@ -8,6 +8,7 @@ import {
   Collection,
   DataAnalysis,
   Document,
+  Message,
   RefreshLeft,
   Tickets,
   User,
@@ -39,6 +40,7 @@ const MENU_GROUPS: MenuGroup[] = [
     group: '教务',
     items: [
       { label: '学生管理', to: '/admin/students', icon: markRaw(User) },
+      { label: '停课与待复课', to: '/admin/paused', icon: markRaw(Clock) },
       { label: '排课管理', to: '/admin/schedule', icon: markRaw(Calendar) },
       { label: '课次管理', to: '/admin/lessons', icon: markRaw(Tickets) },
       { label: '时段模板', to: '/admin/slots', icon: markRaw(Clock) },
@@ -60,7 +62,10 @@ const MENU_GROUPS: MenuGroup[] = [
   },
   {
     group: '设置',
-    items: [{ label: '学科管理', to: '/admin/subjects', icon: markRaw(Collection) }],
+    items: [
+      { label: '学科管理', to: '/admin/subjects', icon: markRaw(Collection) },
+      { label: '开发者收件箱', to: '/admin/feedback-inbox', icon: markRaw(Message) },
+    ],
   },
 ]
 

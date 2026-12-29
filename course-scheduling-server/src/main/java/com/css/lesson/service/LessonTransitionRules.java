@@ -187,6 +187,40 @@ public class LessonTransitionRules {
     }
 
     /**
+     * 实上时长纠错合法流转：当前与目标均须为 COMPLETED/PARTIAL，不含请假与待上课。
+     * 目标为 PARTIAL 时必须校验实上时长；当前为 PARTIAL 时折价状态须为 null/PENDING，避免改动已入账或已转未挂账的折价。
+     */
+    public void assertActualCorrectionAllowed(Lesson lesson, String targetStatus, Integer actualMinutes) {
+        String current = lesson == null ? null : lesson.getStatus();
+        boolean currentDone = LessonStatus.COMPLETED.getCode().equals(current)
+                || LessonStatus.PARTIAL.getCode().equals(current);
+        boolean targetDone = LessonStatus.COMPLETED.getCode().equals(targetStatus)
+                || LessonStatus.PARTIAL.getCode().equals(targetStatus);
+        if (!currentDone || !targetDone) {
+            throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED,
+                    "仅已完成或部分上课的课次可调整实上时长");
+        }
+        if (current.equals(targetStatus)) {
+            if (LessonStatus.COMPLETED.getCode().equals(current)) {
+                throw BizException.of(ErrorCode.CORRECTION_NOT_ALLOWED, "课次已是已完成，无需调整实上时长");
+            }
+        }
+        if (LessonStatus.PARTIAL.getCode().equals(current)) {
+            String deductionState = lesson.getDeductionState();
+            if (deductionState != null && !DeductionState.PENDING.getCode().equals(deductionState)) {
+                throw BizException.of(ErrorCode.DEDUCTION_ALREADY_BILLED,
+                        "折价已入账或已转未挂账，不可调整该课次的实上时长");
+            }
+        }
+        if (LessonStatus.PARTIAL.getCode().equals(targetStatus)) {
+            if (actualMinutes == null) {
+                throw BizException.param("actualMinutes", "目标状态为部分上课时实上时长不能为空");
+            }
+            validateActualMinutes(lesson, actualMinutes);
+        }
+    }
+
+    /**
      * 查找该系统生成且仍为 DEFERRED_PENDING 的顺延待排子记录；不存在则 42209。
      * 与 LessonStateService 原实现一致（按 id DESC 取最早命中）。
      */

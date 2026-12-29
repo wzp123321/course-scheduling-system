@@ -17,20 +17,39 @@ const props = defineProps<{
   missedCount: number
   missedMonth?: string
   todos: RefundPendingVO[]
+  legacyPendingCount?: number
+  deferredPendingCount?: number
+  pausedStudentCount?: number
   loading?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'open-month'): void
   (e: 'open-missed'): void
+  (e: 'open-legacy'): void
+  (e: 'open-deferred'): void
+  (e: 'open-paused'): void
   (e: 'transfer', todo: RefundPendingVO): void
 }>()
 
 const shownPending = computed(() => props.pendingLessons.slice(0, 2))
 const shownMissed = computed(() => props.missedLessons.slice(0, 2))
 const shownTodos = computed(() => props.todos.slice(0, 2))
-const total = computed(() => props.pendingCount + props.missedCount + props.todos.length)
-const shownTotal = computed(() => shownPending.value.length + shownMissed.value.length + shownTodos.value.length)
+const legacyCount = computed(() => props.legacyPendingCount ?? 0)
+const deferredCount = computed(() => props.deferredPendingCount ?? 0)
+const pausedCount = computed(() => props.pausedStudentCount ?? 0)
+const total = computed(
+  () => props.pendingCount + props.missedCount + props.todos.length + legacyCount.value + deferredCount.value + pausedCount.value,
+)
+const shownTotal = computed(
+  () =>
+    shownPending.value.length +
+    shownMissed.value.length +
+    shownTodos.value.length +
+    (legacyCount.value > 0 ? 1 : 0) +
+    (deferredCount.value > 0 ? 1 : 0) +
+    (pausedCount.value > 0 ? 1 : 0),
+)
 const hiddenTotal = computed(() => Math.max(0, total.value - shownTotal.value))
 
 const missedMonthLabel = computed(() => {
@@ -90,6 +109,30 @@ const missedMonthLabel = computed(() => {
         <span class="att-value">{{ formatYuan(todo.amount) }} <el-icon :size="13"><ArrowRight /></el-icon></span>
       </button>
 
+      <button v-if="legacyCount > 0" type="button" class="att-row" @click="emit('open-legacy')">
+        <span class="att-copy">
+          <span class="att-type">历史遗留待上课</span>
+          <span class="att-title">早于上月的未办理课次</span>
+        </span>
+        <span class="att-value">{{ legacyCount }} 节 <el-icon :size="13"><ArrowRight /></el-icon></span>
+      </button>
+
+      <button v-if="deferredCount > 0" type="button" class="att-row" @click="emit('open-deferred')">
+        <span class="att-copy">
+          <span class="att-type">顺延待补</span>
+          <span class="att-title">待安排补课的顺延课次</span>
+        </span>
+        <span class="att-value">{{ deferredCount }} 节 <el-icon :size="13"><ArrowRight /></el-icon></span>
+      </button>
+
+      <button v-if="pausedCount > 0" type="button" class="att-row" @click="emit('open-paused')">
+        <span class="att-copy">
+          <span class="att-type">停课待复课</span>
+          <span class="att-title">暂停学生及待复课课次</span>
+        </span>
+        <span class="att-value">{{ pausedCount }} 人 <el-icon :size="13"><ArrowRight /></el-icon></span>
+      </button>
+
       <p v-if="hiddenTotal > 0" class="att-more">
         另有 {{ hiddenTotal }} 项，进入月度明细逐一处理
         <button v-if="pendingCount > shownPending.length" type="button" class="att-more-link" @click="emit('open-month')">
@@ -109,7 +152,7 @@ const missedMonthLabel = computed(() => {
       <template v-else>
         <span class="att-empty-mark">✓</span>
         <p>今天的待处理已清空</p>
-        <span>没有漏记、漏点或未处理的退款</span>
+        <span>没有漏记、漏点、历史遗留、顺延待补、停课待复课或未处理的退款</span>
       </template>
     </div>
   </section>

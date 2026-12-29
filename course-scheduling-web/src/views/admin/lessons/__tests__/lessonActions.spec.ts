@@ -49,9 +49,13 @@ function makeRow(patch: Partial<LessonListItemVO> = {}): LessonListItemVO {
 }
 
 describe('correctionOptions', () => {
-  it('COMPLETED / PARTIAL 仅可改判请假', () => {
-    expect(correctionOptions(makeRow({ status: 'COMPLETED' })).map((o) => o.act)).toEqual(['leave'])
-    expect(correctionOptions(makeRow({ status: 'PARTIAL' })).map((o) => o.act)).toEqual(['leave'])
+  it('COMPLETED 可改判部分上课或请假，PARTIAL 可改回已完成、调整时长或请假', () => {
+    expect(correctionOptions(makeRow({ status: 'COMPLETED' })).map((o) => o.act)).toEqual(['partial', 'leave'])
+    expect(correctionOptions(makeRow({ status: 'PARTIAL' })).map((o) => o.act)).toEqual([
+      'completed',
+      'partial',
+      'leave',
+    ])
   })
 
   it('LEAVE 可改判已完成 / 部分上课', () => {
@@ -88,11 +92,15 @@ describe('correction helpers', () => {
     expect(leave).toContain('折价将同时清除')
     const done = correctHint('completed', makeRow({ status: 'LEAVE' }))
     expect(done).toContain('顺延待排')
+    const partialDone = correctHint('completed', makeRow({ status: 'PARTIAL' }))
+    expect(partialDone).toContain('折价将清除')
+    expect(partialDone).toContain('顺延待排不受影响')
   })
 
   it('correctSuccessText 按动作给出文案', () => {
     expect(correctSuccessText('leave', '小明')).toContain('已生成顺延待排')
     expect(correctSuccessText('completed', '小明')).toContain('顺延待排已撤销')
+    expect(correctSuccessText('completed', '小明', 'PARTIAL')).toContain('折价已清除')
   })
 })
 

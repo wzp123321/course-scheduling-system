@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { leaveLesson } from '@/api/lesson'
+import { backfillLesson, leaveLesson } from '@/api/lesson'
 import { useDictsStore } from '@/stores/dicts'
 import { ApiError } from '@/api/error'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
@@ -18,8 +18,9 @@ const visible = defineModel<boolean>({ default: false })
 const props = withDefaults(
   defineProps<{
     lesson: LessonActionTarget | null
+    mode?: 'normal' | 'legacy-backfill'
   }>(),
-  { lesson: null },
+  { lesson: null, mode: 'normal' },
 )
 
 const emit = defineEmits<{
@@ -32,6 +33,9 @@ const dicts = useDictsStore()
 const reasonType = ref('')
 const reasonDetail = ref('')
 const reasonOptions = computed(() => dicts.options('attendance_reason'))
+const isBackfill = computed(() => props.mode === 'legacy-backfill')
+const dialogTitle = computed(() => (isBackfill.value ? '历史补录请假' : '确认请假'))
+const okText = computed(() => (isBackfill.value ? '确认补录请假' : '确认请假'))
 watch(visible, (show) => {
   if (!show) return
   reasonType.value = ''
@@ -42,7 +46,8 @@ watch(visible, (show) => {
 const hintText = computed(() => {
   const l = props.lesson
   if (!l) return ''
-  return `${l.studentName} · ${l.lessonDate ?? '—'} ${l.slotName} ${l.slotStart}-${l.slotEnd}（计划 ${formatMinutes(l.plannedMinutes)}）：原课次置「请假」留痕，并挂一条顺延待补；下月排课时把顺延课拖入月历格子、保存确认后补上。已收费不重复收。`
+  const base = `${l.studentName} · ${l.lessonDate ?? '—'} ${l.slotName} ${l.slotStart}-${l.slotEnd}（计划 ${formatMinutes(l.plannedMinutes)}）：原课次置「请假」留痕，并挂一条顺延待补；下月排课时把顺延课拖入月历格子、保存确认后补上。已收费不重复收。`
+  return isBackfill.value ? `${base} 历史遗留补录不会修改已生成的历史收费单。` : base
 })
 
 async function onConfirm(payload: OpConfirmPayload): Promise<void> {
@@ -59,13 +64,21 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   }
   submitting.value = true
   try {
-    const res = await leaveLesson(l.lessonId, {
-      reasonType: reasonType.value,
-      reasonDetail: detail,
-      remark: payload.remark,
-      attachmentIds: payload.attachmentIds,
-    })
-    ElMessage.success('已请假：原课次留痕，已挂顺延待补')
+    const res = isBackfill.value
+      ? await backfillLesson(l.lessonId, {
+          targetStatus: 'LEAVE',
+          reasonType: reasonType.value,
+          reasonDetail: detail,
+          remark: payload.remark,
+          attachmentIds: payload.attachmentIds,
+        })
+      : await leaveLesson(l.lessonId, {
+          reasonType: reasonType.value,
+          reasonDetail: detail,
+          remark: payload.remark,
+          attachmentIds: payload.attachmentIds,
+        })
+    ElMessage.success(isBackfill.value ? '历史补录请假：原课次留痕，已挂顺延待补' : '已请假：原课次留痕，已挂顺延待补')
     visible.value = false
     emit('success', res)
   } catch (err) {
@@ -84,8 +97,9 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 <template>
   <OpConfirmDialog
     v-model="visible"
-    title="确认请假"
-    ok-text="确认请假"
+    :title="dialogTitle"
+    :ok-text="okText"
+    :require-remark="isBackfill"
     :hint="hintText"
     :loading="submitting"
     @confirm="onConfirm"

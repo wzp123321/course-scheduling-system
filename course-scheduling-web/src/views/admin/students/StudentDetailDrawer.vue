@@ -31,6 +31,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'edit', student: StudentDetailVO): void
   (e: 'edit-price', student: StudentDetailVO): void
+  (e: 'add-subject', student: StudentDetailVO): void
 }>()
 
 type TabName = 'lessons' | 'bills' | 'refunds' | 'logs'
@@ -226,6 +227,10 @@ defineExpose({ reload, reloadDetail })
               </div>
             </template>
             <span v-else class="muted">—</span>
+            <div v-if="detail.status === 'ACTIVE' || detail.status === 'PAUSED'" class="stu-line">
+              <span class="muted">需要增加其他学科？</span>
+              <el-button link type="primary" class="link-btn" @click="emit('add-subject', detail)">新增学科</el-button>
+            </div>
           </el-descriptions-item>
           <el-descriptions-item label="课程" :span="2">
             <template v-if="detail.courses && detail.courses.length > 0">

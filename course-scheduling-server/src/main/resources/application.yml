@@ -42,6 +42,15 @@ app:
     # dir 由环境 profile 提供；生产必须通过 APP_UPLOAD_DIR 指向持久化绝对路径
     max-file-size: 5242880         # 5 MB
     allowed-extensions: jpg,jpeg,png,webp,gif
+  schedule:
+    # 排课可编辑范围（默认与原规则一致：当月今天及之后 + 下月整月）
+    editable-months-before: ${APP_SCHEDULE_EDITABLE_MONTHS_BEFORE:0}
+    editable-months-ahead: ${APP_SCHEDULE_EDITABLE_MONTHS_AHEAD:1}
+    allow-past-dates-in-current-month: ${APP_SCHEDULE_ALLOW_PAST_DATES_IN_CURRENT_MONTH:false}
+  feedback:
+    # 使用反馈 JSON 文件目录与开发者收件箱口令；口令为空时收件箱不可用
+    dir: ${APP_FEEDBACK_DIR:./data/feedback}
+    developer-token: ${APP_FEEDBACK_DEVELOPER_TOKEN:}
   agent:
     # 教师助手：开关 / 端点 / 密钥 / 模型 / 白名单属于环境专属配置，
     # 分别放在 application-dev.yml、application-test.yml、application-prod.yml。

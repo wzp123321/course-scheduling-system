@@ -14,7 +14,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 排课冲突校验器（backend-design §3.6 / §4.2）：一格一人（跨学科）+ 同学生同日时段区间相交（跨学科）。
+ * 排课冲突校验器（backend-design §3.6 / §4.2）：一格一人（跨学科）+ 同学生同日时段区间相交 +
+ * 同教师同日时段区间相交。
  * <p>{@link ScheduleState} 为内存态，按 changes 顺序逐条增量维护：前序已接受的变更立即写入，
  * 参与后续校验。区间按当前时段模板起止计算，模板已删除回退课次快照。端点相邻不重叠。</p>
  */
@@ -36,6 +37,7 @@ public class ScheduleConflictChecker {
 
         private final Map<CellKey, ConflictOccupantVO> cells = new LinkedHashMap<>();
         private final Map<Long, List<Interval>> studentIntervals = new LinkedHashMap<>();
+        private final Map<Long, List<Interval>> teacherIntervals = new LinkedHashMap<>();
         private final Map<Long, Slot> currentSlots = new LinkedHashMap<>();
 
         public ScheduleState(List<Slot> slots) {
@@ -77,6 +79,8 @@ public class ScheduleConflictChecker {
             if (range[0] != null && range[1] != null) {
                 studentIntervals.computeIfAbsent(lesson.getStudentId(), k -> new ArrayList<>())
                         .add(new Interval(range[0], range[1], occupant));
+                teacherIntervals.computeIfAbsent(lesson.getTeacherId(), k -> new ArrayList<>())
+                        .add(new Interval(range[0], range[1], occupant));
             }
         }
 
@@ -91,6 +95,13 @@ public class ScheduleConflictChecker {
                 list.removeIf(iv -> java.util.Objects.equals(iv.occupant().lessonId(), lesson.getId()));
                 if (list.isEmpty()) {
                     studentIntervals.remove(lesson.getStudentId());
+                }
+            }
+            List<Interval> teacherList = teacherIntervals.get(lesson.getTeacherId());
+            if (teacherList != null) {
+                teacherList.removeIf(iv -> java.util.Objects.equals(iv.occupant().lessonId(), lesson.getId()));
+                if (teacherList.isEmpty()) {
+                    teacherIntervals.remove(lesson.getTeacherId());
                 }
             }
         }
@@ -119,6 +130,36 @@ public class ScheduleConflictChecker {
             return Optional.empty();
         }
         List<Interval> intervals = state.studentIntervals.get(studentId);
+        if (intervals == null || intervals.isEmpty()) {
+            return Optional.empty();
+        }
+        LocalTime aStart = targetSlot.getStartTime();
+        LocalTime aEnd = targetSlot.getEndTime();
+        for (Interval interval : intervals) {
+            ConflictOccupantVO occupant = interval.occupant();
+            if (excludeLessonId != null && java.util.Objects.equals(occupant.lessonId(), excludeLessonId)) {
+                continue;
+            }
+            if (!date.equals(occupant.lessonDate())) {
+                continue;
+            }
+            if (overlaps(aStart, aEnd, interval.start(), interval.end())) {
+                return Optional.of(occupant);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * 同教师同日时间重叠：目标区间 [start,end) 与已有区间相交 → 返回重叠占用者。
+     */
+    public Optional<ConflictOccupantVO> checkTeacherOverlap(ScheduleState state, Long teacherId, LocalDate date,
+                                                             Slot targetSlot, Long excludeLessonId) {
+        if (teacherId == null || date == null || targetSlot == null
+                || targetSlot.getStartTime() == null || targetSlot.getEndTime() == null) {
+            return Optional.empty();
+        }
+        List<Interval> intervals = state.teacherIntervals.get(teacherId);
         if (intervals == null || intervals.isEmpty()) {
             return Optional.empty();
         }

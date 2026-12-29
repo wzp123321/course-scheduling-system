@@ -31,9 +31,19 @@ import {
 import { getDashboardStats } from '../dashboard'
 import { uploadImage } from '../file'
 import {
+  assistFeedback,
+  listFeedbackInbox,
+  listMyFeedback,
+  replyFeedback,
+  submitFeedback,
+  updateFeedbackInbox,
+} from '../feedback'
+import {
+  batchLessons,
   completeLesson,
   createLessonNote,
   correctLesson,
+  correctLessonActual,
   getLesson,
   leaveLesson,
   listLessons,
@@ -45,9 +55,13 @@ import { listGlobalOperationLogs, listStudentOperationLogs } from '../oplog'
 import { getSchedule, getScheduleGrid, saveSchedule } from '../schedule'
 import { createSlot, deleteSlot, listSlots, sortSlots, updateSlot } from '../slot'
 import {
+  addStudentSubject,
+  batchUpdateStudentGrade,
+  batchUpdateStudentStatus,
   closeStudent,
   createStudent,
   getStudent,
+  importStudentsUpsert,
   listStudents,
   pauseStudent,
   reopenStudent,
@@ -121,6 +135,9 @@ describe('api/student 契约', () => {
     listStudents(query)
     expect(request.post).toHaveBeenCalledWith('/students', undefined, { params: query })
 
+    listStudents({ ...query, subjectId: 2 })
+    expect(request.post).toHaveBeenLastCalledWith('/students/filter', { ...query, subjectId: 2 })
+
     createStudent({ name: '张伟', gradeCode: 'SENIOR_1', prices: [{ subjectId: 1, unitPrice: 20000 }] })
     expect(request.post).toHaveBeenCalledWith('/students/create', {
       name: '张伟',
@@ -137,6 +154,33 @@ describe('api/student 契约', () => {
 
     updateStudentPrice(9, 2, { unitPrice: 18000 })
     expect(request.post).toHaveBeenCalledWith('/students/9/prices/2', { unitPrice: 18000 })
+
+    addStudentSubject(9, { subjectId: 2, unitPrice: 18000 })
+    expect(request.post).toHaveBeenCalledWith('/students/9/subjects', { subjectId: 2, unitPrice: 18000 })
+
+    importStudentsUpsert([{ name: '张伟', gradeCode: 'SENIOR_1', prices: [{ subjectId: 1, unitPrice: 20000 }] }])
+    expect(request.post).toHaveBeenLastCalledWith('/students/import-upsert', {
+      rows: [{ name: '张伟', gradeCode: 'SENIOR_1', prices: [{ subjectId: 1, unitPrice: 20000 }] }],
+    })
+
+    batchUpdateStudentGrade({ studentIds: [1, 2], targetGradeCode: 'SENIOR_2' })
+    expect(request.post).toHaveBeenLastCalledWith('/students/batch/grade', {
+      studentIds: [1, 2],
+      targetGradeCode: 'SENIOR_2',
+    })
+
+    batchUpdateStudentStatus({
+      studentIds: [1, 2],
+      action: 'pause',
+      reasonType: 'FAMILY',
+      reasonDetail: '家里有事',
+    })
+    expect(request.post).toHaveBeenLastCalledWith('/students/batch/status', {
+      studentIds: [1, 2],
+      action: 'pause',
+      reasonType: 'FAMILY',
+      reasonDetail: '家里有事',
+    })
   })
 
   it('五类状态操作路径与请求体（复课含 prices）', () => {
@@ -205,6 +249,10 @@ describe('api/lesson 契约', () => {
     expect(request.post).toHaveBeenCalledWith('/lessons/7/leave', { reasonType: 'ILLNESS', reasonDetail: '发烧', remark: '病假' })
     correctLesson(7, { targetStatus: 'LEAVE', reasonType: 'FAMILY', reasonDetail: '家中有事', remark: '纠错' })
     expect(request.post).toHaveBeenCalledWith('/lessons/7/correct', { targetStatus: 'LEAVE', reasonType: 'FAMILY', reasonDetail: '家中有事', remark: '纠错' })
+    correctLessonActual(7, { targetStatus: 'PARTIAL', actualMinutes: 60, remark: '调整实上时长' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/7/correct-actual', { targetStatus: 'PARTIAL', actualMinutes: 60, remark: '调整实上时长' })
+    batchLessons({ lessonIds: [7, 8], action: 'COMPLETED', remark: '批量完成' })
+    expect(request.post).toHaveBeenCalledWith('/lessons/batch', { lessonIds: [7, 8], action: 'COMPLETED', remark: '批量完成' })
   })
 
   it('课后备注新增用 POST、修改用 PUT', () => {
@@ -341,5 +389,45 @@ describe('api/file 图片上传', () => {
     })
     const file = new File(['abc'], 'b.png', { type: 'image/png' })
     await expect(uploadImage(file)).resolves.toMatchObject({ id: 2 })
+  })
+})
+
+describe('api/feedback 使用反馈契约', () => {
+  it('AI 辅助提问与提交/我的反馈/追加说明路径', () => {
+    assistFeedback({ category: 'BUG', title: '标题', content: '描述' })
+    expect(request.post).toHaveBeenLastCalledWith('/feedback/assist', {
+      category: 'BUG',
+      title: '标题',
+      content: '描述',
+    })
+
+    submitFeedback({ category: 'SUGGESTION', title: '建议', content: '希望能筛选' })
+    expect(request.post).toHaveBeenLastCalledWith('/feedback', {
+      category: 'SUGGESTION',
+      title: '建议',
+      content: '希望能筛选',
+    })
+
+    listMyFeedback()
+    expect(request.post).toHaveBeenLastCalledWith('/feedback/mine', {})
+
+    replyFeedback(7, { content: '补充说明' })
+    expect(request.post).toHaveBeenLastCalledWith('/feedback/7/reply', { content: '补充说明' })
+  })
+
+  it('开发者收件箱请求携带口令请求头', () => {
+    listFeedbackInbox('secret', { status: 'NEW', keyword: '排课' })
+    expect(request.post).toHaveBeenLastCalledWith(
+      '/feedback/inbox/list',
+      { status: 'NEW', keyword: '排课' },
+      { headers: { 'X-Feedback-Inbox-Token': 'secret' } },
+    )
+
+    updateFeedbackInbox('secret', 7, { status: 'RESOLVED', reply: '已修复' })
+    expect(request.post).toHaveBeenLastCalledWith(
+      '/feedback/inbox/7/update',
+      { status: 'RESOLVED', reply: '已修复' },
+      { headers: { 'X-Feedback-Inbox-Token': 'secret' } },
+    )
   })
 })

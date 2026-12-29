@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OpConfirmDialog from '@/components/OpConfirmDialog.vue'
-import { correctLesson, getLesson } from '@/api/lesson'
+import { correctLesson, correctLessonActual, getLesson } from '@/api/lesson'
 import type { OpConfirmPayload } from '@/types/common'
 import type { LessonActionVO, LessonDetailVO, LessonListItemVO, LessonNoteInput } from '@/types/lesson'
 import { applyServerErrors, clearServerError } from '@/utils/form'
@@ -39,6 +39,11 @@ const plannedMinutes = computed(() => detail.value?.plannedMinutes ?? 0)
 const actualMinutes = computed(() => (actualHours.value === null ? 0 : hoursToMinutes(actualHours.value)))
 const valid = computed(() => actualMinutes.value >= 1 && actualMinutes.value < plannedMinutes.value)
 const shortMinutes = computed(() => Math.max(0, plannedMinutes.value - actualMinutes.value))
+const sourceStatus = computed(() => detail.value?.status ?? props.lesson?.status)
+const isPartialAdjust = computed(() => sourceStatus.value === 'PARTIAL')
+const usesActualCorrection = computed(
+  () => sourceStatus.value === 'COMPLETED' || sourceStatus.value === 'PARTIAL',
+)
 
 const tipText = computed(() => {
   const l = props.lesson
@@ -46,10 +51,14 @@ const tipText = computed(() => {
   return `${l.studentName} · ${l.lessonDate ?? '—'} ${l.slotName} ${l.slotStart}-${l.slotEnd} · 计划 ${formatMinutes(plannedMinutes.value)}`
 })
 
-const previewText = computed(
-  () =>
-    `少上 ${formatMinutes(shortMinutes.value)} · 折价按收费单快照计算，顺延待排一并撤销`,
-)
+const previewText = computed(() => {
+  if (usesActualCorrection.value) {
+    return isPartialAdjust.value
+      ? `少上 ${formatMinutes(shortMinutes.value)} · 折价将按新实上时长重新计算`
+      : `少上 ${formatMinutes(shortMinutes.value)} · 折价按收费单快照计算，待后续收费单扣减`
+  }
+  return `少上 ${formatMinutes(shortMinutes.value)} · 折价按收费单快照计算，顺延待排一并撤销`
+})
 
 function resetForm(): void {
   detail.value = null
@@ -73,7 +82,9 @@ async function loadDetail(): Promise<void> {
     content.value = res.note?.content ?? ''
     homework.value = res.note?.homework ?? ''
     feedback.value = res.note?.feedback ?? ''
-    actualHours.value = Math.max(0.5, minutesToHours(res.plannedMinutes) - 0.5)
+    actualHours.value = res.status === 'PARTIAL' && res.actualMinutes
+      ? minutesToHours(res.actualMinutes)
+      : Math.max(0.5, minutesToHours(res.plannedMinutes) - 0.5)
   } catch {
     // 错误提示由请求层统一弹出；保持表单为空、禁用提交
     detail.value = null
@@ -119,14 +130,20 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   const note = buildNote()
   submitting.value = true
   try {
-    const res = await correctLesson(id, {
+    const request = usesActualCorrection.value ? correctLessonActual : correctLesson
+    const res = await request(id, {
       targetStatus: 'PARTIAL',
       actualMinutes: actualMinutes.value,
       remark: payload.remark,
       attachmentIds: payload.attachmentIds,
       ...(note ? { note } : {}),
     })
-    ElMessage.success(`${props.lesson?.studentName ?? ''} 已改判为部分上课，顺延待排已撤销`)
+    const success = isPartialAdjust.value
+      ? '已调整实上时长，折价已重算'
+      : usesActualCorrection.value
+        ? '已改判为部分上课，折价待后续收费单扣减'
+        : '已改判为部分上课，顺延待排已撤销'
+    ElMessage.success(`${props.lesson?.studentName ?? ''} ${success}`)
     visible.value = false
     emit('success', res)
   } catch (err) {
@@ -141,9 +158,9 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 <template>
   <OpConfirmDialog
     v-model="visible"
-    title="改判为「部分上课」"
+    :title="isPartialAdjust ? '调整实上时长' : '改判为「部分上课」'"
     width="520px"
-    ok-text="确认改判"
+    :ok-text="isPartialAdjust ? '保存调整' : '确认改判'"
     :loading="submitting || detailLoading"
     @confirm="onConfirm"
   >
