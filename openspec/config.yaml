@@ -5,7 +5,9 @@ context: |
   All artifacts must be written in zh-CN.
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
   Rules:
-  - 禁止在后台或主动运行测试脚本与全量测试（如 mvn test、vitest 等），也不要后台挂起任何任务；自测由用户执行，Agent 只负责开发功能和必要的静态检查。
+  - 验证只做一次：实现后只运行一次与改动直接相关的测试（单个 spec / 测试类）。失败最多修复一轮并重跑同一测试一次，仍失败则报告失败摘要与剩余风险，不再循环重跑。
+  - 不主动运行全量测试、构建与 typecheck；全量测试、构建和页面验收由用户执行。Agent 不后台挂起任何任务，只负责功能开发与必要的静态检查。
+  - 减少回合：定位阶段的读取/搜索尽量合并为一次调用；只有阻断实现的歧义才提问，其余按默认值推进，并在交付说明中注明假设。
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

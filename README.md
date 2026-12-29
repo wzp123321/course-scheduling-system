@@ -229,21 +229,21 @@ pnpm build             # vue-tsc --noEmit && vite build
 
 ```bash
 sudo mkdir -p /opt/course-scheduling/server \
-              /opt/course-scheduling/web/courseSchedulingWeb \
-              /opt/course-scheduling/data/uploads
+              /opt/course-scheduling/data/uploads \
+              /usr/share/nginx/html/web
 
 sudo cp course-scheduling-server/target/course-scheduling-server-1.0.0.jar /opt/course-scheduling/server/
-sudo cp -r course-scheduling-web/dist/. /opt/course-scheduling/web/courseSchedulingWeb/
+sudo cp -r course-scheduling-web/dist /usr/share/nginx/html/web/courseSchedulingWeb
 
 sudo chown -R <运行用户>:<运行用户> /opt/course-scheduling/data/uploads
 ```
 
 说明：
 
-- 前端以子路径对外提供，访问入口为 `/web/courseSchedulingWeb/`。`dist/` 内容放到 `/opt/course-scheduling/web/courseSchedulingWeb/`，Nginx 用 `root /opt/course-scheduling` + `location ^~ /web/` 通配映射（见 `deploy/nginx.conf`）。
+- 前端以子路径对外提供，访问入口为 `/web/courseSchedulingWeb/`。整个构建产物文件夹放到 `/usr/share/nginx/html/web/courseSchedulingWeb/`（索引为 `/usr/share/nginx/html/web/courseSchedulingWeb/index.html`），Nginx 用 `root /usr/share/nginx/html` + `location ^~ /web/` 映射（见 `deploy/nginx.conf`）。
 - `/opt/course-scheduling/data/uploads` 是上传目录，需对后端运行用户可写；建议纳入备份，且不要放在前端静态目录中。
 - 上面 `chown` 中的 `<运行用户>` 是占位符，请替换为实际运行后端的系统用户（专用账号或 Nginx 运行用户均可）。
-- 若用其他部署路径，后续替换 `root` 与 `APP_UPLOAD_DIR` 时使用对应绝对路径。
+- 若 Nginx html 根目录不同，替换 `root`（即 `__FRONTEND_ROOT__`）并使用对应的拷贝目标；后端部署目录不同则同步调整 `APP_UPLOAD_DIR`。
 
 ### 3. 安装 Nginx 配置
 
@@ -251,14 +251,14 @@ sudo chown -R <运行用户>:<运行用户> /opt/course-scheduling/data/uploads
 
 ```bash
 sudo cp deploy/nginx.conf /etc/nginx/conf.d/course-scheduling.conf
-sudo sed -i 's|__FRONTEND_ROOT__|/opt/course-scheduling|' /etc/nginx/conf.d/course-scheduling.conf
+sudo sed -i 's|__FRONTEND_ROOT__|/usr/share/nginx/html|' /etc/nginx/conf.d/course-scheduling.conf
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-- 必须把 `root __FRONTEND_ROOT__;` 中的占位符替换为部署根目录（其下含 `web/courseSchedulingWeb/`，可用上面的 `sed`）。
+- 必须把 `root __FRONTEND_ROOT__;` 中的占位符替换为 Nginx html 根目录（默认 `/usr/share/nginx/html`，其下含 `web/courseSchedulingWeb/`，可用上面的 `sed`）。
 - 访问地址为 `http://<服务器地址>:<listen>/web/courseSchedulingWeb/`，根路径 `/` 会 302 到该入口。
-- 配置已包含：`map $uri $web_spa_index` + `try_files $uri $uri/ $web_spa_index =404`（子路径 SPA 回退）、`/api/` 与 `/uploads/` 反代到后端（示例 `http://127.0.0.1:8080`，按实际后端端口调整）、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
+- 配置已包含：`try_files $uri $uri/ /web/courseSchedulingWeb/index.html =404`（子路径 SPA 回退）、`/api/` 与 `/uploads/` 反代到后端（示例 `http://127.0.0.1:8080`，按实际后端端口调整）、`client_max_body_size 20m`、Host / X-Real-IP / X-Forwarded-For / X-Forwarded-Proto 代理头。
 - 示例监听 `8081`：若前后端同机且后端也是 8080，用示例端口即可；若后端另占端口（如线上实际后端 18080、Nginx 对外 10097），改 `listen` 与 `proxy_pass` 即可，前端子路径不变。确保防火墙 / 安全组放行对外端口。
 - 本 README 不要求在本机安装 Nginx；仅生产部署需要。
 
@@ -330,7 +330,7 @@ mysql -h127.0.0.1 -P3306 -uroot -p123456 -e "USE course_scheduling; SHOW TABLES;
 - **MySQL 版本与排序规则**：MySQL 5.7 / 8.0 均可，建库与建表统一使用 `utf8mb4_unicode_ci`；不要改回 MySQL 8 专属的 `utf8mb4_0900_ai_ci`。
 - **`/api/meta/enums` 返回 401**：该接口需要 JWT；匿名只允许 `POST /api/auth/register`、`POST /api/auth/login`（写请求仍带 `X-Source-Client`）。先登录取得 `data.token`，再带 `Authorization: Bearer <token>`。
 - **`mvn -B test` 失败先查测试库**：测试依赖 `course_scheduling_test`，且每次会清理重建；库不存在、连接信息不符或误指向开发 / 生产库都会出问题。
-- **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_ROOT__;` 替换为部署根目录（其下含 `web/courseSchedulingWeb/`），确认前端 `dist` 已放到该子目录，并执行 `nginx -t` 后 reload。
+- **Nginx 访问 404 / 刷新深链接失败**：复制 `deploy/nginx.conf` 后必须把 `root __FRONTEND_ROOT__;` 替换为 Nginx html 根目录（默认 `/usr/share/nginx/html`，其下含 `web/courseSchedulingWeb/`），确认前端 `dist` 文件夹已放到该子目录，并执行 `nginx -t` 后 reload。
 - **上传失败 / 重启后图片丢失**：`app.upload.dir` 默认 `./data/uploads` 相对启动目录；生产用 `APP_UPLOAD_DIR` 指向持久化绝对路径，并确保对后端运行用户可写、已备份。
 - **JWT 失效或安全告警**：必须替换默认 `APP_JWT_SECRET` 占位值；更换后旧令牌会全部失效。
 - **目录重命名后前端异常**：`backend/` → `course-scheduling-server/`、`frontend/` → `course-scheduling-web/` 后，需在 `course-scheduling-web/` 重新执行 `pnpm install --frozen-lockfile`，重建 `node_modules` 链接（不要只改目录名）。

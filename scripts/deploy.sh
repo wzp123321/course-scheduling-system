@@ -7,6 +7,7 @@
 #   DB_HOST=127.0.0.1  DB_PORT=3306
 #   BACKEND_PORT=18080  NGINX_PORT=10097
 #   DEPLOY_DIR=/opt/course-scheduling
+#   NGINX_HTML_ROOT=/usr/share/nginx/html   前端整个文件夹放到其下 web/courseSchedulingWeb/
 #   APP_JWT_SECRET                          未设置时自动生成 32 字节随机密钥并写入 env 文件
 #   APP_AGENT_ENABLED / APP_AGENT_BASE_URL / APP_AGENT_API_KEY / APP_AGENT_MODEL / APP_AGENT_ALLOWED_BASE_URLS
 # 用法：
@@ -30,6 +31,8 @@ DB_PORT="${DB_PORT:-3306}"
 BACKEND_PORT="${BACKEND_PORT:-18080}"
 NGINX_PORT="${NGINX_PORT:-10097}"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/course-scheduling}"
+NGINX_HTML_ROOT="${NGINX_HTML_ROOT:-/usr/share/nginx/html}"
+FRONTEND_DIR="$NGINX_HTML_ROOT/web/courseSchedulingWeb"
 ENV_FILE="/etc/default/course-scheduling"
 SERVICE_NAME="course-scheduling"
 NGINX_CONF="/etc/nginx/conf.d/course-scheduling.conf"
@@ -89,9 +92,10 @@ for f in "$ROOT"/course-scheduling-server/src/main/resources/db/upgrade/*.sql; d
 done
 
 log "部署制品到 $DEPLOY_DIR"
-run mkdir -p "$DEPLOY_DIR/server" "$DEPLOY_DIR/web/courseSchedulingWeb" "$DEPLOY_DIR/data/uploads"
+run mkdir -p "$DEPLOY_DIR/server" "$DEPLOY_DIR/data/uploads" "$NGINX_HTML_ROOT/web"
 run cp "$JAR" "$DEPLOY_DIR/server/course-scheduling-server-1.0.0.jar"
-run cp -r "$DIST/." "$DEPLOY_DIR/web/courseSchedulingWeb/"
+run rm -rf "$FRONTEND_DIR"
+run cp -r "$DIST" "$FRONTEND_DIR"
 
 if [ -z "${APP_JWT_SECRET:-}" ]; then
   APP_JWT_SECRET="$(openssl rand -hex 32)"
@@ -134,7 +138,7 @@ run systemctl enable "$SERVICE_NAME"
 run systemctl restart "$SERVICE_NAME"
 
 log "安装 Nginx 配置 $NGINX_CONF"
-run bash -c "sed -e 's|__FRONTEND_ROOT__|$DEPLOY_DIR|g' -e 's|listen 8081;|listen $NGINX_PORT;|g' \
+run bash -c "sed -e 's|__FRONTEND_ROOT__|$NGINX_HTML_ROOT|g' -e 's|listen 8081;|listen $NGINX_PORT;|g' \
   -e 's|listen \[::\]:8081;|listen [::]:$NGINX_PORT;|g' -e 's|127.0.0.1:8080|127.0.0.1:$BACKEND_PORT|g' \
   '$ROOT/deploy/nginx.conf' > '$NGINX_CONF'"
 run nginx -t

@@ -58,5 +58,5 @@ try {
   $frontend = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'npm run dev -- --port', "$FrontendPort") -WorkingDirectory $webDir -PassThru
 } finally { Pop-Location }
 Write-Host "[deploy-local] 前端 PID=$($frontend.Id)，端口 $FrontendPort"
-Write-Host "[deploy-local] 访问 http://127.0.0.1:$FrontendPort/web/courseSchedulingWeb/（或 Vite 提示地址）"
+Write-Host "[deploy-local] 访问 http://127.0.0.1:$FrontendPort/（或 Vite 提示地址）"
 Write-Host '[deploy-local] 按 Ctrl+C 或关闭两个进程窗口即可停止'
