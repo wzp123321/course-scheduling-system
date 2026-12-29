@@ -333,7 +333,15 @@ function makeOverview(overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOv
   return {
     date: TODAY,
     month: MONTH,
-    stats: { todayLessonCount: 3, monthPendingCount: 4, todoCount: 2, missedCount: 5 },
+    stats: {
+      todayLessonCount: 3,
+      monthPendingCount: 4,
+      todoCount: 2,
+      missedCount: 5,
+      legacyPendingCount: 0,
+      deferredPendingCount: 0,
+      pausedStudentCount: 0,
+    },
     todayLessons: [
       makeLesson({ lessonId: 7 }),
       makeLesson({ lessonId: 8, status: 'COMPLETED', statusLabel: '已完成', actualMinutes: 90, operable: false }),
@@ -624,7 +632,15 @@ describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
   it('今日没有待处理事项时收起右侧栏，今日课表独立占满宽度', async () => {
     workbenchApi.getWorkbenchOverview.mockResolvedValue(
       makeOverview({
-        stats: { todayLessonCount: 3, monthPendingCount: 2, todoCount: 0, missedCount: 0 },
+        stats: {
+          todayLessonCount: 3,
+          monthPendingCount: 2,
+          todoCount: 0,
+          missedCount: 0,
+          legacyPendingCount: 0,
+          deferredPendingCount: 0,
+          pausedStudentCount: 0,
+        },
         todos: [],
       }),
     )

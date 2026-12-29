@@ -49,6 +49,10 @@ function toggleSelected(id: number, checked: boolean): void {
   selectedIds.value = next
 }
 
+function onCheckChange(id: number, checked: string | number | boolean): void {
+  toggleSelected(id, checked === true)
+}
+
 function toggleAll(checked: boolean): void {
   selectedIds.value = checked ? new Set(operableRows.value.map((lesson) => lesson.lessonId)) : new Set()
 }
@@ -151,7 +155,7 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
             v-if="lesson.operable"
             :model-value="selectedIds.has(lesson.lessonId)"
             :aria-label="`选择${lesson.studentName}的课次`"
-            @change="(checked) => toggleSelected(lesson.lessonId, checked === true)"
+            @change="onCheckChange(lesson.lessonId, $event)"
           />
           <span :class="['tl-status-text', `tone-${statusTone(lesson.status)}`]">
             <i class="tl-dot" />
