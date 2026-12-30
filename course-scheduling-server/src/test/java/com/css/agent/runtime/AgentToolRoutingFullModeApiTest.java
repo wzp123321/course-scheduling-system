@@ -16,6 +16,7 @@ import com.css.agent.model.AgentModelToolCall;
 import com.css.agent.model.AgentModelToolSpec;
 import com.css.agent.model.AgentModelUsage;
 import com.css.agent.policy.AgentArea;
+import com.css.agent.runtime.AgentPromptBuilder;
 import com.css.agent.support.AgentTestDataCleaner;
 import com.css.agent.tool.AgentTool;
 import com.css.agent.tool.AgentToolRegistry;
@@ -77,8 +78,8 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
     private static final long TEACHER = 970011L;
     private static final String PHONE = "13800097011";
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
-    private static final String CANDIDATE_SECTION_MARKER =
-            "【上一轮有效澄清候选（若存在，指代只能在这些候选 ID 内解析并重新校验）】";
+    /** 上下文消息内的澄清候选段标签（上下文消息以 AgentPromptBuilder.CONTEXT_BEGIN 起始）。 */
+    private static final String CANDIDATE_SECTION_MARKER = "<澄清候选>";
 
     @MockBean
     private AgentModelClient modelClient;
@@ -287,9 +288,15 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("模型请求缺少 system 消息"));
         String systemContent = system.content() == null ? "" : system.content();
-        int index = systemContent.indexOf(CANDIDATE_SECTION_MARKER);
-        assertTrue(index >= 0, "系统提示应包含澄清候选段");
-        String afterMarker = systemContent.substring(index + CANDIDATE_SECTION_MARKER.length()).stripLeading();
+        assertFalse(systemContent.contains("<澄清候选>\n"), "澄清候选数据段不得拼入 system 提示");
+        AgentModelMessage context = request.messages().stream()
+                .filter(message -> "user".equals(message.role()) && message.content() != null
+                        && message.content().startsWith(AgentPromptBuilder.CONTEXT_BEGIN))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("模型请求缺少服务端上下文消息"));
+        int index = context.content().indexOf(CANDIDATE_SECTION_MARKER);
+        assertTrue(index >= 0, "上下文消息应包含澄清候选段");
+        String afterMarker = context.content().substring(index + CANDIDATE_SECTION_MARKER.length()).stripLeading();
         assertTrue(afterMarker.startsWith("[]"), "候选失效后送入模型的候选列表应为空，实际: "
                 + afterMarker.substring(0, Math.min(60, afterMarker.length())));
         for (AgentModelMessage message : request.messages()) {
@@ -325,8 +332,9 @@ class AgentToolRoutingFullModeApiTest extends AbstractApiTest {
         run.setClientRequestId("full-" + UUID.randomUUID());
         run.setContextJson("{}");
         run.setModel("fake-model");
-        run.setPromptVersion(agentProperties.getPromptVersion());
-        run.setToolSchemaVersion(agentProperties.getToolSchemaVersion());
+        // 版本默认已改为内容派生（空白默认），测试夹具直接写显式字面量
+        run.setPromptVersion("teacher-agent-test");
+        run.setToolSchemaVersion("teacher-tools-test");
         run.setPromptTokens(0);
         run.setCompletionTokens(0);
         run.setTotalTokens(0);

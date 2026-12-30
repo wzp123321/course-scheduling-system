@@ -445,7 +445,7 @@ onMounted(async () => {
       <el-tag
         v-if="grid && !grid.editable"
         type="info"
-        effect="plain"
+        effect="light"
         title="可排课月份由系统排课范围配置决定，可编辑日期以服务端返回为准"
       >
         当前月份只读
@@ -453,7 +453,7 @@ onMounted(async () => {
       <el-tag
         v-else-if="grid && grid.editable && grid.editableFromDate"
         type="info"
-        effect="plain"
+        effect="light"
         :title="`可编辑范围：${grid.editableFromDate} 至 ${grid.editableToDate}`"
       >
         可编辑至 {{ grid.editableToDate }}
@@ -511,9 +511,9 @@ onMounted(async () => {
       </div>
     </div>
     <div v-else-if="!grid && !loading" class="panel">
-      <div class="empty-line">加载失败，点击重试</div>
-      <div style="text-align: center; padding-bottom: 16px">
-        <el-button @click="loadGrid">重试</el-button>
+      <div class="empty-line">
+        加载失败，请稍后重试
+        <el-button link type="primary" @click="loadGrid">重试</el-button>
       </div>
     </div>
     <div v-else class="sched-wrap">
@@ -576,7 +576,7 @@ onMounted(async () => {
       :loading="exporting"
       @export="handleScheduleExport"
     />
-    <el-dialog v-model="repeatVisible" title="按周重复排课" width="480px" append-to-body>
+    <el-dialog v-model="repeatVisible" title="按周重复排课" width="560px" append-to-body>
       <el-form label-width="84px">
         <el-form-item label="学生">
           <el-select v-model="repeatForm.studentId" filterable placeholder="选择学生" style="width: 100%">
@@ -611,7 +611,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="重复周数">
           <el-input-number v-model="repeatForm.weeks" :min="1" :max="12" />
-          <span class="repeat-hint">每周同一天、同一时段，跨月或超出可排范围的周次自动跳过</span>
+          <span class="repeat-hint">跨月或超范围周次自动跳过</span>
         </el-form-item>
       </el-form>
       <template #footer>

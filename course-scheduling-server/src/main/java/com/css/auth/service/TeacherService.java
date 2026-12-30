@@ -7,7 +7,9 @@ import com.css.auth.dto.DeleteTeacherRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
+import com.css.auth.vo.LoginResultVO;
 import com.css.auth.vo.TeacherVO;
+import com.css.common.security.JwtTokenProvider;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
@@ -26,10 +28,13 @@ public class TeacherService {
 
     private final TeacherMapper teacherMapper;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider jwtTokenProvider;
 
-    public TeacherService(TeacherMapper teacherMapper, PasswordEncoder passwordEncoder) {
+    public TeacherService(TeacherMapper teacherMapper, PasswordEncoder passwordEncoder,
+                          JwtTokenProvider jwtTokenProvider) {
         this.teacherMapper = teacherMapper;
         this.passwordEncoder = passwordEncoder;
+        this.jwtTokenProvider = jwtTokenProvider;
     }
 
     /** 当前教师信息；账号不存在 → 40401。 */
@@ -66,11 +71,12 @@ public class TeacherService {
     }
 
     /**
-     * 修改密码：先校验旧密码（错误 → 40103），再判断新密码不得与原密码相同（40001），最后更新 BCrypt 哈希。
-     * 已签发 JWT 不主动失效（无状态，见 api-contract.md §2.5）。
+     * 修改密码：先校验旧密码（错误 → 40103），再判断新密码不得与原密码相同（40001），
+     * 最后更新 BCrypt 哈希并在同事务自增 token_version（吊销该账号其他设备的旧令牌），
+     * 返回新令牌与教师信息（新令牌以改密时刻为新会话起点）。
      */
     @Transactional(rollbackFor = Exception.class)
-    public void changePassword(Long teacherId, ChangePasswordRequest req) {
+    public LoginResultVO changePassword(Long teacherId, ChangePasswordRequest req) {
         Teacher teacher = requireTeacher(teacherId);
         if (!passwordEncoder.matches(req.oldPassword(), teacher.getPasswordHash())) {
             throw BizException.of(ErrorCode.OLD_PASSWORD_WRONG);
@@ -80,10 +86,16 @@ public class TeacherService {
         }
 
         LocalDateTime now = DateTimeUtil.now();
+        int newVersion = (teacher.getTokenVersion() == null ? 0 : teacher.getTokenVersion()) + 1;
         teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
                 .eq(Teacher::getId, teacherId)
                 .set(Teacher::getPasswordHash, passwordEncoder.encode(req.newPassword()))
+                .set(Teacher::getTokenVersion, newVersion)
                 .set(Teacher::getUpdatedAt, now));
+        teacher.setTokenVersion(newVersion);
+        teacher.setUpdatedAt(now);
+        String token = jwtTokenProvider.generate(teacherId, teacher.getPhone(), newVersion);
+        return new LoginResultVO(token, TeacherVO.from(teacher));
     }
 
     /**

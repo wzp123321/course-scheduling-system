@@ -7,6 +7,7 @@ import com.css.auth.service.AuthService;
 import com.css.auth.vo.LoginResultVO;
 import com.css.common.enums.SourceClient;
 import com.css.common.web.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,11 +35,12 @@ public class AuthController {
         return ApiResponse.ok(authService.register(request, sourceClient));
     }
 
-    /** POST /api/auth/login 登录。 */
+    /** POST /api/auth/login 登录（来源地址取 getRemoteAddr()，不信任 X-Forwarded-For）。 */
     @PostMapping("/login")
     public ApiResponse<LoginResultVO> login(@Valid @RequestBody LoginRequest request,
-                                            SourceClient sourceClient) {
-        return ApiResponse.ok(authService.login(request, sourceClient));
+                                            SourceClient sourceClient,
+                                            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(authService.login(request, sourceClient, httpRequest.getRemoteAddr()));
     }
 
     /** POST /api/auth/refresh 令牌失效后换发新令牌（验签 + 账号状态 + 令牌版本校验）。 */

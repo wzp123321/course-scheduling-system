@@ -152,6 +152,7 @@ async function save(): Promise<void> {
       <el-input
         v-model="query.keyword"
         clearable
+        maxlength="20"
         placeholder="搜索标题、内容或教师"
         style="width: 220px"
         @keyup.enter="load"
@@ -190,7 +191,7 @@ async function save(): Promise<void> {
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="处理反馈" width="700px" top="6vh">
+    <el-dialog v-model="dialogVisible" title="处理反馈" width="760px" top="6vh">
       <template v-if="current">
         <div class="detail-head">
           <div class="detail-title">{{ current.title }}</div>

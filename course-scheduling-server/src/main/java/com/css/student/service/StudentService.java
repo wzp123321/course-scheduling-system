@@ -181,6 +181,10 @@ public class StudentService {
      * keyword 姓名模糊、grade 精确、status 为 studentStatus code；响应 {list,total,page,size}。
      */
     public PageResult<StudentListItemVO> page(Long teacherId, StudentQuery q) {
+        String rawKeyword = q == null ? null : q.keyword();
+        if (rawKeyword != null && rawKeyword.trim().length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
         int page = q == null ? 1 : q.page();
         int size = q == null ? 20 : q.size();
         if (page < 1) {

@@ -91,7 +91,7 @@ async function submit(): Promise<void> {
     <div class="import-head">
       <el-button :icon="Download" @click="onTemplate">下载导入模板</el-button>
       <span class="import-hint">
-        支持 .xlsx / .csv，单次最多 200 行；家庭住址须含省/市/区，无法解析出省市区的行不允许导入；按姓名 + 家长电话匹配更新或新增
+        支持 .xlsx / .csv，最多 200 行；住址须含省/市/区；按姓名 + 家长电话匹配更新或新增
       </span>
     </div>
     <el-upload
@@ -127,7 +127,7 @@ async function submit(): Promise<void> {
         show-icon
         :title="`导入完成：新增 ${result.created} 条，更新 ${result.updated} 条，失败 ${result.failed} 条`"
       />
-      <el-table v-if="result.errors.length" :data="result.errors" size="default" max-height="200" class="import-result-table">
+      <el-table v-if="result.errors.length" :data="result.errors" max-height="200" class="import-result-table">
         <el-table-column prop="row" label="行号" width="70" />
         <el-table-column prop="name" label="姓名" width="110" />
         <el-table-column prop="message" label="失败原因" />

@@ -35,9 +35,9 @@ export function updateProfile(req: UpdateProfileReq): Promise<TeacherVO> {
   return request.post<TeacherVO>('/teachers/me/profile', req)
 }
 
-/** #5 POST /api/teachers/me/password 修改密码 */
-export function changePassword(req: ChangePasswordReq): Promise<null> {
-  return request.post<null>('/teachers/me/password', req)
+/** #5 POST /api/teachers/me/password 修改密码（成功后返回新令牌，旧令牌已被吊销） */
+export function changePassword(req: ChangePasswordReq): Promise<LoginResultVO> {
+  return request.post<LoginResultVO>('/teachers/me/password', req)
 }
 
 /** POST /api/teachers/me/delete 注销当前教师账号（需校验密码） */

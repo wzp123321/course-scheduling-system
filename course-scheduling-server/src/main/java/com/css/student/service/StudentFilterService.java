@@ -1,5 +1,6 @@
 package com.css.student.service;
 
+import com.css.common.web.BizException;
 import com.css.common.web.PageResult;
 import com.css.student.dto.StudentFilterQuery;
 import com.css.student.dto.StudentQuery;
@@ -23,6 +24,10 @@ public class StudentFilterService {
     }
 
     public PageResult<StudentListItemVO> page(Long teacherId, StudentFilterQuery q) {
+        String rawKeyword = q == null ? null : q.keyword();
+        if (rawKeyword != null && rawKeyword.trim().length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
         int page = q.pageNumber();
         int size = q.pageSize();
         String keyword = q.keyword() == null ? null : q.keyword().trim();

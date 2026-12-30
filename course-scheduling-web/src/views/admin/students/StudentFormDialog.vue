@@ -311,7 +311,7 @@ async function submit(): Promise<void> {
   <el-dialog
     v-model="visible"
     :title="dialogTitle"
-    width="580px"
+    width="560px"
     :close-on-click-modal="false"
     append-to-body
   >

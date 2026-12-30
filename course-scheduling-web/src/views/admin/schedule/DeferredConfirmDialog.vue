@@ -28,7 +28,7 @@ function close(): void {
   <el-dialog
     :model-value="modelValue"
     title="保存排课 · 顺延待补确认"
-    width="520px"
+    width="560px"
     :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"
   >

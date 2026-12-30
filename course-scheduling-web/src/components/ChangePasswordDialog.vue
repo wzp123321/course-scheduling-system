@@ -4,9 +4,11 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { changePassword } from '@/api/auth'
 import { ApiError } from '@/api/error'
+import { useAuthStore } from '@/stores/auth'
 import { applyServerErrors, clearServerError, passwordRule, required } from '@/utils/form'
 
 const visible = defineModel<boolean>({ default: false })
+const authStore = useAuthStore()
 
 interface PwdForm {
   oldPassword: string
@@ -74,7 +76,8 @@ async function submit(): Promise<void> {
   submitting.value = true
   serverErrors.value = {}
   try {
-    await changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    const res = await changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    authStore.setToken(res.token)
     ElMessage.success('密码已修改，下次登录请用新密码')
     visible.value = false
   } catch (err) {
@@ -90,7 +93,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="修改密码" width="420px" :close-on-click-modal="false">
+  <el-dialog v-model="visible" title="修改密码" width="440px" :close-on-click-modal="false">
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
       <el-form-item label="原密码" prop="oldPassword" :error="serverErrors.oldPassword">
         <el-input

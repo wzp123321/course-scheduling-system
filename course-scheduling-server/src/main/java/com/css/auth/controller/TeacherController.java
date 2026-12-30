@@ -4,6 +4,7 @@ import com.css.auth.dto.ChangePasswordRequest;
 import com.css.auth.dto.DeleteTeacherRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.service.TeacherService;
+import com.css.auth.vo.LoginResultVO;
 import com.css.auth.vo.TeacherVO;
 import com.css.common.security.CurrentTeacher;
 import com.css.common.security.LoginTeacher;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 当前教师接口（api-contract.md §2.3–§2.5）：
- * GET /api/teachers/me、PUT /api/teachers/me、PUT /api/teachers/me/password。
+ * GET /api/teachers/me、PUT /api/teachers/me、POST /api/teachers/me/password（响应 = 新令牌 + 教师信息）。
  * 教师身份只取自令牌（@CurrentTeacher），请求体中的任何 teacherId 一律忽略。
  */
 @RestController
@@ -45,12 +46,11 @@ public class TeacherController {
         return ApiResponse.ok(teacherService.updateProfile(teacher.id(), request));
     }
 
-    /** PUT /api/teachers/me/password 修改密码（响应 data = null）。 */
+    /** POST /api/teachers/me/password 修改密码（响应 = 新令牌 + 教师信息，旧令牌立即失效）。 */
     @PostMapping("/me/password")
-    public ApiResponse<Void> changePassword(@CurrentTeacher LoginTeacher teacher,
-                                            @Valid @RequestBody ChangePasswordRequest request) {
-        teacherService.changePassword(teacher.id(), request);
-        return ApiResponse.ok();
+    public ApiResponse<LoginResultVO> changePassword(@CurrentTeacher LoginTeacher teacher,
+                                                     @Valid @RequestBody ChangePasswordRequest request) {
+        return ApiResponse.ok(teacherService.changePassword(teacher.id(), request));
     }
 
     /** DELETE /api/teachers/me 注销当前教师账号（密码校验通过即停用账号并使全部令牌失效）。 */

@@ -110,7 +110,7 @@ defineExpose({ reload })
 </script>
 
 <template>
-  <el-drawer v-model="visible" size="560px" :with-header="false" append-to-body>
+  <el-drawer v-model="visible" size="600px" :with-header="false" append-to-body>
     <div class="lesson-drawer" v-loading="loading">
       <template v-if="detail">
         <div class="drawer-title">

@@ -33,7 +33,7 @@ public class FeedbackController {
     }
 
     @PostMapping("/assist")
-    public ApiResponse<FeedbackAssistVO> assist(@RequestBody(required = false) FeedbackAssistRequest req) {
+    public ApiResponse<FeedbackAssistVO> assist(@Valid @RequestBody(required = false) FeedbackAssistRequest req) {
         return ApiResponse.ok(feedbackService.assist(req));
     }
 

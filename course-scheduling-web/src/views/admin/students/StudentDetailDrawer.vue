@@ -59,6 +59,7 @@ const {
   search: searchLessons,
   reload: reloadLessons,
   onPageChange: onLessonsPageChange,
+  onSizeChange: onLessonsSizeChange,
 } = usePagination<StudentLessonRow>((p) => {
   const id = props.studentId
   if (id === null || id === undefined) return Promise.resolve({ list: [], total: 0, page: p.page, size: p.size })
@@ -74,6 +75,7 @@ const {
   search: searchBills,
   reload: reloadBills,
   onPageChange: onBillsPageChange,
+  onSizeChange: onBillsSizeChange,
 } = usePagination<StudentBillRow>((p) => {
   const id = props.studentId
   if (id === null || id === undefined) return Promise.resolve({ list: [], total: 0, page: p.page, size: p.size })
@@ -89,6 +91,7 @@ const {
   search: searchRefunds,
   reload: reloadRefunds,
   onPageChange: onRefundsPageChange,
+  onSizeChange: onRefundsSizeChange,
 } = usePagination<StudentRefundRow>((p) => {
   const id = props.studentId
   if (id === null || id === undefined) return Promise.resolve({ list: [], total: 0, page: p.page, size: p.size })
@@ -104,6 +107,7 @@ const {
   search: searchLogs,
   reload: reloadLogs,
   onPageChange: onLogsPageChange,
+  onSizeChange: onLogsSizeChange,
 } = usePagination<OperationLogVO>((p) => {
   const id = props.studentId
   if (id === null || id === undefined) return Promise.resolve({ list: [], total: 0, page: p.page, size: p.size })
@@ -199,7 +203,7 @@ defineExpose({ reload, reloadDetail })
 </script>
 
 <template>
-  <el-drawer v-model="visible" size="680px" :with-header="false">
+  <el-drawer v-model="visible" size="600px" :with-header="false">
     <div class="stu-drawer" v-loading="detailLoading">
       <template v-if="detail">
         <div class="drawer-title">
@@ -291,11 +295,13 @@ defineExpose({ reload, reloadDetail })
             <div v-if="lessonsTotal > 0" class="stu-tab-foot">
               <el-pagination
                 background
-                layout="total, prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 :total="lessonsTotal"
+                :page-sizes="[10, 20, 50]"
                 :current-page="lessonsPage"
                 :page-size="lessonsSize"
                 @current-change="onLessonsPageChange"
+                @size-change="onLessonsSizeChange"
               />
             </div>
           </el-tab-pane>
@@ -337,11 +343,13 @@ defineExpose({ reload, reloadDetail })
             <div v-if="billsTotal > 0" class="stu-tab-foot">
               <el-pagination
                 background
-                layout="total, prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 :total="billsTotal"
+                :page-sizes="[10, 20, 50]"
                 :current-page="billsPage"
                 :page-size="billsSize"
                 @current-change="onBillsPageChange"
+                @size-change="onBillsSizeChange"
               />
             </div>
           </el-tab-pane>
@@ -383,11 +391,13 @@ defineExpose({ reload, reloadDetail })
             <div v-if="refundsTotal > 0" class="stu-tab-foot">
               <el-pagination
                 background
-                layout="total, prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 :total="refundsTotal"
+                :page-sizes="[10, 20, 50]"
                 :current-page="refundsPage"
                 :page-size="refundsSize"
                 @current-change="onRefundsPageChange"
+                @size-change="onRefundsSizeChange"
               />
             </div>
           </el-tab-pane>
@@ -397,11 +407,13 @@ defineExpose({ reload, reloadDetail })
             <div v-if="logsTotal > 0" class="stu-tab-foot">
               <el-pagination
                 background
-                layout="total, prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 :total="logsTotal"
+                :page-sizes="[10, 20, 50]"
                 :current-page="logsPage"
                 :page-size="logsSize"
                 @current-change="onLogsPageChange"
+                @size-change="onLogsSizeChange"
               />
             </div>
           </el-tab-pane>

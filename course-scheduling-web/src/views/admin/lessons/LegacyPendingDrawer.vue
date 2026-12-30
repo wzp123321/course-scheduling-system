@@ -121,7 +121,7 @@ function onBackfillFinished(): void {
   <el-drawer v-model="visible" title="历史遗留待上课" size="900px" append-to-body>
     <div class="legacy-drawer">
       <div class="legacy-hint">
-        仅列出早于上月、状态为待上课且未暂停待排的课次。补录沿用原课次状态与账务规则，不修改已生成的历史收费单。
+        仅含早于上月的待上课次；补录不修改已生成收费单
       </div>
 
       <div class="legacy-filters">
@@ -138,6 +138,7 @@ function onBackfillFinished(): void {
         <el-input
           v-model="query.keyword"
           placeholder="学生姓名"
+          maxlength="20"
           clearable
           style="width: 140px"
           @change="onFilterChange"

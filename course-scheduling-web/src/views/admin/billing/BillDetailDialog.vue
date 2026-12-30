@@ -46,7 +46,7 @@ watch(
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="收费单详情" width="600px" append-to-body v-loading="loading">
+  <el-dialog v-model="visible" title="收费单详情" width="560px" append-to-body v-loading="loading">
     <template v-if="detail">
       <el-descriptions :column="2" border>
         <el-descriptions-item label="月份">{{ monthLabel(detail.month) }}</el-descriptions-item>

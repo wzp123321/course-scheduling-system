@@ -107,6 +107,10 @@ public class LessonService {
      */
     public PageResult<LessonListItemVO> page(Long teacherId, LessonQueryParam param) {
         LessonQueryParam p = param == null ? LessonQueryParam.empty() : param;
+        String rawKeyword = p.keyword();
+        if (rawKeyword != null && rawKeyword.trim().length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
         int page = p.page() == null ? 1 : p.page();
         int size = p.size() == null ? 20 : p.size();
         if (page < 1) {
@@ -232,6 +236,10 @@ public class LessonService {
      */
     public PageResult<LessonListItemVO> pageLegacyPending(Long teacherId, LessonLegacyQuery param) {
         LessonLegacyQuery p = param == null ? new LessonLegacyQuery(null, null, null, null, null) : param;
+        String rawKeyword = p.keyword();
+        if (rawKeyword != null && rawKeyword.trim().length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
         int page = p.page() == null ? 1 : p.page();
         int size = p.size() == null ? 20 : p.size();
         if (page < 1) {

@@ -171,7 +171,7 @@ async function submit(): Promise<void> {
     </el-form>
     <div v-if="subjectOptions.length === 0" class="hint-box">当前没有尚未配置的启用学科，无需新增。</div>
     <div v-else class="hint-box">
-      新增后立即生成该学科收费标准与一轮在读课程，不生成课次，也不修改已生成收费单；随后可前往排课页安排该学科课程。
+      新增后不生成课次，也不改已生成收费单
     </div>
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>

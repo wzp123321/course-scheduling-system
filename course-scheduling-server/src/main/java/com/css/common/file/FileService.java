@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -75,8 +76,13 @@ public class FileService {
         if (!contentType.toLowerCase(Locale.ROOT).startsWith("image/")) {
             throw BizException.of(ErrorCode.UPLOAD_INVALID, "仅支持上传图片文件");
         }
+        // 4. 文件头魔数校验（与扩展名一致）→ 40005
+        byte[] header = readHeader(file);
+        if (!matchesMagic(ext, header)) {
+            throw BizException.of(ErrorCode.UPLOAD_INVALID, "文件内容与文件类型不符");
+        }
 
-        // 4. 落盘：{app.upload.dir}/{yyyy}/{MM}/{uuid}.{ext}（日期按东八区）
+        // 5. 落盘：{app.upload.dir}/{yyyy}/{MM}/{uuid}.{ext}（日期按东八区）
         LocalDate today = DateTimeUtil.today();
         String year = String.format("%04d", today.getYear());
         String month = String.format("%02d", today.getMonthValue());
@@ -97,7 +103,7 @@ public class FileService {
         }
         String url = URL_PREFIX + year + "/" + month + "/" + storedName;
 
-        // 5. 插入 attachment（log_id 为 NULL，后续写操作记录时绑定）
+        // 6. 插入 attachment（log_id 为 NULL，后续写操作记录时绑定）
         String originalName = sanitizeOriginalName(originalFilename);
         Attachment attachment = new Attachment();
         attachment.setTeacherId(teacherId);
@@ -116,6 +122,57 @@ public class FileService {
         }
 
         return new UploadResultVO(attachment.getId(), url, originalName, file.getSize());
+    }
+
+    /** 读取文件头最多 12 字节用于魔数比对；读取失败按类型不符处理。 */
+    private static byte[] readHeader(MultipartFile file) {
+        try (InputStream in = file.getInputStream()) {
+            return in.readNBytes(12);
+        } catch (IOException ex) {
+            log.error("读取上传文件头失败", ex);
+            throw BizException.of(ErrorCode.UPLOAD_INVALID, "文件内容与文件类型不符");
+        }
+    }
+
+    /** 按扩展名比对文件头魔数：jpg/jpeg=FF D8 FF；png=89 50 4E 47；gif=GIF87a/GIF89a；webp=RIFF????WEBP。 */
+    private static boolean matchesMagic(String ext, byte[] header) {
+        switch (ext) {
+            case "jpg":
+            case "jpeg":
+                return matchesBytes(header, 0, 0xFF, 0xD8, 0xFF);
+            case "png":
+                return matchesBytes(header, 0, 0x89, 0x50, 0x4E, 0x47);
+            case "gif":
+                return matchesAscii(header, 0, "GIF87a") || matchesAscii(header, 0, "GIF89a");
+            case "webp":
+                return matchesAscii(header, 0, "RIFF") && matchesAscii(header, 8, "WEBP");
+            default:
+                return false;
+        }
+    }
+
+    private static boolean matchesBytes(byte[] header, int offset, int... expected) {
+        if (header == null || header.length < offset + expected.length) {
+            return false;
+        }
+        for (int i = 0; i < expected.length; i++) {
+            if ((header[offset + i] & 0xFF) != expected[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesAscii(byte[] header, int offset, String ascii) {
+        if (header == null || header.length < offset + ascii.length()) {
+            return false;
+        }
+        for (int i = 0; i < ascii.length(); i++) {
+            if (header[offset + i] != (byte) ascii.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 尽力删除已落盘文件；删除失败只记录日志，不遮蔽原始异常。 */

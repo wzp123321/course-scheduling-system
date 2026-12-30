@@ -327,7 +327,7 @@ onMounted(() => {
         background
         layout="total, sizes, prev, pager, next"
         :total="total"
-        :page-sizes="[10, 20, 50, 100]"
+        :page-sizes="[10, 20, 50]"
         v-model:current-page="page"
         v-model:page-size="size"
         @current-change="onPageChange"

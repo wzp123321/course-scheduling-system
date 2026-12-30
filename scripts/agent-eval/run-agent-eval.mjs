@@ -25,6 +25,7 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const DEFAULT_CASES = path.join(SCRIPT_DIR, 'golden-cases.json')
 const DEFAULT_FIXTURES = path.join(SCRIPT_DIR, 'fixtures.local.json')
 const DEFAULT_OUT_DIR = path.join(SCRIPT_DIR, 'reports')
+const DEFAULT_BASELINE = path.join(SCRIPT_DIR, 'baseline.json')
 
 const REQUIRED_CATEGORIES = [
   'read_query',
@@ -140,6 +141,7 @@ function usage() {
     '  --poll-ms <n>             轮询间隔（默认 1500；或 AGENT_EVAL_POLL_MS）',
     '  --skip-status-check       不调用 GET /status（仅当 status 接口不可用且确定环境可用时使用）',
     '  --label <text>            报告文件名后缀（仅保留字母数字._-）',
+    '  --update-baseline         真实评估执行后，把模型名、版本、指标写入 scripts/agent-eval/baseline.json（status=evaluated）',
     '  --help, -h                显示本帮助',
     '',
     '环境变量:',
@@ -166,7 +168,7 @@ function parsePositiveInt(raw, name, { min = 1, max = Number.MAX_SAFE_INTEGER, f
 
 function parseArgs(argv) {
   const opts = {
-    list: false, dryRun: false, help: false, skipStatusCheck: false,
+    list: false, dryRun: false, help: false, skipStatusCheck: false, updateBaseline: false,
     out: null, fixtures: null, baseUrl: null, goldenPath: null, caseIds: [],
     timeoutMs: null, pollMs: null, label: null,
   }
@@ -182,6 +184,7 @@ function parseArgs(argv) {
     else if (arg === '--list') opts.list = true
     else if (arg === '--dry-run') opts.dryRun = true
     else if (arg === '--skip-status-check') opts.skipStatusCheck = true
+    else if (arg === '--update-baseline') opts.updateBaseline = true
     else if (arg === '--out' || arg.startsWith('--out=')) { const r = takeValue(arg, i); opts.out = r.value; i = r.next }
     else if (arg === '--fixtures' || arg.startsWith('--fixtures=')) { const r = takeValue(arg, i); opts.fixtures = r.value; i = r.next }
     else if (arg === '--base-url' || arg.startsWith('--base-url=')) { const r = takeValue(arg, i); opts.baseUrl = r.value; i = r.next }
@@ -650,6 +653,15 @@ function sumUsage(list) {
   return total
 }
 
+/** 路由摘要：只保留阶段序列与补发次数；后端未返回或形状不符视为未观测（null）。 */
+function summarizeRoute(route) {
+  if (!route || typeof route !== 'object' || Array.isArray(route)) return null
+  const stages = Array.isArray(route.stages) ? route.stages.filter((s) => typeof s === 'string') : []
+  const expansionCount = typeof route.expansionCount === 'number' && Number.isFinite(route.expansionCount)
+    ? route.expansionCount : 0
+  return { stages, expansionCount }
+}
+
 function summarizeRun(run) {
   if (!run || typeof run !== 'object') return null
   return {
@@ -658,6 +670,7 @@ function summarizeRun(run) {
     model: run.model ?? null,
     promptVersion: run.promptVersion ?? null,
     toolSchemaVersion: run.toolSchemaVersion ?? null,
+    route: summarizeRoute(run.route),
     usage: normalizeUsage(run.usage),
     stepCount: typeof run.stepCount === 'number' ? run.stepCount : null,
     errorCode: run.errorCode ?? null,
@@ -1343,6 +1356,27 @@ function buildMetrics(results, categoryOrder) {
   }
 }
 
+/**
+ * 工具路由补发指标：只统计后端返回了 route 摘要的运行；缺 route 的历史运行按未观测处理，不中断评估。
+ * expandedCasesPassRate = 至少一次 run 发生补发的用例中判为 passed 的比例（无补发时为 null）。
+ */
+function buildRouting(results) {
+  const runs = results.flatMap((r) => r.turns.map((t) => t.run).filter(Boolean))
+  const observed = runs.filter((run) => run.route && typeof run.route === 'object')
+  const expandedRuns = observed.filter((run) => (run.route.expansionCount || 0) > 0)
+  const expandedCases = results.filter((r) =>
+    r.turns.some((t) => t.run && t.run.route && (t.run.route.expansionCount || 0) > 0))
+  const expandedCasesPassed = expandedCases.filter((r) => r.status === 'passed').length
+  return {
+    observedRuns: observed.length,
+    expandedRuns: expandedRuns.length,
+    expansionRate: ratioOrNull(expandedRuns.length, observed.length),
+    expandedCases: expandedCases.length,
+    expandedCasesPassed,
+    expandedCasePassRate: ratioOrNull(expandedCasesPassed, expandedCases.length),
+  }
+}
+
 function buildReport({ env, goldenPath, golden, validation, startedAt, finishedAt, results, availability, notRun, fatal }) {
   const metrics = buildMetrics(results, Object.keys(golden.categories || {}))
   const allRuns = results.flatMap((r) => r.turns.map((t) => t.run).filter(Boolean))
@@ -1416,6 +1450,7 @@ function buildReport({ env, goldenPath, golden, validation, startedAt, finishedA
     fatalError: fatal ? { message: fatal.message } : null,
     metrics,
     usage,
+    routing: buildRouting(results),
     versionsSeen: {
       models: [...new Set(allRuns.map((r) => r.model).filter(Boolean))],
       promptVersions: [...new Set(allRuns.map((r) => r.promptVersion).filter(Boolean))],
@@ -1499,6 +1534,10 @@ function renderMarkdown(report) {
   if (Object.keys(report.metrics.skippedByReason).length) {
     push('跳过原因计数：' + Object.entries(report.metrics.skippedByReason).map(([k, v]) => `\`${k}\`×${v}`).join('，'), '')
   }
+  push('## 工具路由补发（观测）', '')
+  push(`- 已观测运行 ${report.routing.observedRuns} 次；发生补发 ${report.routing.expandedRuns} 次（发生率 ${report.routing.expansionRate ?? '—'}）`)
+  push(`- 发生补发的用例 ${report.routing.expandedCases} 条，其中通过 ${report.routing.expandedCasesPassed} 条（通过率 ${report.routing.expandedCasePassRate ?? '—'}）`)
+  push('')
   push('## 用例结果', '')
   push('| 用例 | 类别 | 结果 | 跳过原因 | run 状态（按轮次） | action kind/status | totalTokens | 耗时 ms |')
   push('|---|---|---|---|---|---|---|---|')
@@ -1557,6 +1596,37 @@ async function writeReports(outDir, label, report, markdown) {
   await fs.writeFile(jsonFile, JSON.stringify(report, null, 2) + '\n', 'utf8')
   await fs.writeFile(mdFile, markdown, 'utf8')
   return { jsonFile, mdFile }
+}
+
+/**
+ * 用本次真实评估结果更新评估基线 baseline.json（供离线版本一致性检查比对）。
+ * 只有实际执行了用例（passed+failed>0）且 promptVersion/toolSchemaVersion 唯一时才允许写入；否则拒绝写入。
+ */
+async function updateBaseline(report, jsonFile) {
+  if (report.overall === 'not_run' || report.overall === 'error' || report.metrics.executed === 0) {
+    throw new ConfigError(`--update-baseline 拒绝写入：本次未实际执行用例（overall=${report.overall}），基线只能由真实模型评估结果更新`)
+  }
+  if (typeof report.promptVersion !== 'string' || typeof report.toolSchemaVersion !== 'string') {
+    throw new ConfigError('--update-baseline 拒绝写入：本次评估出现多个或不唯一的 promptVersion/toolSchemaVersion，请确认环境一致后重跑')
+  }
+  const baseline = {
+    schemaVersion: 1,
+    status: 'evaluated',
+    model: report.model ?? null,
+    promptVersion: report.promptVersion,
+    toolSchemaVersion: report.toolSchemaVersion,
+    evaluatedAt: report.finishedAt,
+    metrics: {
+      total: report.metrics.total,
+      passed: report.metrics.passed,
+      failed: report.metrics.failed,
+      skipped: report.metrics.skipped,
+      passRate: report.metrics.passRate,
+    },
+    report: path.relative(process.cwd(), jsonFile),
+  }
+  await fs.writeFile(DEFAULT_BASELINE, JSON.stringify(baseline, null, 2) + '\n', 'utf8')
+  return baseline
 }
 
 // ---------------------------------------------------------------------------
@@ -1711,6 +1781,10 @@ async function main() {
   if (report.overall === 'not_run') console.log('注意：本次未运行真实模型评估。')
   console.log(`总体结论：${report.overall}；退出码=${report.exitCode}`)
   console.log(`报告 JSON: ${files.jsonFile}\n报告 MD:   ${files.mdFile}`)
+  if (opts.updateBaseline) {
+    const baseline = await updateBaseline(report, files.jsonFile)
+    console.log(`基线已更新：${path.relative(process.cwd(), DEFAULT_BASELINE)}（status=${baseline.status}, model=${fmtVersions(baseline.model)}, promptVersion=${fmtVersions(baseline.promptVersion)}, toolSchemaVersion=${fmtVersions(baseline.toolSchemaVersion)}, passed=${baseline.metrics.passed}/${baseline.metrics.total}）`)
+  }
   return report.exitCode
 }
 

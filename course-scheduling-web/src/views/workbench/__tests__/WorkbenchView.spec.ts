@@ -568,8 +568,6 @@ describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
     expect(wrapper.find('.wbv-summary-band').text()).toContain('已排 22 节')
     expect(wrapper.find('.wbv-summary-band').text()).toContain('¥6,840')
     expect(wrapper.findAll('.wbv-history-table tbody tr')).toHaveLength(6)
-    expect(wrapper.text()).toContain('已上节数 = 已完成 + 部分上课，每节计 1 节')
-    expect(wrapper.text()).toContain('实收 = 已收收费单，按收款日期归属')
   })
 
   it('月度概况切换月份：按新月份重新请求概况，而不是沿用旧数据', async () => {

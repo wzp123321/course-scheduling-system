@@ -33,7 +33,7 @@ const props = withDefaults(
     okText: '确认',
     cancelText: '取消',
     danger: false,
-    width: '460px',
+    width: '440px',
     remarkMaxlength: 500,
     maxImages: 3,
     requireRemark: false,

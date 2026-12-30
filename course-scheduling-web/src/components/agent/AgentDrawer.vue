@@ -141,7 +141,7 @@ function onReloadPage(): void {
   <el-drawer
     v-model="opened"
     direction="rtl"
-    :size="600"
+    size="600px"
     :with-header="false"
     :modal="false"
     modal-penetrable
@@ -166,8 +166,7 @@ function onReloadPage(): void {
         <div class="agent-head-actions">
           <el-button
             class="agent-icon-btn"
-            size="small"
-            text
+            link
             title="历史会话"
             :disabled="!usable"
             @click="showHistory = !showHistory"
@@ -176,15 +175,14 @@ function onReloadPage(): void {
           </el-button>
           <el-button
             class="agent-icon-btn"
-            size="small"
-            text
+            link
             title="新会话"
             :disabled="agent.sendPhase === 'submitting'"
             @click="onNewConversation"
           >
             <el-icon><Plus /></el-icon>
           </el-button>
-          <el-button class="agent-icon-btn" size="small" text title="关闭" @click="agent.closeDrawer()">
+          <el-button class="agent-icon-btn" link title="关闭" @click="agent.closeDrawer()">
             <el-icon><Close /></el-icon>
           </el-button>
         </div>
@@ -195,14 +193,14 @@ function onReloadPage(): void {
         <div v-if="!status" class="agent-state">
           <template v-if="phase === 'error'">
             <p>助手状态加载失败，原业务页面不受影响。</p>
-            <el-button class="agent-retry-status-btn" size="small" @click="retryStatus">重试状态</el-button>
+            <el-button class="agent-retry-status-btn" @click="retryStatus">重试状态</el-button>
           </template>
           <p v-else>正在检查助手状态…</p>
         </div>
 
         <div v-else-if="!usable" class="agent-state">
           <p class="agent-unavailable-title">{{ disabledReasonText || '教师助手暂不可用' }}</p>
-          <el-button class="agent-retry-status-btn" size="small" :loading="statusBusy" @click="retryStatus">
+          <el-button class="agent-retry-status-btn" :loading="statusBusy" @click="retryStatus">
             重试状态
           </el-button>
         </div>
@@ -223,8 +221,7 @@ function onReloadPage(): void {
           </button>
           <el-button
             v-if="agent.conversationList.length < agent.conversationTotal"
-            size="small"
-            text
+            link
             @click="agent.loadConversationList(agent.conversationListPage + 1)"
           >
             加载更多历史
@@ -301,7 +298,6 @@ function onReloadPage(): void {
           <el-button
             v-if="agent.sendPhase === 'uncertain'"
             class="agent-retry-send-btn"
-            size="small"
             type="primary"
             @click="retrySend"
           >

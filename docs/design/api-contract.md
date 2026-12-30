@@ -77,6 +77,8 @@
 
 所有时间按东八区（`Asia/Shanghai`）解释与返回；服务端不接受客户端传入的时区。
 
+所有列表的 `keyword` 查询参数去首尾空白后长度 ≤20 字符，超限返回 `40001`（字段 `keyword`）；适用于学生列表、学生筛选、课次列表、历史待补列表、反馈收件箱。
+
 ### 1.5 请求头
 
 | 请求头 | 必填范围 | 取值 | 说明 |
@@ -394,18 +396,18 @@
 ### 2.2 `POST /api/auth/login` 登录
 
 - 请求头：`X-Source-Client` 必填；不需要 `Authorization`。
-- 请求体：`{ "phone": string 必填, "password": string 必填 }`
-- 处理规则：校验手机号与密码；更新 `lastLoginAt`；签发 JWT（载荷 `sub = teacherId`、`phone`）。
+- 请求体：`{ "phone": string 必填, "password": string 必填 ≤20 字符 }`
+- 处理规则：校验手机号与密码；更新 `lastLoginAt`；签发 JWT（载荷 `sub = teacherId`、`phone`、`tv`、`sst`）。同一手机号或来源地址 60 秒内连续失败 5 次后进入 60 秒退避，退避期内一律按 `40102` 返回（与密码错误同码同文案）。
 - 响应 `data`：LoginResultVO（同上）。
-- 错误：`40001`、`40003`、`40102`（统一提示「手机号或密码错误」，不区分账号不存在与密码错误）。
+- 错误：`40001`、`40003`、`40102`（统一提示「手机号或密码错误」，不区分账号不存在、密码错误与失败退避）。
 
 ### 2.2a `POST /api/auth/refresh` 令牌续期
 
 - 请求头：`X-Source-Client` 必填；`Authorization` 可携带已过期令牌（不强求）。
-- 请求体：`{ "token": string 必填（已签发的旧 JWT，可已过期） }`
-- 处理规则：验签并忽略过期时间解析旧令牌；校验 `tokenVersion` 与账号存在且未注销；通过后按当前账号签发新 JWT（载荷同登录，含最新 `tokenVersion`）。
+- 请求体：`{ "token": string 必填 ≤2048 字符（已签发的旧 JWT，可已过期） }`
+- 处理规则：验签并忽略过期时间解析旧令牌；校验 `tokenVersion` 与账号存在且未注销；通过后按当前账号签发新 JWT（载荷同登录，含最新 `tokenVersion`，并沿用原 `sst` 会话起始时间）。会话绝对期限取 `app.jwt.max-session-days`（默认 30 天），从会话起始时间起算，超过期限一律拒绝刷新。
 - 响应 `data`：LoginResultVO（同上，含新 `token` 与最新 `TeacherVO`）。
-- 错误：`40001`、`40003`、`40101`（签名非法 / 账号不存在 / 已注销 / 令牌版本不一致）。
+- 错误：`40001`、`40003`、`40101`（签名非法 / 账号不存在 / 已注销 / 令牌版本不一致 / 会话超过绝对期限）。
 - 说明：前端请求层在收到 `40101` 时单飞调用本接口换发令牌并重放原请求；刷新失败才清会话并跳转登录。
 
 ### 2.3 `POST /api/teachers/me` 当前教师信息
@@ -422,13 +424,13 @@
 ### 2.5 `POST /api/teachers/me/password` 修改密码
 
 - 请求体：`{ "oldPassword": string 必填, "newPassword": string 必填 8–20 且 ≠ oldPassword }`
-- 处理规则：校验旧密码；更新哈希；已签发令牌不主动失效（JWT 无状态）。
-- 响应 `data`：`null`。
+- 处理规则：校验旧密码；同事务更新密码哈希并自增 `token_version`，成功即吊销该账号全部旧令牌（旧令牌访问受保护接口返回 `401` + `40101`），并以改密时刻为新会话起点签发新令牌。
+- 响应 `data`（LoginResultVO）：`{ "token": "<jwt>", "teacher": TeacherVO }`；调用方须用返回的新 token 替换本地旧 token。
 - 错误：`40001`、`40103`（原密码错误）。
 
 ### 2.6 `POST /api/teachers/me/delete` 注销当前教师账号
 
-- 请求体：`{ "password": string 必填 }`
+- 请求体：`{ "password": string 必填 ≤20 字符 }`
 - 处理规则：校验当前密码；软删除账号（写入 `deleted_at`）并自增 `token_version`，使所有已签发令牌立即失效；保留业务数据用于审计，手机号保持占用不可再次注册。
 - 响应 `data`：`null`。
 - 错误：`40001`、`40003`、`40103`（密码错误）。
@@ -476,7 +478,7 @@
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `keyword` | string | 否 | 按姓名模糊搜索 |
+| `keyword` | string | 否 | 按姓名模糊搜索，去空白后 ≤20 字符（`POST /api/students/filter` 同规则） |
 | `grade` | string | 否 | 年级精确匹配 |
 | `status` | string | 否 | `studentStatus` code |
 | `page` / `size` | int | 否 | 分页，默认 1 / 20 |
@@ -679,7 +681,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `month` | `YYYY-MM` | 否 | `lessonDate` 在该月（等价于 `belongMonth`；顺延待排 `lessonDate=null` 不命中） |
 | `startDate` / `endDate` | date | 否 | `lessonDate` 闭区间，可单独使用；与 `month` 同传时取交集 |
 | `studentId` | long | 否 | 学生 ID（非本教师学生 → 空列表） |
-| `keyword` | string | 否 | 学生姓名模糊 |
+| `keyword` | string | 否 | 学生姓名模糊，去空白后 ≤20 字符（`POST /api/lessons/legacy-pending` 同规则） |
 | `subjectId` | long | 否 | 学科筛选（经 `course`） |
 | `status` | string | 否 | `lessonStatus` code；支持派生码 `PAUSED_PENDING`（= `PENDING` 且 `pausedPending=true`） |
 | `includeDead` | boolean | 否 | 默认 `false`：仅活记录（`PENDING`、`COMPLETED`、`PARTIAL`、`DEFERRED_PENDING`）；`true` 返回含留痕/作废记录的全部状态（指定 `status` 时以 `status` 为准） |
@@ -1021,7 +1023,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 - 请求头：`Authorization`、`X-Source-Client` 必填；`Content-Type: multipart/form-data`。
 - 表单字段：`file`（文件，必填，单文件）。
-- 校验：非空；大小 ≤ 5 MB（超出 → `40005`）；扩展名 ∈ {`jpg`, `jpeg`, `png`, `webp`, `gif`} 且 Content-Type 以 `image/` 开头（否则 `40005`）；文件名仅用于展示，不参与存储路径。
+- 校验：非空；大小 ≤ 5 MB（超出 → `40005`）；扩展名 ∈ {`jpg`, `jpeg`, `png`, `webp`, `gif`} 且 Content-Type 以 `image/` 开头（否则 `40005`）；并按文件头魔数校验真实类型（jpg/jpeg 为 `FF D8 FF`、png 为 `89 50 4E 47`、gif 为 `GIF87a` 或 `GIF89a`、webp 为 `RIFF....WEBP`），不符或文件过短 → `40005`；文件名仅用于展示，不参与存储路径。
 - 处理：落盘到 `${app.upload.dir}/{yyyy}/{MM}/{uuid}.{ext}`；插入 `attachment`（`teacher_id=当前教师`、`log_id=null`、`url=/uploads/{yyyy}/{MM}/{uuid}.{ext}`）。附件在后续写操作记录时通过请求体的 `attachmentIds` 绑定到 `operation_log.id`（仅本人、未绑定、≤3 个有效，否则 `40001`、`40401`）。
 - 响应 `data`（UploadResultVO）：`{ "id": long, "url": "/uploads/2026/12/5e1c...png", "originalName": "chat.png", "sizeBytes": 20480 }`
 - 错误：`40001`（缺少 `file` 或 `attachmentIds` 超限/非法）、`40003`、`40005`、`40101`。

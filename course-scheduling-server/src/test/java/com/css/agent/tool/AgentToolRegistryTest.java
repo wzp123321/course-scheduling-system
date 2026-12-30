@@ -13,6 +13,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,5 +122,55 @@ class AgentToolRegistryTest {
         assertTrue(registry.all().isEmpty());
         assertTrue(registry.forArea(null).isEmpty());
         assertTrue(registry.byType(AgentArea.ADMIN, null).isEmpty());
+    }
+
+    @Test
+    void derivesToolSchemaVersionFromDefinitionsWhenNotConfigured() {
+        AgentTool search = tool("student_search", AgentToolGroup.STUDENT, ToolType.READ_ONLY,
+                EnumSet.of(AgentArea.ADMIN), AgentToolSchemas.emptySchema());
+        AgentTool get = tool("student_get", AgentToolGroup.STUDENT, ToolType.READ_ONLY,
+                EnumSet.of(AgentArea.ADMIN, AgentArea.WORKBENCH), AgentToolSchemas.emptySchema());
+
+        AgentToolRegistry forward = new AgentToolRegistry(List.of(provider(search, get)), validator,
+                new AgentProperties());
+        AgentToolRegistry reversed = new AgentToolRegistry(List.of(provider(get, search)), validator,
+                new AgentProperties());
+
+        String version = forward.toolSchemaVersion();
+        assertTrue(version.matches("teacher-tools-[0-9a-f]{8}"), "派生版本格式不符: " + version);
+        assertEquals(version, reversed.toolSchemaVersion(), "工具注册顺序不得影响指纹");
+    }
+
+    @Test
+    void toolSchemaVersionChangesWhenDefinitionChanges() {
+        ObjectNode schemaOne = schemaWithOrder("a", "b");
+        ObjectNode schemaReordered = schemaWithOrder("b", "a");
+        AgentTool tool = new AgentTool("student_search", "学生检索", "说明一", AgentToolGroup.STUDENT,
+                ToolType.READ_ONLY, EnumSet.of(AgentArea.ADMIN), schemaOne,
+                (ctx, args) -> ToolOutcome.success(JsonNodeFactory.instance.objectNode()));
+        AgentTool sameKeysReordered = new AgentTool("student_search", "学生检索", "说明一", AgentToolGroup.STUDENT,
+                ToolType.READ_ONLY, EnumSet.of(AgentArea.ADMIN), schemaReordered,
+                (ctx, args) -> ToolOutcome.success(JsonNodeFactory.instance.objectNode()));
+        AgentTool changedDescription = new AgentTool("student_search", "学生检索", "说明二", AgentToolGroup.STUDENT,
+                ToolType.READ_ONLY, EnumSet.of(AgentArea.ADMIN), schemaOne,
+                (ctx, args) -> ToolOutcome.success(JsonNodeFactory.instance.objectNode()));
+
+        AgentProperties properties = new AgentProperties();
+        String base = new AgentToolRegistry(List.of(provider(tool)), validator, properties).toolSchemaVersion();
+        assertEquals(base, new AgentToolRegistry(List.of(provider(sameKeysReordered)), validator, properties)
+                        .toolSchemaVersion(),
+                "schema 字段书写顺序不同但内容等价时指纹必须一致");
+        assertNotEquals(base, new AgentToolRegistry(List.of(provider(changedDescription)), validator, properties)
+                .toolSchemaVersion(), "工具说明变化必须改变指纹");
+    }
+
+    private ObjectNode schemaWithOrder(String first, String second) {
+        ObjectNode root = objectMapper.createObjectNode();
+        root.put("type", "object");
+        ObjectNode properties = root.putObject("properties");
+        properties.putObject(first).put("type", "string");
+        properties.putObject(second).put("type", "string");
+        root.put("additionalProperties", false);
+        return root;
     }
 }

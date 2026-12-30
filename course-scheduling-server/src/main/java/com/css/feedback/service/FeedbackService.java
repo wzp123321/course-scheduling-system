@@ -95,6 +95,10 @@ public class FeedbackService {
 
     public List<FeedbackRecord> inbox(String token, FeedbackInboxQuery query) {
         assertInboxToken(token);
+        String rawKeyword = query == null ? null : query.keyword();
+        if (rawKeyword != null && rawKeyword.trim().length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
         String status = query == null ? null : trimToNull(query.status());
         String category = query == null ? null : trimToNull(query.category());
         String keyword = query == null ? null : trimToNull(query.keyword());

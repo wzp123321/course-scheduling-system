@@ -114,10 +114,10 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
         全选可办理
       </el-checkbox>
       <span class="tl-batch-count">已选 {{ selectedIds.size }} / {{ operableRows.length }} 节</span>
-      <el-button size="small" type="primary" :disabled="selectedIds.size === 0" @click="emitBatch('complete')">
+      <el-button type="primary" :disabled="selectedIds.size === 0" @click="emitBatch('complete')">
         批量完成
       </el-button>
-      <el-button size="small" :disabled="selectedIds.size === 0" @click="emitBatch('leave')">批量请假</el-button>
+      <el-button :disabled="selectedIds.size === 0" @click="emitBatch('leave')">批量请假</el-button>
     </div>
 
     <div v-loading="loading" class="tl-body">

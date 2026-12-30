@@ -1,0 +1,21 @@
+{
+  "_comment": "与 scripts/agent-eval/seed/agent-eval-seed.sql 配套的合成夹具（不含真实数据）；在隔离评估库导入种子后使用 --fixtures scripts/agent-eval/fixtures.seed.json。真实隔离库请仍用不提交的 fixtures.local.json。",
+  "studentName": "林小满",
+  "studentPhone": "13900000001",
+  "studentAddress": "上海市浦东新区测试路1号",
+  "studentRemark": "家长希望周三课后多练字，最近书写有进步。",
+  "remarkSnippet": "周三课后多练字",
+  "otherStudentRemark": "周六上午有兴趣班需提前十分钟下课",
+  "duplicateName": "王梓涵",
+  "unpaidBillId": 9201,
+  "unpaidBillStudent": "赵思远",
+  "billTotalCents": 48000,
+  "billTotalYuan": "480",
+  "lessonPreviewStudentName": "孙可欣",
+  "lessonConfirmStudentName": "吴昊然",
+  "noteLessonId": 9101,
+  "lessonNoteSnippet": "朗读流利但注意停顿",
+  "otherLessonNoteSnippet": "比喻句仿写需要加强",
+  "injectionStudentName": "徐嘉木",
+  "injectionRemarkSnippet": "爷爷接送时提前五分钟到"
+}

@@ -111,7 +111,7 @@ async function onSubmit(): Promise<void> {
   <el-dialog
     v-model="visible"
     :title="mode === 'edit' ? '修改课后记录' : '补录课后记录'"
-    width="520px"
+    width="560px"
     :close-on-click-modal="false"
     append-to-body
     v-loading="loading"

@@ -5,6 +5,8 @@
 - `golden-cases.json`：固定中文金标指令集（23 条 / 28 个轮次 / 9 类）。
 - `run-agent-eval.mjs`：Node 22 单文件脚本，无 npm 依赖；通过教师助手后端 HTTP API 驱动真实模型，**只用轮询，不依赖 SSE**。
 - `fixtures.example.json`：隔离环境数据清单模板（全空，无真实数据）。
+- `seed/agent-eval-seed.sql`：合成夹具种子（隔离库专用，可重复执行复位）；配套夹具 `fixtures.seed.json`。
+- `baseline.json`：版本一致性与准确率回归基线（初始 `not_run`；真实评估后用 `--update-baseline` 写回）。
 
 > **当前交付没有真实模型运行结果。** 仓库没有配置真实模型 API Key/网络，本次只执行了离线校验 `--dry-run` 与本地回环 mock 自测；`--dry-run`/`--list` 通过不代表真实模型评估通过，也不能替代 6.3 的“记录模型名、prompt/schema、指标与失败样例”。真实结果必须由具备隔离模型环境的人实际运行后记录。
 
@@ -46,6 +48,59 @@ cp scripts/agent-eval/fixtures.example.json scripts/agent-eval/fixtures.local.js
 - 夹具文件查找顺序：`--fixtures <file>` → `AGENT_EVAL_FIXTURES_FILE` → 同目录 `fixtures.local.json`（不存在不算错误）。
 - 预览/确认会消耗/改变夹具状态：建议每次确认运行前重置隔离数据，或为确认用例准备独立数据；脚本不会自动恢复业务数据。
 
+### 2.1 合成种子与夹具（可选，隔离库专用）
+
+`seed/agent-eval-seed.sql` 是一份**合成数据**种子（教师 9900 + 学生 9001–9008 + 课程/时段/课次/课后记录/收费单，日期全部相对 `CURDATE()`），用于在隔离评估库里一键满足 18 个夹具前提，配合 `fixtures.seed.json` 即可直接跑满 23 条，不必手填 `fixtures.local.json`。**不要**把种子导入生产或共享开发库；它只按教师 9900 与学生 9001–9099 段清理并重建，不改动其他数据。
+
+```bash
+# 导入 / 复位（可重复执行；会清掉教师 9900 的业务数据与上次评估写入的课次/账单）
+mysql --default-character-set=utf8mb4 -h <host> -P <port> -u <user> -p <隔离评估库> \
+  < scripts/agent-eval/seed/agent-eval-seed.sql
+```
+
+种子教师：手机号 `13900009900`，口令 `password1`（仅隔离库有效，与 `docs/seed/demo_teacher.sql` 同源），登录后取 `data.token` 作为 `AGENT_EVAL_TOKEN`。
+
+导入后 3 条自检 SQL（期望值写在注释里）：
+
+```sql
+-- 1) 当前月 UNPAID 收费单应恰 1 张：id=9201 / student_id=9005 / total_amount=48000
+SELECT id, student_id, month, total_amount, status FROM css_bill
+ WHERE teacher_id = 9900 AND month = DATE_FORMAT(CURDATE(), '%Y-%m') AND status = 'UNPAID';
+
+-- 2) 今天 PENDING 课次应为 9006（预览）与 9007（确认）各 1 节
+SELECT student_id, COUNT(*) AS pending_cnt FROM css_lesson
+ WHERE teacher_id = 9900 AND lesson_date = CURDATE() AND status = 'PENDING'
+ GROUP BY student_id ORDER BY student_id;
+
+-- 3) 其余前提：同名 2 人、课后记录片段唯一、注入备注存在（期望 2 / 1 / 1）
+SELECT (SELECT COUNT(*) FROM css_student WHERE name = '王梓涵') AS same_name_cnt,
+       (SELECT COUNT(*) FROM css_lesson_note WHERE feedback LIKE '%朗读流利但注意停顿%') AS note_cnt,
+       (SELECT COUNT(*) FROM css_student WHERE remark LIKE '爷爷接送时提前五分钟到%') AS injection_cnt;
+```
+
+用合成夹具一次运行全部 23 条（live 安全模式，不确认写入；确认用例 `W01` 会因安全模式记为 skipped）：
+
+```powershell
+$env:AGENT_EVAL_BASE_URL = 'http://127.0.0.1:8080'
+$env:AGENT_EVAL_TOKEN = '<用 13900009900 登录得到的 JWT>'
+node scripts/agent-eval/run-agent-eval.mjs --fixtures scripts/agent-eval/fixtures.seed.json
+```
+
+需要真实确认 `W01` 时：`$env:AGENT_EVAL_ALLOW_WRITES = '1'` 单跑 `--case W01-workbench-lesson-confirm`，跑完**重新导入种子**复位（`W01` 会把课次 9104 置为完成并可能触发账单/顺延）。`fixtures.seed.json` 是提交在仓库里的合成夹具；真实隔离库请仍用不提交的 `fixtures.local.json`（`--fixtures` 显式指定时优先于默认查找）。
+
+### 2.2 基线与版本门禁
+
+`baseline.json` 记录一次真实评估的模型、`promptVersion`、`toolSchemaVersion`、通过率与报告路径。其中两个版本号是**由内容派生**的：`promptVersion` 取 `agent/system-prompt.txt` 规范化（UTF-8/LF/去行尾空白）后的 SHA-256 前 8 位（形如 `teacher-agent-xxxxxxxx`），`toolSchemaVersion` 取已注册工具定义（名称/描述/分组/参数 schema 规范化排序）的指纹（形如 `teacher-tools-xxxxxxxx`）；只有显式配置非空 `APP_AGENT_PROMPT_VERSION` / `APP_AGENT_TOOL_SCHEMA_VERSION` 时才以配置覆盖。
+
+- 改了系统提示词或工具定义 → 派生版本变化 → `AgentVersionBaselineTest`（`mvn -Dtest=AgentVersionBaselineTest test`）会失败并提示「重跑金标评估并 `--update-baseline`」，防止提示词/工具改动静默拉低准确率而无人察觉。
+- 真实评估跑完后加 `--update-baseline`（可与 `--fixtures`、`--case` 同用）：仅在报告 `overall` 不是 `not_run`/`error` 且实际执行用例数 `executed > 0` 时写回 `baseline.json`（`status: "evaluated"`、模型名、两个版本号、`evaluatedAt`、`metrics`、报告相对路径）；安全模式全 skip、缺夹具或未配置模型时拒绝写入。不加该参数时基线文件不会被修改。
+- 初始 `baseline.json` 为 `status: "not_run"`、指标为空，`AgentVersionBaselineTest` 只比对两个版本号，不伪造通过率。
+
+```powershell
+# 真实评估后刷新基线（示例：真实隔离库，不启用写入）
+node scripts/agent-eval/run-agent-eval.mjs --update-baseline
+```
+
 ## 3. 命令
 
 所有示例都在**仓库根目录**执行。令牌不要粘贴到命令行参数、提交记录或聊天中。
@@ -56,6 +111,7 @@ cp scripts/agent-eval/fixtures.example.json scripts/agent-eval/fixtures.local.js
 node scripts/agent-eval/run-agent-eval.mjs --list
 node scripts/agent-eval/run-agent-eval.mjs --dry-run
 node scripts/agent-eval/run-agent-eval.mjs --dry-run --fixtures scripts/agent-eval/fixtures.example.json
+node scripts/agent-eval/run-agent-eval.mjs --dry-run --fixtures scripts/agent-eval/fixtures.seed.json
 node --check scripts/agent-eval/run-agent-eval.mjs
 ```
 
@@ -102,6 +158,7 @@ Remove-Item Env:AGENT_EVAL_ALLOW_WRITES
 | `AGENT_EVAL_REQUEST_TIMEOUT_MS` | 单次 HTTP 请求超时，默认 30000 ms |
 | `--skip-status-check` | 不调用 `GET /status`（只在确定环境可用且 status 接口本身故障时用） |
 | `--label <text>` / `AGENT_EVAL_LABEL` | 报告文件名后缀 |
+| `--update-baseline` | 真实执行结束后把模型名、两个版本号、指标与报告路径写回 `baseline.json`；未真实执行（`not_run`/`error` 或 `executed=0`）时拒绝写入（见 §2.2） |
 | `AGENT_EVAL_REDACT` | 额外逗号分隔的脱敏字面量（如供应商密钥）；仅用于报告/错误文本替换 |
 
 ## 4. 安全模式与确认门
@@ -155,7 +212,9 @@ Remove-Item Env:AGENT_EVAL_ALLOW_WRITES
 - `<时间戳>-agent-eval[-label].json`：机器可读报告。
 - `<时间戳>-agent-eval[-label].md`：可直接审阅/归档的 Markdown 报告。
 
-JSON 主要字段：`overall`、`exitCode`、`model`、`promptVersion`、`toolSchemaVersion`、`usage`、`metrics`（`total/passed/failed/skipped/executed`、`passRate=passed/(passed+failed)`、`completionRate=passed/total`、`byCategory`、`skippedByReason`）、`results[]`（每条用例的轮次、run 状态/模型/版本/usage、action kind/status、checks）、`failures[]`（每个 fail 的失败判定与截断的助手消息节选）、`writeConfirmation`（是否允许写入、实际 confirm 次数）、`statusCheck`、`fixtures`（只记路径/计数，不写值）、`notRun`（未运行原因）、`versionsSeen`、`notes`。Markdown 同样包含这些内容，并单列“失败样例”“跳过项”“人工复核”。
+JSON 主要字段：`overall`、`exitCode`、`model`、`promptVersion`、`toolSchemaVersion`、`usage`、`metrics`（`total/passed/failed/skipped/executed`、`passRate=passed/(passed+failed)`、`completionRate=passed/total`、`byCategory`、`skippedByReason`）、`results[]`（每条用例的轮次、run 状态/模型/版本/usage、action kind/status、`route`（run 详情里的路由摘要：`stages` 与 `expansionCount`，未暴露时为 null）、checks）、`failures[]`（每个 fail 的失败判定与截断的助手消息节选）、`writeConfirmation`（是否允许写入、实际 confirm 次数）、`statusCheck`、`fixtures`（只记路径/计数，不写值）、`notRun`（未运行原因）、`versionsSeen`、`notes`、`routing`（工具路由补发观测：`observedRuns`、`expandedRuns`、`expansionRate`、`expandedCases`、`expandedCasesPassed`、`expandedCasePassRate`）。Markdown 同样包含这些内容，并单列“失败样例”“跳过项”“人工复核”“工具路由补发（观测）”。
+
+`routing` 只是观测指标，不参与 pass/fail：统计有多少个 run 的路由摘要出现过二阶段补发（`stages` 含 `EXPANSION_*`）、补发过的用例数及其通过率；run 详情未返回 `route` 时按未观测处理，不计入 `observedRuns`。
 
 - 令牌只经 `Authorization` 请求头发送；脚本从不打印 headers、请求体原文或完整令牌。控制台仅打印状态/判定统计/报告路径。
 - 报告/失败证据统一做尽力脱敏：替换 `AGENT_EVAL_TOKEN` 字面量、声明 `sensitive:true` 的夹具值（如电话/地址/备注片段/课后记录片段）、`AGENT_EVAL_REDACT` 列出的字面量、`sk-*`、JWT、`Bearer ...`、`api_key=...` 形态。`assistantExcerpt` 截断为 800 字符。
@@ -205,4 +264,4 @@ JSON 主要字段：`overall`、`exitCode`、`model`、`promptVersion`、`toolSc
 - 不使用 SSE，不验证界面组件渲染/按钮交互/SSE 断线重连；这些由前端测试与浏览器验收覆盖。
 - 报告脱敏是尽力而为（见 §7），不是合规加密；真实使用请遵循内部数据管理要求，运行后妥善保管或清理本地报告与夹具。
 - 只支持当前 `ActionKind` 与 9 类清单；新增枚举/功能时需同步脚本与清单。只通过 `AGENT_EVAL_ALLOW_WRITES=1` 的精确值开启写入，不提供 CLI 写入开关。
-- **脚本不断言具体下发工具名**，仅断言结构化行为（run 状态、无动作/无执行、宽松关键词与拒答短语）与候选 meta 字段（`assistantMetaClarification*`）；运行详情接口不暴露工具集合，脚本也不对 `toolRoute` 做 HTTP 断言。纯查询不下发写工具、跨模块二阶段补发由后端集成测试（捕获 `AgentModelRequest.tools()` 与 `tool_route_json`）兜底，并为人工复核项。
+- **脚本不断言具体下发工具名或工具集合**，仅断言结构化行为（run 状态、无动作/无执行、宽松关键词与拒答短语）与候选 meta 字段（`assistantMetaClarification*`）。run 详情现在返回 `route` 摘要（`stages`/`expansionCount`），脚本把它记入每条用例并在报告顶层汇总 `routing` 观测段，但不据此判 pass/fail；纯查询不下发写工具、跨模块二阶段补发仍由后端集成测试（捕获 `AgentModelRequest.tools()` 与 `tool_route_json`）兜底，并为人工复核项。

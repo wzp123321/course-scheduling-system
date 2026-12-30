@@ -35,17 +35,20 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final SlotMapper slotMapper;
     private final DefaultSlotMapper defaultSlotMapper;
+    private final LoginAttemptGuard loginAttemptGuard;
 
     public AuthService(TeacherMapper teacherMapper,
                        PasswordEncoder passwordEncoder,
                        JwtTokenProvider jwtTokenProvider,
                        SlotMapper slotMapper,
-                       DefaultSlotMapper defaultSlotMapper) {
+                       DefaultSlotMapper defaultSlotMapper,
+                       LoginAttemptGuard loginAttemptGuard) {
         this.teacherMapper = teacherMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.slotMapper = slotMapper;
         this.defaultSlotMapper = defaultSlotMapper;
+        this.loginAttemptGuard = loginAttemptGuard;
     }
 
     /**
@@ -88,17 +91,29 @@ public class AuthService {
     }
 
     /**
-     * 登录：手机号不存在与密码不符统一 40102（不区分提示）；成功更新 last_login_at 并签发 JWT。
+     * 登录（不隔离来源地址的重载）：等价于 remoteAddr = null，不启用 IP 维度退避。
      */
     @Transactional(rollbackFor = Exception.class)
     public LoginResultVO login(LoginRequest req, SourceClient source) {
+        return login(req, source, null);
+    }
+
+    /**
+     * 登录：入口先查手机号 + 来源地址退避（退避期直接 40102）→ 手机号不存在与密码不符统一 40102
+     * （失败计入退避）→ 成功清理退避记录、更新 last_login_at 并签发 JWT（新会话起点）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public LoginResultVO login(LoginRequest req, SourceClient source, String remoteAddr) {
+        loginAttemptGuard.assertNotBlocked(req.phone(), remoteAddr);
         Teacher teacher = teacherMapper.selectOne(
                 new LambdaQueryWrapper<Teacher>()
                         .eq(Teacher::getPhone, req.phone())
                         .isNull(Teacher::getDeletedAt));
         if (teacher == null || !passwordEncoder.matches(req.password(), teacher.getPasswordHash())) {
+            loginAttemptGuard.recordFailure(req.phone(), remoteAddr);
             throw BizException.of(ErrorCode.LOGIN_FAILED);
         }
+        loginAttemptGuard.clear(req.phone(), remoteAddr);
 
         LocalDateTime now = DateTimeUtil.now();
         teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
@@ -115,7 +130,8 @@ public class AuthService {
     }
 
     /**
-     * 令牌失效后换发新令牌：验签（允许已过期）→ 校验账号存在、未注销、令牌版本一致 → 签发新 JWT。
+     * 令牌失效后换发新令牌：验签（允许已过期）+ 会话绝对期限 → 校验账号存在、未注销、令牌版本一致 →
+     * 透传原会话起点 sst 签发新 JWT（不可通过刷新延长会话绝对期限）。
      * 账号注销、改密或版本变更后旧令牌一律拒绝，不绕过注销失效口径。
      */
     public LoginResultVO refresh(String expiredToken) {
@@ -132,7 +148,13 @@ public class AuthService {
                 || parsed.tokenVersion() != currentVersion) {
             throw BizException.of(ErrorCode.UNAUTHENTICATED);
         }
-        String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), currentVersion);
+        String token;
+        try {
+            long sessionStart = jwtTokenProvider.sessionStartEpochSecond(expiredToken);
+            token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), currentVersion, sessionStart);
+        } catch (RuntimeException ex) {
+            throw BizException.of(ErrorCode.UNAUTHENTICATED);
+        }
         return new LoginResultVO(token, TeacherVO.from(teacher));
     }
 

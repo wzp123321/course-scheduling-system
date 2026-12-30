@@ -159,7 +159,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   <OpConfirmDialog
     v-model="visible"
     :title="isPartialAdjust ? '调整实上时长' : '改判为「部分上课」'"
-    width="520px"
+    width="560px"
     :ok-text="isPartialAdjust ? '保存调整' : '确认改判'"
     :loading="submitting || detailLoading"
     @confirm="onConfirm"

@@ -15,18 +15,20 @@ import java.time.Instant;
 import java.util.Date;
 
 /**
- * JWT 签发 / 解析：HS256，载荷 sub=teacherId、phone，含 iat/exp。
- * 签名错误、过期、格式错误一律抛 {@link JwtException}。
+ * JWT 签发 / 解析：HS256，载荷 sub=teacherId、phone、tv（令牌版本）、sst（会话起始时间）。
+ * 签名错误、过期、格式错误、会话超过绝对期限一律抛 {@link JwtException}。
  */
 @Component
 public class JwtTokenProvider {
 
     private static final String CLAIM_PHONE = "phone";
     private static final String CLAIM_TOKEN_VERSION = "tv";
+    private static final String CLAIM_SESSION_START = "sst";
     private static final String DEV_PLACEHOLDER_SECRET = "change-me-to-a-random-secret-at-least-32-bytes-long!!";
 
     private final SecretKey key;
     private final long expireMinutes;
+    private final long maxSessionSeconds;
 
     public JwtTokenProvider(JwtProperties properties) {
         String secret = properties == null ? null : properties.getSecret();
@@ -38,15 +40,24 @@ public class JwtTokenProvider {
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expireMinutes = properties.getExpireMinutes();
+        this.maxSessionSeconds = properties.getMaxSessionDays() * 86400L;
+        if (maxSessionSeconds <= 0L) {
+            throw new IllegalStateException("app.jwt.max-session-days 必须大于 0");
+        }
     }
 
-    /** 签发令牌（有效期取 app.jwt.expire-minutes，令牌版本默认 0）。 */
+    /** 签发令牌（有效期取 app.jwt.expire-minutes，令牌版本默认 0，会话起点为当前时间）。 */
     public String generate(Long teacherId, String phone) {
         return generate(teacherId, phone, 0);
     }
 
-    /** 签发令牌并绑定账号令牌版本；账号注销或版本变更后旧令牌立即失效。 */
+    /** 签发令牌并绑定账号令牌版本，会话起点为当前时间（新会话）。 */
     public String generate(Long teacherId, String phone, int tokenVersion) {
+        return generate(teacherId, phone, tokenVersion, Instant.now().getEpochSecond());
+    }
+
+    /** 签发令牌并绑定账号令牌版本和会话起点；刷新时透传原 sst，保证会话绝对期限不可延长。 */
+    public String generate(Long teacherId, String phone, int tokenVersion, long sessionStartEpochSecond) {
         if (teacherId == null) {
             throw new IllegalArgumentException("teacherId must not be null");
         }
@@ -56,6 +67,7 @@ public class JwtTokenProvider {
                 .subject(String.valueOf(teacherId))
                 .claim(CLAIM_PHONE, phone)
                 .claim(CLAIM_TOKEN_VERSION, tokenVersion)
+                .claim(CLAIM_SESSION_START, sessionStartEpochSecond)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiration))
                 .signWith(key, Jwts.SIG.HS256)
@@ -63,7 +75,7 @@ public class JwtTokenProvider {
     }
 
     /**
-     * 解析并校验令牌；签名错误/过期/格式错抛 JwtException。
+     * 解析并校验令牌；签名错误/过期/格式错/会话超过绝对期限抛 JwtException。
      */
     public LoginTeacher parse(String token) {
         if (token == null || token.isBlank()) {
@@ -75,6 +87,7 @@ public class JwtTokenProvider {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
+            assertSessionWithinLimit(claims);
             return toLoginTeacher(claims);
         } catch (JwtException ex) {
             throw ex;
@@ -85,7 +98,7 @@ public class JwtTokenProvider {
 
     /**
      * 解析已过期但签名合法的令牌（用于刷新换取新令牌）。
-     * 签名错误或格式非法仍抛 JwtException；账号状态与令牌版本由 AuthService 二次校验。
+     * 签名错误、格式非法或会话超过绝对期限仍抛 JwtException；账号状态与令牌版本由 AuthService 二次校验。
      */
     public LoginTeacher parseExpired(String token) {
         if (token == null || token.isBlank()) {
@@ -97,14 +110,59 @@ public class JwtTokenProvider {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
+            assertSessionWithinLimit(claims);
             return toLoginTeacher(claims);
         } catch (ExpiredJwtException ex) {
-            return toLoginTeacher(ex.getClaims());
+            Claims claims = ex.getClaims();
+            assertSessionWithinLimit(claims);
+            return toLoginTeacher(claims);
         } catch (JwtException ex) {
             throw ex;
         } catch (RuntimeException ex) {
             throw new MalformedJwtException("Invalid JWT token", ex);
         }
+    }
+
+    /**
+     * 读取令牌会话起始时间（epoch 秒）：允许令牌已过期，优先取 sst，旧令牌缺失时回落 iat。
+     */
+    public long sessionStartEpochSecond(String token) {
+        if (token == null || token.isBlank()) {
+            throw new MalformedJwtException("JWT token is missing");
+        }
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return sessionStartEpochSecond(claims);
+        } catch (ExpiredJwtException ex) {
+            return sessionStartEpochSecond(ex.getClaims());
+        } catch (JwtException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new MalformedJwtException("Invalid JWT token", ex);
+        }
+    }
+
+    private void assertSessionWithinLimit(Claims claims) {
+        long sessionStart = sessionStartEpochSecond(claims);
+        if (Instant.now().getEpochSecond() - sessionStart > maxSessionSeconds) {
+            throw new MalformedJwtException("JWT session has exceeded maximum lifetime");
+        }
+    }
+
+    private long sessionStartEpochSecond(Claims claims) {
+        Object sst = claims.get(CLAIM_SESSION_START);
+        if (sst instanceof Number number) {
+            return number.longValue();
+        }
+        Date issuedAt = claims.getIssuedAt();
+        if (issuedAt == null) {
+            throw new MalformedJwtException("JWT session start is missing");
+        }
+        return issuedAt.toInstant().getEpochSecond();
     }
 
     private LoginTeacher toLoginTeacher(Claims claims) {

@@ -48,9 +48,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="批量升年级" width="460px" :close-on-click-modal="!submitting">
+  <el-dialog v-model="visible" title="批量升年级" width="440px" :close-on-click-modal="!submitting">
     <div class="batch-tip">
-      已选 {{ students.length }} 名学生；仅支持在读或暂停学生，未选择目标年级的将保持不变。
+      已选 {{ students.length }} 名学生
     </div>
     <el-form label-position="top" @submit.prevent="submit">
       <el-form-item label="目标年级" required>

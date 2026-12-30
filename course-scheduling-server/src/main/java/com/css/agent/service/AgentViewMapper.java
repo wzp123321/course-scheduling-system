@@ -6,11 +6,15 @@ import com.css.agent.entity.AgentRun;
 import com.css.agent.vo.AgentConversationSummaryVO;
 import com.css.agent.vo.AgentConversationVO;
 import com.css.agent.vo.AgentMessageVO;
+import com.css.agent.vo.AgentRunRouteSummaryVO;
 import com.css.agent.vo.AgentRunVO;
 import com.css.agent.vo.AgentUsageVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 实体 → 响应 VO 的纯转换。不返回摘要、原始 context、clientRequestId 或提示正文。
@@ -42,6 +46,7 @@ public class AgentViewMapper {
                 .promptVersion(run.getPromptVersion())
                 .toolSchemaVersion(run.getToolSchemaVersion())
                 .usage(usage(run))
+                .route(routeSummary(run.getToolRouteJson()))
                 .stepCount(intValue(run.getStepCount()))
                 .cancelRequested(Boolean.TRUE.equals(run.getCancelRequested()))
                 .errorCode(run.getErrorCode())
@@ -99,5 +104,39 @@ public class AgentViewMapper {
 
     private static int intValue(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    /**
+     * 从既有 tool_route_json 的 calls[].stage 派生路由摘要：阶段按出现顺序去重，补发次数按 EXPANSION_* 阶段计数。
+     * 记录为空或不可解析时返回空摘要（阶段为空、补发 0），不抛错。
+     */
+    private AgentRunRouteSummaryVO routeSummary(String toolRouteJson) {
+        List<String> stages = new ArrayList<>();
+        int expansionCount = 0;
+        if (toolRouteJson != null && !toolRouteJson.isBlank()) {
+            try {
+                JsonNode calls = objectMapper.readTree(toolRouteJson).path("calls");
+                if (calls.isArray()) {
+                    for (JsonNode call : calls) {
+                        String stage = call.path("stage").asText("");
+                        if (stage.isBlank()) {
+                            continue;
+                        }
+                        if (!stages.contains(stage)) {
+                            stages.add(stage);
+                        }
+                        if (stage.startsWith("EXPANSION_")) {
+                            expansionCount++;
+                        }
+                    }
+                } else {
+                    stages.clear();
+                }
+            } catch (Exception e) {
+                stages = new ArrayList<>();
+                expansionCount = 0;
+            }
+        }
+        return new AgentRunRouteSummaryVO(stages, expansionCount);
     }
 }

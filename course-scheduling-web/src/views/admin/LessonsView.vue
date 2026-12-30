@@ -440,7 +440,7 @@ watch(
       <el-table-column label="日期" width="120">
         <template #default="{ row }">
           <div class="num">{{ row.lessonDate ?? '—' }}</div>
-          <el-tag v-if="row.isMakeup" type="warning" effect="plain">顺延</el-tag>
+          <el-tag v-if="row.isMakeup" type="warning" effect="light">顺延</el-tag>
           <div v-if="row.__virtual" class="cell-sub">无日期 · 原 {{ row.originLessonDate ?? '—' }}</div>
         </template>
       </el-table-column>

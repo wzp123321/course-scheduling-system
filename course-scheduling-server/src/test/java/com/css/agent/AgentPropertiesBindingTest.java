@@ -345,9 +345,10 @@ class AgentPropertiesBindingTest {
         assertEquals(2, properties.getToolRouteMaxExpansions());
         assertEquals(600, properties.getClarificationTtlSeconds());
         assertEquals(1, properties.getClarificationMaxTurns());
-        assertEquals("teacher-agent-v1", properties.getPromptVersion());
+        // 提示词/工具 schema 版本留空即内容派生，默认不再写死字面量
+        assertEquals("", properties.getPromptVersion());
         assertEquals("teacher-agent-summary-v1", properties.getSummaryPromptVersion());
-        assertEquals("teacher-tools-v1", properties.getToolSchemaVersion());
+        assertEquals("", properties.getToolSchemaVersion());
         assertEquals("agent-preview-v1", properties.getPreviewSchemaVersion());
     }
 

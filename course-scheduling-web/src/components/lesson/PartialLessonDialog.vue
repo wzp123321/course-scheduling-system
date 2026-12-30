@@ -150,7 +150,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   <OpConfirmDialog
     v-model="visible"
     :title="dialogTitle"
-    width="480px"
+    width="560px"
     :ok-text="okText"
     :require-remark="isBackfill"
     :loading="submitting || priceLoading"

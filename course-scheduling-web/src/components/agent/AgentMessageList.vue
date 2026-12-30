@@ -107,7 +107,7 @@ function loadOlder(): void {
   <div class="agent-message-list">
     <!-- 非虚拟模式（:virtual="false"）下 BubbleList 不触发 loadMoreTop，加载更早消息用显式按钮 -->
     <div v-if="hasOlder" class="agent-load-older">
-      <el-button size="small" text :loading="loadingOlder" @click="loadOlder">加载更早消息</el-button>
+      <el-button link :loading="loadingOlder" @click="loadOlder">加载更早消息</el-button>
     </div>
 
     <BubbleList
@@ -174,7 +174,7 @@ function loadOlder(): void {
 
     <div v-for="id in failedActionIds" :key="`failed-${id}`" class="agent-action-load-failure">
       <span>{{ actionLoadFailures?.[id] || '动作详情加载失败' }}</span>
-      <el-button size="small" text type="primary" @click="emit('action-refresh', id)">重试加载动作</el-button>
+      <el-button link type="primary" @click="emit('action-refresh', id)">重试加载动作</el-button>
     </div>
   </div>
 </template>

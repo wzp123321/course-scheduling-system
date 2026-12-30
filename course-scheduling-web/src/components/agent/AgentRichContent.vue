@@ -36,7 +36,6 @@ function cellText(row: unknown, index: number): string {
         :data="tableRows(block)"
         border
         stripe
-        size="small"
       >
         <el-table-column
           v-for="(header, ci) in block.headers"

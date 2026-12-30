@@ -36,6 +36,11 @@ class FileBoundaryTest {
         FileService fileService = new FileService(properties, attachmentMapper);
 
         byte[] maxBytes = new byte[5 * 1024 * 1024];
+        // 合法 PNG 文件头魔数（89 50 4E 47），其余字节为 0，保持总大小不变
+        maxBytes[0] = (byte) 0x89;
+        maxBytes[1] = 0x50;
+        maxBytes[2] = 0x4E;
+        maxBytes[3] = 0x47;
         String longName = "a".repeat(300) + ".png";
         MockMultipartFile file = new MockMultipartFile("file", longName, "image/png", maxBytes);
 

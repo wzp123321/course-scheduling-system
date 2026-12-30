@@ -58,7 +58,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="删除学生档案" width="460px" :close-on-click-modal="false">
+  <el-dialog v-model="visible" title="删除学生档案" width="440px" :close-on-click-modal="false">
     <el-alert
       type="error"
       :closable="false"

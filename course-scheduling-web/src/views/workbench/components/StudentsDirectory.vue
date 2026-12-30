@@ -11,11 +11,12 @@ import StudentDetailDrawer from '@/views/admin/students/StudentDetailDrawer.vue'
 
 /** 学生与课程快捷目录：只读查询，档案/排课/状态办理回到管理端既有入口。 */
 const router = useRouter()
-const PAGE_SIZE = 10
+const DEFAULT_PAGE_SIZE = 10
 
 const keyword = ref('')
 const status = ref('')
 const pageNo = ref(1)
+const size = ref(DEFAULT_PAGE_SIZE)
 const total = ref(0)
 const rows = ref<WorkbenchStudentVO[]>([])
 const loading = ref(false)
@@ -37,12 +38,12 @@ async function load(page = pageNo.value): Promise<void> {
       keyword: keyword.value.trim() || undefined,
       status: status.value || undefined,
       page: nextPage,
-      size: PAGE_SIZE,
+      size: size.value,
     })
     if (current !== seq) return
     // 筛选后页码超出范围时回到有效页，避免停在空页误以为没有数据。
     if (res.list.length === 0 && res.total > 0 && nextPage > 1) {
-      const lastPage = Math.max(1, Math.ceil(res.total / PAGE_SIZE))
+      const lastPage = Math.max(1, Math.ceil(res.total / size.value))
       if (lastPage !== nextPage) {
         await load(lastPage)
         return
@@ -67,6 +68,11 @@ function clearSearchTimer(): void {
 
 function searchNow(): void {
   clearSearchTimer()
+  pageNo.value = 1
+  void load(1)
+}
+
+function onSizeChange(): void {
   pageNo.value = 1
   void load(1)
 }
@@ -153,9 +159,9 @@ void load(1)
           <el-input
             v-model="keyword"
             class="sd-search"
-            size="small"
             placeholder="搜索学生姓名"
             aria-label="搜索学生姓名"
+            maxlength="20"
             clearable
             :prefix-icon="Search"
             @input="onSearchInput"
@@ -165,7 +171,6 @@ void load(1)
           <el-select
             v-model="status"
             class="sd-status-select"
-            size="small"
             aria-label="按学生状态筛选"
             @change="onStatusChange"
           >
@@ -265,12 +270,14 @@ void load(1)
         <span>共 {{ total }} 位 · 第 {{ pageNo }} 页</span>
         <el-pagination
           v-model:current-page="pageNo"
-          :page-size="PAGE_SIZE"
+          v-model:page-size="size"
           :total="total"
+          :page-sizes="[10, 20, 50]"
           :disabled="loading"
           background
-          layout="prev, pager, next"
+          layout="total, sizes, prev, pager, next"
           @current-change="load"
+          @size-change="onSizeChange"
         />
       </div>
     </section>

@@ -57,7 +57,6 @@ describe('components/LessonActionButtons', () => {
     expect(buttons.map((node) => node.text())).toEqual(['完成', '部分上课', '请假'])
     expect(buttons[0]?.attributes('data-link')).toBe('false')
     expect(buttons[0]?.attributes('data-type')).toBe('primary')
-    expect(buttons[0]?.attributes('data-size')).toBe('small')
     expect(buttons[1]?.attributes('data-plain')).toBe('true')
     expect(buttons[2]?.attributes('data-link')).toBe('true')
   })

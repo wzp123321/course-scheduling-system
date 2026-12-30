@@ -44,14 +44,14 @@ function impactDetail(impact: {
     <template #header>
       <div class="agent-card-head">
         <span class="agent-card-title">{{ preview?.title || action.kindLabel }}</span>
-        <el-tag size="small" type="info" effect="plain">仅引导</el-tag>
+        <el-tag type="info" effect="light">仅引导</el-tag>
       </div>
     </template>
 
     <div class="agent-card-body">
       <div class="agent-card-meta">
-        <el-tag size="small" type="info" effect="plain">{{ action.kindLabel }}</el-tag>
-        <el-tag v-if="preview" size="small" type="info" effect="plain">目标：{{ preview.targetLabel }}</el-tag>
+        <el-tag type="info" effect="light">{{ action.kindLabel }}</el-tag>
+        <el-tag v-if="preview" type="info" effect="light">目标：{{ preview.targetLabel }}</el-tag>
       </div>
       <div v-if="preview" class="agent-guide-summary">{{ preview.summary }}</div>
 
@@ -60,7 +60,6 @@ function impactDetail(impact: {
         class="agent-ep-desc"
         :column="1"
         border
-        size="small"
       >
         <el-descriptions-item v-for="(impact, index) in preview.impacts" :key="`${impact.type}-${index}`" :label="impact.label">
           {{ impactDetail(impact) }}
@@ -87,7 +86,6 @@ function impactDetail(impact: {
           v-for="(link, index) in guide.links"
           :key="`${link.intent}-${link.objectType ?? ''}-${link.objectId ?? index}-${index}`"
           class="agent-guide-link-btn"
-          size="small"
           type="primary"
           plain
           @click="onOpen(link)"

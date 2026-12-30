@@ -230,10 +230,7 @@ async function sendReply(item: FeedbackRecord): Promise<void> {
 
           <div class="assist-box">
             <div class="assist-head">
-              <div>
-                <div class="assist-title">AI 辅助提问</div>
-                <div class="assist-sub">先让 AI 帮你补全复现步骤或需求场景，开发者更容易理解并处理。</div>
-              </div>
+              <div class="assist-title">AI 辅助提问</div>
               <el-button type="primary" plain :loading="assisting" :disabled="submitting" @click="runAssist">
                 AI 帮我梳理
               </el-button>
@@ -262,8 +259,8 @@ async function sendReply(item: FeedbackRecord): Promise<void> {
 
       <el-tab-pane label="我的反馈" name="mine">
         <div class="mine-toolbar">
-          <span class="muted">共 {{ mine.length }} 条反馈，状态由开发者处理并同步</span>
-          <el-button :loading="loadingMine" size="small" @click="loadMine">刷新</el-button>
+          <span class="muted">共 {{ mine.length }} 条反馈</span>
+          <el-button :loading="loadingMine" @click="loadMine">刷新</el-button>
         </div>
         <div v-if="mine.length === 0 && !loadingMine" class="empty-line">还没有提交过反馈</div>
         <div v-else class="mine-list">

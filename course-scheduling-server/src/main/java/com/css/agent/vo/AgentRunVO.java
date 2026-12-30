@@ -20,6 +20,7 @@ public class AgentRunVO {
     private String promptVersion;
     private String toolSchemaVersion;
     private AgentUsageVO usage;
+    private AgentRunRouteSummaryVO route;
     private Integer stepCount;
     private Boolean cancelRequested;
     private String errorCode;

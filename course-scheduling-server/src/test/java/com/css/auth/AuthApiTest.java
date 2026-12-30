@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
+import com.css.auth.service.LoginAttemptGuard;
 import com.css.common.config.JwtProperties;
 import com.css.common.security.JwtTokenProvider;
 import com.css.common.security.LoginTeacher;
 import com.css.support.AbstractApiTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -57,6 +61,15 @@ class AuthApiTest extends AbstractApiTest {
 
     @Value("${app.jwt.secret}")
     private String jwtSecret;
+
+    @Autowired
+    private LoginAttemptGuard loginAttemptGuard;
+
+    @BeforeEach
+    @AfterEach
+    void resetLoginGuard() {
+        loginAttemptGuard.reset();
+    }
 
     // ------------------------------------------------------------------ 注册
 
@@ -298,6 +311,34 @@ class AuthApiTest extends AbstractApiTest {
     }
 
     @Test
+    void loginBackoffAfterRepeatedFailuresReturns40102EvenForCorrectPassword() throws Exception {
+        String phone = "13900000042";
+        registerOk(phone, "password1", "退避老师", "杭州");
+
+        // 60 秒窗口内连续 5 次密码错误
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/auth/login")
+                            .header("X-Source-Client", "web-admin")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"phone\":\"" + phone + "\",\"password\":\"wrongpass1\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(40102))
+                    .andExpect(jsonPath("$.message").value("手机号或密码错误"))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+
+        // 退避期内即使密码正确也返回同一错误码与文案
+        mockMvc.perform(post("/api/auth/login")
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + phone + "\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40102))
+                .andExpect(jsonPath("$.message").value("手机号或密码错误"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
     void loginInvalidParamsReturns40001WithFieldErrors() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .header("X-Source-Client", "web-admin")
@@ -319,6 +360,45 @@ class AuthApiTest extends AbstractApiTest {
                         .content("{\"phone\":\"13900000009\",\"password\":\"password1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
+    }
+
+    // ------------------------------------------------------------------ 改密吊销
+
+    @Test
+    void changePasswordRevokesOldTokenAndReturnsUsableNewToken() throws Exception {
+        String phone = "13900000041";
+        JsonNode reg = registerOk(phone, "password1", "改密老师", "杭州");
+        long id = reg.get("teacher").get("id").asLong();
+        String oldToken = reg.get("token").asText();
+
+        MvcResult changed = mockMvc.perform(post("/api/teachers/me/password")
+                        .header("X-Source-Client", "web-admin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"oldPassword\":\"password1\",\"newPassword\":\"newpass123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.teacher.id").value(id))
+                .andExpect(jsonPath("$.data.teacher.phone").value(phone))
+                .andReturn();
+        String newToken = readData(changed).get("token").asText();
+        assertNotEquals(oldToken, newToken);
+
+        // 旧令牌立即失效：401 + 40101
+        mockMvc.perform(post("/api/teachers/me")
+                        .header("X-Source-Client", "web-admin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+
+        // 新令牌可继续访问受保护接口
+        mockMvc.perform(post("/api/teachers/me")
+                        .header("X-Source-Client", "web-admin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.id").value(id));
     }
 
     // ------------------------------------------------------------------ 令牌刷新
@@ -368,6 +448,22 @@ class AuthApiTest extends AbstractApiTest {
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + expired + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
+    void sessionBeyondMaxLifetimeCannotRefresh() throws Exception {
+        String phone = "13900000034";
+        JsonNode reg = registerOk(phone, "password1", "超期老师", "杭州");
+        long id = reg.get("teacher").get("id").asLong();
+        String expiredOldSession = expiredProvider().generate(id, phone, 0,
+                Instant.now().getEpochSecond() - 31L * 86400L);
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .header("X-Source-Client", "web-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + expiredOldSession + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }

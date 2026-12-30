@@ -107,7 +107,7 @@ function goSchedule(row: LessonListItemVO): void {
   <el-drawer v-model="visible" title="顺延待补记录" size="900px" append-to-body>
     <div class="deferred-drawer">
       <div class="deferred-hint">
-        汇总全部尚未补课的顺延记录。补课请在对应学科排课中把卡片拖入目标日期，保存后才会生成顺延课次；此处不直接改账务与课次状态。
+        补课请到对应学科排课页把卡片拖入日期并保存，此处仅查看
       </div>
       <div class="deferred-filters">
         <StudentSelect v-model="query.studentId" style="width: 150px" @change="onFilterChange" />
@@ -123,6 +123,7 @@ function goSchedule(row: LessonListItemVO): void {
         <el-input
           v-model="query.keyword"
           placeholder="学生姓名"
+          maxlength="20"
           clearable
           style="width: 140px"
           @change="onFilterChange"

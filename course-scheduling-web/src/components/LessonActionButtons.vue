@@ -12,20 +12,8 @@ const emit = defineEmits<{
 
 <template>
   <span v-if="operable" class="lesson-action-buttons">
-    <el-button
-      :link="!emphasized"
-      type="primary"
-      :size="emphasized ? 'small' : undefined"
-      @click="emit('complete')"
-    >
-      完成
-    </el-button>
-    <el-button
-      :link="!emphasized"
-      :plain="emphasized"
-      :size="emphasized ? 'small' : undefined"
-      @click="emit('partial')"
-    >
+    <el-button :link="!emphasized" type="primary" @click="emit('complete')">完成</el-button>
+    <el-button :link="!emphasized" :plain="emphasized" @click="emit('partial')">
       部分上课
     </el-button>
     <el-button link @click="emit('leave')">请假</el-button>

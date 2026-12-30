@@ -73,13 +73,14 @@ onMounted(() => {
         <el-input
           v-model="keyword"
           placeholder="学生姓名"
+          maxlength="20"
           clearable
           style="width: 180px"
           @change="onSearch"
           @clear="onSearch"
         />
         <el-button type="primary" @click="onSearch">查询</el-button>
-        <span class="muted paused-tip">恢复后暂停待排课次转入顺延待补，请到排课页补上；暂停期间不退款。</span>
+        <span class="muted paused-tip">暂停不退款，恢复后转入顺延待补</span>
       </div>
     </div>
 

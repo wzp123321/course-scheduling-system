@@ -38,6 +38,7 @@ app:
   jwt:
     # secret 由环境 profile 提供；生产必须通过 APP_JWT_SECRET 注入 ≥ 32 字节随机长密钥
     expire-minutes: 10080          # 7 天
+    max-session-days: ${JWT_MAX_SESSION_DAYS:30}   # 会话绝对期限（天），刷新不可突破
   upload:
     # dir 由环境 profile 提供；生产必须通过 APP_UPLOAD_DIR 指向持久化绝对路径
     max-file-size: 5242880         # 5 MB
@@ -97,9 +98,10 @@ app:
     tool-route-max-expansions: ${APP_AGENT_TOOL_ROUTE_MAX_EXPANSIONS:2}
     clarification-ttl-seconds: ${APP_AGENT_CLARIFICATION_TTL_SECONDS:600}
     clarification-max-turns: ${APP_AGENT_CLARIFICATION_MAX_TURNS:1}
-    prompt-version: "${APP_AGENT_PROMPT_VERSION:teacher-agent-v1}"
+    # prompt-version / tool-schema-version 留空即按提示词与工具定义内容指纹派生，仅在需要显式覆盖时配置
+    prompt-version: "${APP_AGENT_PROMPT_VERSION:}"
     summary-prompt-version: "${APP_AGENT_SUMMARY_PROMPT_VERSION:teacher-agent-summary-v1}"
-    tool-schema-version: "${APP_AGENT_TOOL_SCHEMA_VERSION:teacher-tools-v1}"
+    tool-schema-version: "${APP_AGENT_TOOL_SCHEMA_VERSION:}"
     preview-schema-version: "${APP_AGENT_PREVIEW_SCHEMA_VERSION:agent-preview-v1}"
 
 logging:

@@ -511,8 +511,9 @@ class AgentToolRoutingApiTest extends AbstractApiTest {
         run.setClientRequestId("routing-" + UUID.randomUUID());
         run.setContextJson("{}");
         run.setModel("fake-model");
-        run.setPromptVersion(agentProperties.getPromptVersion());
-        run.setToolSchemaVersion(agentProperties.getToolSchemaVersion());
+        // 版本默认已改为内容派生（空白默认），测试夹具直接写显式字面量
+        run.setPromptVersion("teacher-agent-test");
+        run.setToolSchemaVersion("teacher-tools-test");
         run.setPromptTokens(0);
         run.setCompletionTokens(0);
         run.setTotalTokens(0);

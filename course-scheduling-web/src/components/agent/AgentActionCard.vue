@@ -144,8 +144,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
         <el-tag
           class="agent-card-status"
           :data-status="action.status"
-          size="small"
-          effect="plain"
+          effect="light"
           :type="statusTagType(action.status)"
         >
           {{ actionStatusLabel(action.status) }}
@@ -156,11 +155,11 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
     <div class="agent-card-body">
       <div v-if="preview" class="agent-card-summary">{{ preview.summary }}</div>
       <div class="agent-card-meta">
-        <el-tag size="small" type="info" effect="plain">{{ action.kindLabel }}</el-tag>
-        <el-tag v-if="preview" size="small" type="info" effect="plain">
+        <el-tag type="info" effect="light">{{ action.kindLabel }}</el-tag>
+        <el-tag v-if="preview" type="info" effect="light">
           目标：{{ preview.targetLabel }}<template v-if="preview.targetId !== null"> #{{ preview.targetId }}</template>
         </el-tag>
-        <el-tag v-if="preview && preview.targetType" size="small" type="info" effect="plain">
+        <el-tag v-if="preview && preview.targetType" type="info" effect="light">
           {{ preview.targetType }}
         </el-tag>
       </div>
@@ -168,7 +167,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
       <template v-if="preview">
         <div v-if="preview.changes.length > 0" class="agent-card-section">
           <div class="agent-section-title">字段变更</div>
-          <el-table :data="preview.changes" border size="small" class="agent-ep-table">
+          <el-table :data="preview.changes" border class="agent-ep-table">
             <el-table-column prop="label" label="字段" min-width="80" />
             <el-table-column label="变更前" min-width="70">
               <template #default="{ row }">{{ beforeText(row.before) }}</template>
@@ -181,7 +180,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
 
         <div v-if="preview.impacts.length > 0" class="agent-card-section">
           <div class="agent-section-title">影响</div>
-          <el-table :data="preview.impacts" border size="small" class="agent-ep-table">
+          <el-table :data="preview.impacts" border class="agent-ep-table">
             <el-table-column prop="label" label="项目" min-width="76" />
             <el-table-column label="说明" min-width="140">
               <template #default="{ row }">{{ impactDetail(row) }}</template>
@@ -209,7 +208,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
           <div class="agent-section-title">
             排课预览 · {{ preview.schedule.subjectName }} · {{ preview.schedule.month }}
           </div>
-          <el-table :data="preview.schedule.items" border stripe size="small" class="agent-ep-table">
+          <el-table :data="preview.schedule.items" border stripe class="agent-ep-table">
             <el-table-column prop="typeLabel" label="类型" min-width="66" />
             <el-table-column label="学生" min-width="70">
               <template #default="{ row }">{{ row.studentName || '—' }}</template>
@@ -223,7 +222,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
             <el-table-column prop="description" label="说明" min-width="110" />
             <el-table-column label="状态" width="76">
               <template #default="{ row }">
-                <el-tag size="small" effect="plain" :type="row.executable ? 'success' : 'danger'">
+                <el-tag effect="light" :type="row.executable ? 'success' : 'danger'">
                   {{ row.executable ? '可保存' : '不可保存' }}
                 </el-tag>
               </template>
@@ -231,7 +230,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
           </el-table>
           <div v-if="preview.schedule.conflicts.length > 0" class="agent-conflicts">
             <div class="agent-sub-title">冲突（{{ preview.schedule.conflicts.length }}）</div>
-            <el-table :data="preview.schedule.conflicts" border size="small" class="agent-ep-table">
+            <el-table :data="preview.schedule.conflicts" border class="agent-ep-table">
               <el-table-column label="原因" min-width="160">
                 <template #default="{ row }">{{ conflictDetail(row) }}</template>
               </el-table-column>
@@ -245,7 +244,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
         <!-- 课次预览 -->
         <div v-if="preview.lesson" class="agent-card-section agent-lesson-preview">
           <div class="agent-section-title">课次预览 · {{ preview.lesson.studentName }} · {{ preview.lesson.subjectName }}</div>
-          <el-descriptions :column="2" border size="small" class="agent-ep-desc">
+          <el-descriptions :column="2" border class="agent-ep-desc">
             <el-descriptions-item label="时间">
               {{ preview.lesson.date ?? '—' }} {{ preview.lesson.slotName }}
             </el-descriptions-item>
@@ -283,7 +282,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
         <!-- 收费单预览 -->
         <div v-if="preview.bill" class="agent-card-section agent-bill-preview">
           <div class="agent-section-title">收费单预览 · 账单 #{{ preview.bill.billId }}</div>
-          <el-descriptions :column="2" border size="small" class="agent-ep-desc">
+          <el-descriptions :column="2" border class="agent-ep-desc">
             <el-descriptions-item label="学生">{{ preview.bill.studentName }}</el-descriptions-item>
             <el-descriptions-item label="月份">{{ preview.bill.month }}</el-descriptions-item>
             <el-descriptions-item label="明细合计">{{ formatYuan(preview.bill.itemsSubtotal) }}</el-descriptions-item>
@@ -301,7 +300,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
             v-if="preview.bill.items.length > 0"
             :data="preview.bill.items"
             border
-            size="small"
             class="agent-ep-table agent-bill-items"
           >
             <el-table-column label="类型" min-width="70">
@@ -329,12 +327,12 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
       />
       <div v-else-if="action.mode === 'EXECUTABLE' && isProposed && preview" class="agent-card-actions">
         <template v-if="confirmPhase === 'retryable'">
-          <el-button class="agent-retry-confirm-btn" type="primary" size="small" :disabled="busy" @click="onRetryConfirm">
+          <el-button class="agent-retry-confirm-btn" type="primary" :disabled="busy" @click="onRetryConfirm">
             重试同一动作
           </el-button>
         </template>
         <template v-else-if="cancelPhase === 'retryable'">
-          <el-button class="agent-retry-cancel-btn" size="small" :disabled="busy" @click="onRetryCancel">
+          <el-button class="agent-retry-cancel-btn" :disabled="busy" @click="onRetryCancel">
             重试取消
           </el-button>
         </template>
@@ -342,7 +340,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
           <el-button
             class="agent-confirm-btn"
             type="primary"
-            size="small"
             :loading="confirmPhase === 'submitting'"
             :disabled="busy"
             @click="onConfirm"
@@ -351,7 +348,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
           </el-button>
           <el-button
             class="agent-cancel-btn"
-            size="small"
             :loading="cancelPhase === 'submitting'"
             :disabled="busy"
             @click="onCancel"
@@ -386,13 +382,13 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
 
       <div v-if="terminal && action.result" class="agent-result">
         <div class="agent-result-summary">{{ action.result.summary }}</div>
-        <el-descriptions v-if="action.result.fields.length > 0" :column="1" border size="small" class="agent-ep-desc">
+        <el-descriptions v-if="action.result.fields.length > 0" :column="1" border class="agent-ep-desc">
           <el-descriptions-item v-for="(field, index) in action.result.fields" :key="index" :label="`${field.label}：`">
             {{ field.value }}
           </el-descriptions-item>
         </el-descriptions>
         <div v-if="action.result.objects.length > 0" class="agent-result-tags">
-          <el-tag v-for="(object, index) in action.result.objects" :key="index" size="small" effect="plain">
+          <el-tag v-for="(object, index) in action.result.objects" :key="index" effect="light">
             {{ object.label }}（{{ object.type }} #{{ object.id }}）
           </el-tag>
         </div>
@@ -403,7 +399,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
             v-if="action.result.schedule.saved.length > 0"
             :data="action.result.schedule.saved"
             border
-            size="small"
             class="agent-ep-table"
           >
             <el-table-column prop="type" label="类型" min-width="70" />
@@ -420,7 +415,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
             v-if="action.result.schedule.conflicts.length > 0"
             :data="action.result.schedule.conflicts"
             border
-            size="small"
             class="agent-ep-table"
           >
             <el-table-column label="原因" min-width="160">
@@ -435,7 +429,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
             v-if="action.result.schedule.bills.length > 0"
             :data="action.result.schedule.bills"
             border
-            size="small"
             class="agent-ep-table"
           >
             <el-table-column label="收费单" min-width="160">
@@ -455,7 +448,6 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
               v-if="action.result.schedule.deferredSummary.items.length > 0"
               :data="action.result.schedule.deferredSummary.items"
               border
-              size="small"
               class="agent-ep-table"
             >
               <el-table-column label="明细" min-width="160">
@@ -469,7 +461,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
       </div>
 
       <div v-if="terminal && action.result" class="agent-result-refresh">
-        <el-button class="agent-reload-page-btn" size="small" text type="primary" @click="onReloadPage">
+        <el-button class="agent-reload-page-btn" link type="primary" @click="onReloadPage">
           刷新当前页
         </el-button>
         <span class="agent-result-refresh-hint">页面不会自动刷新，确认结果以动作卡为准。</span>

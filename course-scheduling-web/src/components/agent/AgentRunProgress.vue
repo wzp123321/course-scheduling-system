@@ -34,13 +34,12 @@ const errorText = computed(() => {
   >
     <template #header>
       <div class="agent-run-head">
-        <el-tag size="small" effect="plain">{{ runStatusLabel(run.status) }}</el-tag>
+        <el-tag effect="light">{{ runStatusLabel(run.status) }}</el-tag>
         <span v-if="stopping" class="agent-run-stopping">正在停止…</span>
         <el-button
           v-if="canCancel"
           class="agent-cancel-run-btn"
-          size="small"
-          text
+          link
           type="danger"
           :loading="cancelPending"
           @click="emit('cancel-run', run.id)"
@@ -54,13 +53,12 @@ const errorText = computed(() => {
       v-if="toolProgress.length > 0 && run.status === 'RUNNING'"
       :data="toolProgress"
       border
-      size="small"
       class="agent-tool-table"
     >
       <el-table-column prop="toolName" label="工具" min-width="120" />
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag size="small" effect="plain" :type="row.status === 'SUCCEEDED' ? 'success' : row.status === 'FAILED' ? 'danger' : 'info'">
+          <el-tag effect="light" :type="row.status === 'SUCCEEDED' ? 'success' : row.status === 'FAILED' ? 'danger' : 'info'">
             <template v-if="row.status === 'RUNNING'">处理中…</template>
             <template v-else-if="row.status === 'SUCCEEDED'">
               完成{{ row.durationMs !== undefined ? ` · ${row.durationMs}ms` : '' }}

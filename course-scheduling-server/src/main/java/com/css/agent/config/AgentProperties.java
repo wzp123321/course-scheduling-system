@@ -226,17 +226,15 @@ public class AgentProperties {
     @Max(20)
     private int clarificationMaxTurns = 1;
 
-    /** 系统提示版本，写入 run。 */
-    @NotBlank
-    private String promptVersion = "teacher-agent-v1";
+    /** 系统提示版本，写入 run；留空时由 system-prompt.txt 内容指纹派生（见 AgentPromptTemplate）。 */
+    private String promptVersion = "";
 
     /** 摘要提示版本。 */
     @NotBlank
     private String summaryPromptVersion = "teacher-agent-summary-v1";
 
-    /** 工具 schema 版本，写入 run、参与 revision。 */
-    @NotBlank
-    private String toolSchemaVersion = "teacher-tools-v1";
+    /** 工具 schema 版本，写入 run、参与 revision；留空时由已注册工具定义内容指纹派生（见 AgentToolRegistry）。 */
+    private String toolSchemaVersion = "";
 
     /** 预览/影响快照版本，参与 revision。 */
     @NotBlank

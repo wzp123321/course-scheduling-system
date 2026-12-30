@@ -579,7 +579,6 @@ watch(
         :disabled="refundedState.loading"
         style="width: 100%"
       />
-      <div class="field-tip muted">到账日期不得晚于今天</div>
       <div v-if="refundDateError" class="field-error">{{ refundDateError }}</div>
     </el-form-item>
   </OpConfirmDialog>

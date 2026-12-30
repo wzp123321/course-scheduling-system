@@ -423,7 +423,6 @@ watch(
         :disabled="paidState.loading"
         style="width: 100%"
       />
-      <div class="field-tip muted">收款日期不得晚于今天</div>
       <div v-if="paidDateError" class="field-error">{{ paidDateError }}</div>
     </el-form-item>
   </OpConfirmDialog>

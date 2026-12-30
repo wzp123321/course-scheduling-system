@@ -3,6 +3,7 @@ package com.css.agent.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.agent.action.AgentActionService;
+import com.css.agent.config.AgentPromptTemplate;
 import com.css.agent.config.AgentProperties;
 import com.css.agent.context.AgentPageContext;
 import com.css.agent.dto.AgentRunCreateRequest;
@@ -16,6 +17,7 @@ import com.css.agent.policy.AgentContextPolicy;
 import com.css.agent.runtime.AgentRunCapacityLimiter;
 import com.css.agent.runtime.AgentRunDispatcher;
 import com.css.agent.runtime.AgentRunStatus;
+import com.css.agent.tool.AgentToolRegistry;
 import com.css.agent.vo.AgentActionVO;
 import com.css.agent.vo.AgentMessageVO;
 import com.css.agent.vo.AgentRunCreatedVO;
@@ -55,6 +57,8 @@ public class AgentRunService {
     private static final Logger log = LoggerFactory.getLogger(AgentRunService.class);
 
     private final AgentProperties properties;
+    private final AgentPromptTemplate promptTemplate;
+    private final AgentToolRegistry toolRegistry;
     private final AgentConversationService conversationService;
     private final AgentMessageMapper messageMapper;
     private final AgentRunMapper runMapper;
@@ -69,7 +73,8 @@ public class AgentRunService {
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
 
-    public AgentRunService(AgentProperties properties, AgentConversationService conversationService,
+    public AgentRunService(AgentProperties properties, AgentPromptTemplate promptTemplate,
+                           AgentToolRegistry toolRegistry, AgentConversationService conversationService,
                            AgentMessageMapper messageMapper, AgentRunMapper runMapper,
                            AgentContextPolicy contextPolicy, AgentQuotaService quotaService,
                            AgentRunCapacityLimiter capacityLimiter, AgentRunDispatcher dispatcher,
@@ -77,6 +82,8 @@ public class AgentRunService {
                            TeacherWriteLock teacherWriteLock, ObjectMapper objectMapper, Clock agentClock,
                            PlatformTransactionManager transactionManager) {
         this.properties = properties;
+        this.promptTemplate = promptTemplate;
+        this.toolRegistry = toolRegistry;
         this.conversationService = conversationService;
         this.messageMapper = messageMapper;
         this.runMapper = runMapper;
@@ -216,8 +223,9 @@ public class AgentRunService {
         run.setClientRequestId(clientRequestId);
         run.setContextJson(contextJson);
         run.setModel(properties.getModel());
-        run.setPromptVersion(properties.getPromptVersion());
-        run.setToolSchemaVersion(properties.getToolSchemaVersion());
+        // 版本统一走解析入口：显式覆盖优先，否则提示词/工具定义内容指纹派生
+        run.setPromptVersion(promptTemplate.version(properties.getPromptVersion()));
+        run.setToolSchemaVersion(toolRegistry.toolSchemaVersion());
         run.setPromptTokens(0);
         run.setCompletionTokens(0);
         run.setTotalTokens(0);

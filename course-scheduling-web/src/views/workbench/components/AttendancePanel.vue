@@ -345,13 +345,13 @@ onBeforeUnmount(() => {
     <div v-if="loading" class="attendance-state" role="status">正在加载上课情况…</div>
     <div v-else-if="error" class="attendance-state attendance-error" role="alert">
       <span>上课情况加载失败，请重试</span>
-      <el-button size="small" text type="primary" @click="load">重试</el-button>
+      <el-button link type="primary" @click="load">重试</el-button>
     </div>
     <div v-else-if="!data" class="attendance-state">暂无可展示的数据</div>
     <template v-else>
       <div v-if="returnMonth" class="attendance-return">
         <span>正在查看补课月份 {{ data.month }}。</span>
-        <el-button size="small" text type="primary" @click="backToOriginal">返回原月份 {{ returnMonth }}</el-button>
+        <el-button link type="primary" @click="backToOriginal">返回原月份 {{ returnMonth }}</el-button>
       </div>
 
       <div v-if="summaryCards.length" class="attendance-summary-line">
@@ -463,7 +463,7 @@ onBeforeUnmount(() => {
       <el-drawer
         v-model="drawerOpen"
         title="上课详情"
-        size="420px"
+        size="600px"
         append-to-body
         :destroy-on-close="false"
         @closed="onDrawerClosed"
@@ -481,8 +481,7 @@ onBeforeUnmount(() => {
           <div v-if="data.deferrals.historyPendingCount > 0" class="attendance-history-warning">
             <span>历史遗留：还有 {{ data.deferrals.historyPendingCount }} 条更早月份的顺延待排未处理。</span>
             <el-button
-              size="small"
-              text
+              link
               type="warning"
               :aria-expanded="historyExpanded"
               @click="historyExpanded = !historyExpanded"
@@ -493,7 +492,6 @@ onBeforeUnmount(() => {
               <el-button
                 v-for="entry in data.deferrals.historyPendingMonths"
                 :key="entry.month"
-                size="small"
                 plain
                 @click="jumpToPendingMonth(entry.month)"
               >
@@ -521,7 +519,6 @@ onBeforeUnmount(() => {
             <div class="attendance-deferral-reason">{{ item.reason.state === 'NONE' ? '未找到原因记录' : reasonShort(item) }}</div>
             <el-button
               v-if="isDoneMakeup(item)"
-              size="small"
               type="primary"
               plain
               @click.stop="goMakeup(item)"

@@ -77,7 +77,7 @@ const route = useRoute();
 const subjectsStore = useSubjectsStore();
 const agentContext = useAgentContextStore();
 const CONTEXT_OWNER = "workbench-home";
-const PAGE_SIZE = 10;
+const DEFAULT_PAGE_SIZE = 10;
 
 const rawView = computed(() => singleQueryValue(route.query.view) ?? "today");
 const activeView = computed<TopView>(() => {
@@ -116,6 +116,9 @@ const monthSubjectId = ref(0);
 const monthPage = ref(1);
 const billPage = ref(1);
 const missedPage = ref(1);
+const monthSize = ref(DEFAULT_PAGE_SIZE);
+const billSize = ref(DEFAULT_PAGE_SIZE);
+const missedSize = ref(DEFAULT_PAGE_SIZE);
 const missedDrawer = ref(false);
 const todayPanelRef = ref<HTMLElement | null>(null);
 
@@ -334,7 +337,7 @@ async function loadMonthLessons(page = monthPage.value): Promise<void> {
         subjectId: monthSubjectId.value || undefined,
         includeDead: false,
         page: nextPage,
-        size: PAGE_SIZE,
+        size: monthSize.value,
       }),
     );
     if (seq !== monthSeq) return;
@@ -359,7 +362,7 @@ async function loadMonthBills(page = billPage.value): Promise<void> {
     const res = await getPaidMonthBills({
       month,
       page: nextPage,
-      size: PAGE_SIZE,
+      size: billSize.value,
     });
     if (seq !== billSeq) return;
     billData.value = res;
@@ -380,7 +383,7 @@ async function loadMissedLessons(page = missedPage.value): Promise<void> {
   try {
     missedData.value = await getWorkbenchMissedLessons({
       page: nextPage,
-      size: PAGE_SIZE,
+      size: missedSize.value,
     });
     if (seq !== missedSeq) return;
     missedError.value = false;
@@ -444,6 +447,21 @@ async function onSubjectChange(id: number | string): Promise<void> {
   monthSubjectId.value = Number(id);
   monthPage.value = 1;
   await loadMonthLessons(1);
+}
+
+function onMonthSizeChange(): void {
+  monthPage.value = 1;
+  void loadMonthLessons(1);
+}
+
+function onBillSizeChange(): void {
+  billPage.value = 1;
+  void loadMonthBills(1);
+}
+
+function onMissedSizeChange(): void {
+  missedPage.value = 1;
+  void loadMissedLessons(1);
 }
 
 async function refreshAll(): Promise<void> {
@@ -657,7 +675,7 @@ async function findMonthPageForLesson(lessonId: number): Promise<number | null> 
       size: 100,
     });
     const index = res.lessons.findIndex((l) => l.lessonId === lessonId);
-    if (index >= 0) return Math.floor((offset + index) / PAGE_SIZE) + 1;
+    if (index >= 0) return Math.floor((offset + index) / monthSize.value) + 1;
     offset += res.lessons.length;
     if (res.lessons.length === 0 || offset >= res.total) break;
   }
@@ -676,7 +694,7 @@ async function findMissedPageForLesson(
       size: 100,
     });
     const index = res.lessons.findIndex((l) => l.lessonId === lessonId);
-    if (index >= 0) return Math.floor((offset + index) / PAGE_SIZE) + 1;
+    if (index >= 0) return Math.floor((offset + index) / missedSize.value) + 1;
     offset += res.lessons.length;
     if (res.lessons.length === 0 || offset >= res.total) break;
   }
@@ -991,10 +1009,6 @@ watch(
               </tr>
             </tbody>
           </table>
-          <div class="wbv-trend-notes">
-            <span>已上节数 = 已完成 + 部分上课，每节计 1 节</span>
-            <span>实收 = 已收收费单，按收款日期归属</span>
-          </div>
         </section>
       </div>
     </template>
@@ -1006,7 +1020,6 @@ watch(
           <div class="wbv-month-heading">
             <MonthSwitcher v-model="selectedMonth" />
           </div>
-          <p class="wbv-sub">查找这个月的课程，或查看收款明细</p>
         </div>
         <button type="button" class="wbv-text-cta" @click="setView('overview')">
           回到月度概况 <el-icon :size="13"><ArrowRight /></el-icon>
@@ -1065,7 +1078,6 @@ watch(
               <el-select
                 :model-value="monthSubjectId"
                 class="wbv-select"
-                size="small"
                 aria-label="按学科筛选"
                 @update:model-value="onSubjectChange"
               >
@@ -1098,15 +1110,16 @@ watch(
               @leave="openLeave"
             />
             <div class="wbv-pager">
-              <span>共 {{ monthData?.total ?? 0 }} 条 · 第 {{ monthPage }} 页</span>
               <el-pagination
                 v-model:current-page="monthPage"
-                :page-size="PAGE_SIZE"
+                v-model:page-size="monthSize"
                 :total="monthData?.total ?? 0"
+                :page-sizes="[10, 20, 50]"
                 :disabled="monthLoading"
                 background
-                layout="prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 @current-change="loadMonthLessons"
+                @size-change="onMonthSizeChange"
               />
             </div>
           </template>
@@ -1174,19 +1187,17 @@ watch(
             </div>
 
             <div class="wbv-pager">
-              <span>
-                共 {{ billData?.total ?? 0 }} 笔<template v-if="billData">
-                  · 合计 {{ formatYuan(billData.totalAmount) }}</template
-                >
-              </span>
+              <span v-if="billData">合计 {{ formatYuan(billData.totalAmount) }}</span>
               <el-pagination
                 v-model:current-page="billPage"
-                :page-size="PAGE_SIZE"
+                v-model:page-size="billSize"
                 :total="billData?.total ?? 0"
+                :page-sizes="[10, 20, 50]"
                 :disabled="billLoading"
                 background
-                layout="prev, pager, next"
+                layout="total, sizes, prev, pager, next"
                 @current-change="loadMonthBills"
+                @size-change="onBillSizeChange"
               />
             </div>
           </template>
@@ -1211,7 +1222,7 @@ watch(
     <el-drawer
       v-model="missedDrawer"
       title="上月漏点补记"
-      size="620px"
+      size="600px"
       :append-to-body="false"
       class="wbv-missed-drawer"
     >
@@ -1235,15 +1246,16 @@ watch(
             @leave="openLeave"
           />
           <div class="wbv-pager wbv-drawer-pager">
-            <span>共 {{ missedData?.total ?? 0 }} 条 · 第 {{ missedPage }} 页</span>
             <el-pagination
               v-model:current-page="missedPage"
-              :page-size="PAGE_SIZE"
+              v-model:page-size="missedSize"
               :total="missedData?.total ?? 0"
+              :page-sizes="[10, 20, 50]"
               :disabled="missedLoading"
               background
-              layout="prev, pager, next"
+              layout="total, sizes, prev, pager, next"
               @current-change="loadMissedLessons"
+              @size-change="onMissedSizeChange"
             />
           </div>
         </template>

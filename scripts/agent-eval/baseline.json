@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "not_run",
+  "model": null,
+  "promptVersion": "teacher-agent-606cccd5",
+  "toolSchemaVersion": "teacher-tools-371df5ea",
+  "evaluatedAt": null,
+  "metrics": {
+    "total": 23,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "passRate": null
+  },
+  "report": null
+}

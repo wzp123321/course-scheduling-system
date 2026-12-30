@@ -124,6 +124,13 @@ class LessonLegacyBackfillApiTest extends LessonTestSupport {
     }
 
     @Test
+    void legacyListRejectsKeywordLongerThan20Chars() throws Exception {
+        String longKeyword = "张".repeat(21);
+        assertCode(40001, postReq(teacherA.getId(), SOURCE_ADMIN,
+                "/api/lessons/legacy-pending", "{\"keyword\":\"" + longKeyword + "\"}"));
+    }
+
+    @Test
     void backfillCompletedWritesNoteAttachmentAndAdminAudit() throws Exception {
         YearMonth current = YearMonth.from(DateTimeUtil.today());
         Enrolled zhang = enroll(teacherA, "张三", chinese, 20000);
