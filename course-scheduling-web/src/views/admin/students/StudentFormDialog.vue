@@ -229,7 +229,8 @@ watch([visible, () => props.studentId], ([show]) => {
   if (show) void init()
 })
 
-function clearErr(field: keyof StudentForm): void {
+/** `address` 是后端字段错误键：表单把省市区与具体地址拼成一个 address 提交，任一子项变动都清除该错误 */
+function clearErr(field: keyof StudentForm | 'address'): void {
   clearServerError(serverErrors, field)
 }
 

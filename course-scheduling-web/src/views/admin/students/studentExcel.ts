@@ -12,6 +12,19 @@ const BASE_HEADERS = ['姓名', '性别', '年级', '家长联系人', '家长�
 const FONT_NAME = 'Microsoft YaHei'
 const MAX_IMPORT_ROWS = 200
 
+/**
+ * exceljs 4.4 的类型声明里把 `Worksheet.dataValidations` 注释掉了（index.d.ts），
+ * 运行时该属性存在（add(range, validation) 与 model 读取），这里做最小类型补充。
+ */
+interface WorksheetDataValidations {
+  add(range: string, validation: Record<string, unknown>): void
+  readonly model?: Record<string, unknown>
+}
+
+function dataValidationsOf(sheet: ExcelJS.Worksheet): WorksheetDataValidations {
+  return (sheet as unknown as { dataValidations: WorksheetDataValidations }).dataValidations
+}
+
 function priceHeader(name: string): string {
   return `${name}单价(元)`
 }
@@ -62,7 +75,7 @@ async function buildWorkbook(
   if (gradeIndex >= 0 && gradeLabels.length > 0) {
     const col = sheet.getColumn(gradeIndex + 1).letter
     const lastRow = Math.max(MAX_IMPORT_ROWS + 1, data.length + 1)
-    sheet.dataValidations.add(`${col}2:${col}${lastRow}`, {
+    dataValidationsOf(sheet).add(`${col}2:${col}${lastRow}`, {
       type: 'list',
       allowBlank: true,
       formulae: [`"${gradeLabels.join(',')}"`],

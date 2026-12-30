@@ -31,7 +31,11 @@ async function readWorkbook(blob: Blob): Promise<ExcelJS.Workbook> {
 }
 
 function gradeValidation(wb: ExcelJS.Workbook): Record<string, { type?: string }> {
-  return (wb.getWorksheet('学生档案')?.dataValidations.model ?? {}) as Record<string, { type?: string }>
+  // exceljs 类型声明未暴露 dataValidations，运行时存在
+  const sheet = wb.getWorksheet('学生档案') as unknown as
+    | { dataValidations?: { model?: Record<string, { type?: string }> } }
+    | undefined
+  return sheet?.dataValidations?.model ?? {}
 }
 
 describe('studentExcel', () => {
