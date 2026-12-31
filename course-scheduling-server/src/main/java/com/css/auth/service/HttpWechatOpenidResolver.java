@@ -4,6 +4,7 @@ import com.css.common.config.WechatProperties;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -31,6 +32,8 @@ public class HttpWechatOpenidResolver implements WechatOpenidResolver {
     private final WechatProperties properties;
     private final RestClient restClient;
 
+    /** 多构造器场景必须显式标注注入入口，否则 Spring 回退无参构造器并抛 No default constructor。 */
+    @Autowired
     public HttpWechatOpenidResolver(WechatProperties properties) {
         this(properties, newRestClient(properties));
     }
