@@ -76,6 +76,8 @@
   --css-sidebar-text: #a9aeb8;
   --css-sidebar-group: #606673;
   --css-sidebar-hover: #2a3040;
+  /* 侧栏选中项文字：侧栏全主题深底，必须用固定浅色，不可用 --el-color-white（深色下翻转为深色前景） */
+  --css-sidebar-active-text: #f0f5ff;
   --css-header-height: 52px;
   --css-page-max-width: 1500px;
   --css-page-bg: #f4f5f7;
@@ -158,6 +160,7 @@ html.dark {
   --css-sidebar-text: #8ea0c0;
   --css-sidebar-group: #5d6880;
   --css-sidebar-hover: #16203a;
+  --css-sidebar-active-text: #f0f5ff;
   --css-page-bg: #0b0f1a;
   --css-panel-border: #243050;
   --css-divider-inner: #1c2740;

@@ -150,7 +150,7 @@ body {
   padding: 0 8px 10px;
   --el-menu-bg-color: transparent;
   --el-menu-text-color: var(--css-sidebar-text);
-  --el-menu-active-color: var(--el-color-white);
+  --el-menu-active-color: var(--css-sidebar-active-text);
   --el-menu-hover-bg-color: var(--css-sidebar-hover);
   --el-menu-item-height: 36px;
   --el-menu-item-font-size: 13px;
@@ -177,7 +177,7 @@ body {
 }
 .side-menu .el-menu-item.is-active {
   background: var(--el-color-primary);
-  color: var(--el-color-white);
+  color: var(--css-sidebar-active-text);
   font-weight: 500;
 }
 .side-menu .el-menu-item .el-icon {
