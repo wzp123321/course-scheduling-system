@@ -1,0 +1,54 @@
+<!-- 授权绑定页（tasks 3.1）：授权落地 → 手机号密码绑定表单 -->
+
+<!-- 已有 JWT 续期校验中 -->
+<view class="page auth-page" wx:if="{{checking}}">
+  <view class="auth-logo">课</view>
+  <view class="auth-title">课时管理</view>
+  <view class="auth-desc">正在校验登录状态…</view>
+</view>
+
+<!-- 授权落地页 -->
+<view class="page auth-page" wx:elif="{{step === 'auth'}}">
+  <view class="auth-logo">课</view>
+  <view class="auth-title">课时管理</view>
+  <view class="auth-desc">授权后绑定手机号，与电脑端\n共用同一教师账号</view>
+  <button class="btn-primary btn-full" type="primary" bindtap="onWechatAuth">微信授权登录</button>
+  <view class="auth-tip">仅用于查看排课、上课与收费情况，以及登记上课</view>
+</view>
+
+<!-- 绑定表单 -->
+<view class="page bind-page" wx:else>
+  <view class="bind-title">绑定手机号</view>
+  <view class="bind-desc">使用电脑端注册时的手机号与密码，绑定后两处数据同步。</view>
+
+  <view class="field">
+    <view class="field-label"><text class="field-req">*</text>手机号</view>
+    <input
+      class="input"
+      type="number"
+      maxlength="11"
+      placeholder="请输入手机号"
+      value="{{phone}}"
+      bindinput="onPhoneInput"
+    />
+    <view class="field-error" wx:if="{{phoneError}}">{{phoneError}}</view>
+  </view>
+
+  <view class="field">
+    <view class="field-label"><text class="field-req">*</text>密码</view>
+    <input
+      class="input"
+      password
+      maxlength="20"
+      placeholder="请输入电脑端登录密码"
+      value="{{password}}"
+      bindinput="onPasswordInput"
+    />
+    <view class="field-error" wx:if="{{passwordError}}">{{passwordError}}</view>
+  </view>
+
+  <view class="field-error submit-error" wx:if="{{submitError}}">{{submitError}}</view>
+
+  <button class="btn-primary btn-full" type="primary" loading="{{loading}}" disabled="{{loading}}" bindtap="onSubmit">绑定并登录</button>
+  <view class="bind-tip">绑定后小程序与电脑端共用同一教师账号</view>
+</view>

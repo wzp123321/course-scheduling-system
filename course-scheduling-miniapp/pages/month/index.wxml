@@ -1,0 +1,119 @@
+<view class="page">
+  <!-- 月份切换：单一月份状态驱动「排课 / 实际上课」双视图（tasks 5.1） -->
+  <view class="month-bar">
+    <view class="month-btn" hover-class="month-btn-hover" bindtap="onPrevMonth">‹</view>
+    <picker mode="date" fields="month" value="{{month}}" bindchange="onMonthChange">
+      <view class="month-label num">{{monthLabel}}</view>
+    </picker>
+    <view class="month-btn" hover-class="month-btn-hover" bindtap="onNextMonth">›</view>
+  </view>
+
+  <view class="seg">
+    <view class="seg-btn {{view === 'schedule' ? 'active' : ''}}" data-view="schedule" bindtap="onSwitchView">排课</view>
+    <view class="seg-btn {{view === 'attendance' ? 'active' : ''}}" data-view="attendance" bindtap="onSwitchView">实际上课</view>
+  </view>
+
+  <!-- 月度 · 排课视图（tasks 5.2，只读） -->
+  <block wx:if="{{view === 'schedule'}}">
+    <view class="filter-row">
+      <picker range="{{subjectNames}}" value="{{subjectIndex}}" bindchange="onSubjectChange">
+        <view class="filter-chip active">{{subjectNames[subjectIndex] || '全部学科'}} ▾</view>
+      </picker>
+      <view class="filter-info num" wx:if="{{scheduleTotal > 0}}">共 {{scheduleTotal}} 节</view>
+    </view>
+
+    <block wx:if="{{scheduleGroups.length > 0}}">
+      <block wx:for="{{scheduleGroups}}" wx:key="date" wx:for-item="group">
+        <view class="date-group-head">
+          <text class="strong">{{group.dateLabel}} {{group.weekday}}</text>
+          <text class="num">{{group.count}} 节</text>
+        </view>
+        <view class="card list-card">
+          <view class="compact-row" wx:for="{{group.lessons}}" wx:key="id" wx:for-item="lesson">
+            <text class="compact-time num">{{lesson.time}}</text>
+            <view class="compact-main">
+              <view class="compact-name">{{lesson.studentName}}</view>
+              <view class="compact-sub">{{lesson.subjectName}}{{lesson.isMakeup ? ' · 补课' : ''}}</view>
+            </view>
+            <text class="tag {{lesson.statusClass}}">{{lesson.statusLabel}}</text>
+          </view>
+        </view>
+      </block>
+    </block>
+    <view wx:elif="{{scheduleLoading}}" class="empty-state">加载中…</view>
+    <view wx:elif="{{scheduleError}}" class="empty-state">加载失败，切一下月份或学科重试</view>
+    <view wx:else class="empty-state">本月暂无排课</view>
+  </block>
+
+  <!-- 月度 · 实际上课视图（tasks 5.3，只读） -->
+  <block wx:else>
+    <block wx:if="{{summary}}">
+      <view class="card summary-card">
+        <view class="summary-card-title">本月上课汇总</view>
+        <view class="summary-big num">{{summary.attendedCount}}<text class="unit"> 节已上</text></view>
+        <view class="summary-sub num">共排 {{summary.totalCount}} 节 · 到课 {{summary.completedCount}} · 部分上课 {{summary.partialCount}}</view>
+        <view class="summary-grid">
+          <view class="summary-cell">
+            <view class="summary-num num">{{summary.completedCount}}</view>
+            <view class="summary-lbl">到课</view>
+          </view>
+          <view class="summary-cell">
+            <view class="summary-num num">{{summary.partialCount}}</view>
+            <view class="summary-lbl">部分</view>
+          </view>
+          <view class="summary-cell">
+            <view class="summary-num num">{{summary.leaveCount}}</view>
+            <view class="summary-lbl">请假</view>
+          </view>
+          <view class="summary-cell">
+            <view class="summary-num num">{{summary.waitingCount}}</view>
+            <view class="summary-lbl">待点</view>
+          </view>
+        </view>
+        <view class="summary-foot">
+          <text>实上 <text class="num strong">{{summary.actualMinutes}}</text> 分钟</text>
+          <text>少上折价 <text class="amount num">¥{{summary.deductionYuan}}</text></text>
+        </view>
+      </view>
+
+      <view class="date-group-head">
+        <text class="strong">按学生查看</text>
+        <text class="hint">点姓名展开明细</text>
+      </view>
+
+      <view class="card student-card" wx:for="{{students}}" wx:key="studentId" wx:for-item="student" wx:for-index="studentIndex">
+        <view class="student-head" data-index="{{studentIndex}}" bindtap="onToggleStudent">
+          <view class="student-head-main">
+            <view class="student-name">{{student.studentName}}</view>
+            <view class="student-min num">实上 {{student.actualMinutes}} 分钟{{student.deductionYuan !== '0' ? ' · 折价 ¥' + student.deductionYuan : ''}}</view>
+          </view>
+          <text class="arrow">{{student.expanded ? '▲' : '▼'}}</text>
+        </view>
+        <view class="student-counts">
+          <text><text class="num strong">{{student.completedCount}}</text> 到课</text>
+          <text><text class="num strong">{{student.partialCount}}</text> 部分</text>
+          <text><text class="num strong">{{student.leaveCount}}</text> 请假</text>
+          <text><text class="num strong">{{student.pendingCount}}</text> 待点</text>
+        </view>
+        <view class="expand-list" wx:if="{{student.expanded}}">
+          <view class="expand-row" wx:for="{{student.lessons}}" wx:key="key" wx:for-item="row">
+            <view class="expand-main">
+              <view class="num">{{row.dateLabel}} {{row.timeText}}</view>
+              <view class="expand-note" wx:if="{{row.reasonText}}">{{row.reasonText}}</view>
+              <view class="expand-note" wx:if="{{row.remark}}">备注：{{row.remark}}</view>
+              <view class="expand-note" wx:if="{{row.noteLoading}}">课后记录加载中…</view>
+              <view class="expand-note" wx:if="{{row.noteText}}">课后记录：{{row.noteText}}</view>
+            </view>
+            <view class="expand-right">
+              <text class="tag {{row.statusClass}}">{{row.statusLabel}}</text>
+              <view class="expand-note num">{{row.minutesText}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+    <view wx:elif="{{attendanceLoading}}" class="empty-state">加载中…</view>
+    <view wx:elif="{{attendanceError}}" class="empty-state">加载失败，切一下月份重试</view>
+    <view wx:else class="empty-state">本月暂无上课数据</view>
+  </block>
+</view>

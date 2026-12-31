@@ -1,0 +1,16 @@
+{
+  "name": "course-scheduling-miniapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "课程排课系统 · 教师自用微信小程序（原生 WXML/WXSS + TypeScript）",
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "jest": "^29.7.0",
+    "miniprogram-api-typings": "^3.12.3",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.6.3"
+  }
+}

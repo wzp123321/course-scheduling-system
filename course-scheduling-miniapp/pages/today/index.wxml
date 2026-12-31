@@ -1,0 +1,197 @@
+<view class="page">
+  <view class="day-summary">
+    <view class="day-left">
+      <text class="day-date">{{displayDate}}</text>
+      <text class="day-week" wx:if="{{weekLabel}}">{{weekLabel}}</text>
+    </view>
+    <view class="day-count">今日 <text class="num day-strong">{{stats.todayLessonCount}}</text> 节 · 待点 <text class="num day-strong">{{pendingToday}}</text> 节</view>
+  </view>
+
+  <view class="stats-strip" wx:if="{{!loading && !loadFailed}}">
+    <view class="stat"><text class="stat-num num">{{stats.monthPendingCount}}</text><text class="stat-label">本月待点</text></view>
+    <view class="stat"><text class="stat-num num">{{stats.todoCount}}</text><text class="stat-label">待办</text></view>
+    <view class="stat"><text class="stat-num num">{{stats.missedCount}}</text><text class="stat-label">上月漏点</text></view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty"><view class="empty-title">加载中…</view></view>
+
+  <view wx:elif="{{loadFailed}}" class="empty">
+    <view class="empty-title">加载失败</view>
+    <view>请检查网络后重试</view>
+    <button class="btn btn-outline retry-btn" bindtap="onRetryTap">重新加载</button>
+  </view>
+
+  <view wx:elif="{{lessons.length === 0}}" class="empty">
+    <view class="empty-title">今日没有课程</view>
+    <view>可以休息一下</view>
+  </view>
+
+  <view wx:else class="list-wrap">
+    <view class="lesson-card" wx:for="{{lessons}}" wx:key="lessonId">
+      <view class="lesson-top">
+        <text class="lesson-time num">{{item.slotStart}} - {{item.slotEnd}}</text>
+        <text class="tag {{item.tagClass}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="lesson-info">
+        <text class="lesson-student">{{item.studentName}}</text>
+        <text class="lesson-meta">{{item.subjectName}}</text>
+        <text class="lesson-meta" wx:if="{{item.isMakeup}}">补课</text>
+        <text class="lesson-meta" wx:if="{{item.pausedPending}}">暂停待排</text>
+      </view>
+
+      <view class="lesson-detail" wx:if="{{item.status === 'COMPLETED'}}">
+        <view>已按计划完成 {{item.plannedMinutes}} 分钟</view>
+      </view>
+      <view class="lesson-detail" wx:elif="{{item.status === 'PARTIAL'}}">
+        <view class="num">实上 {{item.actualMinutes}} / {{item.plannedMinutes}} 分钟 · 少上 {{item.shortMinutes}} 分钟</view>
+        <view wx:if="{{item.deductionCents > 0}}">少上折价 <text class="amount num">¥{{item.deductionYuan}}</text>，并入收费单扣减</view>
+      </view>
+      <view class="lesson-detail" wx:elif="{{item.status === 'LEAVE'}}">
+        <view>已请假，已生成 1 节待排，不退款</view>
+      </view>
+
+      <view class="note-entry" wx:if="{{item.status === 'COMPLETED' || item.status === 'PARTIAL'}}">
+        <text class="link-btn" data-id="{{item.lessonId}}" bindtap="onOpenNote">{{item.hasNote ? '查看 / 修改课后记录' : '补录课后记录'}}</text>
+      </view>
+
+      <view class="lesson-actions" wx:if="{{item.operable && item.status === 'PENDING'}}">
+        <button class="btn btn-primary btn-block" data-id="{{item.lessonId}}" bindtap="onOpenComplete">一键完成</button>
+        <button class="btn btn-outline btn-block" data-id="{{item.lessonId}}" bindtap="onOpenPartial">部分上课</button>
+        <button class="btn btn-plain btn-block" data-id="{{item.lessonId}}" bindtap="onOpenLeave">请假</button>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view class="mask" wx:if="{{sheetVisible}}" catchtouchmove="noop">
+  <view class="sheet">
+    <view class="sheet-head">
+      <view>
+        <view class="sheet-title">{{sheetTitle}}</view>
+        <view class="sheet-sub">{{sheetSub}}</view>
+      </view>
+      <text class="sheet-close" bindtap="onCloseSheet">×</text>
+    </view>
+
+    <view class="sheet-body">
+      <!-- 一键完成（tasks 4.2） -->
+      <block wx:if="{{sheetType === 'complete'}}">
+        <view class="field">
+          <view class="field-label"><text>操作备注</text><text class="field-hint">选填 · {{remark.length}}/500</text></view>
+          <textarea class="textarea" maxlength="500" placeholder="填写本次情况说明" value="{{remark}}" bindinput="onRemarkInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>图片</text><text class="field-hint">选填 · 最多 3 张</text></view>
+          <view class="pics">
+            <view class="pic-item" wx:for="{{images}}" wx:key="*this">
+              <image class="pic-img" src="{{item}}" mode="aspectFill"></image>
+              <text class="pic-del" data-index="{{index}}" catchtap="onDeleteImage">×</text>
+            </view>
+            <view class="pic-add" wx:if="{{images.length < 3}}" bindtap="onAddImage">+</view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 部分上课（tasks 4.3） -->
+      <block wx:elif="{{sheetType === 'partial'}}">
+        <view class="field">
+          <view class="field-label"><text><text class="field-req">*</text>实上时长</text><text class="field-hint">计划 {{currentPlanned}} 分钟</text></view>
+          <view class="duration-row">
+            <input class="input num" type="number" value="{{minutesInput}}" bindinput="onMinutesInput" placeholder="请输入实上分钟数" />
+            <text class="unit">分钟</text>
+          </view>
+          <view class="quick-chips">
+            <view wx:for="{{quickChips}}" wx:key="value" class="quick-chip {{item.active ? 'active' : ''}}" data-minutes="{{item.value}}" bindtap="onQuickTap">{{item.value}}</view>
+          </view>
+          <view class="notice">{{partialPreview}}</view>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>操作备注</text><text class="field-hint">选填 · {{remark.length}}/500</text></view>
+          <textarea class="textarea" maxlength="500" placeholder="填写本次情况说明" value="{{remark}}" bindinput="onRemarkInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>图片</text><text class="field-hint">选填 · 最多 3 张</text></view>
+          <view class="pics">
+            <view class="pic-item" wx:for="{{images}}" wx:key="*this">
+              <image class="pic-img" src="{{item}}" mode="aspectFill"></image>
+              <text class="pic-del" data-index="{{index}}" catchtap="onDeleteImage">×</text>
+            </view>
+            <view class="pic-add" wx:if="{{images.length < 3}}" bindtap="onAddImage">+</view>
+          </view>
+        </view>
+        <view class="fold">
+          <text class="fold-toggle" bindtap="onTogglePartialNote">{{partialNoteOpen ? '收起课后记录 ▲' : '填写课后记录（选填）▼'}}</text>
+          <block wx:if="{{partialNoteOpen}}">
+            <view class="field">
+              <view class="field-label"><text>本节课内容</text><text class="field-hint">选填 · {{noteContent.length}}/500</text></view>
+              <textarea class="textarea" maxlength="500" placeholder="可写章节与授课内容" value="{{noteContent}}" data-field="noteContent" bindinput="onNoteFieldInput"></textarea>
+            </view>
+            <view class="field">
+              <view class="field-label"><text>作业</text><text class="field-hint">选填 · {{noteHomework.length}}/200</text></view>
+              <textarea class="textarea textarea-sm" maxlength="200" placeholder="布置的作业" value="{{noteHomework}}" data-field="noteHomework" bindinput="onNoteFieldInput"></textarea>
+            </view>
+            <view class="field">
+              <view class="field-label"><text>简要反馈</text><text class="field-hint">选填 · {{noteFeedback.length}}/300</text></view>
+              <textarea class="textarea textarea-sm" maxlength="300" placeholder="课堂表现简述" value="{{noteFeedback}}" data-field="noteFeedback" bindinput="onNoteFieldInput"></textarea>
+            </view>
+          </block>
+        </view>
+      </block>
+
+      <!-- 请假（tasks 4.4） -->
+      <block wx:elif="{{sheetType === 'leave'}}">
+        <view class="notice">请假后自动生成 1 节待排课次，不退款；可在电脑端排课时补上。</view>
+        <view class="field">
+          <view class="field-label"><text><text class="field-req">*</text>原因类目</text></view>
+          <view class="chips">
+            <view wx:for="{{leaveReasons}}" wx:key="code" class="chip {{leaveReasonType === item.code ? 'active' : ''}}" data-code="{{item.code}}" bindtap="onReasonTap">{{item.label}}</view>
+            <view wx:if="{{leaveReasons.length === 0}}" class="field-hint">原因类目加载中…</view>
+          </view>
+        </view>
+        <view class="field">
+          <view class="field-label"><text><text class="field-req">*</text>原因说明</text><text class="field-hint">{{leaveReasonDetail.length}}/500</text></view>
+          <textarea class="textarea" maxlength="500" placeholder="请简要说明请假原因" value="{{leaveReasonDetail}}" bindinput="onDetailInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>操作备注</text><text class="field-hint">选填 · {{remark.length}}/500</text></view>
+          <textarea class="textarea" maxlength="500" placeholder="填写其他说明" value="{{remark}}" bindinput="onRemarkInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>图片</text><text class="field-hint">选填 · 最多 3 张</text></view>
+          <view class="pics">
+            <view class="pic-item" wx:for="{{images}}" wx:key="*this">
+              <image class="pic-img" src="{{item}}" mode="aspectFill"></image>
+              <text class="pic-del" data-index="{{index}}" catchtap="onDeleteImage">×</text>
+            </view>
+            <view class="pic-add" wx:if="{{images.length < 3}}" bindtap="onAddImage">+</view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 课后记录补录 / 修改（tasks 4.2）：打开面板先拉详情预填已有内容 -->
+      <block wx:elif="{{sheetType === 'note'}}">
+        <view class="field-hint" wx:if="{{noteLoading}}">正在获取已有记录…</view>
+        <view class="field">
+          <view class="field-label"><text>本节课内容</text><text class="field-hint">选填 · {{noteContent.length}}/500</text></view>
+          <textarea class="textarea" maxlength="500" placeholder="可写章节与授课内容" value="{{noteContent}}" data-field="noteContent" bindinput="onNoteFieldInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>作业</text><text class="field-hint">选填 · {{noteHomework.length}}/200</text></view>
+          <textarea class="textarea textarea-sm" maxlength="200" placeholder="布置的作业" value="{{noteHomework}}" data-field="noteHomework" bindinput="onNoteFieldInput"></textarea>
+        </view>
+        <view class="field">
+          <view class="field-label"><text>简要反馈</text><text class="field-hint">选填 · {{noteFeedback.length}}/300</text></view>
+          <textarea class="textarea textarea-sm" maxlength="300" placeholder="课堂表现简述" value="{{noteFeedback}}" data-field="noteFeedback" bindinput="onNoteFieldInput"></textarea>
+        </view>
+      </block>
+    </view>
+
+    <view class="sheet-foot">
+      <button class="btn btn-plain" bindtap="onCloseSheet" disabled="{{submitting}}">取消</button>
+      <button wx:if="{{sheetType === 'complete'}}" class="btn btn-primary" bindtap="onSubmitComplete" disabled="{{submitting}}">确认完成</button>
+      <button wx:elif="{{sheetType === 'partial'}}" class="btn btn-primary" bindtap="onSubmitPartial" disabled="{{submitting}}">确认部分上课</button>
+      <button wx:elif="{{sheetType === 'leave'}}" class="btn btn-primary" bindtap="onSubmitLeave" disabled="{{submitting}}">确认请假</button>
+      <button wx:elif="{{sheetType === 'note'}}" class="btn btn-primary" bindtap="onSubmitNote" disabled="{{submitting}}">保存记录</button>
+    </view>
+  </view>
+</view>

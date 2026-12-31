@@ -1,0 +1,93 @@
+<view class="page">
+  <!-- 月份切换：收费页独立月份状态（tasks 6.1） -->
+  <view class="month-bar">
+    <view class="month-btn" hover-class="month-btn-hover" bindtap="onPrevMonth">‹</view>
+    <picker mode="date" fields="month" value="{{month}}" bindchange="onMonthChange">
+      <view class="month-label num">{{monthLabel}}</view>
+    </picker>
+    <view class="month-btn" hover-class="month-btn-hover" bindtap="onNextMonth">›</view>
+  </view>
+
+  <!-- 本月实际收费 = 已收合计（不含退费单与未挂账退款）；收款请在电脑端办理 -->
+  <view class="card summary-card">
+    <view class="summary-card-title">本月实际收费</view>
+    <view class="summary-big num"><text class="unit">¥</text>{{summary.paidYuan}}</view>
+    <view class="summary-sub num">已收 {{summary.paidCount}} 单 · 未收 {{summary.unpaidCount}} 单（收款请在电脑端办理）</view>
+  </view>
+
+  <!-- 已收 / 未收筛选 -->
+  <view class="filter-row">
+    <view class="filter-chip {{filter === 'ALL' ? 'active' : ''}}" data-filter="ALL" bindtap="onFilterChange">全部</view>
+    <view class="filter-chip {{filter === 'PAID' ? 'active' : ''}}" data-filter="PAID" bindtap="onFilterChange">已收</view>
+    <view class="filter-chip {{filter === 'UNPAID' ? 'active' : ''}}" data-filter="UNPAID" bindtap="onFilterChange">未收</view>
+  </view>
+
+  <!-- 收费单明细行（点击进半屏详情，只读） -->
+  <block wx:if="{{bills.length > 0}}">
+    <view class="card bill-card" wx:for="{{bills}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenDetail" hover-class="bill-card-hover">
+      <view class="bill-left">
+        <view class="bill-name">{{item.studentName}}</view>
+        <view class="bill-sub num">{{item.itemSummary}}{{item.deductionYuan ? ' − 折价 ¥' + item.deductionYuan : ''}}{{item.paidDate ? ' · 收款 ' + item.paidDate : ''}}</view>
+      </view>
+      <view class="bill-right">
+        <view class="bill-amount num">¥{{item.totalYuan}}</view>
+        <text class="tag {{item.statusClass}}">{{item.statusLabel}}</text>
+        <text class="bill-arrow">›</text>
+      </view>
+    </view>
+    <view class="load-more" wx:if="{{listHasMore}}" bindtap="onLoadMore">{{listLoading ? '加载中…' : '加载更多'}}</view>
+  </block>
+  <view wx:elif="{{listLoading}}" class="empty-state">加载中…</view>
+  <view wx:elif="{{listError}}" class="empty-state">加载失败，切一下筛选重试</view>
+  <view wx:else class="empty-state">暂无收费单</view>
+
+  <!-- 收费单详情半屏面板（只读，无任何写按钮） -->
+  <view class="mask" wx:if="{{detail}}" bindtap="onCloseDetail">
+    <view class="detail-panel" catchtap="noop">
+      <view class="detail-head">
+        <view class="detail-head-main">
+          <view class="detail-title">收费单详情</view>
+          <view class="detail-sub">{{detail.studentName}} · {{detail.month}}</view>
+        </view>
+        <view class="sheet-close" bindtap="onCloseDetail">×</view>
+      </view>
+      <scroll-view scroll-y class="detail-body">
+        <view class="detail-row">
+          <text class="detail-label">收费状态</text>
+          <text class="tag {{detail.statusClass}}">{{detail.statusLabel}}{{detail.paidDate ? ' · ' + detail.paidDate : ''}}</text>
+        </view>
+
+        <view class="detail-section">收费明细</view>
+        <view class="detail-row" wx:for="{{detail.items}}" wx:key="index" wx:for-item="item">
+          <view class="detail-item-main">
+            <view>{{item.subjectName}} · {{item.itemTypeLabel}}（{{item.sourceMonth}}）</view>
+            <view class="detail-note num">{{item.summary}}</view>
+          </view>
+          <text class="num">¥{{item.subtotalYuan}}</text>
+        </view>
+
+        <block wx:if="{{detail.deductions.length > 0}}">
+          <view class="detail-section">少上折价扣减</view>
+          <view class="detail-row" wx:for="{{detail.deductions}}" wx:key="index" wx:for-item="row">
+            <view class="detail-item-main">
+              <view>{{row.date}} {{row.subjectName}}</view>
+              <view class="detail-note num">少上 {{row.shortMinutes}} 分钟</view>
+            </view>
+            <text class="amount num">− ¥{{row.amountYuan}}</text>
+          </view>
+        </block>
+
+        <view class="detail-row" wx:if="{{detail.remark}}">
+          <text class="detail-label">备注</text>
+          <text>{{detail.remark}}</text>
+        </view>
+
+        <view class="detail-total">
+          <text>合计</text>
+          <text class="val num">¥{{detail.totalYuan}}</text>
+        </view>
+        <view class="detail-tip">金额与折价口径以电脑端为准，收款操作请在电脑端办理</view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

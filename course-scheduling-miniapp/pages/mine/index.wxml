@@ -1,0 +1,31 @@
+<!-- 「我的」页（tasks 3.2）：只读展示 + 解绑 / 退出，不含建档排课收款退费入口 -->
+<view class="page mine-page">
+  <view class="profile-card">
+    <view class="avatar">{{name ? name[0] : '师'}}</view>
+    <view class="profile-info">
+      <view class="profile-name">{{name || '—'}}</view>
+      <view class="profile-sub">{{phoneMasked || '未绑定手机号'}} · 微信{{wechatBound}}</view>
+    </view>
+  </view>
+
+  <view class="cell-group">
+    <view class="cell-note">建档、排课、收款与退费请在电脑端「管理后台」办理；这里只查看，不做修改。</view>
+    <button class="cell" type="button" bindtap="onGoAdmin">
+      <text>前往 Web 后台</text>
+      <text class="cell-value">请在电脑端操作 <text class="cell-arrow">›</text></text>
+    </button>
+    <button class="cell" type="button">
+      <text>微信绑定</text>
+      <text class="cell-value">{{wechatBound}}</text>
+    </button>
+    <button class="cell" type="button">
+      <text>绑定手机号</text>
+      <text class="cell-value">{{phoneMasked || '—'}}</text>
+    </button>
+  </view>
+
+  <view class="cell-group">
+    <button class="cell cell-danger" type="button" loading="{{submitting}}" bindtap="onUnbind">解绑微信</button>
+    <button class="cell cell-danger" type="button" bindtap="onLogout">退出登录</button>
+  </view>
+</view>

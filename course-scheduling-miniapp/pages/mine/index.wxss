@@ -1,0 +1,95 @@
+/* 「我的」页样式：灰底白卡片、无渐变装饰 */
+.mine-page {
+  padding-bottom: 40rpx;
+}
+
+.profile-card {
+  background: var(--card-bg);
+  margin: 24rpx;
+  border-radius: 16rpx;
+  padding: 32rpx 28rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.avatar {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 16rpx;
+  background: var(--primary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.profile-name {
+  font-size: 32rpx;
+  font-weight: 650;
+  color: var(--text-main);
+}
+
+.profile-sub {
+  font-size: 24rpx;
+  color: var(--text-sub);
+  margin-top: 6rpx;
+}
+
+.cell-group {
+  background: var(--card-bg);
+  margin: 0 24rpx 24rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+
+.cell {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--card-bg);
+  padding: 26rpx 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 28rpx;
+  color: var(--text-main);
+  border-bottom: 1rpx solid var(--divider);
+  line-height: 1.5;
+}
+
+.cell::after {
+  border: 0;
+}
+
+.cell:last-child {
+  border-bottom: 0;
+}
+
+.cell-value {
+  color: var(--text-sub);
+  font-size: 26rpx;
+}
+
+.cell-arrow {
+  color: var(--text-disabled);
+  margin-left: 8rpx;
+}
+
+.cell-note {
+  padding: 24rpx 28rpx;
+  font-size: 24rpx;
+  color: var(--text-sub);
+  line-height: 1.65;
+  background: var(--bg);
+  border-bottom: 1rpx solid var(--divider);
+}
+
+.cell-danger {
+  color: var(--danger);
+  justify-content: center;
+}

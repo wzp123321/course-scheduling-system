@@ -1,0 +1,38 @@
+{
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "course-scheduling-miniapp",
+  "libVersion": "3.0.0",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true,
+    "coverView": true,
+    "autoAudits": false,
+    "useCompilerPlugins": [
+      "typescript"
+    ],
+    "ignoreUploadUnusedFiles": true
+  },
+  "srcMiniprogramRoot": "",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "node_modules"
+      },
+      {
+        "type": "folder",
+        "value": "tests"
+      },
+      {
+        "type": "file",
+        "value": "jest.config.js"
+      }
+    ],
+    "include": []
+  },
+  "condition": {}
+}

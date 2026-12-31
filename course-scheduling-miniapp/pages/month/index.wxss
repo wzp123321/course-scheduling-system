@@ -1,0 +1,288 @@
+/* 月度页样式：主色 #2b62e6、灰底白卡片、分组列表、可展开明细（视觉口径对齐原型「月度」区块） */
+
+.month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 32rpx 8rpx;
+}
+
+.month-btn {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card-bg);
+  border-radius: 16rpx;
+  color: var(--text-main);
+  font-size: 36rpx;
+}
+
+.month-btn-hover {
+  background: var(--primary-light);
+}
+
+.month-label {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.seg {
+  display: flex;
+  background: var(--card-bg);
+  border-radius: 16rpx;
+  margin: 16rpx 24rpx;
+  padding: 6rpx;
+}
+
+.seg-btn {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 0;
+  font-size: 28rpx;
+  color: var(--text-sub);
+  border-radius: 12rpx;
+}
+
+.seg-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 0 32rpx 8rpx;
+}
+
+.filter-chip {
+  display: inline-block;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--card-bg);
+  color: var(--text-sub);
+  font-size: 26rpx;
+}
+
+.filter-chip.active {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.filter-info {
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+.date-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 32rpx 8rpx;
+  font-size: 26rpx;
+  color: var(--text-sub);
+}
+
+.date-group-head .strong {
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 28rpx;
+}
+
+.date-group-head .hint {
+  font-size: 24rpx;
+  color: var(--text-disabled);
+}
+
+.list-card {
+  padding: 8rpx 24rpx;
+}
+
+.compact-row {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--divider);
+}
+
+.compact-row:last-child {
+  border-bottom: none;
+}
+
+.compact-time {
+  width: 180rpx;
+  font-size: 26rpx;
+  color: var(--primary);
+}
+
+.compact-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.compact-name {
+  font-size: 28rpx;
+  color: var(--text-main);
+}
+
+.compact-sub {
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+/* 状态标签（样式类由 lessonTagClass 产出，文案来自服务端 statusLabel） */
+.tag-success {
+  background: rgba(46, 158, 91, 0.1);
+  color: var(--success);
+}
+
+.tag-warning {
+  background: rgba(217, 119, 6, 0.1);
+  color: var(--warning);
+}
+
+.tag-plain {
+  background: #f0f1f4;
+  color: var(--text-sub);
+}
+
+/* 汇总卡片 */
+.summary-card-title {
+  font-size: 26rpx;
+  color: var(--text-sub);
+}
+
+.summary-big {
+  font-size: 64rpx;
+  font-weight: 600;
+  margin: 8rpx 0 4rpx;
+}
+
+.summary-big .unit {
+  font-size: 26rpx;
+  font-weight: 400;
+  color: var(--text-sub);
+}
+
+.summary-sub {
+  font-size: 24rpx;
+  color: var(--text-sub);
+  margin-bottom: 16rpx;
+}
+
+.summary-grid {
+  display: flex;
+  border-top: 1rpx solid var(--divider);
+  padding-top: 20rpx;
+}
+
+.summary-cell {
+  flex: 1;
+  text-align: center;
+}
+
+.summary-num {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.summary-lbl {
+  font-size: 22rpx;
+  color: var(--text-sub);
+}
+
+.summary-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--divider);
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+.summary-foot .amount {
+  color: var(--danger);
+}
+
+/* 学生卡片与展开明细 */
+.student-card {
+  padding: 20rpx 24rpx;
+}
+
+.student-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.student-head-main {
+  min-width: 0;
+}
+
+.student-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.student-min {
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+.student-card .arrow {
+  color: var(--text-disabled);
+  font-size: 24rpx;
+}
+
+.student-counts {
+  display: flex;
+  gap: 32rpx;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+.expand-list {
+  margin-top: 12rpx;
+  border-top: 1rpx solid var(--divider);
+}
+
+.expand-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--divider);
+}
+
+.expand-row:last-child {
+  border-bottom: none;
+}
+
+.expand-main {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+}
+
+.expand-right {
+  text-align: right;
+}
+
+.expand-note {
+  font-size: 24rpx;
+  color: var(--text-sub);
+  margin-top: 4rpx;
+}
+
+.empty-state {
+  padding: 120rpx 0;
+  text-align: center;
+  color: var(--text-disabled);
+}

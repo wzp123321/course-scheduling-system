@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/auth/index",
+    "pages/today/index",
+    "pages/month/index",
+    "pages/bills/index",
+    "pages/mine/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#2b62e6",
+    "navigationBarTitleText": "排课助手",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f6fa",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#7a7e83",
+    "selectedColor": "#2b62e6",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/today/index",
+        "text": "今日"
+      },
+      {
+        "pagePath": "pages/month/index",
+        "text": "月度"
+      },
+      {
+        "pagePath": "pages/bills/index",
+        "text": "收费"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

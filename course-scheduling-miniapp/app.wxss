@@ -1,0 +1,57 @@
+/* 全局视觉规范：主色 #2b62e6、灰底白卡片、无渐变装饰，尺寸统一 default 口径 */
+page {
+  --primary: #2b62e6;
+  --primary-light: rgba(43, 98, 230, 0.08);
+  --bg: #f5f6fa;
+  --card-bg: #ffffff;
+  --text-main: #333333;
+  --text-sub: #7a7e83;
+  --text-disabled: #b0b3b8;
+  --danger: #e5484d;
+  --success: #2e9e5b;
+  --warning: #d97706;
+  --divider: #eceef1;
+  background: var(--bg);
+  font-size: 28rpx;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.card {
+  background: var(--card-bg);
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin: 0 24rpx 24rpx;
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.sub-text {
+  font-size: 24rpx;
+  color: var(--text-sub);
+}
+
+.tag {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+  border-radius: 12rpx;
+}
+
+.empty-state {
+  padding: 120rpx 0;
+  text-align: center;
+  color: var(--text-disabled);
+}
