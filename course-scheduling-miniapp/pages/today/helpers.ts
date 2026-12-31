@@ -30,6 +30,8 @@ export interface TodayLessonVm {
   /** 少上折价金额（分）；WorkbenchLessonVO 不含此字段，仅操作响应后回填 */
   deductionCents: number;
   deductionYuan: string;
+  /** 折价单价快照 P（分）；null = 接口未给出，预览退回「由服务端计算」提示 */
+  unitPrice: number | null;
   /** WorkbenchLessonVO 无课后记录信息：null = 未知（首次保存 40903 时回退 update） */
   hasNote: boolean | null;
   note: LessonNote | null;
@@ -119,8 +121,7 @@ export function computeShortMinutes(plannedMinutes: number, actualMinutes: numbe
 
 /**
  * 少上折价展示计算（契约 §7.3.2：round(shortMinutes / plannedMinutes × P)，四舍五入到分）。
- * 当前接口未向前端暴露单价快照 P（待确认项），先用可单测纯函数固化公式，
- * 单价来源补齐后可直接用于实时预览。
+ * P 来自 WorkbenchLessonVO.unitPrice（单价快照）；为 null 时页面退回提交后由服务端计算。
  */
 export function calcDeductionCents(
   shortMinutes: number,
@@ -197,6 +198,7 @@ export function toLessonVm(
     isMakeup: lesson.isMakeup,
     deductionCents: 0,
     deductionYuan: '0',
+    unitPrice: lesson.unitPrice ?? null,
     hasNote: null,
     note: null
   };
@@ -260,6 +262,7 @@ export function fromLessonDetail(
     isMakeup: detail.isMakeup,
     deductionCents: detail.deductionAmount,
     deductionYuan: formatYuan(detail.deductionAmount),
+    unitPrice: null,
     hasNote: detail.hasNote,
     note: detail.note
   };

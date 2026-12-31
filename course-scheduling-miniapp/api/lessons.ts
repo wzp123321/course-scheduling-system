@@ -8,6 +8,7 @@ import {
   SOURCE_CLIENT,
   showErrorOnce,
   redirectToAuth,
+  refreshAccessToken,
   ApiError
 } from '../utils/request';
 import {
@@ -25,6 +26,14 @@ import { clearSession, getToken } from '../utils/auth';
 /** §7.2 课次详情：LessonDetailVO（含时段快照、实上/少上与折价、note、operationLogs） */
 export function fetchLessonDetail(id: number): Promise<LessonDetail> {
   return request<LessonDetail>(`/api/lessons/${id}`, 'POST', {});
+}
+
+/**
+ * §7.2.1 批量取课后记录：一次最多 100 个课次；只返回当前教师名下已有记录的课次（按 lessonId 升序）。
+ * 月度「实际上课」展开学生时一次取回该生多节课的记录，替代逐节拉课次详情。
+ */
+export function fetchLessonNotes(lessonIds: number[]): Promise<LessonNote[]> {
+  return request<LessonNote[]>('/api/lessons/notes/batch', 'POST', { lessonIds });
 }
 
 /** §7.3.1 一键完成 */
@@ -54,6 +63,11 @@ export function updateLessonNote(id: number, payload: LessonNoteInput): Promise<
 
 /** §12.1 图片上传：multipart/form-data，字段名 file，成功返回附件 id 供 attachmentIds 绑定 */
 export function uploadImage(filePath: string): Promise<UploadResult> {
+  return uploadImageOnce(filePath, true);
+}
+
+/** 上传实现：401 时复用请求层单飞刷新换新令牌后重传一次，仍失败才清会话回授权页。 */
+function uploadImageOnce(filePath: string, allowRefresh: boolean): Promise<UploadResult> {
   return new Promise<UploadResult>((resolve, reject) => {
     const header: Record<string, string> = { 'X-Source-Client': SOURCE_CLIENT };
     const token = getToken();
@@ -67,15 +81,21 @@ export function uploadImage(filePath: string): Promise<UploadResult> {
       header,
       success(res) {
         if (res.statusCode === 401) {
+          if (allowRefresh && token) {
+            refreshAccessToken(token).then((newToken) => {
+              if (!newToken) {
+                clearSession();
+                redirectToAuth();
+                reject(buildUploadUnauthorized());
+                return;
+              }
+              uploadImageOnce(filePath, false).then(resolve, reject);
+            });
+            return;
+          }
           clearSession();
           redirectToAuth();
-          reject({
-            code: 40101,
-            message: '登录已过期，请重新绑定',
-            httpStatus: 401,
-            isSourceClientInvalid: false,
-            isUnauthorized: true
-          } as ApiError);
+          reject(buildUploadUnauthorized());
           return;
         }
         try {
@@ -94,7 +114,7 @@ export function uploadImage(filePath: string): Promise<UploadResult> {
             message: body.message,
             httpStatus: res.statusCode,
             isSourceClientInvalid: body.code === 40003,
-            isUnauthorized: false
+            isUnauthorized: body.code === 40101
           } as ApiError);
         } catch {
           showErrorOnce('服务异常，请稍后重试');
@@ -119,4 +139,14 @@ export function uploadImage(filePath: string): Promise<UploadResult> {
       }
     });
   });
+}
+
+function buildUploadUnauthorized(): ApiError {
+  return {
+    code: 40101,
+    message: '登录已过期，请重新绑定',
+    httpStatus: 401,
+    isSourceClientInvalid: false,
+    isUnauthorized: true
+  };
 }

@@ -33,6 +33,7 @@ import {
 } from '../../types/index';
 import {
   TodayLessonVm,
+  calcDeductionCents,
   computeShortMinutes,
   countPendingToday,
   formatDateCn,
@@ -305,11 +306,16 @@ Page({
 
   // ---------- 表单交互 ----------
 
+  /** 强制收起面板（提交成功路径用：此时 submitting 仍为 true，不能被 onCloseSheet 的保护拦截） */
+  closeSheet() {
+    this.setData({ sheetVisible: false, sheetType: '' });
+  },
+
   onCloseSheet() {
     if (this.data.submitting) {
       return;
     }
-    this.setData({ sheetVisible: false, sheetType: '' });
+    this.closeSheet();
   },
 
   noop() {},
@@ -339,9 +345,15 @@ Page({
   ): { partialValid: boolean; partialPreview: string; quickChips: QuickChip[] } {
     const err = validateActualMinutes(minutes, vm.plannedMinutes);
     const valid = err === null;
-    const preview = valid
-      ? `少上 ${computeShortMinutes(vm.plannedMinutes, minutes as number)} 分钟 · 折价由服务端按单价快照计算，并入收费单扣减`
-      : `实上时长需为 1 至 ${vm.plannedMinutes - 1} 分钟的整数`;
+    let preview = `实上时长需为 1 至 ${vm.plannedMinutes - 1} 分钟的整数`;
+    if (valid) {
+      const short = computeShortMinutes(vm.plannedMinutes, minutes as number);
+      // 有单价快照 P 时按契约 §7.3.2 公式实时预览折价；无 P 退回提交后由服务端计算
+      preview =
+        vm.unitPrice != null
+          ? `少上 ${short} 分钟 · 折价约 ¥${formatYuan(calcDeductionCents(short, vm.plannedMinutes, vm.unitPrice))}，并入收费单扣减`
+          : `少上 ${short} 分钟 · 折价由服务端按单价快照计算，并入收费单扣减`;
+    }
     return {
       partialValid: valid,
       partialPreview: preview,
@@ -480,7 +492,7 @@ Page({
       }
       const action = await completeLesson(vm.lessonId, payload);
       this.applyAction(action);
-      this.onCloseSheet();
+      this.closeSheet();
       wx.showToast({ title: '已完成 · 可补录课后记录', icon: 'none' });
     });
   },
@@ -521,7 +533,7 @@ Page({
       }
       const action = await partialLesson(vm.lessonId, payload);
       this.applyAction(action);
-      this.onCloseSheet();
+      this.closeSheet();
       const ded = action.lesson.deductionAmount;
       wx.showToast({
         title: ded > 0 ? `已登记部分上课 · 折价 ¥${formatYuan(ded)}` : '已登记部分上课',
@@ -559,7 +571,7 @@ Page({
       }
       const action = await leaveLesson(vm.lessonId, payload);
       this.applyAction(action);
-      this.onCloseSheet();
+      this.closeSheet();
       wx.showToast({ title: '已请假 · 已生成 1 节待排', icon: 'none' });
     });
   },
@@ -600,7 +612,7 @@ Page({
         l.lessonId === vm.lessonId ? { ...l, hasNote: true, note: saved } : l
       );
       this.setData({ lessons });
-      this.onCloseSheet();
+      this.closeSheet();
       wx.showToast({ title: '课后记录已保存', icon: 'none' });
     });
   }

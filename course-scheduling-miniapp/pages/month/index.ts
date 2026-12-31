@@ -5,7 +5,7 @@
  * 实际上课经 fetchAttendance 一次取汇总 + 按学生明细（客户端按学生投影）。
  */
 import { fetchAttendance, fetchMonthLessons } from '../../api/workbench';
-import { fetchLessonDetail } from '../../api/lessons';
+import { fetchLessonNotes } from '../../api/lessons';
 import { fetchSubjects } from '../../api/meta';
 import { lessonIdsNeedingNote, mergeNoteIntoRows } from './helpers';
 import {
@@ -188,7 +188,8 @@ Page({
   },
 
   changeMonth(month: string) {
-    this.scheduleState = createListQuery<WorkbenchLesson>('', SCHEDULE_PAGE_SIZE);
+    // 不重建查询状态：seq 需跨月连续递增，否则旧月份在途响应会因序号撞车把新月份列表覆盖回旧数据
+    // （新条件的页码重置由 loadSchedule 的 startQuery(condition) 完成）
     this.scheduleLoadedKey = '';
     this.attendanceLoadedMonth = '';
     this.setData({
@@ -416,27 +417,45 @@ Page({
     this.fetchNotes(ids);
   },
 
-  /** 逐课次拉详情取 note.content：inflight 去重并发，月份切换后的过期响应丢弃 */
+  /** 一次批量取回多节课后记录（契约 §7.2.1）：只请求未在途的课次，月份切换后的过期响应丢弃 */
   fetchNotes(ids: number[]) {
     const month = this.data.month;
-    ids.forEach((id) => {
-      if (this.noteInflight[id]) {
-        return;
-      }
+    const pending = ids.filter((id) => !this.noteInflight[id]);
+    if (!pending.length) {
+      return;
+    }
+    pending.forEach((id) => {
       this.noteInflight[id] = true;
-      fetchLessonDetail(id)
-        .then((detail) => {
+    });
+    fetchLessonNotes(pending)
+      .then((notes) => {
+        pending.forEach((id) => {
           delete this.noteInflight[id];
-          if (this.data.month !== month) {
-            return; // 请求期间已切月，丢弃（缓存未写，回看可重试）
+        });
+        if (this.data.month !== month) {
+          return; // 请求期间已切月，丢弃（缓存未写，回看可重试）
+        }
+        const textById: Record<number, string> = {};
+        pending.forEach((id) => {
+          textById[id] = '';
+        });
+        notes.forEach((n) => {
+          if (textById[n.lessonId] !== undefined) {
+            textById[n.lessonId] = n.content || '';
           }
-          const text = detail.note?.content || '';
-          this.noteCache[id] = text; // 空正文也缓存，避免重复请求
-          this.setData({ students: mergeNoteIntoRows(this.data.students, id, text) });
-        })
-        .catch(() => {
+        });
+        let students = this.data.students;
+        pending.forEach((id) => {
+          const text = textById[id];
+          this.noteCache[id] = text; // 空正文与无记录都缓存，避免重复请求
+          students = mergeNoteIntoRows(students, id, text);
+        });
+        this.setData({ students });
+      })
+      .catch(() => {
+        pending.forEach((id) => {
           delete this.noteInflight[id]; // 失败不缓存，再次展开可重试
         });
-    });
+      });
   }
 });

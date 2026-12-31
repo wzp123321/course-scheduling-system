@@ -203,6 +203,8 @@ export interface WorkbenchLesson {
   isMakeup: boolean;
   billId: number | null;
   operable: boolean;
+  /** 折价单价快照 P（分），无则 null；部分上课折价实时预览用（契约 §14 WorkbenchLessonVO） */
+  unitPrice?: number | null;
 }
 
 export interface WorkbenchOverviewStats {

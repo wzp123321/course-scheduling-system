@@ -2,7 +2,8 @@
  * 统一请求层。
  * 口径依据：
  * - docs/design/api-contract.md §0/§1.5：全部 /api 请求须带 X-Source-Client（含查询），写请求由后端落 operation_log.source_client；
- * - openspec/changes/miniapp-teacher-mobile/design.md §4：注入 Authorization，401 清令牌回授权页，40003 单独提示。
+ * - openspec/changes/miniapp-teacher-mobile/design.md §4：注入 Authorization；401 / 40101 先单飞调 /api/auth/refresh 换发令牌并重放一次，
+ *   刷新失败才清令牌回授权页；40003 单独提示。
  * 错误提示只弹一次（并发失败不重复弹），静默模式由调用方（如轮询 / 刷新）声明。
  */
 
@@ -35,7 +36,7 @@ export interface ApiError {
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // 令牌存取见 utils/auth.ts
-import { getToken, clearSession } from './auth';
+import { getToken, setToken, clearSession } from './auth';
 
 let toastVisible = false;
 
@@ -55,6 +56,58 @@ export function showErrorOnce(message: string): void {
 /** 清本地令牌并回到授权页（reLaunch 关闭所有页面栈）。 */
 export function redirectToAuth(): void {
   wx.reLaunch({ url: '/pages/auth/index' });
+}
+
+/** 登录失效统一收口：清会话（含教师缓存）并回授权页。 */
+function failUnauthorized(): void {
+  clearSession();
+  redirectToAuth();
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * 401 单飞刷新：用过期令牌调 POST /api/auth/refresh 换发新令牌并写回本地。
+ * 并发 401 共享同一次刷新（只发一个 refresh 请求）；失败返回 null，由调用方清会话回授权页。
+ */
+function refreshTokenOnce(expiredToken: string): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = new Promise<string | null>((resolve) => {
+      wx.request({
+        url: `${BASE_URL}/api/auth/refresh`,
+        method: 'POST',
+        data: { token: expiredToken },
+        header: { 'content-type': 'application/json', 'X-Source-Client': SOURCE_CLIENT },
+        success(res) {
+          const body = res.data as ApiResponse<{ token: string }> | undefined;
+          if (res.statusCode === 200 && body && body.code === 0 && body.data && body.data.token) {
+            setToken(body.data.token);
+            resolve(body.data.token);
+          } else {
+            resolve(null);
+          }
+        },
+        fail() {
+          resolve(null);
+        }
+      });
+    }).then(
+      (token) => {
+        refreshInFlight = null;
+        return token;
+      },
+      () => {
+        refreshInFlight = null;
+        return null;
+      }
+    );
+  }
+  return refreshInFlight;
+}
+
+/** 供非 request 通道（如 uploadImage）复用：401 后尝试换发新令牌，失败返回 null。 */
+export function refreshAccessToken(expiredToken: string): Promise<string | null> {
+  return refreshTokenOnce(expiredToken);
 }
 
 function buildError(
@@ -82,6 +135,20 @@ export function request<T>(
   data?: unknown,
   options?: RequestOptions
 ): Promise<T> {
+  return doRequest<T>(path, method, data, options, true);
+}
+
+/**
+ * 请求实现：allowRefresh=true 时遇到 401/40101 先单飞刷新并重放一次（重放时置 false 防循环）；
+ * 刷新失败或不可刷新才清会话回授权页。
+ */
+function doRequest<T>(
+  path: string,
+  method: Method,
+  data: unknown,
+  options: RequestOptions | undefined,
+  allowRefresh: boolean
+): Promise<T> {
   const header: Record<string, string> = {
     'content-type': 'application/json',
     // 契约 §0：全部 /api 请求（含查询）必须带 X-Source-Client
@@ -93,6 +160,23 @@ export function request<T>(
   }
 
   return new Promise<T>((resolve, reject) => {
+    const onUnauthorized = (): void => {
+      if (allowRefresh && token) {
+        refreshTokenOnce(token).then((newToken) => {
+          if (!newToken) {
+            failUnauthorized();
+            reject(buildError(40101, '登录已过期，请重新绑定', 401));
+            return;
+          }
+          // 用新令牌重放原请求一次；再次 401 不再刷新，直接清会话
+          doRequest<T>(path, method, data, options, false).then(resolve, reject);
+        });
+        return;
+      }
+      failUnauthorized();
+      reject(buildError(40101, '登录已过期，请重新绑定', 401));
+    };
+
     wx.request({
       url: `${BASE_URL}${path}`,
       method,
@@ -100,9 +184,7 @@ export function request<T>(
       header,
       success(res) {
         if (res.statusCode === 401) {
-          clearSession();
-          redirectToAuth();
-          reject(buildError(40101, '登录已过期，请重新绑定', res.statusCode));
+          onUnauthorized();
           return;
         }
         const body = res.data as ApiResponse<T> | undefined;
@@ -111,6 +193,10 @@ export function request<T>(
             showErrorOnce('服务异常，请稍后重试');
           }
           reject(buildError(50000, '服务异常，请稍后重试', res.statusCode));
+          return;
+        }
+        if (body.code === 40101) {
+          onUnauthorized();
           return;
         }
         if (body.code !== 0) {

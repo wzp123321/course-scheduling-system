@@ -135,8 +135,8 @@ Page({
   },
 
   changeMonth(month: string) {
-    this.summaryState = createListQuery<Bill>('', SUMMARY_PAGE_SIZE);
-    this.listState = createListQuery<Bill>('', LIST_PAGE_SIZE);
+    // 不重建查询状态：seq 需跨月连续递增，否则旧的同月份在途响应会因序号撞车覆盖新数据
+    // （新条件的页码重置由 loadSummary/loadList 的 startQuery(condition) 完成）
     this.setData({ month, monthLabel: monthLabel(month), detail: null });
     this.loadSummary();
     this.loadList();

@@ -200,6 +200,7 @@ describe('待点统计与状态标签', () => {
       isMakeup: false,
       deductionCents: 0,
       deductionYuan: '0',
+      unitPrice: null,
       hasNote: null,
       note: null
     };
