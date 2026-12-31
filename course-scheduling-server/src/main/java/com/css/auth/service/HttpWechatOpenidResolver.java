@@ -5,7 +5,9 @@ import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -15,6 +17,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * 微信 jscode2session 适配器：{@code GET https://api.weixin.qq.com/sns/jscode2session}。
@@ -52,7 +55,15 @@ public class HttpWechatOpenidResolver implements WechatOpenidResolver {
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(Duration.ofMillis(timeoutMs));
-        return RestClient.builder().requestFactory(requestFactory).build();
+        // 微信 jscode2session 的响应 Content-Type 是 text/plain（即使 body 是 JSON），
+        // 默认 Jackson 转换器只认 application/json 会抛 UnknownContentTypeException，
+        // 这里加一个同时支持 text/plain 的转换器兜底。
+        MappingJackson2HttpMessageConverter wechatJsonConverter = new MappingJackson2HttpMessageConverter();
+        wechatJsonConverter.setSupportedMediaTypes(List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN));
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .messageConverters(converters -> converters.add(0, wechatJsonConverter))
+                .build();
     }
 
     @Override
