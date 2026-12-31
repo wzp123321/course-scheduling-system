@@ -169,6 +169,7 @@ body {
   letter-spacing: 0.02em;
 }
 .side-menu .el-menu-item {
+  border: 1px solid transparent; /* 占位边框：深色选中态描边不引起布局位移 */
   border-radius: 4px;
   height: 36px;
   line-height: 36px;
@@ -202,15 +203,30 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.aside-foot button.app-switcher-icon {
+.aside-foot button.app-switcher-icon,
+.aside-foot .aside-theme-toggle {
   color: var(--css-sidebar-text);
   border-color: var(--css-sidebar-hover);
   background: transparent;
 }
-.aside-foot button.app-switcher-icon:hover {
+.aside-foot button.app-switcher-icon:hover,
+.aside-foot .aside-theme-toggle:hover {
   color: var(--css-sidebar-text);
   border-color: var(--el-color-primary-light-5);
   background: var(--css-sidebar-hover);
+}
+/* 侧栏主题切换（icon-only，与切换后台按钮同规格） */
+.aside-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--css-sidebar-hover);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 
 .header {
@@ -957,7 +973,22 @@ html.dark .login-box {
 }
 /* 菜单选中态发光 + 品牌名渐变流动 */
 html.dark .side-menu .el-menu-item.is-active {
-  box-shadow: 0 0 12px rgba(63, 109, 246, 0.35);
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.26), rgba(139, 92, 246, 0.16));
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  box-shadow: 0 0 14px rgba(59, 130, 246, 0.18), inset 0 0 14px rgba(59, 130, 246, 0.16);
+  animation: m-active-glow 2.8s ease-in-out infinite;
+}
+/* 选中项右侧科技感脉冲点 */
+html.dark .side-menu .el-menu-item.is-active::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  float: right;
+  margin-top: 15px;
+  border-radius: 50%;
+  background: var(--css-neon-cyan);
+  box-shadow: 0 0 6px var(--css-neon-cyan);
+  animation: m-dot 2.2s ease-in-out infinite;
 }
 html.dark .brand-name,
 html.dark .wbv-brand-name {

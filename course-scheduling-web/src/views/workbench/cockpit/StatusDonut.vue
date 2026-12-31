@@ -148,4 +148,8 @@ const centerLabel = computed(() => `${props.total}`)
   color: var(--el-text-color-primary);
   font-weight: 600;
 }
+/* 深色主题：弧段霓虹发光 */
+html.dark .donut-arc {
+  filter: drop-shadow(0 0 5px rgba(140, 190, 255, 0.35));
+}
 </style>

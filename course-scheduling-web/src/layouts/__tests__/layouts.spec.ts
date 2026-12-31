@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import AdminLayout from '../AdminLayout.vue'
 import WorkbenchLayout from '../WorkbenchLayout.vue'
 import { useAuthStore } from '@/stores/auth'
+import { STORAGE_KEY } from '@/stores/theme'
 import type { TeacherVO } from '@/types/teacher'
 
 const Dummy = defineComponent({ name: 'Dummy', render: () => h('div', { class: 'dummy-view' }) })
@@ -216,6 +217,36 @@ describe('layouts/AdminLayout', () => {
       },
     })
     expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未设置城市')
+  })
+
+  it('侧栏主题切换按钮一键切换深浅主题并持久化', async () => {
+    const router = makeAdminRouter()
+    await router.push('/admin/analytics')
+    await router.isReady()
+    // store 建立时读取初始主题：先置 light，验证一键切深色
+    localStorage.setItem(STORAGE_KEY, 'light')
+    document.documentElement.classList.remove('dark')
+    const pinia = makePinia()
+    const wrapper = mount(AdminLayout, {
+      global: {
+        plugins: [router, pinia],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    const toggle = wrapper.find('.aside-theme-toggle')
+    expect(toggle.exists()).toBe(true)
+    try {
+      await toggle.trigger('click')
+      expect(document.documentElement.classList.contains('dark')).toBe(true)
+      expect(localStorage.getItem(STORAGE_KEY)).toBe('dark')
+      await toggle.trigger('click')
+      expect(document.documentElement.classList.contains('dark')).toBe(false)
+      expect(localStorage.getItem(STORAGE_KEY)).toBe('light')
+    } finally {
+      localStorage.removeItem(STORAGE_KEY)
+      document.documentElement.classList.remove('dark')
+    }
   })
 
   it('菜单选择跳转其他路由，点击当前路由不重复 push', async () => {

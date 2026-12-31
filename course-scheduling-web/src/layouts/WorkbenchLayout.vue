@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Calendar, DataAnalysis, Money, Odometer, Tickets, User } from '@element-plus/icons-vue'
+import { Calendar, DataAnalysis, Money, Moon, Odometer, Sunny, Tickets, User } from '@element-plus/icons-vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
 import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
+import { useThemeStore } from '@/stores/theme'
 
 const route = useRoute()
 const router = useRouter()
 const agent = useAgentStore()
 const agentContext = useAgentContextStore()
+const themeStore = useThemeStore()
 
 type TopView = 'cockpit' | 'today' | 'overview' | 'detail' | 'students'
 interface NavItem {
@@ -106,6 +108,15 @@ onBeforeUnmount(() => {
       <div class="wbv-side-bottom">
         <div class="wbv-account">
           <AccountMenu />
+          <button
+            type="button"
+            class="wbv-theme-toggle"
+            :aria-label="themeStore.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+            :title="themeStore.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+            @click="themeStore.toggle()"
+          >
+            <el-icon :size="15"><Sunny v-if="themeStore.theme === 'dark'" /><Moon v-else /></el-icon>
+          </button>
           <AppSwitcher icon-only />
         </div>
       </div>
@@ -183,6 +194,7 @@ html.dark .wbv-shell {
   --wbv-accent-soft: #121a3a;
   --wbv-side-active: #1f316e;
   --wbv-side-active-text: #cdd9ff;
+  --wbv-nav-dot: #22d3ee;
   --wbv-font-xs: 12px;
   --wbv-font-sm: 13px;
   --wbv-font-base: 14px;
@@ -263,7 +275,7 @@ html.dark .wbv-shell {
   align-items: center;
   gap: 10px;
   width: 100%;
-  border: 0;
+  border: 1px solid transparent; /* 占位边框：深色选中态描边不引起布局位移 */
   border-radius: 6px;
   background: transparent;
   color: var(--wbv-text-2);
@@ -283,9 +295,30 @@ html.dark .wbv-shell {
   color: var(--wbv-text);
 }
 .wbv-nav-item.active {
-  background: var(--wbv-side-active);
+  position: relative;
+  background: linear-gradient(90deg, rgba(37, 95, 191, 0.85), rgba(37, 95, 191, 0.55));
   color: var(--wbv-side-active-text);
   font-weight: 600;
+  overflow: hidden;
+}
+/* 选中项右侧科技感脉冲点（深色主题下发光更明显） */
+.wbv-nav-item.active::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--wbv-nav-dot, var(--wbv-side-active-text));
+  box-shadow: 0 0 6px var(--wbv-nav-dot, var(--wbv-side-active-text));
+  animation: m-dot 2.2s ease-in-out infinite;
+}
+/* 深色主题：选中项渐变描边 + 内发光呼吸（对齐设计稿 activeGlow） */
+html.dark .wbv-nav-item.active {
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.26), rgba(139, 92, 246, 0.16));
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: inset 0 0 14px rgba(59, 130, 246, 0.18);
+  animation: m-active-glow 2.8s ease-in-out infinite;
 }
 .wbv-nav-item:focus-visible,
 .wbv-utility:focus-visible,
@@ -349,15 +382,30 @@ html.dark .wbv-shell {
   font-size: var(--wbv-font-xs);
 }
 /* 深色侧栏下的切换按钮：与管理后台 .aside-foot 的按钮配色一致（FR-06） */
-.wbv-side-bottom :deep(button.app-switcher-icon) {
+.wbv-side-bottom :deep(button.app-switcher-icon),
+.wbv-theme-toggle {
   color: var(--css-sidebar-text);
   border-color: var(--css-sidebar-hover);
   background: transparent;
 }
-.wbv-side-bottom :deep(button.app-switcher-icon:hover) {
+.wbv-side-bottom :deep(button.app-switcher-icon:hover),
+.wbv-theme-toggle:hover {
   color: var(--css-sidebar-text);
   border-color: var(--el-color-primary-light-5);
   background: var(--css-sidebar-hover);
+}
+/* 侧栏主题切换（icon-only，与切换后台按钮同规格） */
+.wbv-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--css-sidebar-hover);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 
 .wbv-workspace {
@@ -390,11 +438,20 @@ html.dark .wbv-shell {
   position: relative;
 }
 .wbv-view {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-width: 0;
   position: relative;
   z-index: 1;
+}
+/* 页面壳与驾驶舱纵向撑满：内容不足一屏时主网格拉伸贴底，无大片留白 */
+.wbv-view > :deep(.wbv-page) {
+  flex: 1;
+}
+.wbv-view :deep(.cockpit) {
+  flex: 1;
 }
 
 @media (max-width: 1100px) {

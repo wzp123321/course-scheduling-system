@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AccountMenu from '../AccountMenu.vue'
 import { useAuthStore } from '@/stores/auth'
-import { STORAGE_KEY, useThemeStore } from '@/stores/theme'
 import type { TeacherVO } from '@/types/teacher'
 
 const ElDropdown = defineComponent({
@@ -92,73 +91,42 @@ async function mountMenu() {
   return { view: wrapper, router, auth }
 }
 
-function themeLabel(view: VueWrapper): string {
-  return view.find('[data-command="theme"]').text()
-}
-
-describe('components/AccountMenu 深浅主题切换入口', () => {
-  it('保留既有菜单项顺序与结构，只新增主题切换项，浅色下文案为「切换到深色」', async () => {
+describe('components/AccountMenu 账户菜单', () => {
+  it('主题切换已挪到侧栏，下拉不再包含主题项；菜单项顺序为 反馈/密码/退出/注销，退出前有分隔线', async () => {
     const { view } = await mountMenu()
     const items = view.findAll('.el-dropdown-item')
     expect(items.map((item) => item.attributes('data-command'))).toEqual([
       'feedback',
       'pwd',
-      'theme',
       'logout',
       'delete',
     ])
-    expect(items.map((item) => item.text())).toEqual([
-      '使用反馈',
-      '修改密码',
-      '切换到深色',
-      '退出登录',
-      '注销账号',
-    ])
+    expect(items.map((item) => item.text())).toEqual(['使用反馈', '修改密码', '退出登录', '注销账号'])
     const dropdownItems = view.findAllComponents({ name: 'ElDropdownItem' })
     const themeItem = dropdownItems.find((item) => item.props('command') === 'theme')
     const logoutItem = dropdownItems.find((item) => item.props('command') === 'logout')
-    expect(themeItem?.exists()).toBe(true)
-    expect(themeItem?.props('divided')).toBe(false)
+    expect(themeItem).toBeUndefined()
     expect(logoutItem?.props('divided')).toBe(true)
   })
 
-  it('选择主题项切换为深色并持久化，不跳转路由、不清空登录态与页面数据', async () => {
+  it('退出登录确认后清空登录态并跳转登录页', async () => {
+    const ElMessageBox = vi.hoisted(() => ({
+      confirm: vi.fn().mockResolvedValue(undefined),
+      info: vi.fn(),
+    }))
+    vi.mock('element-plus', async () => {
+      const actual = await vi.importActual<typeof import('element-plus')>('element-plus')
+      return { ...actual, ElMessageBox }
+    })
     const { view, router, auth } = await mountMenu()
-    const themeStore = useThemeStore()
     const replaceSpy = vi.spyOn(router, 'replace')
-    const beforeRoute = router.currentRoute.value.fullPath
-    const beforeToken = auth.token
-    const beforeTeacher = auth.teacher
 
-    view.findComponent(ElDropdown).vm.$emit('command', 'theme')
-    await nextTick()
+    view.findComponent(ElDropdown).vm.$emit('command', 'logout')
     await flushPromises()
 
-    expect(themeStore.theme).toBe('dark')
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('dark')
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(themeLabel(view)).toBe('切换到浅色')
-    expect(router.currentRoute.value.fullPath).toBe(beforeRoute)
-    expect(replaceSpy).not.toHaveBeenCalled()
-    expect(auth.token).toBe(beforeToken)
-    expect(auth.teacher).toBe(beforeTeacher)
-    expect(auth.displayName).toBe('李老师')
-  })
-
-  it('深色主题下文案为「切换到浅色」，再次选择切回浅色并清除 html.dark', async () => {
-    localStorage.setItem(STORAGE_KEY, 'dark')
-    const { view } = await mountMenu()
-    const themeStore = useThemeStore()
-    expect(themeStore.theme).toBe('dark')
-    expect(themeLabel(view)).toBe('切换到浅色')
-
-    view.findComponent(ElDropdown).vm.$emit('command', 'theme')
-    await nextTick()
-    await flushPromises()
-
-    expect(themeStore.theme).toBe('light')
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('light')
-    expect(document.documentElement.classList.contains('dark')).toBe(false)
-    expect(themeLabel(view)).toBe('切换到深色')
+    expect(ElMessageBox.confirm).toHaveBeenCalled()
+    expect(replaceSpy).toHaveBeenCalledWith({ name: 'login' })
+    expect(auth.token).toBe('')
+    expect(auth.teacher).toBeNull()
   })
 })

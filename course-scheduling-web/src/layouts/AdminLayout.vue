@@ -9,7 +9,9 @@ import {
   DataAnalysis,
   Document,
   Message,
+  Moon,
   RefreshLeft,
+  Sunny,
   Tickets,
   User,
   Wallet,
@@ -21,6 +23,7 @@ import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
+import { useThemeStore } from '@/stores/theme'
 import { todayCnLabel } from '@/utils/date'
 
 interface MenuItem {
@@ -75,6 +78,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const agent = useAgentStore()
 const agentContext = useAgentContextStore()
+const themeStore = useThemeStore()
 
 const todayLabel = todayCnLabel()
 const activeMenu = computed(() => route.path)
@@ -115,6 +119,15 @@ onBeforeUnmount(() => {
       </el-menu>
       <div class="aside-foot">
         <span class="aside-foot-city">当前城市：{{ cityLabel }}</span>
+        <button
+          type="button"
+          class="aside-theme-toggle"
+          :aria-label="themeStore.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+          :title="themeStore.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+          @click="themeStore.toggle()"
+        >
+          <el-icon :size="15"><Sunny v-if="themeStore.theme === 'dark'" /><Moon v-else /></el-icon>
+        </button>
         <AppSwitcher icon-only />
       </div>
     </el-aside>

@@ -89,6 +89,7 @@ function heightOf(value: number): string {
   width: 100%;
   border-radius: 5px 5px 2px 2px;
   background: linear-gradient(180deg, var(--el-color-primary), var(--el-color-primary-light-5));
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.18);
 }
 .s-bar.s-current {
   background: linear-gradient(180deg, var(--css-neon-cyan), var(--el-color-primary));

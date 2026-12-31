@@ -146,6 +146,17 @@
   animation: m-dot 2.6s ease-in-out infinite;
 }
 
+/* ---------- 侧栏选中项内发光呼吸 ---------- */
+@keyframes m-active-glow {
+  0%,
+  100% {
+    box-shadow: inset 0 0 14px rgba(59, 130, 246, 0.18);
+  }
+  50% {
+    box-shadow: inset 0 0 22px rgba(59, 130, 246, 0.32);
+  }
+}
+
 /* ---------- 渐变文字流动（问候标题 / 品牌名） ---------- */
 @keyframes m-gradient {
   0% {
@@ -370,6 +381,8 @@
   .m-orb,
   .m-glow,
   .m-dot,
+  .wbv-nav-item.active::after,
+  .wbv-nav-item.active,
   .m-gradient-text,
   .flow-bar .flow-fill,
   .row-shine:hover::before,
