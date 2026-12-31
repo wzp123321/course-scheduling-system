@@ -37,6 +37,8 @@ import {
 
 /** 契约 §14.2：分页上限 100，整月超限按页合并，禁止一次 size=500 */
 const SCHEDULE_PAGE_SIZE = 100;
+/** 契约 §7.2.1：批量取课后记录单次上限 100 个课次 ID，超出按 100 分片请求 */
+const NOTE_BATCH_SIZE = 100;
 /** 翻页合并安全上限：31 天 × 每日最多几十节的兜底，避免异常 total 导致死循环 */
 const MAX_SCHEDULE_PAGES = 12;
 
@@ -417,7 +419,7 @@ Page({
     this.fetchNotes(ids);
   },
 
-  /** 一次批量取回多节课后记录（契约 §7.2.1）：只请求未在途的课次，月份切换后的过期响应丢弃 */
+  /** 一次批量取回多节课后记录（契约 §7.2.1）：只请求未在途的课次，超 100 个分片并行，月份切换后的过期响应丢弃 */
   fetchNotes(ids: number[]) {
     const month = this.data.month;
     const pending = ids.filter((id) => !this.noteInflight[id]);
@@ -427,8 +429,16 @@ Page({
     pending.forEach((id) => {
       this.noteInflight[id] = true;
     });
-    fetchLessonNotes(pending)
-      .then((notes) => {
+    const chunks: number[][] = [];
+    for (let i = 0; i < pending.length; i += NOTE_BATCH_SIZE) {
+      chunks.push(pending.slice(i, i + NOTE_BATCH_SIZE));
+    }
+    Promise.all(chunks.map((chunk) => fetchLessonNotes(chunk)))
+      .then((groups) => {
+        const notes = groups.reduce<Awaited<ReturnType<typeof fetchLessonNotes>>>(
+          (all, group) => all.concat(group),
+          []
+        );
         pending.forEach((id) => {
           delete this.noteInflight[id];
         });

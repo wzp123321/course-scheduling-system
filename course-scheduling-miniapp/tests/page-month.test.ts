@@ -431,4 +431,29 @@ describe('pages/month 实际上课视图', () => {
     expect(page.data.students[0].expanded).toBe(false);
     expect(notesMock).not.toHaveBeenCalled();
   });
+
+  test('待加载课次超过 100 节时按 100 分片请求并合并结果', async () => {
+    const page = pageAtDecember();
+    notesMock.mockImplementation(async (ids: number[]) =>
+      ids.map((id) => ({
+        lessonId: id,
+        content: `记录${id}`,
+        homework: '',
+        feedback: '',
+        createdAt: '',
+        updatedAt: ''
+      }))
+    );
+
+    const ids = Array.from({ length: 150 }, (_, i) => i + 1);
+    page.fetchNotes(ids);
+    await flushAll();
+
+    expect(notesMock).toHaveBeenCalledTimes(2);
+    expect(notesMock.mock.calls[0][0]).toHaveLength(100);
+    expect(notesMock.mock.calls[1][0]).toHaveLength(50);
+    expect(page.noteCache[1]).toBe('记录1');
+    expect(page.noteCache[150]).toBe('记录150');
+    expect(Object.keys(page.noteInflight)).toHaveLength(0);
+  });
 });
