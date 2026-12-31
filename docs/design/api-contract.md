@@ -750,6 +750,15 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 
 - 响应 `data`：LessonDetailVO（含时段快照、实上/少上时长与折价、`note`、`operationLogs`）。
 
+### 7.2.1 `POST /api/lessons/notes/batch` 批量取课后记录
+
+- 请求体：`{ "lessonIds": long[] }`，非空、最多 100 个，元素不得为 null（违反 `40001`）。
+- 处理：仅保留当前教师名下存在的课次；只返回**已有课后记录**的课次（无记录不占位），跨教师 / 不存在的 ID 静默忽略（不报错、不泄漏）。
+- 排序：按 `lessonId ASC`。
+- 响应 `data`：`LessonNoteVO[]`（§1.6 结构）。
+- 错误：`40001`（`lessonIds` 为空 / 超 100 / 含 null）。
+- 用途：工作台月度「实际上课」展开学生时一次取回多节课的记录，替代逐节调用课次详情；Web 端仍可按需调用本接口。
+
 ### 7.3 课次操作（完成 / 部分上课 / 请假）公共规则
 
 - 可操作时间范围（服务端按东八区今天判定）：
@@ -1128,6 +1137,7 @@ SlotVO：`{ "id": long, "name": string, "startTime": "HH:mm", "endTime": "HH:mm"
 | `isMakeup` | boolean | 是否顺延课次（`originType=MAKEUP`） |
 | `billId` | long \| null | 计费归属 |
 | `operable` | boolean | 服务端判定当前是否可点完成/部分上课/请假：`status=PENDING && !pausedPending` 且（所在月 = 服务端当月且日期 ≤ 服务端今天，或所在月 = 服务端上月）。前端据此控制按钮（未来日期 `operable=false` 只读） |
+| `unitPrice` | int \| null | 折价单价快照 `P`（分），供部分上课折价实时预览：`billId != null` 取该收费单该学科明细行单价（优先 `NORMAL`），`billId == null` 取该生该学科当前 `student_price.unit_price`；取不到为 `null`（预览退回「由服务端计算」）。与 §7.3.2 折价单价规则一致 |
 
 ### 14.1 `POST /api/workbench/overview` 工作台概览
 

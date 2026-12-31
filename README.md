@@ -119,12 +119,12 @@ course-scheduling-system/
 - [变更提案](openspec/changes/archive/2026-12-28-course-core-design/proposal.md) / [设计说明](openspec/changes/archive/2026-12-28-course-core-design/design.md) / [任务清单](openspec/changes/archive/2026-12-28-course-core-design/tasks.md)
 - [Nginx 生产示例](deploy/nginx.conf) / [服务器部署手册](deploy/README-server.md)
 
-## 第一版不做边界
+## 明确不做边界
 
 - 家长端、师生撮合 / 师资搜索、班级课与小班插班。
 - 消息通知、课前提醒、订阅消息、短信、站内通知。
 - 支付网关、自动对账、部分收款、欠费统计 / 提醒 / 清单（无「欠费」概念）。
 - 签到定位、课堂录像、到课自动置状态（课次由老师手动点完成 / 部分上课 / 请假）。
 - 周期规则自动生成排课、跨月调课。
-- 学科增删改（第一版仅只读展示）、给学生增加第二门课的入口。
+- 学科增删改（学科由系统预置，管理页仅只读展示）。
 - 语音识别、安全-国密。
