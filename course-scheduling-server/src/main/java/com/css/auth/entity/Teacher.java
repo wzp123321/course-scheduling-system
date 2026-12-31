@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 
 /**
  * 教师账号与画像 → teacher。
+ * openid 为微信小程序附属标识：可空、唯一，不参与登录主流程（主账号仍是手机号）。
  */
 @Data
 @TableName("css_teacher")
@@ -19,6 +20,9 @@ public class Teacher {
     private Long id;
 
     private String phone;
+
+    /** 微信 openid（可为空，唯一索引 uk_css_teacher_openid）。 */
+    private String openid;
 
     private String passwordHash;
 

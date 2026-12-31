@@ -43,6 +43,11 @@ app:
     # dir 由环境 profile 提供；生产必须通过 APP_UPLOAD_DIR 指向持久化绝对路径
     max-file-size: 5242880         # 5 MB
     allowed-extensions: jpg,jpeg,png,webp,gif
+  wechat:
+    # 小程序登录：AppID / AppSecret 仅由环境变量注入；任一为空时绑定接口返回 40105（小程序退化为手机号密码登录）
+    appid: ${APP_WECHAT_APPID:}
+    secret: ${APP_WECHAT_SECRET:}
+    timeout-ms: ${APP_WECHAT_TIMEOUT_MS:3000}
   schedule:
     # 排课可编辑范围（默认与原规则一致：当月今天及之后 + 下月整月）
     editable-months-before: ${APP_SCHEDULE_EDITABLE_MONTHS_BEFORE:0}

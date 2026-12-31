@@ -34,6 +34,7 @@
 CREATE TABLE `teacher` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   `phone`             VARCHAR(20)  NOT NULL COMMENT '手机号（主账号，全局唯一）',
+  `openid`            VARCHAR(64)  NULL DEFAULT NULL COMMENT '微信小程序 openid（附属标识，可空唯一）',
   `password_hash`     VARCHAR(100) NOT NULL COMMENT '密码加盐哈希（BCrypt）',
   `name`              VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '姓名/称呼（画像字段）',
   `city`              VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '所在城市（画像字段，仅展示）',
@@ -42,7 +43,8 @@ CREATE TABLE `teacher` (
   `created_at`        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at`        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_teacher_phone` (`phone`)
+  UNIQUE KEY `uk_teacher_phone` (`phone`),
+  UNIQUE KEY `uk_teacher_openid` (`openid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='教师账号与画像（不提供注销/删除）';
 
 

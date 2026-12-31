@@ -114,7 +114,15 @@ public class AuthService {
             throw BizException.of(ErrorCode.LOGIN_FAILED);
         }
         loginAttemptGuard.clear(req.phone(), remoteAddr);
+        return issueSession(teacher);
+    }
 
+    /**
+     * 凭据校验通过后的登录收尾（登录与微信绑定共用）：写 last_login_at、补默认时段、签发 JWT。
+     * 不重复做手机号 / 密码校验，调用方必须先确认身份可信。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public LoginResultVO issueSession(Teacher teacher) {
         LocalDateTime now = DateTimeUtil.now();
         teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
                 .eq(Teacher::getId, teacher.getId())

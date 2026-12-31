@@ -3,9 +3,13 @@ package com.css.auth.controller;
 import com.css.auth.dto.LoginRequest;
 import com.css.auth.dto.RefreshTokenRequest;
 import com.css.auth.dto.RegisterRequest;
+import com.css.auth.dto.WechatBindRequest;
 import com.css.auth.service.AuthService;
+import com.css.auth.service.WechatAuthService;
 import com.css.auth.vo.LoginResultVO;
 import com.css.common.enums.SourceClient;
+import com.css.common.security.CurrentTeacher;
+import com.css.common.security.LoginTeacher;
 import com.css.common.web.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -15,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 注册 / 登录接口（api-contract.md §2.1、§2.2）。
+ * 注册 / 登录 / 微信绑定接口（api-contract.md §2.1、§2.2、§2.2b、§2.2c）。
  * 公开端点（SecurityConfig 放行，不要求 Authorization），写请求仍要求 X-Source-Client。
  */
 @RestController
@@ -23,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final WechatAuthService wechatAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, WechatAuthService wechatAuthService) {
         this.authService = authService;
+        this.wechatAuthService = wechatAuthService;
     }
 
     /** POST /api/auth/register 注册并登录。 */
@@ -48,5 +54,23 @@ public class AuthController {
     public ApiResponse<LoginResultVO> refresh(@Valid @RequestBody RefreshTokenRequest request,
                                               SourceClient sourceClient) {
         return ApiResponse.ok(authService.refresh(request.token()));
+    }
+
+    /**
+     * POST /api/auth/wechat/bind 小程序微信绑定并登录（公开端点，需 X-Source-Client: miniapp）。
+     * 请求体 { code, phone, password }；成功返回新令牌与教师信息（含 openid）。
+     */
+    @PostMapping("/wechat/bind")
+    public ApiResponse<LoginResultVO> wechatBind(@Valid @RequestBody WechatBindRequest request,
+                                                 SourceClient sourceClient,
+                                                 HttpServletRequest httpRequest) {
+        return ApiResponse.ok(wechatAuthService.bind(request, httpRequest.getRemoteAddr()));
+    }
+
+    /** POST /api/auth/wechat/unbind 解绑当前教师的微信 openid（需登录）。 */
+    @PostMapping("/wechat/unbind")
+    public ApiResponse<Void> wechatUnbind(@CurrentTeacher LoginTeacher teacher) {
+        wechatAuthService.unbind(teacher.id());
+        return ApiResponse.ok();
     }
 }

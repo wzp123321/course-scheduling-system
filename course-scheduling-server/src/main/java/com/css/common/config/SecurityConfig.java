@@ -21,7 +21,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 /**
  * Spring Security 过滤链：
  * - 无状态会话、关闭 csrf/httpBasic/formLogin；
- * - 仅 POST /api/auth/register、POST /api/auth/login、GET /uploads/**、/error 放行，其余 /api/** 需 JWT；
+ * - 仅 POST /api/auth/register、POST /api/auth/login、POST /api/auth/refresh、
+ *   POST /api/auth/wechat/bind、GET /uploads/**、/error 放行，其余 /api/** 需 JWT；
  * - 无令牌统一由 RestAuthenticationEntryPoint 输出 HTTP 401 + {"code":40101,...}；
  * - JwtAuthenticationFilter → SourceClientFilter（写请求 X-Source-Client 校验）。
  */
@@ -61,7 +62,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(authenticationEntryPoint))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+                                "/api/auth/wechat/bind").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/**").authenticated()

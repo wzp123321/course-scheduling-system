@@ -38,10 +38,14 @@
 | 401xx | 未认证/登录失败 | `40101` | 未登录、令牌缺失、无效或过期（HTTP 401） |
 | | | `40102` | 手机号或密码错误 |
 | | | `40103` | 原密码错误 |
+| | | `40104` | 微信授权失败（code 无效、已使用、微信接口异常） |
+| | | `40105` | 本环境未配置小程序 AppID / AppSecret，微信登录不可用 |
+| | | `40106` | 手机号未注册（仅 `POST /api/auth/wechat/bind` 返回，提示先在电脑端注册） |
 | 404xx | 不存在 | `40401` | 对象不存在（统一含跨教师访问） |
 | 409xx | 冲突/重复 | `40901` | 手机号已注册 |
 | | | `40902` | 同一学生同一学科收费标准重复 |
 | | | `40903` | 课后记录已存在（每课次最多一条） |
+| | | `40904` | 该微信（openid）已绑定其他教师账号 |
 | 422xx | 状态/规则不允许 | `42201` | 状态不可流转（含暂停待排课次不可操作、非待上课不可点完成等） |
 | | | `42202` | 课次不在可操作时间范围内（未来日期、早于上月、非待上课/暂停待排） |
 | | | `42203` | 排课月份或日期超出可编辑范围（非当月/下月，或当月已过日期） |
@@ -389,7 +393,7 @@
 
 - 处理规则：创建教师（密码 BCrypt 加盐哈希）；`profileCompleted = (name 非空 && city 非空)`；同步签发 JWT 并记录 `lastLoginAt`。
 - 响应 `data`（LoginResultVO）：`{ "token": "<jwt>", "teacher": TeacherVO }`
-- TeacherVO：`{ "id": long, "phone": string, "name": string, "city": string, "profileCompleted": boolean, "lastLoginAt": datetime|null, "createdAt": datetime }`
+- TeacherVO：`{ "id": long, "phone": string, "name": string, "city": string, "openid": string|null, "profileCompleted": boolean, "lastLoginAt": datetime|null, "createdAt": datetime }`（`openid` 未绑定微信时为 `null`）
 - 传输注意：`profileCompleted=false` 时（注册未填画像）前端进入画像引导，调用 §2.4 保存画像。
 - 错误：`40001`（手机号/密码/姓名/城市不合法）、`40003`、`40901`（手机号已注册）。
 
@@ -409,6 +413,35 @@
 - 响应 `data`：LoginResultVO（同上，含新 `token` 与最新 `TeacherVO`）。
 - 错误：`40001`、`40003`、`40101`（签名非法 / 账号不存在 / 已注销 / 令牌版本不一致 / 会话超过绝对期限）。
 - 说明：前端请求层在收到 `40101` 时单飞调用本接口换发令牌并重放原请求；刷新失败才清会话并跳转登录。
+
+### 2.2b `POST /api/auth/wechat/bind` 小程序微信绑定并登录
+
+- 请求头：`X-Source-Client: miniapp` 必填；不需要 `Authorization`（公开端点）。
+- 请求体：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `code` | string | 是 | `wx.login` 临时登录凭证，≤128 字符，一次性 |
+| `phone` | string | 是 | 11 位手机号，`^1\d{10}$`，须已在电脑端注册 |
+| `password` | string | 是 | 电脑端登录密码，≤20 字符 |
+
+- 处理规则：
+  1. `code` 换 `openid`：未配置 AppID / AppSecret 返回 `40105`；`code` 无效、已使用或微信接口异常返回 `40104`。
+  2. 按 `phone` 查未注销教师：**不存在返回 `40106`**（提示该手机号尚未注册，请先在电脑端注册）；存在但密码错误返回 `40102`。两者均计入失败次数，与 Web 登录共用退避规则（同一手机号或来源地址 60 秒内失败 5 次后进入 60 秒退避，退避期内一律 `40102`）。
+  3. `openid` 已被其他教师占用返回 `40904`（含并发唯一键冲突兜底）。
+  4. 教师已绑定同一 `openid` 时幂等成功，不重复写库；否则写入 `openid`。
+  5. 绑定成功即视为一次登录：更新 `lastLoginAt`、补默认时段并签发 JWT（载荷同 §2.2）。
+- 响应 `data`（LoginResultVO）：`{ "token": "<jwt>", "teacher": TeacherVO }`（`teacher.openid` 为本次绑定的 openid）。
+- 错误：`40001`、`40003`、`40102`、`40104`、`40105`、`40106`、`40904`。
+- 说明：`40106` 只在本接口返回，Web 端 `/api/auth/login` 仍统一 `40102`，不暴露账号是否注册。
+
+### 2.2c `POST /api/auth/wechat/unbind` 解绑微信
+
+- 请求头：`Authorization` 必填（当前教师令牌）；`X-Source-Client: miniapp` 必填。
+- 请求体：无（可传 `{}`）。
+- 处理规则：清空当前教师 `openid`；幂等，未绑定时也返回成功；不影响已签发令牌，原手机号 + 密码可再次绑定同一或其他微信。
+- 响应 `data`：`null`。
+- 错误：`40003`、`40101`。
 
 ### 2.3 `POST /api/teachers/me` 当前教师信息
 
