@@ -203,30 +203,36 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.aside-foot button.app-switcher-icon,
-.aside-foot .aside-theme-toggle {
+.aside-foot button.app-switcher-icon {
   color: var(--css-sidebar-text);
   border-color: var(--css-sidebar-hover);
   background: transparent;
 }
-.aside-foot button.app-switcher-icon:hover,
-.aside-foot .aside-theme-toggle:hover {
+.aside-foot button.app-switcher-icon:hover {
   color: var(--css-sidebar-text);
   border-color: var(--el-color-primary-light-5);
   background: var(--css-sidebar-hover);
 }
-/* 侧栏主题切换（icon-only，与切换后台按钮同规格） */
-.aside-theme-toggle {
+
+/* 顶栏 icon 按钮（主题切换/问题反馈，TopbarActions） */
+.topbar-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
   flex: 0 0 auto;
-  border: 1px solid var(--css-sidebar-hover);
+  border: 1px solid var(--el-border-color);
   border-radius: 6px;
+  color: var(--el-text-color-secondary);
+  background: transparent;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.topbar-icon-btn:hover {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
 }
 
 .header {
@@ -241,15 +247,8 @@ body {
 }
 .hd-left {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
   min-width: 0;
-}
-.hd-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-  line-height: 1.25;
 }
 .hd-right {
   display: flex;

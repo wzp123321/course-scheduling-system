@@ -154,11 +154,10 @@ describe('layouts/AdminLayout', () => {
       global: {
         plugins: [router, pinia],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, FeedbackDialog: true },
       },
     })
     expect(wrapper.findAll('.menu-group').map((item) => item.text())).toEqual([
-      '工作台',
       '教务',
       '账务',
       '数据',
@@ -166,11 +165,6 @@ describe('layouts/AdminLayout', () => {
     ])
     expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
       '首页',
-      '驾驶舱',
-      '今日课程',
-      '月度概况',
-      '月度明细',
-      '学生与课程',
       '学生管理',
       '停课与待复课',
       '排课管理',
@@ -182,10 +176,14 @@ describe('layouts/AdminLayout', () => {
       '学科管理',
       '开发者收件箱',
     ])
-    expect(wrapper.find('.hd-title').text()).toBe('收费单')
-    expect(wrapper.find('.hd-desc').exists()).toBe(false)
-    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：北京')
+    // 顶栏：左侧日期，右侧主题/反馈按钮 + 用户菜单，不展示菜单标题
+    expect(wrapper.find('.hd-title').exists()).toBe(false)
     expect(wrapper.find('.hd-date').text()).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日]$/)
+    expect(wrapper.find('.hd-left .hd-date').exists()).toBe(true)
+    expect(wrapper.find('.hd-right .topbar-theme-btn').exists()).toBe(true)
+    expect(wrapper.find('.hd-right .topbar-feedback-btn').exists()).toBe(true)
+    expect(wrapper.find('.hd-right account-menu-stub').exists()).toBe(true)
+    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：北京')
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/admin/bills')
     const switcher = wrapper.findComponent({ name: 'AppSwitcher' })
     expect(switcher.exists()).toBe(true)
@@ -206,7 +204,7 @@ describe('layouts/AdminLayout', () => {
       global: {
         plugins: [router, pinia],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, FeedbackDialog: true },
       },
     })
     expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未设置城市')
@@ -222,13 +220,13 @@ describe('layouts/AdminLayout', () => {
       global: {
         plugins: [router, pinia],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, FeedbackDialog: true },
       },
     })
     expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未设置城市')
   })
 
-  it('侧栏主题切换按钮一键切换深浅主题并持久化', async () => {
+  it('顶栏主题切换按钮一键切换深浅主题并持久化', async () => {
     const router = makeAdminRouter()
     await router.push('/admin/analytics')
     await router.isReady()
@@ -240,10 +238,10 @@ describe('layouts/AdminLayout', () => {
       global: {
         plugins: [router, pinia],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, FeedbackDialog: true },
       },
     })
-    const toggle = wrapper.find('.aside-theme-toggle')
+    const toggle = wrapper.find('.topbar-theme-btn')
     expect(toggle.exists()).toBe(true)
     try {
       await toggle.trigger('click')
@@ -267,7 +265,7 @@ describe('layouts/AdminLayout', () => {
       global: {
         plugins: [router, pinia],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true },
+        stubs: { AccountMenu: true, RouterView: true, FeedbackDialog: true },
       },
     })
     const pushSpy = vi.spyOn(router, 'push')
@@ -299,7 +297,7 @@ describe('layouts/WorkbenchLayout', () => {
     })
   }
 
-  it('统一侧栏：工作台与管理端共用一个导航栏，顶栏标题随视图切换且菜单选中态跟随', async () => {
+  it('工作台侧栏只含工作台菜单，顶栏左日期右侧按钮组，菜单选中态跟随视图', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -310,46 +308,40 @@ describe('layouts/WorkbenchLayout', () => {
         stubs: {
           AccountMenu: true,
           RouterView: true,
+          FeedbackDialog: true,
           AgentLauncher: true,
           AgentDrawer: true,
           WorkbenchGuideDialog: true,
         },
       },
     })
-    expect(wrapper.find('.wbv-topbar-title').text()).toBe('驾驶舱')
-    // 统一侧栏：工作台组 + 管理端各组在同一菜单里，反馈入口（开发者收件箱）无需切应用
+    // 侧栏互不可见对方菜单：无首页/管理端项，也无分组标题
     const items = wrapper.findAll('.el-menu-item')
     expect(items.map((item) => item.text())).toEqual([
-      '首页',
       '驾驶舱',
       '今日课程',
       '月度概况',
       '月度明细',
       '学生与课程',
-      '学生管理',
-      '停课与待复课',
-      '排课管理',
-      '课次管理',
-      '时段模板',
-      '收费单',
-      '退费单',
-      '操作记录',
-      '学科管理',
-      '开发者收件箱',
     ])
+    expect(wrapper.findAll('.menu-group').length).toBe(0)
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=cockpit')
 
-    const itemByText = (label: string) => items.find((item) => item.text() === label)!
-    await itemByText('今日课程').trigger('click')
+    // 顶栏：左侧日期，右侧主题/反馈按钮 + 用户菜单，无菜单标题
+    expect(wrapper.find('.wbv-topbar-title').exists()).toBe(false)
+    expect(wrapper.find('.wbv-topbar-date').text()).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日 周[一二三四五六日]$/)
+    expect(wrapper.find('.wbv-topbar-right .topbar-theme-btn').exists()).toBe(true)
+    expect(wrapper.find('.wbv-topbar-right .topbar-feedback-btn').exists()).toBe(true)
+    expect(wrapper.find('.wbv-topbar-right account-menu-stub').exists()).toBe(true)
+
+    await items[1].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('today')
-    expect(wrapper.find('.wbv-topbar-title').text()).toBe('今日课程')
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=today')
 
-    await itemByText('月度概况').trigger('click')
+    await items[2].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('overview')
-    expect(wrapper.find('.wbv-topbar-title').text()).toBe('月度概况')
     expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=overview')
   })
 
@@ -364,6 +356,7 @@ describe('layouts/WorkbenchLayout', () => {
         stubs: {
           AccountMenu: true,
           RouterView: true,
+          FeedbackDialog: true,
           AgentLauncher: true,
           AgentDrawer: true,
           WorkbenchGuideDialog: true,
@@ -383,6 +376,7 @@ describe('layouts/WorkbenchLayout', () => {
   const guideStubs = {
     AccountMenu: true,
     RouterView: true,
+    FeedbackDialog: true,
     AgentLauncher: true,
     AgentDrawer: true,
     WorkbenchGuideDialog: true,

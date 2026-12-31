@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeUnmount, onMounted } from 'vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
 import { todayCnLabel } from '@/utils/date'
 
-const route = useRoute()
 const agent = useAgentStore()
 const agentContext = useAgentContextStore()
 
 const todayLabel = todayCnLabel()
-const pageTitle = computed(() => route.meta.title ?? '')
 
 onMounted(() => agent.enterArea('admin'))
 onBeforeUnmount(() => {
@@ -25,7 +23,7 @@ onBeforeUnmount(() => {
 
 <template>
   <el-container class="shell">
-    <AppSidebar />
+    <AppSidebar scope="admin" />
 
     <el-container direction="vertical" class="shell-col">
       <div class="m-atmosphere" aria-hidden="true">
@@ -35,10 +33,10 @@ onBeforeUnmount(() => {
       </div>
       <el-header class="header" height="52px">
         <div class="hd-left">
-          <div class="hd-title">{{ pageTitle }}</div>
+          <span class="hd-date">{{ todayLabel }}</span>
         </div>
         <div class="hd-right">
-          <span class="hd-date">{{ todayLabel }}</span>
+          <TopbarActions />
           <AccountMenu />
         </div>
       </el-header>

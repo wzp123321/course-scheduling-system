@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import WorkbenchGuideDialog from '@/components/WorkbenchGuideDialog.vue'
 import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
+import { todayCnLabel } from '@/utils/date'
 import { WORKBENCH_GUIDE_SESSION_KEY } from '@/utils/onboarding'
 
-const route = useRoute()
 const auth = useAuthStore()
 const agent = useAgentStore()
 const agentContext = useAgentContextStore()
+
+const todayLabel = todayCnLabel()
 
 /** 工作台首次指引：画像已完善 + 未读 + 当前会话未弹过，三者同时满足才弹 */
 const guideVisible = ref(false)
@@ -38,23 +40,6 @@ watch(
   { immediate: true },
 )
 
-const routeView = computed(() => {
-  const raw = route.query.view
-  return typeof raw === 'string' ? raw : 'cockpit'
-})
-
-const pageTitle = computed(() => {
-  const view = routeView.value
-  if (view === 'cockpit') return '驾驶舱'
-  if (view === 'overview') return '月度概况'
-  if (view === 'detail-bill') return '月度明细 · 收费明细'
-  if (view === 'detail-attendance') return '月度明细 · 上课情况'
-  if (view.startsWith('detail')) return '月度明细 · 课程明细'
-  if (view === 'students') return '学生与课程'
-  if (view === 'missed') return '上月漏点补记'
-  return '今日课程'
-})
-
 onMounted(() => agent.enterArea('workbench'))
 onBeforeUnmount(() => {
   agent.leaveArea('workbench')
@@ -64,7 +49,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="wbv-shell">
-    <AppSidebar />
+    <AppSidebar scope="workbench" />
 
     <div class="wbv-workspace">
       <div class="m-atmosphere" aria-hidden="true">
@@ -73,8 +58,11 @@ onBeforeUnmount(() => {
         <span class="m-orb purple"></span>
       </div>
       <header class="wbv-topbar">
-        <span class="wbv-topbar-title">{{ pageTitle }}</span>
+        <div class="wbv-topbar-left">
+          <span class="wbv-topbar-date">{{ todayLabel }}</span>
+        </div>
         <div class="wbv-topbar-right">
+          <TopbarActions />
           <AccountMenu />
         </div>
       </header>
@@ -167,16 +155,23 @@ html.dark .wbv-shell {
   border-bottom: 1px solid var(--wbv-line);
   background: var(--wbv-bg);
 }
-.wbv-topbar-title {
-  color: var(--wbv-text-2);
-  font-size: var(--wbv-font-sm);
-  letter-spacing: 0.01em;
+.wbv-topbar-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
-/* 统一侧栏后账号入口移到顶栏右侧（与管理端头部一致） */
+.wbv-topbar-date {
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-xs);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+/* 顶栏右侧：主题切换/问题反馈按钮 + 账号菜单（TopbarActions 与 AccountMenu） */
 .wbv-topbar-right {
   margin-left: auto;
   display: flex;
   align-items: center;
+  gap: 12px;
 }
 .wbv-main {
   flex: 1 1 auto;

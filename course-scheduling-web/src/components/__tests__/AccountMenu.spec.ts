@@ -44,6 +44,9 @@ const teacher: TeacherVO = {
   profileCompleted: true,
   lastLoginAt: null,
   createdAt: '2027-01-01 10:00:00',
+  adminChecklistDismissedAt: null,
+  workbenchGuideSeenAt: null,
+  miniappGuideSeenAt: null,
 }
 
 let wrapper: VueWrapper | null = null
@@ -92,21 +95,24 @@ async function mountMenu() {
 }
 
 describe('components/AccountMenu 账户菜单', () => {
-  it('主题切换已挪到侧栏，下拉不再包含主题项；菜单项顺序为 反馈/密码/退出/注销，退出前有分隔线', async () => {
+  it('主题/反馈/「新手指引」均不在下拉中（反馈入口在顶栏 TopbarActions，新手指引已移至管理端首页），菜单项顺序为 密码/退出/注销，退出前有分隔线', async () => {
     const { view } = await mountMenu()
     const items = view.findAll('.el-dropdown-item')
     expect(items.map((item) => item.attributes('data-command'))).toEqual([
-      'feedback',
       'pwd',
       'logout',
       'delete',
     ])
-    expect(items.map((item) => item.text())).toEqual(['使用反馈', '修改密码', '退出登录', '注销账号'])
+    expect(items.map((item) => item.text())).toEqual([
+      '修改密码',
+      '退出登录',
+      '注销账号',
+    ])
     const dropdownItems = view.findAllComponents({ name: 'ElDropdownItem' })
-    const themeItem = dropdownItems.find((item) => item.props('command') === 'theme')
-    const logoutItem = dropdownItems.find((item) => item.props('command') === 'logout')
-    expect(themeItem).toBeUndefined()
-    expect(logoutItem?.props('divided')).toBe(true)
+    expect(dropdownItems.find((item) => item.props('command') === 'theme')).toBeUndefined()
+    expect(dropdownItems.find((item) => item.props('command') === 'feedback')).toBeUndefined()
+    expect(dropdownItems.find((item) => item.props('command') === 'guide')).toBeUndefined()
+    expect(dropdownItems.find((item) => item.props('command') === 'logout')?.props('divided')).toBe(true)
   })
 
   it('退出登录确认后清空登录态并跳转登录页', async () => {
