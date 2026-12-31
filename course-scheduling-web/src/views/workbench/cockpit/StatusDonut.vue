@@ -116,7 +116,7 @@ const centerLabel = computed(() => `${props.total}`)
 }
 .donut-cap {
   fill: var(--el-text-color-secondary);
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
 }
 .donut-legend {
   list-style: none;

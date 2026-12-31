@@ -356,7 +356,7 @@ function loadOlder(): void {
 }
 .agent-streaming-label {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
   color: var(--el-text-color-secondary);
 }
 .agent-message-privacy {

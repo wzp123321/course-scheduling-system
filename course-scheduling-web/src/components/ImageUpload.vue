@@ -200,7 +200,7 @@ defineExpose({ clear })
   border-radius: 50%;
   background: rgba(29, 33, 41, 0.6);
   color: var(--el-color-white);
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
   line-height: 1;
   display: flex;
   align-items: center;
@@ -211,7 +211,7 @@ defineExpose({ clear })
   background: var(--el-color-danger);
 }
 .img-upload-del .el-icon {
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
 }
 .img-upload-loading {
   display: flex;

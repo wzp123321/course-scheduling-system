@@ -768,7 +768,7 @@ onBeforeUnmount(() => {
 }
 .agent-char-count,
 .agent-info-toggle {
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
   color: var(--el-text-color-placeholder);
 }
 .agent-info-toggle {

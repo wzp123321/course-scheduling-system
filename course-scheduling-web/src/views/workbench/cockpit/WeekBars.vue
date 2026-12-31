@@ -95,7 +95,7 @@ function heightOf(value: number): string {
   background: linear-gradient(180deg, var(--css-neon-cyan), var(--el-color-primary));
 }
 .s-label {
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }

@@ -264,7 +264,7 @@ function submit(): void {
 .student-meta {
   flex-shrink: 0;
   color: var(--el-text-color-secondary);
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
 }
 .selection-summary {
   display: flex;

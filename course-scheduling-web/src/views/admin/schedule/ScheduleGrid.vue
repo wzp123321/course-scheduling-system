@@ -131,13 +131,13 @@ function tip(chip: BoardChip): string {
   color: #d03050;
 }
 .chip .sub {
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
   color: #86909c;
   flex-shrink: 0;
 }
 .chip .stat {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--el-font-size-extra-small);
   color: var(--el-text-color-secondary);
 }
 .chip.picked {

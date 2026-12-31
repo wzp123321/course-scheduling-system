@@ -588,7 +588,7 @@ watch(
 <style scoped>
 .more-icon {
   margin-left: 2px;
-  font-size: 11px;
+  font-size: var(--el-font-size-extra-small);
 }
 .warn-text {
   color: #d46b08;
