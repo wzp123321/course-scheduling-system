@@ -34,8 +34,12 @@ interface MenuGroup {
   items: MenuItem[]
 }
 
-/** 侧栏菜单分组（工作台与管理后台由侧栏底部切换器统一切换） */
+/** 侧栏菜单分组（工作台与管理后台由侧栏底部切换器统一切换）；group 为空的组不渲染组标题 */
 const MENU_GROUPS: MenuGroup[] = [
+  {
+    group: '',
+    items: [{ label: '首页', to: '/admin/analytics', icon: markRaw(DataAnalysis) }],
+  },
   {
     group: '教务',
     items: [
@@ -55,10 +59,7 @@ const MENU_GROUPS: MenuGroup[] = [
   },
   {
     group: '数据',
-    items: [
-      { label: '首页', to: '/admin/analytics', icon: markRaw(DataAnalysis) },
-      { label: '操作记录', to: '/admin/operation-logs', icon: markRaw(Document) },
-    ],
+    items: [{ label: '操作记录', to: '/admin/operation-logs', icon: markRaw(Document) }],
   },
   {
     group: '设置',
@@ -78,6 +79,12 @@ const agentContext = useAgentContextStore()
 const todayLabel = todayCnLabel()
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title ?? '')
+
+/** 城市展示（FR-07）：city 为注册时自由文本，空/纯空白显示「未设置城市」，不显示原始编码占位 */
+const cityLabel = computed(() => {
+  const city = auth.teacher?.city?.trim() ?? ''
+  return city || '未设置城市'
+})
 
 function onSelect(index: string): void {
   if (index !== route.path) void router.push(index)
@@ -99,7 +106,7 @@ onBeforeUnmount(() => {
         </div>
       <el-menu class="side-menu" :default-active="activeMenu" @select="onSelect">
         <template v-for="group in MENU_GROUPS" :key="group.group">
-          <li class="menu-group">{{ group.group }}</li>
+          <li v-if="group.group" class="menu-group">{{ group.group }}</li>
           <el-menu-item v-for="item in group.items" :key="item.to" :index="item.to">
             <el-icon><component :is="item.icon" /></el-icon>
             <span>{{ item.label }}</span>
@@ -107,7 +114,7 @@ onBeforeUnmount(() => {
         </template>
       </el-menu>
       <div class="aside-foot">
-        <span class="aside-foot-city">当前城市：{{ auth.teacher?.city || '未填写' }}</span>
+        <span class="aside-foot-city">当前城市：{{ cityLabel }}</span>
         <AppSwitcher icon-only />
       </div>
     </el-aside>

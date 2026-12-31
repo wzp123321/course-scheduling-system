@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
   --wbv-font-3xl: 26px;
   --wbv-font-4xl: 28px;
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: var(--css-sidebar-width) minmax(0, 1fr);
   width: 100%;
   height: 100vh;
   overflow: hidden;
@@ -181,12 +181,24 @@ html.dark .wbv-shell {
   --wbv-font-lg: 15px;
 }
 
+/* 侧栏深色化（FR-02/FR-06）：与管理后台同一套配色（--css-sidebar-*），宽度统一 208px。
+   仅在 .wbv-side 作用域内重定向 side 引用到的 wbv 变量，内容区浅色体系不变；
+   变量取值全部引用 admin 侧栏 token，深浅主题自动跟随（html.dark 下与后台一致）。 */
 .wbv-side {
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100vh;
   padding: 0 12px 16px;
+  --wbv-text: var(--css-sidebar-text);
+  --wbv-text-2: var(--css-sidebar-text);
+  --wbv-text-3: var(--css-sidebar-group);
+  --wbv-line: var(--css-sidebar-hover);
+  --wbv-line-soft: var(--css-sidebar-hover);
+  --wbv-hover: var(--css-sidebar-hover);
+  --wbv-side-bg: var(--css-sidebar-bg);
+  --wbv-side-active: var(--el-color-primary);
+  --wbv-side-active-text: #ffffff;
   border-right: 1px solid var(--wbv-line);
   background: var(--wbv-side-bg);
 }
@@ -327,6 +339,17 @@ html.dark .wbv-shell {
   margin-left: auto;
   color: var(--wbv-text-3);
   font-size: var(--wbv-font-xs);
+}
+/* 深色侧栏下的切换按钮：与管理后台 .aside-foot 的按钮配色一致（FR-06） */
+.wbv-side-bottom :deep(button.app-switcher-icon) {
+  color: var(--css-sidebar-text);
+  border-color: var(--css-sidebar-hover);
+  background: transparent;
+}
+.wbv-side-bottom :deep(button.app-switcher-icon:hover) {
+  color: var(--css-sidebar-text);
+  border-color: var(--el-color-primary-light-5);
+  background: var(--css-sidebar-hover);
 }
 
 .wbv-workspace {

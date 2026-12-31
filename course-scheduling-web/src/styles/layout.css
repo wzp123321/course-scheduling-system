@@ -10,7 +10,7 @@ body {
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  font-size: 13px;
+  font-size: var(--css-font-base);
   color: var(--el-text-color-primary);
   background: var(--el-bg-color-page);
   -webkit-font-smoothing: antialiased;
@@ -272,7 +272,8 @@ body {
   min-height: 0;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
+  border-radius: var(--css-radius-card);
+  box-shadow: var(--css-shadow-card);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -324,7 +325,8 @@ body {
 .panel {
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
+  border-radius: var(--css-radius-card);
+  box-shadow: var(--css-shadow-card);
   overflow: hidden;
 }
 .panel + .panel {
@@ -385,6 +387,8 @@ body {
 }
 .panel-foot {
   padding: 10px 16px;
+  /* 右侧预留教师助手悬浮球空间，避免矮视口下遮挡分页器（FR-08） */
+  padding-right: 88px;
   border-top: 1px solid var(--el-border-color-light);
   display: flex;
   align-items: center;
@@ -910,6 +914,13 @@ table.tgrid {
   }
   .stats {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  /* 悬浮球缩小后同步收窄预留空间（FR-08） */
+  .panel-foot {
+    padding-right: 76px;
   }
 }
 

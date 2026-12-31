@@ -1,4 +1,4 @@
-/* 设计 token（对齐 prototype/index.html 与 frontend-design §1.8） */
+/* 设计 token（对齐 prototype/index.html 与 frontend-design §1.8；PRD《课时管理系统UI优化》一期 FR-01~05） */
 :root {
   /* 主色 */
   --el-color-primary: #2b62e6;
@@ -21,40 +21,53 @@
   --el-border-color-lighter: #f0f1f3;
   --el-fill-color-light: #f7f8fa;
   --el-bg-color-page: #f4f5f7;
-  --el-border-radius-base: 4px;
-  --el-font-size-base: 13px;
+  /* 字阶六档（FR-03）：正文 14px；圆角（FR-04）：控件 6px / 卡片 8px */
+  --el-font-size-base: 14px;
+  --el-border-radius-base: 6px;
 
-  /* 语义色（沿用既有可读色，阶梯按 Element Plus 公式派生） */
-  --el-color-success: #1a8f5a;
-  --el-color-success-light-3: #5fb18c;
-  --el-color-success-light-5: #8dc7ad;
-  --el-color-success-light-7: #baddce;
-  --el-color-success-light-8: #d1e9de;
-  --el-color-success-light-9: #e8f4ef;
-  --el-color-success-dark-2: #157248;
+  /* 字阶变量（FR-03）：辅助 / 现正文 / 正文 / 小标题 / 页标题 / KPI */
+  --css-font-xs: 12px;
+  --css-font-sm: 13px;
+  --css-font-base: 14px;
+  --css-font-lg: 16px;
+  --css-font-title: 20px;
+  --css-font-kpi: 24px;
+  /* 卡片圆角与阴影（FR-04） */
+  --css-radius-card: 8px;
+  --css-shadow-card: 0 1px 4px rgba(31, 36, 48, 0.08);
+  --css-shadow-card-hover: 0 4px 12px rgba(31, 36, 48, 0.12);
 
-  --el-color-warning: #a55a00;
-  --el-color-warning-light-3: #c08c4d;
-  --el-color-warning-light-5: #d2ad80;
-  --el-color-warning-light-7: #e4ceb3;
-  --el-color-warning-light-8: #eddecc;
-  --el-color-warning-light-9: #f6efe6;
-  --el-color-warning-dark-2: #844800;
+  /* 语义色（FR-01，PRD 附录 A 亮色系；阶梯按 Element Plus 公式 mix 派生，估算值） */
+  --el-color-success: #00b578;
+  --el-color-success-light-3: #4dcaa1;
+  --el-color-success-light-5: #80dabc;
+  --el-color-success-light-7: #b3e9d7;
+  --el-color-success-light-8: #ccf0e4;
+  --el-color-success-light-9: #e6f8f2;
+  --el-color-success-dark-2: #009160;
 
-  --el-color-danger: #d03050;
-  --el-color-danger-light-3: #de6e85;
-  --el-color-danger-light-5: #e898a8;
-  --el-color-danger-light-7: #f1c1cb;
-  --el-color-danger-light-8: #f6d6dc;
-  --el-color-danger-light-9: #faeaee;
-  --el-color-danger-dark-2: #a62640;
+  --el-color-warning: #ff8f1f;
+  --el-color-warning-light-3: #ffb162;
+  --el-color-warning-light-5: #ffc78f;
+  --el-color-warning-light-7: #ffddbc;
+  --el-color-warning-light-8: #ffe8d2;
+  --el-color-warning-light-9: #fff2e9;
+  --el-color-warning-dark-2: #cc7219;
 
-  /* 布局壳 */
+  --el-color-danger: #f53f3f;
+  --el-color-danger-light-3: #f87979;
+  --el-color-danger-light-5: #fa9f9f;
+  --el-color-danger-light-7: #fdc5c5;
+  --el-color-danger-light-8: #fdd9d9;
+  --el-color-danger-light-9: #feecec;
+  --el-color-danger-dark-2: #c43232;
+
+  /* 布局壳（FR-02：侧栏深色 #1f2430 全站统一，2026-12-31 已定案） */
   --css-sidebar-width: 208px;
-  --css-sidebar-bg: #1d2129;
+  --css-sidebar-bg: #1f2430;
   --css-sidebar-text: #a9aeb8;
   --css-sidebar-group: #606673;
-  --css-sidebar-hover: #2a2f3a;
+  --css-sidebar-hover: #2a3040;
   --css-header-height: 52px;
   --css-page-max-width: 1500px;
   --css-page-bg: #f4f5f7;

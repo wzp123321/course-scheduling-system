@@ -97,7 +97,7 @@ describe('router/guards 登录态边界', () => {
     await router.push('/admin/bills')
     expect(router.currentRoute.value.name).toBe('admin-bills')
     expect(useAuthStore().isLoggedIn).toBe(true)
-  })
+  }, 60000) // 与首个用例一致：懒加载布局与页面组件，冷启动慢于默认 5s
 
   it('已登录时枚举拉取失败，仍可进入并保留未加载状态', async () => {
     login()
@@ -106,7 +106,7 @@ describe('router/guards 登录态边界', () => {
     await router.push('/admin/analytics')
     expect(router.currentRoute.value.name).toBe('admin-dashboard')
     expect(metaApi.getEnums).toHaveBeenCalled()
-  })
+  }, 60000) // 与首个用例一致：懒加载布局与页面组件，冷启动慢于默认 5s
 })
 
 describe('router/guards 未知路由与来源端', () => {

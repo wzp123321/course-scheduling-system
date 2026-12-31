@@ -160,6 +160,7 @@ describe('layouts/AdminLayout', () => {
       '设置',
     ])
     expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
+      '首页',
       '学生管理',
       '停课与待复课',
       '排课管理',
@@ -167,7 +168,6 @@ describe('layouts/AdminLayout', () => {
       '时段模板',
       '收费单',
       '退费单',
-      '首页',
       '操作记录',
       '学科管理',
       '开发者收件箱',
@@ -186,7 +186,7 @@ describe('layouts/AdminLayout', () => {
     expect(wrapper.find('.header .app-switcher-icon').exists()).toBe(false)
   })
 
-  it('教师城市为空时显示「未填写」', async () => {
+  it('教师城市为空时显示「未设置城市」', async () => {
     const router = makeAdminRouter()
     await router.push('/admin/students')
     await router.isReady()
@@ -199,7 +199,23 @@ describe('layouts/AdminLayout', () => {
         stubs: { AccountMenu: true, RouterView: true },
       },
     })
-    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未填写')
+    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未设置城市')
+  })
+
+  it('教师城市为空白字符串时同样显示「未设置城市」（FR-07）', async () => {
+    const router = makeAdminRouter()
+    await router.push('/admin/students')
+    await router.isReady()
+    const pinia = makePinia()
+    useAuthStore().teacher = { ...teacher, city: '   ' }
+    const wrapper = mount(AdminLayout, {
+      global: {
+        plugins: [router, pinia],
+        components: sharedComponents,
+        stubs: { AccountMenu: true, RouterView: true },
+      },
+    })
+    expect(wrapper.find('.aside-foot').text()).toBe('当前城市：未设置城市')
   })
 
   it('菜单选择跳转其他路由，点击当前路由不重复 push', async () => {

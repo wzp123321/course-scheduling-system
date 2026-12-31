@@ -35,6 +35,7 @@ import {
   type ScheduleAddition,
 } from './schedule/scheduleBatch'
 import { summarizeScheduleBoard } from './schedule/scheduleInfo'
+import { sortSlotsByStartTime } from './schedule/scheduleSlotOrder'
 
 /** 排课页壳（frontend-design §4.6.2）：工具栏、banner、三栏布局、加载 / 保存编排 */
 const router = useRouter()
@@ -163,6 +164,7 @@ async function loadGrid(): Promise<void> {
   try {
     const g = await getSchedule({ subjectId: subjectId.value, month: month.value })
     if (my !== loadSeq) return
+    g.slots = sortSlotsByStartTime(g.slots)
     grid.value = g
     const restored = draft.init(g, {
       teacherId: auth.teacher?.id ?? 0,
@@ -181,6 +183,7 @@ async function loadGrid(): Promise<void> {
 async function refreshGridAfterSave(): Promise<void> {
   if (!subjectId.value) return
   const g = await getSchedule({ subjectId: subjectId.value, month: month.value })
+  g.slots = sortSlotsByStartTime(g.slots)
   grid.value = g
   draft.rebase(g)
 }
