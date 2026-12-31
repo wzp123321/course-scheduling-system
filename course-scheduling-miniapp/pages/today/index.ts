@@ -17,8 +17,10 @@ import {
   updateLessonNote,
   uploadImage
 } from '../../api/lessons';
+import { ackGuide } from '../../api/auth';
 import { fetchOverview } from '../../api/workbench';
 import { buildLessonStatusLabelMap, fetchEnums, fetchLeaveReasons } from '../../api/meta';
+import { getTeacher } from '../../utils/auth';
 import {
   CompleteLessonPayload,
   DictItem,
@@ -39,6 +41,7 @@ import {
   mergeNotePrefill,
   noteSaveChannel,
   parseActualMinutes,
+  shouldShowMiniappGuide,
   toLessonVm,
   validateActualMinutes,
   validateLeaveForm,
@@ -89,12 +92,17 @@ Page({
     noteContent: '',
     noteHomework: '',
     noteFeedback: '',
-    noteLoading: false
+    noteLoading: false,
+
+    // 首次 4 格导览（tasks 3.2）
+    guideVisible: false
   },
 
   /** 服务端枚举 code → label（不硬编码，本地非 data 字段） */
   labelMap: {} as Partial<Record<LessonStatus, string>>,
   currentLessonId: 0,
+  /** 本次页面实例是否已自动判断过导览（避免 ack 失败后每次 onShow 重复弹） */
+  guideAutoChecked: false,
 
   onShow() {
     this.refresh();
@@ -123,6 +131,8 @@ Page({
         lessons,
         pendingToday: countPendingToday(lessons)
       });
+      // 首次进入且教师信息就绪（已绑定）且未记已读时才弹导览
+      this.maybeShowGuide();
     } catch (e) {
       // request 层已弹错误提示，这里只置失败态供重试
       this.setData({ loading: false, loadFailed: true, lessons: [], pendingToday: 0 });
@@ -131,6 +141,30 @@ Page({
 
   onRetryTap() {
     this.refresh();
+  },
+
+  // ---------- 首次 4 格导览（tasks 3.2 / design D6） ----------
+
+  /** 每个页面实例只自动判断一次：已读或教师信息未就绪均不展示 */
+  maybeShowGuide() {
+    if (this.guideAutoChecked) {
+      return;
+    }
+    this.guideAutoChecked = true;
+    if (shouldShowMiniappGuide(getTeacher())) {
+      this.setData({ guideVisible: true });
+    }
+  },
+
+  /** 关闭导览：立即隐藏；调 guide-ack(MINIAPP) 成功后由 ackGuide 写回本地缓存，失败静默不阻塞 */
+  onGuideClose() {
+    this.setData({ guideVisible: false });
+    if (!getTeacher()) {
+      return;
+    }
+    ackGuide('MINIAPP').catch(() => {
+      // 失败静默：服务端未记已读，下次进入仍会提示；本次关闭不阻塞
+    });
   },
 
   // ---------- 半屏面板打开 ----------

@@ -7,7 +7,7 @@
  */
 
 /** 网关地址：上线前替换为实际 HTTPS 域名（需在微信公众平台配置合法域名）。 */
-export const BASE_URL = 'https://your-gateway.example.com';
+export const BASE_URL = 'http://192.168.41.238:8080';
 
 export const SOURCE_CLIENT = 'miniapp';
 

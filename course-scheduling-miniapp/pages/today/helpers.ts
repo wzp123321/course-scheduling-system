@@ -6,6 +6,7 @@ import {
   LessonDetail,
   LessonNote,
   LessonStatus,
+  Teacher,
   WorkbenchLesson
 } from '../../types/index';
 
@@ -223,6 +224,16 @@ export function mergeNotePrefill(
     noteHomework: current.noteHomework || (note?.homework ?? ''),
     noteFeedback: current.noteFeedback || (note?.feedback ?? '')
   };
+}
+
+/**
+ * 小程序首次 4 格导览是否展示（design D6）：
+ * 教师信息就绪（已绑定、本地缓存存在）且 miniappGuideSeenAt 为空才展示；已读不展示。
+ */
+export function shouldShowMiniappGuide(
+  teacher: Pick<Teacher, 'miniappGuideSeenAt'> | null
+): boolean {
+  return !!teacher && !teacher.miniappGuideSeenAt;
 }
 
 /** 操作响应 LessonDetailVO → 页面视图模型（本地刷新用；出 PENDING 态后 operable 置 false） */

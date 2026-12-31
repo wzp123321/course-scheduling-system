@@ -14,6 +14,10 @@
       <text>前往 Web 后台</text>
       <text class="cell-value">请在电脑端操作 <text class="cell-arrow">›</text></text>
     </button>
+    <button class="cell" type="button" bindtap="onOpenGuide">
+      <text>新手指引</text>
+      <text class="cell-value">重看使用说明 <text class="cell-arrow">›</text></text>
+    </button>
     <button class="cell" type="button">
       <text>微信绑定</text>
       <text class="cell-value">{{wechatBound}}</text>
@@ -29,3 +33,6 @@
     <button class="cell cell-danger" type="button" bindtap="onLogout">退出登录</button>
   </view>
 </view>
+
+<!-- 新手指引重看弹层（复用同一 4 格导览组件，tasks 3.2） -->
+<guide-overlay visible="{{guideVisible}}" bind:close="onCloseGuide" />

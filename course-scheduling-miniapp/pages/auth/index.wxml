@@ -19,6 +19,7 @@
 <!-- 绑定表单 -->
 <view class="page bind-page" wx:else>
   <view class="bind-title">绑定手机号</view>
+  <view class="bind-register-tip">还没有账号？请先在电脑端完成注册，再回来绑定</view>
   <view class="bind-desc">使用电脑端注册时的手机号与密码，绑定后两处数据同步。</view>
 
   <view class="field">

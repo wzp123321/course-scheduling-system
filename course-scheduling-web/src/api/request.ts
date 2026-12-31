@@ -222,6 +222,10 @@ export const request = {
   post<T>(url: string, data?: unknown, config?: RequestConfig): Promise<T> {
     return instance.post(url, data, config) as Promise<T>
   },
+  /** 仅用于契约明确为 GET 的接口（如 /teachers/me/onboarding），其余读请求仍按统一 POST 约定 */
+  get<T>(url: string, config?: RequestConfig): Promise<T> {
+    return instance.get(url, config) as Promise<T>
+  },
   /** multipart 上传封装：FormData 时自动去掉 Content-Type，超时放宽到 60s */
   upload<T>(url: string, form: FormData, config?: RequestConfig): Promise<T> {
     return instance.post(url, form, { timeout: UPLOAD_TIMEOUT, ...config }) as Promise<T>

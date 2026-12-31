@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.css.auth.dto.ChangePasswordRequest;
 import com.css.auth.dto.DeleteTeacherRequest;
+import com.css.auth.dto.GuideAckRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
@@ -115,6 +116,33 @@ public class TeacherService {
                 .set(Teacher::getDeletedAt, now)
                 .setSql("token_version = token_version + 1")
                 .set(Teacher::getUpdatedAt, now));
+    }
+
+    /**
+     * 引导已读标记（api-contract.md §2.8 / design.md D2）：按 scene 写当前教师对应列，
+     * 仅当该列为空时写入当前时间（条件更新，已有值不覆盖，重复调用幂等）；
+     * 只写当前教师本人，响应返回更新后的 TeacherVO；账号不存在 → 40401。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public TeacherVO ackGuide(Long teacherId, GuideAckRequest req) {
+        LocalDateTime now = DateTimeUtil.now();
+        LambdaUpdateWrapper<Teacher> update = new LambdaUpdateWrapper<Teacher>()
+                .eq(Teacher::getId, teacherId)
+                .set(Teacher::getUpdatedAt, now);
+        switch (req.scene()) {
+            case "ADMIN_CHECKLIST" -> update
+                    .isNull(Teacher::getAdminChecklistDismissedAt)
+                    .set(Teacher::getAdminChecklistDismissedAt, now);
+            case "WORKBENCH" -> update
+                    .isNull(Teacher::getWorkbenchGuideSeenAt)
+                    .set(Teacher::getWorkbenchGuideSeenAt, now);
+            case "MINIAPP" -> update
+                    .isNull(Teacher::getMiniappGuideSeenAt)
+                    .set(Teacher::getMiniappGuideSeenAt, now);
+            default -> throw BizException.param("scene", "scene 仅支持 ADMIN_CHECKLIST / WORKBENCH / MINIAPP");
+        }
+        teacherMapper.update(null, update);
+        return TeacherVO.from(requireTeacher(teacherId));
     }
 
     private Teacher requireTeacher(Long teacherId) {

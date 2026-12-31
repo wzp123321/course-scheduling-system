@@ -5,15 +5,19 @@ import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { getDashboardStats, getDashboardTrend } from '@/api/dashboard'
+import { getOnboardingStatus } from '@/api/auth'
 import { listLessons } from '@/api/lesson'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
+import OnboardingChecklist from '@/components/OnboardingChecklist.vue'
 import StatCard from '@/components/StatCard.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import type { DashboardStatsVO, DashboardTrendMonthVO } from '@/types/dashboard'
 import type { LessonListItemVO } from '@/types/lesson'
+import type { OnboardingStatusVO } from '@/types/teacher'
 import { currentMonth, monthLabel } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
 import { useAgentContextStore } from '@/stores/agentContext'
+import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { monthQuery } from '@/utils/agent'
 
@@ -245,9 +249,11 @@ function buildStudentRankOption(rows: StudentRow[], palette: ChartPalette) {
 
 const month = ref(currentMonth())
 const agentContext = useAgentContextStore()
+const auth = useAuthStore()
 const themeStore = useThemeStore()
 const CONTEXT_OWNER = 'admin-dashboard'
 const stats = ref<DashboardStatsVO | null>(null)
+const onboarding = ref<OnboardingStatusVO | null>(null)
 const trendMonths = ref<DashboardTrendMonthVO[]>([])
 const lessons = ref<LessonListItemVO[]>([])
 const loading = ref(false)
@@ -417,6 +423,25 @@ async function fetchData(): Promise<void> {
 
 watch(month, () => { void fetchData() }, { immediate: true })
 
+/** 上手清单完成态：仅画像完善且未关闭清单时请求；失败或未返回时不渲染清单，首页其余照常 */
+async function fetchOnboarding(): Promise<void> {
+  if (!auth.profileCompleted || auth.teacher?.adminChecklistDismissedAt) {
+    onboarding.value = null
+    return
+  }
+  try {
+    onboarding.value = (await getOnboardingStatus()) ?? null
+  } catch {
+    onboarding.value = null
+  }
+}
+
+watch(
+  () => [auth.profileCompleted, auth.teacher?.adminChecklistDismissedAt] as const,
+  () => { void fetchOnboarding() },
+  { immediate: true },
+)
+
 // 主题切换后 CSS 变量值变化，重新读取配色并重绘（不销毁重建实例）
 watch(
   () => themeStore.theme,
@@ -434,6 +459,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="dashboard-page" v-loading="loading">
+    <OnboardingChecklist :status="onboarding" />
     <div class="sched-bar">
       <MonthSwitcher v-model="month" />
     </div>

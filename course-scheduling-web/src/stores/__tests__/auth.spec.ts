@@ -7,6 +7,7 @@ const authApi = vi.hoisted(() => ({
   getMe: vi.fn(),
   updateProfile: vi.fn(),
   changePassword: vi.fn(),
+  ackGuide: vi.fn(),
 }))
 vi.mock('@/api/auth', () => authApi)
 
@@ -23,6 +24,9 @@ function makeTeacher(overrides: Partial<TeacherVO> = {}): TeacherVO {
     profileCompleted: true,
     lastLoginAt: null,
     createdAt: '2027-01-01 10:00:00',
+    adminChecklistDismissedAt: null,
+    workbenchGuideSeenAt: null,
+    miniappGuideSeenAt: null,
     ...overrides,
   }
 }
@@ -159,6 +163,34 @@ describe('stores/auth 教师信息', () => {
     expect(me.profileCompleted).toBe(true)
     expect(auth.profileCompleted).toBe(true)
     expect(loadAuth()?.teacher?.city).toBe('上海')
+  })
+
+  it('ackGuide 调 guide-ack 并用返回的 TeacherVO 写回、持久化教师字段', async () => {
+    saveAuth({ token: 't-ack', teacher: makeTeacher() })
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    const updated = makeTeacher({
+      adminChecklistDismissedAt: '2027-01-02 09:00:00',
+      workbenchGuideSeenAt: '2027-01-02 09:00:00',
+    })
+    authApi.ackGuide.mockResolvedValue(updated)
+
+    const res = await auth.ackGuide('ADMIN_CHECKLIST')
+    expect(authApi.ackGuide).toHaveBeenCalledWith('ADMIN_CHECKLIST')
+    expect(res).toEqual(updated)
+    expect(auth.teacher?.adminChecklistDismissedAt).toBe('2027-01-02 09:00:00')
+    expect(loadAuth()?.teacher?.adminChecklistDismissedAt).toBe('2027-01-02 09:00:00')
+  })
+
+  it('ackGuide 失败时抛出错误且不修改本地教师信息', async () => {
+    saveAuth({ token: 't-ack', teacher: makeTeacher() })
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    authApi.ackGuide.mockRejectedValue(new Error('network'))
+
+    await expect(auth.ackGuide('WORKBENCH')).rejects.toThrow('network')
+    expect(auth.teacher?.workbenchGuideSeenAt).toBeNull()
+    expect(loadAuth()?.teacher?.workbenchGuideSeenAt).toBeNull()
   })
 
   it('fetchMe 强制刷新教师信息', async () => {

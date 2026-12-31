@@ -1,6 +1,6 @@
 {
   "compileType": "miniprogram",
-  "appid": "touristappid",
+  "appid": "wx4453cb21d5f72c89",
   "projectname": "course-scheduling-miniapp",
   "libVersion": "3.0.0",
   "setting": {
@@ -8,7 +8,7 @@
     "enhance": true,
     "postcss": true,
     "minified": true,
-    "urlCheck": true,
+    "urlCheck": false,
     "coverView": true,
     "autoAudits": false,
     "useCompilerPlugins": [

@@ -50,6 +50,16 @@
   color: var(--text-main);
 }
 
+.bind-register-tip {
+  font-size: 24rpx;
+  color: var(--warning);
+  background: rgba(217, 119, 6, 0.08);
+  border-radius: 10rpx;
+  padding: 12rpx 16rpx;
+  margin-top: 16rpx;
+  line-height: 1.6;
+}
+
 .bind-desc {
   font-size: 26rpx;
   color: var(--text-sub);

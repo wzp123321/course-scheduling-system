@@ -24,7 +24,9 @@ if (typeof Page === 'function') {
       name: '',
       phoneMasked: '',
       wechatBound: '',
-      submitting: false
+      submitting: false,
+      /** 新手指引弹层（复用今日页首次 4 格导览组件，重看不写已读标记） */
+      guideVisible: false
     },
 
     onShow() {
@@ -51,6 +53,15 @@ if (typeof Page === 'function') {
         .catch(() => {
           // 失败保留本地缓存展示；401 由请求层统一处理跳转
         });
+    },
+
+    /** 重看新手指引：直接展示同一 4 格导览弹层，关闭不写已读标记 */
+    onOpenGuide() {
+      this.setData({ guideVisible: true });
+    },
+
+    onCloseGuide() {
+      this.setData({ guideVisible: false });
     },
 
     /** 前往 Web 后台：仅文案引导，无跳转目标 */

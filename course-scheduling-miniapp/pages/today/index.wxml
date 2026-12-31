@@ -63,6 +63,9 @@
   </view>
 </view>
 
+<!-- 首次 4 格导览遮罩（tasks 3.2） -->
+<guide-overlay visible="{{guideVisible}}" bind:close="onGuideClose" />
+
 <view class="mask" wx:if="{{sheetVisible}}" catchtouchmove="noop">
   <view class="sheet">
     <view class="sheet-head">

@@ -374,6 +374,8 @@
 | 54 | POST | `/api/workbench/month-summary` | 工作台月度概况 | 否 |
 | 55 | POST | `/api/workbench/attendance` | 月度上课情况网格 | 否 |
 | 56 | POST | `/api/workbench/students` | 工作台快捷学生检索 | 否 |
+| 57 | GET | `/api/teachers/me/onboarding` | 新教师上手清单四项完成态（只读） | 否 |
+| 58 | POST | `/api/teachers/me/guide-ack` | 标记引导已读（幂等） | 是 |
 
 ---
 
@@ -393,7 +395,7 @@
 
 - 处理规则：创建教师（密码 BCrypt 加盐哈希）；`profileCompleted = (name 非空 && city 非空)`；同步签发 JWT 并记录 `lastLoginAt`。
 - 响应 `data`（LoginResultVO）：`{ "token": "<jwt>", "teacher": TeacherVO }`
-- TeacherVO：`{ "id": long, "phone": string, "name": string, "city": string, "openid": string|null, "profileCompleted": boolean, "lastLoginAt": datetime|null, "createdAt": datetime }`（`openid` 未绑定微信时为 `null`）
+- TeacherVO：`{ "id": long, "phone": string, "name": string, "city": string, "openid": string|null, "profileCompleted": boolean, "lastLoginAt": datetime|null, "createdAt": datetime, "adminChecklistDismissedAt": datetime|null, "workbenchGuideSeenAt": datetime|null, "miniappGuideSeenAt": datetime|null }`（`openid` 未绑定微信时为 `null`；三个引导标记字段未写入时为 `null`）
 - 传输注意：`profileCompleted=false` 时（注册未填画像）前端进入画像引导，调用 §2.4 保存画像。
 - 错误：`40001`（手机号/密码/姓名/城市不合法）、`40003`、`40901`（手机号已注册）。
 
@@ -467,6 +469,26 @@
 - 处理规则：校验当前密码；软删除账号（写入 `deleted_at`）并自增 `token_version`，使所有已签发令牌立即失效；保留业务数据用于审计，手机号保持占用不可再次注册。
 - 响应 `data`：`null`。
 - 错误：`40001`、`40003`、`40103`（密码错误）。
+
+### 2.7 `GET /api/teachers/me/onboarding` 新教师上手清单完成态（只读）
+
+- 请求头：`Authorization` 必填（当前教师令牌）；GET 读请求不需要 `X-Source-Client`。
+- 请求体 / 查询参数：无。
+- 处理规则：按当前教师（只取自 JWT）做存在性计数，不写任何表，不存进度：
+  - `hasStudent`：存在任意 `css_course` 行（`css_student` 无 `teacher_id`，教师的学生经 `css_course.teacher_id` 关联）；
+  - `hasLesson`：存在任意课次（不限月份、不限状态）；
+  - `hasCompletedLesson`：存在状态为「已完成 / 部分上课」的课次（`COMPLETED` / `PARTIAL`，同 `LessonQuery.TAUGHT` 口径）；
+  - `hasPaidBill`：存在已收收费单（`bill.status = PAID`）。
+- 响应 `data`：`{ "hasStudent": boolean, "hasLesson": boolean, "hasCompletedLesson": boolean, "hasPaidBill": boolean }`。
+- 错误：`40101`。
+
+### 2.8 `POST /api/teachers/me/guide-ack` 标记引导已读
+
+- 请求头：`Authorization` 必填（当前教师令牌）；`X-Source-Client` 必填。
+- 请求体：`{ "scene": "ADMIN_CHECKLIST" | "WORKBENCH" | "MINIAPP" 必填 }`
+- 处理规则：按 `scene` 只写当前教师对应列（`ADMIN_CHECKLIST` → `admin_checklist_dismissed_at`、`WORKBENCH` → `workbench_guide_seen_at`、`MINIAPP` → `miniapp_guide_seen_at`）；幂等：仅当该列为空时写入当前时间，已有值不覆盖。教师身份只取自令牌，忽略请求体中的任何 `teacherId`。
+- 响应 `data`：TeacherVO（更新后的教师信息，含三个引导标记字段）。
+- 错误：`40001`（`scene` 缺失或非法，`data.fieldErrors` 给出 `scene`）、`40003`、`40101`、`40401`。
 
 ---
 

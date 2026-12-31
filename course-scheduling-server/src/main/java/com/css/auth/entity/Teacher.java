@@ -38,6 +38,15 @@ public class Teacher {
 
     private LocalDateTime deletedAt;
 
+    /** 管理端新手清单「不再显示」时间；null 表示未关闭。 */
+    private LocalDateTime adminChecklistDismissedAt;
+
+    /** 工作台首次指引已读时间；null 表示未读。 */
+    private LocalDateTime workbenchGuideSeenAt;
+
+    /** 小程序首次导览已读时间；null 表示未读。 */
+    private LocalDateTime miniappGuideSeenAt;
+
     @TableField("create_time")
     private LocalDateTime createdAt;
 

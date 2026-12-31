@@ -359,6 +359,15 @@ describe('views/admin/DashboardView', () => {
     expect(echartsMock.instances[0].setOption).toHaveBeenCalledTimes(1)
   })
 
+  it('首页顶部平铺挂载新手指引卡片，不提供弹窗入口', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'OnboardingChecklist' }).exists()).toBe(true)
+    expect(wrapper.find('.sched-bar .guide-entry').exists()).toBe(false)
+    expect(wrapper.find('.guide-dialog-stub').exists()).toBe(false)
+  })
+
   it('主题切换后图表配色从 CSS 变量重新派生并重绘（复用实例）', async () => {
     // 默认主题已改为深色；本用例从浅色出发验证切换重绘，显式从浅色起
     localStorage.setItem('css-ui-theme', 'light')

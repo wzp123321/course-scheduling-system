@@ -1,7 +1,20 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { getMe, login as loginApi, register as registerApi, updateProfile as updateProfileApi } from '@/api/auth'
-import type { LoginReq, LoginResultVO, RegisterReq, TeacherVO, UpdateProfileReq } from '@/types/teacher'
+import {
+  ackGuide as ackGuideApi,
+  getMe,
+  login as loginApi,
+  register as registerApi,
+  updateProfile as updateProfileApi,
+} from '@/api/auth'
+import type {
+  GuideScene,
+  LoginReq,
+  LoginResultVO,
+  RegisterReq,
+  TeacherVO,
+  UpdateProfileReq,
+} from '@/types/teacher'
 import { clearAuthStorage, loadAuth, saveAuth } from '@/utils/tokenStorage'
 import { maskPhone } from '@/utils/form'
 
@@ -74,6 +87,13 @@ export const useAuthStore = defineStore('auth', () => {
     return me
   }
 
+  /** 标记引导场景已读：成功后用返回的 TeacherVO 写回本地会话，失败抛出由调用方吞掉 */
+  async function ackGuide(scene: GuideScene): Promise<TeacherVO> {
+    const me = await ackGuideApi(scene)
+    setTeacher(me)
+    return me
+  }
+
   /** 契约无登出接口：仅清本地会话 */
   function logout(): void {
     clearAuth()
@@ -95,6 +115,7 @@ export const useAuthStore = defineStore('auth', () => {
     ensureTeacher,
     fetchMe,
     updateProfile,
+    ackGuide,
     logout,
   }
 })

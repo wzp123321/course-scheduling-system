@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "今日课表",
   "enablePullDownRefresh": true,
-  "usingComponents": {}
+  "usingComponents": {
+    "guide-overlay": "/components/guide-overlay/index"
+  }
 }

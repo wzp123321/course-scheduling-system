@@ -1,0 +1,109 @@
+/* 4 格导览遮罩：沿用全局视觉变量（主色 #2b62e6、灰底白卡片、无渐变） */
+.guide-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(24, 34, 52, 0.5);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+}
+
+.guide-card {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 36rpx 32rpx 32rpx;
+  box-sizing: border-box;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.guide-title {
+  font-size: 34rpx;
+  font-weight: 650;
+  color: #182234;
+}
+
+.guide-close {
+  font-size: 40rpx;
+  color: #6f7d92;
+  line-height: 1;
+  padding: 4rpx 8rpx;
+}
+
+.guide-sub {
+  font-size: 24rpx;
+  color: #6f7d92;
+  margin-top: 8rpx;
+  margin-bottom: 24rpx;
+}
+
+.guide-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.guide-cell {
+  width: calc(50% - 10rpx);
+  box-sizing: border-box;
+  margin-bottom: 20rpx;
+  padding: 22rpx 20rpx;
+  border-radius: 16rpx;
+  background: #f4f7fe;
+  border: 1rpx solid #d5e2fb;
+}
+
+.guide-index {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: #2b62e6;
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12rpx;
+}
+
+.guide-cell-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #182234;
+  margin-bottom: 6rpx;
+}
+
+.guide-cell-desc {
+  font-size: 22rpx;
+  color: #40506a;
+  line-height: 1.6;
+}
+
+.guide-btn {
+  margin-top: 12rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: 12rpx;
+  background: #2b62e6;
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 500;
+  border: 0;
+  padding: 0;
+}
+
+.guide-btn::after {
+  border: none;
+}

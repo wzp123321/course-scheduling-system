@@ -84,6 +84,12 @@ export interface Teacher {
   profileCompleted: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** 管理端新手指引清单关闭时间（未关闭为 null） */
+  adminChecklistDismissedAt: string | null;
+  /** 工作台一次性指引已读时间（未读为 null） */
+  workbenchGuideSeenAt: string | null;
+  /** 小程序一次性 4 格导览已读时间（未读为 null） */
+  miniappGuideSeenAt: string | null;
 }
 
 /** §2.1 LoginResultVO（登录 / 微信绑定 / 令牌续期共用） */

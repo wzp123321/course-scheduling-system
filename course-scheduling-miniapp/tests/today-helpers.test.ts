@@ -12,6 +12,7 @@ import {
   formatYuan,
   fromLessonDetail,
   parseActualMinutes,
+  shouldShowMiniappGuide,
   statusTagClass,
   toLessonVm,
   validateActualMinutes,
@@ -216,6 +217,21 @@ describe('待点统计与状态标签', () => {
     expect(statusTagClass('LEAVE')).toBe('tag-leave');
     expect(statusTagClass('PAUSED_PENDING')).toBe('tag-plain');
     expect(statusTagClass('UNKNOWN')).toBe('tag-plain');
+  });
+});
+
+describe('首次 4 格导览展示判断（tasks 3.2 / design D6）', () => {
+  test('教师信息未就绪（未绑定 / 无缓存）→ 不展示', () => {
+    expect(shouldShowMiniappGuide(null)).toBe(false);
+  });
+
+  test('未读（miniappGuideSeenAt 为空）→ 展示', () => {
+    expect(shouldShowMiniappGuide({ miniappGuideSeenAt: null })).toBe(true);
+    expect(shouldShowMiniappGuide({ miniappGuideSeenAt: '' })).toBe(true);
+  });
+
+  test('已读（miniappGuideSeenAt 有值）→ 不展示', () => {
+    expect(shouldShowMiniappGuide({ miniappGuideSeenAt: '2026-12-31 10:00:00' })).toBe(false);
   });
 });
 

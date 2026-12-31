@@ -2,6 +2,7 @@ package com.css.auth.controller;
 
 import com.css.auth.dto.ChangePasswordRequest;
 import com.css.auth.dto.DeleteTeacherRequest;
+import com.css.auth.dto.GuideAckRequest;
 import com.css.auth.dto.UpdateProfileRequest;
 import com.css.auth.service.TeacherService;
 import com.css.auth.vo.LoginResultVO;
@@ -51,6 +52,13 @@ public class TeacherController {
     public ApiResponse<LoginResultVO> changePassword(@CurrentTeacher LoginTeacher teacher,
                                                      @Valid @RequestBody ChangePasswordRequest request) {
         return ApiResponse.ok(teacherService.changePassword(teacher.id(), request));
+    }
+
+    /** POST /api/teachers/me/guide-ack 标记引导已读（scene = ADMIN_CHECKLIST | WORKBENCH | MINIAPP，幂等）。 */
+    @PostMapping("/me/guide-ack")
+    public ApiResponse<TeacherVO> ackGuide(@CurrentTeacher LoginTeacher teacher,
+                                           @Valid @RequestBody GuideAckRequest request) {
+        return ApiResponse.ok(teacherService.ackGuide(teacher.id(), request));
     }
 
     /** DELETE /api/teachers/me 注销当前教师账号（密码校验通过即停用账号并使全部令牌失效）。 */

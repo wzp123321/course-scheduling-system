@@ -1,0 +1,35 @@
+<!-- 小程序 4 格导览遮罩（原生 view 弹层，非 wx.showModal） -->
+<view class="guide-mask" wx:if="{{visible}}" catchtouchmove="noop">
+  <view class="guide-card">
+    <view class="guide-head">
+      <view class="guide-title">欢迎使用排课助手</view>
+      <text class="guide-close" bindtap="onClose">×</text>
+    </view>
+    <view class="guide-sub">花 10 秒了解小程序能做什么</view>
+
+    <view class="guide-grid">
+      <view class="guide-cell">
+        <view class="guide-index">1</view>
+        <view class="guide-cell-title">今日可点课</view>
+        <view class="guide-cell-desc">在「今日」页登记完成、部分上课或请假</view>
+      </view>
+      <view class="guide-cell">
+        <view class="guide-index">2</view>
+        <view class="guide-cell-title">月度只读</view>
+        <view class="guide-cell-desc">「月度」页查看上课情况汇总与明细</view>
+      </view>
+      <view class="guide-cell">
+        <view class="guide-index">3</view>
+        <view class="guide-cell-title">收费只读</view>
+        <view class="guide-cell-desc">「收费」页查看收费单与扣减，不做收款</view>
+      </view>
+      <view class="guide-cell">
+        <view class="guide-index">4</view>
+        <view class="guide-cell-title">重操作回电脑端</view>
+        <view class="guide-cell-desc">建档、排课等重操作请回电脑端管理后台办理</view>
+      </view>
+    </view>
+
+    <button class="guide-btn" type="button" bindtap="onClose">知道了</button>
+  </view>
+</view>

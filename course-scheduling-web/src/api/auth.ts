@@ -1,8 +1,10 @@
 import { request } from './request'
 import type {
   ChangePasswordReq,
+  GuideScene,
   LoginReq,
   LoginResultVO,
+  OnboardingStatusVO,
   RegisterReq,
   TeacherVO,
   UpdateProfileReq,
@@ -33,6 +35,18 @@ export function getMe(): Promise<TeacherVO> {
 /** #4 POST /api/teachers/me/profile 保存画像 */
 export function updateProfile(req: UpdateProfileReq): Promise<TeacherVO> {
   return request.post<TeacherVO>('/teachers/me/profile', req)
+}
+
+/** GET /api/teachers/me/onboarding 新手上手清单四项完成态（只读；失败静默，不打断首页） */
+export function getOnboardingStatus(): Promise<OnboardingStatusVO> {
+  return request.get<OnboardingStatusVO>('/teachers/me/onboarding', {
+    meta: { silentError: true },
+  })
+}
+
+/** POST /api/teachers/me/guide-ack 标记某引导场景已读（幂等），返回更新后的教师信息 */
+export function ackGuide(scene: GuideScene): Promise<TeacherVO> {
+  return request.post<TeacherVO>('/teachers/me/guide-ack', { scene })
 }
 
 /** #5 POST /api/teachers/me/password 修改密码（成功后返回新令牌，旧令牌已被吊销） */
