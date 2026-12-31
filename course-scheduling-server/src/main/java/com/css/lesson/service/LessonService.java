@@ -26,6 +26,7 @@ import com.css.lesson.dto.LessonCompleteRequest;
 import com.css.lesson.dto.LessonCorrectRequest;
 import com.css.lesson.dto.LessonLeaveRequest;
 import com.css.lesson.dto.LessonLegacyQuery;
+import com.css.lesson.dto.LessonNoteBatchRequest;
 import com.css.lesson.dto.LessonNoteRequest;
 import com.css.lesson.dto.LessonPartialRequest;
 import com.css.lesson.dto.LessonQueryParam;
@@ -172,6 +173,32 @@ public class LessonService {
         LessonNoteVO noteVO = note == null ? null : toNoteVO(note);
         List<OperationLogVO> logs = operationLogService.listByObject(OperationObjectType.LESSON, lessonId, teacherId);
         return LessonDetailVO.of(item, noteVO, logs);
+    }
+
+    /**
+     * 批量取课后记录（api-contract.md §7.2.1）：只返回当前教师名下且已有课后记录的课次，按 lessonId 升序。
+     * 跨教师 / 不存在的课次静默忽略；无记录不占位（前端以返回列表覆盖缓存）。
+     */
+    public List<LessonNoteVO> listNotes(Long teacherId, LessonNoteBatchRequest req) {
+        if (req == null || req.lessonIds() == null || req.lessonIds().isEmpty()) {
+            return List.of();
+        }
+        List<Long> requested = req.lessonIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (requested.isEmpty()) {
+            return List.of();
+        }
+        List<Lesson> owned = lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
+                .eq(Lesson::getTeacherId, teacherId)
+                .in(Lesson::getId, requested));
+        if (owned == null || owned.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ownedIds = owned.stream().map(Lesson::getId).sorted().toList();
+        List<LessonNote> notes = lessonNoteMapper.selectList(new LambdaQueryWrapper<LessonNote>()
+                .in(LessonNote::getLessonId, ownedIds)
+                .orderByAsc(LessonNote::getLessonId));
+        return notes == null ? List.of()
+                : notes.stream().map(LessonService::toNoteVO).toList();
     }
 
     // ------------------------------------------------------------------ 5.3 完成 / 部分上课 / 请假

@@ -2,10 +2,13 @@ package com.css.workbench.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.css.billing.entity.Bill;
+import com.css.billing.entity.BillItem;
 import com.css.billing.entity.RefundPending;
+import com.css.billing.mapper.BillItemMapper;
 import com.css.billing.mapper.BillMapper;
 import com.css.billing.mapper.RefundPendingMapper;
 import com.css.billing.vo.RefundPendingVO;
+import com.css.common.enums.BillItemType;
 import com.css.common.enums.BillStatus;
 import com.css.common.enums.LessonOriginType;
 import com.css.common.enums.LessonStatus;
@@ -23,9 +26,11 @@ import com.css.lesson.mapper.LessonMapper;
 import com.css.lesson.service.LessonQuery;
 import com.css.student.entity.Course;
 import com.css.student.entity.Student;
+import com.css.student.entity.StudentPrice;
 import com.css.student.dto.StudentQuery;
 import com.css.student.mapper.CourseMapper;
 import com.css.student.mapper.StudentMapper;
+import com.css.student.mapper.StudentPriceMapper;
 import com.css.student.service.StudentService;
 import com.css.student.vo.StudentListItemVO;
 import com.css.subject.entity.Subject;
@@ -66,17 +71,22 @@ public class WorkbenchService {
     private final StudentMapper studentMapper;
     private final SubjectMapper subjectMapper;
     private final BillMapper billMapper;
+    private final BillItemMapper billItemMapper;
+    private final StudentPriceMapper studentPriceMapper;
     private final StudentService studentService;
 
     public WorkbenchService(LessonMapper lessonMapper, RefundPendingMapper refundPendingMapper,
                             CourseMapper courseMapper, StudentMapper studentMapper, SubjectMapper subjectMapper,
-                            BillMapper billMapper, StudentService studentService) {
+                            BillMapper billMapper, BillItemMapper billItemMapper,
+                            StudentPriceMapper studentPriceMapper, StudentService studentService) {
         this.lessonMapper = lessonMapper;
         this.refundPendingMapper = refundPendingMapper;
         this.courseMapper = courseMapper;
         this.studentMapper = studentMapper;
         this.subjectMapper = subjectMapper;
         this.billMapper = billMapper;
+        this.billItemMapper = billItemMapper;
+        this.studentPriceMapper = studentPriceMapper;
         this.studentService = studentService;
     }
 
@@ -360,10 +370,74 @@ public class WorkbenchService {
 
     /** 返回可变列表，供 overview / monthLessons 原地按 LESSON_ORDER 排序。 */
     private List<WorkbenchLessonVO> toLessonVOs(List<LessonListRow> rows, LocalDate serverToday, YearMonth currentMonth) {
-        return new ArrayList<>(rows.stream().map(row -> toLessonVO(row, serverToday, currentMonth)).toList());
+        Map<String, Integer> prices = resolveUnitPrices(rows);
+        return new ArrayList<>(rows.stream()
+                .map(row -> toLessonVO(row, serverToday, currentMonth, prices.get(priceKey(row))))
+                .toList());
     }
 
-    private WorkbenchLessonVO toLessonVO(LessonListRow row, LocalDate serverToday, YearMonth currentMonth) {
+    /**
+     * 折价单价快照 P（与 LessonTransitionRules.resolveDeductionUnitPrice 同一规则，取不到返回 null）：
+     * billId 非空取收费单该学科明细行单价（优先 NORMAL），否则取学生当前该学科单价。
+     * 批量查询避免逐条查库：收费单明细按 billId IN 一次取回，学生单价按 studentId IN 一次取回。
+     */
+    private Map<String, Integer> resolveUnitPrices(List<LessonListRow> rows) {
+        Map<String, Integer> prices = new HashMap<>();
+        List<Long> billIds = new ArrayList<>();
+        List<Long> studentIds = new ArrayList<>();
+        for (LessonListRow row : rows) {
+            if (row.getSubjectId() == null) {
+                continue;
+            }
+            if (row.getBillId() != null) {
+                if (!billIds.contains(row.getBillId())) {
+                    billIds.add(row.getBillId());
+                }
+            } else if (row.getStudentId() != null && !studentIds.contains(row.getStudentId())) {
+                studentIds.add(row.getStudentId());
+            }
+        }
+        if (!billIds.isEmpty()) {
+            Map<String, Boolean> normalChosen = new HashMap<>();
+            List<BillItem> items = billItemMapper.selectList(new LambdaQueryWrapper<BillItem>()
+                    .in(BillItem::getBillId, billIds)
+                    .orderByAsc(BillItem::getId));
+            for (BillItem item : items) {
+                if (item.getBillId() == null || item.getSubjectId() == null || item.getUnitPrice() == null) {
+                    continue;
+                }
+                String key = "B:" + item.getBillId() + ":" + item.getSubjectId();
+                boolean normal = BillItemType.NORMAL.getCode().equals(item.getItemType());
+                if (!prices.containsKey(key) || (normal && !Boolean.TRUE.equals(normalChosen.get(key)))) {
+                    prices.put(key, item.getUnitPrice());
+                    normalChosen.put(key, normal);
+                }
+            }
+        }
+        if (!studentIds.isEmpty()) {
+            List<StudentPrice> studentPrices = studentPriceMapper.selectList(new LambdaQueryWrapper<StudentPrice>()
+                    .in(StudentPrice::getStudentId, studentIds));
+            for (StudentPrice price : studentPrices) {
+                if (price.getStudentId() == null || price.getSubjectId() == null || price.getUnitPrice() == null) {
+                    continue;
+                }
+                prices.put("S:" + price.getStudentId() + ":" + price.getSubjectId(), price.getUnitPrice());
+            }
+        }
+        return prices;
+    }
+
+    private static String priceKey(LessonListRow row) {
+        if (row.getSubjectId() == null) {
+            return "";
+        }
+        return row.getBillId() != null
+                ? "B:" + row.getBillId() + ":" + row.getSubjectId()
+                : "S:" + row.getStudentId() + ":" + row.getSubjectId();
+    }
+
+    private WorkbenchLessonVO toLessonVO(LessonListRow row, LocalDate serverToday, YearMonth currentMonth,
+                                         Integer unitPrice) {
         boolean paused = Boolean.TRUE.equals(row.getPausedPending());
         String status = row.getStatus();
         return new WorkbenchLessonVO(
@@ -384,7 +458,8 @@ public class WorkbenchService {
                 paused,
                 LessonOriginType.MAKEUP.getCode().equals(row.getOriginType()),
                 row.getBillId(),
-                isOperable(status, paused, row.getLessonDate(), serverToday, currentMonth));
+                isOperable(status, paused, row.getLessonDate(), serverToday, currentMonth),
+                unitPrice);
     }
 
     /**

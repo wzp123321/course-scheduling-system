@@ -26,5 +26,7 @@ public record WorkbenchLessonVO(
         boolean pausedPending,
         @JsonProperty("isMakeup") boolean isMakeup,
         Long billId,
-        boolean operable) {
+        boolean operable,
+        /** 折价单价快照 P（分）：部分上课折价实时预览用；取不到时为 null（退回提交后由服务端计算）。 */
+        Integer unitPrice) {
 }

@@ -8,6 +8,7 @@ import com.css.common.web.PageResult;
 import com.css.lesson.dto.LessonCompleteRequest;
 import com.css.lesson.dto.LessonCorrectRequest;
 import com.css.lesson.dto.LessonLeaveRequest;
+import com.css.lesson.dto.LessonNoteBatchRequest;
 import com.css.lesson.dto.LessonNoteRequest;
 import com.css.lesson.dto.LessonPartialRequest;
 import com.css.lesson.dto.LessonQueryParam;
@@ -25,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 课次接口（api-contract.md §7）：列表、详情、完成 / 部分上课 / 请假、后台纠错、课后记录补录与修改。
@@ -94,6 +97,13 @@ public class LessonController {
                                                @PathVariable("id") Long lessonId,
                                                @Valid @RequestBody(required = false) LessonCorrectRequest req) {
         return ApiResponse.ok(lessonService.correct(teacher.id(), source, lessonId, req));
+    }
+
+    /** 批量取课后记录（api-contract.md §7.2.1）：一次最多 100 个课次，仅返回当前教师名下已有记录的。 */
+    @PostMapping("/notes/batch")
+    public ApiResponse<List<LessonNoteVO>> batchNotes(@CurrentTeacher LoginTeacher teacher,
+                                                      @Valid @RequestBody LessonNoteBatchRequest req) {
+        return ApiResponse.ok(lessonService.listNotes(teacher.id(), req));
     }
 
     @PostMapping("/{id}/note")
