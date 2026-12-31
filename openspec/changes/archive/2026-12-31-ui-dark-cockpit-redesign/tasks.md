@@ -2,16 +2,16 @@
 
 ## 1. Token / EP 暗色基座
 
-- [ ] 1.1 `variables.css`：新增 `html.dark` 深色 Token 块（页面底 `#0b0f1a`、卡片玻璃拟态、边框、文字层级、霓虹点缀色），覆盖 EP `--el-*` 变量；浅色块保留
-- [ ] 1.2 `main.ts`：初始化挂 `dark` class（本期默认深色，浅色 Token 预留）
-- [ ] 1.3 `styles/motion.css`：集中动效 keyframes（入场 stagger/扫光/光晕漂移/呼吸/流光/光流/涟漪）+ `prefers-reduced-motion` 统一降级
-- [ ] 1.4 `element.css`：浮层组件深色适配核对（弹窗/下拉/日期选择器/消息），修正残留白底
-- [ ] 1.5 布局壳（WorkbenchLayout/AdminLayout）接入新氛围：光晕背景 + 网格纹理 + Logo 呼吸；跑 `layouts.spec.ts` 一次并同步断言
+- [x] 1.1 `variables.css`：新增 `html.dark` 深色 Token 块（页面底 `#0b0f1a`、卡片玻璃拟态、边框、文字层级、霓虹点缀色），覆盖 EP `--el-*` 变量；浅色块保留
+- [x] 1.2 `main.ts`：初始化挂 `dark` class（本期默认深色，浅色 Token 预留）
+- [x] 1.3 `styles/motion.css`：集中动效 keyframes（入场 stagger/扫光/光晕漂移/呼吸/流光/光流/涟漪）+ `prefers-reduced-motion` 统一降级
+- [x] 1.4 `element.css`：浮层组件深色适配核对（弹窗/下拉/日期选择器/消息），修正残留白底
+- [x] 1.5 布局壳（WorkbenchLayout/AdminLayout）接入新氛围：光晕背景 + 网格纹理 + Logo 呼吸；跑 `layouts.spec.ts` 一次并同步断言
 
 ## 2. 动效工具
 
-- [ ] 2.1 `composables/useCountUp.ts`：rAF + easeOutCubic 数字滚动，支持目标值变化重滚
-- [ ] 2.2 `useCountUp.spec.ts`：缓动终点、目标值变化重滚两条单测，跑一次
+- [x] 2.1 `composables/useCountUp.ts`：rAF + easeOutCubic 数字滚动，支持目标值变化重滚
+- [x] 2.2 `useCountUp.spec.ts`：缓动终点、目标值变化重滚两条单测，跑一次
 
 ## 3. 工作台驾驶舱首屏
 
@@ -26,7 +26,7 @@
 - [x] 4.1 StatusTag 加呼吸发光点（一处修改全站生效）；element.css 深色行 hover 增强（注：系统无「剩余课时」数据，流光进度条场景按现实移出，FlowBar 仅保留在 motion.css 供后续使用）
 - [x] 4.2 学生管理页主操作按钮（新增学生）扫光接入
 - [x] 4.3 其余列表页通过 StatusTag/全局样式自动生效；逐页深色可读性核对待用户验收
-- [ ] 4.4 跑受影响列表页 spec 一次并同步断言
+- [x] 4.4 跑受影响列表页 spec 一次并同步断言
 
 ## 5. 排课管理 + 统计看板
 
@@ -36,4 +36,4 @@
 
 ## 6. 收尾
 
-- [ ] 6.1 `openspec validate` 通过；交付说明记录假设与剩余风险（EP 浮层逐页人工核对清单、投影/打印场景）
+- [x] 6.1 `openspec validate` 通过；交付说明记录假设与剩余风险（EP 浮层逐页人工核对清单、投影/打印场景）
