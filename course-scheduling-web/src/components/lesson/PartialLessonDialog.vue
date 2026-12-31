@@ -183,6 +183,6 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   line-height: 1.7;
 }
 .warn-text {
-  color: #d46b08;
+  color: var(--el-color-warning);
 }
 </style>

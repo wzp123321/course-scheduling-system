@@ -67,6 +67,21 @@ const ElIcon = defineComponent({
     return () => h('i', { class: 'el-icon' }, slots.default?.())
   },
 })
+const ElAvatar = defineComponent({
+  name: 'ElAvatar',
+  inheritAttrs: false,
+  props: { size: { type: [Number, String], default: 40 } },
+  setup(props, { slots, attrs }) {
+    return () => {
+      const { class: cls, ...rest } = attrs
+      return h(
+        'span',
+        { ...rest, class: ['el-avatar', cls], 'data-size': String(props.size) },
+        slots.default?.(),
+      )
+    }
+  },
+})
 const ElSelect = defineComponent({
   name: 'ElSelect',
   props: { modelValue: [Number, String] },
@@ -459,7 +474,7 @@ async function mountWorkbench(path = '/workbench') {
     attachTo: document.body,
     global: {
       plugins: [pinia, router],
-      components: { ElIcon, ElSelect, ElOption, ElDrawer, ElButton, ElButtonGroup, ElPagination },
+      components: { ElIcon, ElAvatar, ElSelect, ElOption, ElDrawer, ElButton, ElButtonGroup, ElPagination },
       stubs: {
         TodayLessonsPanel,
         MonthLessonsPanel,
@@ -606,12 +621,30 @@ describe('views/workbench/WorkbenchView 四视图与月度口径', () => {
     expect(workbenchApi.getWorkbenchMonthLessons).not.toHaveBeenCalled()
     expect(wrapper.find('.wbv-bill-table').text()).toContain('小明')
     expect(wrapper.find('.wbv-pager').text()).toContain('合计 ¥1,680')
+    const avatars = wrapper.findAll('.wbv-bill-student .role-avatar--student')
+    expect(avatars).toHaveLength(2)
+    expect(avatars[0].classes()).toContain('el-avatar')
+    expect(avatars[0].attributes('data-size')).toBe('24')
 
     await wrapper.find('.wbv-row-link').trigger('click')
     await settle()
     const dialog = wrapper.findComponent(BillDetailDialog)
     expect(dialog.props('modelValue')).toBe(true)
     expect(dialog.props('billId')).toBe(11)
+  })
+
+  it('月度明细·收费：学生姓名为空时显示占位符且头像仍渲染', async () => {
+    const data = makeBillData()
+    billingApi.getPaidMonthBills.mockResolvedValue({
+      ...data,
+      bills: [{ ...data.bills[0], id: 21, studentName: '' }],
+    })
+    const { wrapper } = await mountWorkbench('/workbench?view=detail-bill')
+
+    const row = wrapper.find('.wbv-bill-student')
+    expect(row.text()).toContain('未命名学生')
+    expect(row.find('.role-avatar--student').exists()).toBe(true)
+    expect(row.find('.el-avatar').exists()).toBe(true)
   })
 
   it('月度明细·上课情况：沿用原有上课情况面板并带入所选月份', async () => {

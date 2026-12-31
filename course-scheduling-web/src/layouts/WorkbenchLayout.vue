@@ -131,8 +131,24 @@ onBeforeUnmount(() => {
   --wbv-text: #252a31;
   --wbv-text-2: #656c75;
   --wbv-text-3: #9a9b96;
+  --wbv-side-bg: #fbfbf9;
+  --wbv-hover: #f1f1ed;
+  --wbv-surface: #fbfbf8;
+  --wbv-track: #ecebe6;
+  --wbv-accent: #255fbf;
+  --wbv-accent-hover: #1d4b9b;
+  --wbv-accent-soft: #f8fafe;
   --wbv-side-active: #eaf0fb;
   --wbv-side-active-text: #255fbf;
+  --wbv-font-xs: 12px;
+  --wbv-font-sm: 13px;
+  --wbv-font-base: 14px;
+  --wbv-font-lg: 15px;
+  --wbv-font-xl: 18px;
+  --wbv-font-2xl: 20px;
+  --wbv-font-xxl: 22px;
+  --wbv-font-3xl: 26px;
+  --wbv-font-4xl: 28px;
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
   width: 100%;
@@ -142,14 +158,37 @@ onBeforeUnmount(() => {
   color: var(--wbv-text);
 }
 
+html.dark .wbv-shell {
+  --wbv-bg: #141414;
+  --wbv-panel: #1d1e1f;
+  --wbv-line: #363637;
+  --wbv-line-soft: #2b2b2c;
+  --wbv-text: #e5eaf3;
+  --wbv-text-2: #cfd3dc;
+  --wbv-text-3: #a3a6ad;
+  --wbv-side-bg: #18191a;
+  --wbv-hover: #262727;
+  --wbv-surface: #222324;
+  --wbv-track: #333538;
+  --wbv-accent: #79a7ff;
+  --wbv-accent-hover: #a3c0ff;
+  --wbv-accent-soft: #1c2637;
+  --wbv-side-active: #1f2d47;
+  --wbv-side-active-text: #a3c0ff;
+  --wbv-font-xs: 12px;
+  --wbv-font-sm: 13px;
+  --wbv-font-base: 14px;
+  --wbv-font-lg: 15px;
+}
+
 .wbv-side {
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100vh;
-  padding: 0 12px 14px;
+  padding: 0 12px 16px;
   border-right: 1px solid var(--wbv-line);
-  background: #fbfbf9;
+  background: var(--wbv-side-bg);
 }
 
 .wbv-brand {
@@ -168,24 +207,26 @@ onBeforeUnmount(() => {
   display: inline-grid;
   width: 28px;
   height: 28px;
+  flex: 0 0 auto;
   place-items: center;
   border-radius: 6px;
-  background: #275ec4;
-  color: #fff;
-  font-size: 15px;
+  background: var(--el-color-primary);
+  color: var(--el-color-white);
+  font-size: var(--wbv-font-lg);
   font-weight: 700;
 }
 .wbv-brand-name {
-  font-size: 15px;
+  font-size: var(--wbv-font-lg);
   font-weight: 650;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .wbv-side-label {
-  padding: 14px 10px 7px;
+  padding: 14px 10px 6px;
   color: var(--wbv-text-3);
-  font-size: 11px;
-  line-height: 1;
+  font-size: var(--wbv-font-xs);
+  line-height: 1.4;
 }
 .wbv-utility-label {
   padding-top: 22px;
@@ -211,13 +252,14 @@ onBeforeUnmount(() => {
   transition: color 0.15s, background 0.15s;
 }
 .wbv-nav-item {
-  height: 38px;
+  height: 40px;
   padding: 0 11px;
-  font-size: 14px;
+  font-size: var(--wbv-font-base);
+  white-space: nowrap;
 }
 .wbv-nav-item:hover,
 .wbv-utility:hover {
-  background: #f1f1ed;
+  background: var(--wbv-hover);
   color: var(--wbv-text);
 }
 .wbv-nav-item.active {
@@ -232,9 +274,10 @@ onBeforeUnmount(() => {
   outline-offset: -2px;
 }
 .wbv-utility {
-  height: 31px;
+  height: 32px;
   padding: 0 11px;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
+  white-space: nowrap;
 }
 
 .wbv-side-bottom {
@@ -265,23 +308,25 @@ onBeforeUnmount(() => {
   color: var(--wbv-text-3);
   cursor: pointer;
 }
+/* 仅覆写头像尺寸，不覆盖 el-avatar 的背景与图标颜色变量 */
 .wbv-side-bottom :deep(.hd-user .u-avatar) {
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
+  --el-avatar-size: 30px;
+  --u-avatar-size: 30px;
+  width: var(--u-avatar-size);
+  height: var(--u-avatar-size);
 }
 .wbv-side-bottom :deep(.hd-user .u-name) {
   overflow: hidden;
   color: var(--wbv-text);
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wbv-side-bottom :deep(.hd-user .el-icon) {
+.wbv-side-bottom :deep(.hd-user > .el-icon) {
   margin-left: auto;
   color: var(--wbv-text-3);
-  font-size: 12px;
+  font-size: var(--wbv-font-xs);
 }
 
 .wbv-workspace {
@@ -302,7 +347,7 @@ onBeforeUnmount(() => {
 }
 .wbv-topbar-title {
   color: var(--wbv-text-2);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   letter-spacing: 0.01em;
 }
 .wbv-main {

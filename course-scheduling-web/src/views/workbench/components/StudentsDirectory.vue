@@ -7,6 +7,7 @@ import type { WorkbenchStudentVO } from '@/types/workbench'
 import type { StudentDetailVO } from '@/types/student'
 import { shortDate } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
+import RoleAvatar from '@/components/RoleAvatar.vue'
 import StudentDetailDrawer from '@/views/admin/students/StudentDetailDrawer.vue'
 
 /** 学生与课程快捷目录：只读查询，档案/排课/状态办理回到管理端既有入口。 */
@@ -137,6 +138,11 @@ function statusTone(value: string): string {
   return 'muted'
 }
 
+/** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
+function studentNameText(name: string | null | undefined): string {
+  return name?.trim() || '未命名学生'
+}
+
 onBeforeUnmount(clearSearchTimer)
 void load(1)
 </script>
@@ -213,8 +219,8 @@ void load(1)
             <tr v-for="student in rows" :key="student.id">
               <td>
                 <div class="sd-student">
-                  <span class="sd-avatar">{{ student.name.slice(0, 1) }}</span>
-                  <strong>{{ student.name }}</strong>
+                  <RoleAvatar role="STUDENT" :size="24" :name="student.name" />
+                  <strong>{{ studentNameText(student.name) }}</strong>
                 </div>
               </td>
               <td>
@@ -306,16 +312,16 @@ void load(1)
 }
 .sd-head h1 {
   margin: 0;
-  color: var(--wbv-text, #252a31);
-  font-size: 20px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-2xl);
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
 .sd-head p {
   margin: 2px 0 0;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   line-height: 1.5;
 }
 .sd-add {
@@ -325,23 +331,23 @@ void load(1)
   align-items: center;
   gap: 5px;
   padding: 0 13px;
-  border: 1px solid #255fbf;
+  border: 1px solid var(--wbv-accent);
   border-radius: 5px;
-  background: #255fbf;
-  color: #fff;
-  font-size: 12px;
+  background: var(--wbv-accent);
+  color: var(--el-color-white);
+  font-size: var(--wbv-font-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 .sd-add:hover {
-  background: #1f52a6;
-  border-color: #1f52a6;
+  background: var(--wbv-accent-hover);
+  border-color: var(--wbv-accent-hover);
 }
 .sd-card {
   min-width: 0;
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 8px;
-  background: var(--wbv-panel, #fff);
+  background: var(--wbv-panel);
   overflow: hidden;
 }
 .sd-toolbar {
@@ -364,16 +370,16 @@ void load(1)
 .sd-search :deep(.el-input__wrapper),
 .sd-status-select :deep(.el-select__wrapper) {
   min-height: 28px;
-  box-shadow: 0 0 0 1px var(--wbv-line, #e7e5df) inset;
-  background: #fff;
+  box-shadow: 0 0 0 1px var(--wbv-line) inset;
+  background: var(--wbv-panel);
 }
 .sd-status-select {
   width: 124px;
 }
 .sd-toolbar-note {
   flex: 0 0 auto;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .sd-error {
   display: flex;
@@ -386,7 +392,7 @@ void load(1)
   border-radius: 6px;
   background: var(--el-color-danger-light-9);
   color: var(--el-color-danger);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .sd-table-wrap {
   min-height: 220px;
@@ -394,7 +400,7 @@ void load(1)
 }
 .sd-table {
   width: 100%;
-  min-width: 860px;
+  min-width: 940px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -405,27 +411,27 @@ void load(1)
 }
 .sd-table th {
   height: 36px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  background: #fbfbf8;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  border-bottom: 1px solid var(--wbv-line-soft);
+  background: var(--wbv-surface);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-weight: 500;
   white-space: nowrap;
 }
 .sd-table td {
   padding-top: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  border-bottom: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-base);
   vertical-align: middle;
 }
 .sd-table tbody tr:last-child td {
   border-bottom: 0;
 }
 .sd-table tbody tr:hover td {
-  background: #fbfbf8;
+  background: var(--wbv-surface);
 }
 .sd-table .align-right {
   text-align: right;
@@ -436,22 +442,10 @@ void load(1)
   gap: 8px;
   min-width: 0;
 }
-.sd-avatar {
-  display: inline-grid;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #e9ebee;
-  color: #68717d;
-  font-size: 10px;
-  font-weight: 600;
-}
 .sd-student strong {
   overflow: hidden;
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -469,39 +463,39 @@ void load(1)
   max-width: 100%;
   overflow: hidden;
   padding: 1px 6px;
-  border: 1px solid #e3e5e9;
+  border: 1px solid var(--wbv-line);
   border-radius: 3px;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 11px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-xs);
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .sd-prices span {
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .sd-last {
   font-variant-numeric: tabular-nums;
 }
 .sd-last > span:first-child {
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-sm);
 }
 .sd-last-label {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .sd-none {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .sd-state {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .sd-state i {
@@ -511,13 +505,13 @@ void load(1)
   background: currentColor;
 }
 .sd-state.is-active {
-  color: #3f7a58;
+  color: var(--el-color-success);
 }
 .sd-state.is-paused {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 .sd-state.is-muted {
-  color: var(--wbv-text-3, #9a9b96);
+  color: var(--wbv-text-3);
 }
 .sd-actions {
   display: flex;
@@ -530,13 +524,13 @@ void load(1)
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: #255fbf;
-  font-size: 11px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-xs);
   cursor: pointer;
   white-space: nowrap;
 }
 .sd-action:hover {
-  color: #1d4b9b;
+  color: var(--wbv-accent-hover);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -547,13 +541,13 @@ void load(1)
   flex-direction: column;
   justify-content: center;
   gap: 5px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
 }
 .sd-empty p {
   margin: 0;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 13px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
 }
 .sd-pager {
   display: flex;
@@ -561,9 +555,9 @@ void load(1)
   justify-content: space-between;
   gap: 16px;
   padding: 8px 12px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .sd-pager > .el-pagination {
   /* 浮动助手固定在视口右下；分页靠右时留出让位，避免被它挡住。 */

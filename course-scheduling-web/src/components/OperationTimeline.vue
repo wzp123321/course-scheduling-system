@@ -83,7 +83,7 @@ function previewList(log: OperationLogVO): string[] {
   width: 40px;
   height: 40px;
   border-radius: 3px;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--el-border-color-light);
   cursor: pointer;
   flex-shrink: 0;
 }

@@ -109,7 +109,8 @@ public class AgentClarificationLoader {
 
     /**
      * 解析 meta_json 并严格校验生命周期三字段（design-detail §5.3 第 2、3 步）；供测试与加载共用。
-     * <p>缺少任一生命周期字段、类型/格式非法、topicGroup 不在四个话题分组内或候选为空均返回空上下文。</p>
+     * <p>缺少任一生命周期字段、类型/格式非法、topicGroup 不在四个话题分组内或候选为空均返回空上下文。
+     * 可选 {@code selectionMode} 及未知值按兼容语义忽略，不参与校验，也不进入 {@code toBlock()} 模型提示（§1.2）。</p>
      */
     public AgentClarificationContext parse(String metaJson) {
         if (metaJson == null || metaJson.isBlank()) {

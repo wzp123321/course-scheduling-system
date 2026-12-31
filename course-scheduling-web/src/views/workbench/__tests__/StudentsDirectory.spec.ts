@@ -30,6 +30,21 @@ vi.mock('@/views/admin/students/StudentDetailDrawer.vue', async () => {
 import StudentsDirectory from '../components/StudentsDirectory.vue'
 
 const ElIcon = defineComponent({ name: 'ElIcon', setup: (_, { slots }) => () => h('i', slots.default?.()) })
+const ElAvatar = defineComponent({
+  name: 'ElAvatar',
+  inheritAttrs: false,
+  props: { size: { type: [Number, String], default: 40 } },
+  setup(props, { slots, attrs }) {
+    return () => {
+      const { class: cls, ...rest } = attrs
+      return h(
+        'span',
+        { ...rest, class: ['el-avatar', cls], 'data-size': String(props.size) },
+        slots.default?.(),
+      )
+    }
+  },
+})
 const ElInput = defineComponent({
   name: 'ElInput',
   props: { modelValue: String, placeholder: String, clearable: Boolean, prefixIcon: Object },
@@ -131,7 +146,7 @@ async function mountDirectory() {
     attachTo: document.body,
     global: {
       plugins: [pinia, router],
-      components: { ElIcon, ElInput, ElSelect, ElOption, ElButton, ElPagination },
+      components: { ElIcon, ElAvatar, ElInput, ElSelect, ElOption, ElButton, ElPagination },
       directives: {
         loading: {
           mounted(el: HTMLElement, binding: { value: unknown }) {
@@ -180,12 +195,30 @@ describe('views/workbench/components/StudentsDirectory', () => {
     expect(view.find('.sd-table').text()).toContain('12月18日')
     expect(view.find('.sd-table').text()).toContain('已完成')
     expect(view.find('.sd-empty').exists()).toBe(false)
+    const avatars = view.findAll('.sd-student .role-avatar--student')
+    expect(avatars).toHaveLength(2)
+    expect(avatars[0].classes()).toContain('el-avatar')
+    expect(avatars[0].attributes('data-size')).toBe('24')
 
     const profileButton = view.findAll('button').find((b) => b.text() === '查看档案')
     await profileButton!.trigger('click')
     const drawer = view.find('.student-detail-drawer-stub')
     expect(drawer.attributes('data-open')).toBe('true')
     expect(drawer.attributes('data-student-id')).toBe('1')
+  })
+
+  it('学生姓名为空时列表显示占位符且头像仍渲染', async () => {
+    workbenchApi.listWorkbenchStudents.mockResolvedValue({
+      list: [makeStudent({ id: 9, name: '' })],
+      total: 1,
+      page: 1,
+      size: 10,
+    })
+    const { wrapper: view } = await mountDirectory()
+    const cell = view.find('.sd-student')
+    expect(cell.text()).toContain('未命名学生')
+    expect(cell.find('.role-avatar--student').exists()).toBe(true)
+    expect(cell.find('.el-avatar').exists()).toBe(true)
   })
 
   it('搜姓名会重置页码并携带 keyword；状态筛选携带 status', async () => {

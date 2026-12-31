@@ -97,30 +97,30 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
 
 <style scoped>
 .attendance-detail {
-  font-size: 13px;
+  font-size: var(--wbv-font-base);
   line-height: 1.65;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
 }
 .attendance-detail-head {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--wbv-font-base);
   margin-bottom: 4px;
 }
 .attendance-detail-meta {
-  color: #4e5969;
+  color: var(--el-text-color-regular);
   word-break: break-word;
 }
 .attendance-reason {
   margin: 8px 0;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #fff7e8;
+  background: var(--el-color-warning-light-9);
 }
 .attendance-reason-title {
-  color: #8a4b00;
+  color: var(--el-color-warning-dark-2);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -134,18 +134,18 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
   width: 56px;
   height: 56px;
   border-radius: 4px;
-  border: 1px solid #ffd591;
+  border: 1px solid var(--el-color-warning-light-5);
 }
 .attendance-reason-noimage {
   margin-top: 4px;
-  color: #86909c;
-  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: var(--wbv-font-sm);
 }
 .attendance-trails {
   margin: 8px 0;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #f2f3f5;
+  background: var(--el-fill-color-light);
 }
 .attendance-trails-title {
   font-weight: 600;
@@ -153,7 +153,7 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
 }
 .attendance-trail-row {
   padding: 4px 0;
-  border-top: 1px dashed #dcdfe6;
+  border-top: 1px dashed var(--el-border-color);
 }
 .attendance-trail-row:first-of-type {
   border-top: none;
@@ -165,7 +165,7 @@ const timeText = computed(() => `${l.value.lessonDate ?? '—'} ${l.value.slotNa
   flex-wrap: wrap;
 }
 .attendance-detail-links a {
-  color: #165dff;
+  color: var(--el-color-primary);
   text-decoration: none;
 }
 .attendance-detail-links a:hover {

@@ -4,6 +4,7 @@ import type { WorkbenchLessonVO, WorkbenchMonthLessonsVO } from '@/types/workben
 import { shortDate } from '@/utils/date'
 import { formatSlotRange } from '@/utils/time'
 import LessonActionButtons from '@/components/LessonActionButtons.vue'
+import RoleAvatar from '@/components/RoleAvatar.vue'
 
 /** 月度课程明细：已上/待记录都在这里按课次办理，服务端返回的分页与排序不被前端改写。 */
 const props = defineProps<{
@@ -39,6 +40,11 @@ function statusTone(status: string): string {
 function timeRange(lesson: WorkbenchLessonVO): string {
   return formatSlotRange(lesson.slotStart, lesson.slotEnd).replace(' - ', '–')
 }
+
+/** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
+function studentNameText(name: string | null | undefined): string {
+  return name?.trim() || '未命名学生'
+}
 </script>
 
 <template>
@@ -52,7 +58,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
       empty-text="这个月还没有课程记录"
       :border="false"
     >
-      <el-table-column label="日期 / 时段" min-width="138">
+      <el-table-column label="日期 / 时段" min-width="150">
         <template #default="{ row }">
           <div class="ml-date">
             <strong>{{ shortDate(row.lessonDate) }}</strong>
@@ -61,21 +67,21 @@ function timeRange(lesson: WorkbenchLessonVO): string {
         </template>
       </el-table-column>
 
-      <el-table-column label="学生" min-width="128">
+      <el-table-column label="学生" min-width="144">
         <template #default="{ row }">
           <div class="ml-student">
-            <span class="ml-avatar">{{ row.studentName.slice(0, 1) }}</span>
-            <strong>{{ row.studentName }}</strong>
+            <RoleAvatar role="STUDENT" :size="24" :name="row.studentName" />
+            <strong>{{ studentNameText(row.studentName) }}</strong>
             <span v-if="row.isMakeup" class="ml-makeup">顺延</span>
           </div>
         </template>
       </el-table-column>
 
-      <el-table-column label="学科" min-width="70">
+      <el-table-column label="学科" min-width="80">
         <template #default="{ row }"><span class="ml-subject">{{ row.subjectName }}</span></template>
       </el-table-column>
 
-      <el-table-column label="状态" min-width="150">
+      <el-table-column label="状态" min-width="160">
         <template #default="{ row }">
           <div class="ml-status-cell">
             <span :class="['ml-status', `tone-${statusTone(row.status)}`]">
@@ -89,7 +95,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" min-width="170" align="right">
+      <el-table-column label="操作" min-width="190" align="right">
         <template #default="{ row }">
           <LessonActionButtons
             :operable="row.operable"
@@ -109,19 +115,19 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   min-width: 0;
 }
 .ml-table {
-  --el-table-border-color: var(--wbv-line-soft, #efede8);
-  --el-table-header-bg-color: #fbfbf8;
-  --el-table-row-hover-bg-color: #fbfbf8;
+  --el-table-border-color: var(--wbv-line-soft);
+  --el-table-header-bg-color: var(--wbv-surface);
+  --el-table-row-hover-bg-color: var(--wbv-surface);
   --el-table-bg-color: transparent;
   --el-table-tr-bg-color: transparent;
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
 }
 .ml-table :deep(th.el-table__cell) {
   height: 38px;
   padding: 0;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-weight: 500;
 }
 .ml-table :deep(td.el-table__cell) {
@@ -131,7 +137,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   padding: 0 12px;
 }
 .ml-table :deep(.el-table__body tr.is-actionable > td.el-table__cell) {
-  background: #f8fafe;
+  background: var(--wbv-accent-soft);
 }
 .ml-table :deep(.el-table__body tr.agent-guided-lesson > td.el-table__cell) {
   box-shadow: inset 0 2px 0 var(--el-color-primary-light-5), inset 0 -2px 0 var(--el-color-primary-light-5);
@@ -144,57 +150,45 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   min-width: 0;
 }
 .ml-date strong {
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ml-date span,
 .ml-subline {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
 .ml-student {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-}
-.ml-avatar {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #e9ebee;
-  color: #68717d;
-  font-size: 10px;
-  font-weight: 600;
 }
 .ml-student strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--wbv-font-base);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ml-makeup {
   flex: 0 0 auto;
-  color: #a55a00;
-  font-size: 10px;
+  color: var(--el-color-warning);
+  font-size: var(--wbv-font-xs);
 }
 .ml-subject {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
 }
 .ml-status {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   width: fit-content;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .ml-status i {
@@ -205,19 +199,19 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   background: currentColor;
 }
 .tone-success {
-  color: #3f7a58;
+  color: var(--el-color-success);
 }
 .tone-warning {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 .tone-neutral {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
 }
 .tone-muted {
-  color: var(--wbv-text-3, #9a9b96);
+  color: var(--wbv-text-3);
 }
 .ml-need {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 .ml-actions {
   display: flex;
@@ -229,17 +223,17 @@ function timeRange(lesson: WorkbenchLessonVO): string {
 .ml-action {
   margin: 0 !important;
   padding: 2px 4px;
-  color: #255fbf;
-  font-size: 11px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-xs);
 }
 .ml-action.primary {
   font-weight: 600;
 }
 .ml-action.quiet {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
 }
 .ml-note {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 </style>

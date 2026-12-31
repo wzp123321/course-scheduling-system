@@ -162,6 +162,8 @@ public class AgentRunLoop {
                 : messageMapper.selectById(ctx.getUserMessageId());
         String userMessageContent = currentUserMessage == null ? null : currentUserMessage.getContent();
 
+        // 最近一次 clarify 工具调用的入参，跨 while 轮次保留，供 clarify 后的 completeText 推导 selectionMode。
+        Map<String, ?> clarifyToolArguments = null;
         while (true) {
             AgentRun before = runMapper.selectById(runId);
             if (before == null || !AgentRunStatus.RUNNING.name().equals(before.getStatus())) {
@@ -280,7 +282,7 @@ public class AgentRunLoop {
                     messages.add(AgentModelMessage.assistant(response.content(), List.of()));
                     continue;
                 }
-                completeText(ctx, response.content());
+                completeText(ctx, response.content(), clarifyToolArguments);
                 return;
             }
             if (calls.size() > properties.getMaxToolCallsPerModelResponse() || explainOnly) {
@@ -336,6 +338,7 @@ public class AgentRunLoop {
                 }
                 if (outcome.clarify() != null) {
                     ctx.setPendingClarify(outcome.clarify());
+                    clarifyToolArguments = objectMapper.convertValue(arguments, Map.class);
                 }
                 AgentTool tool = toolRegistry.find(call.name()).orElse(null);
                 if (tool != null && tool.type() != ToolType.READ_ONLY) {
@@ -587,6 +590,10 @@ public class AgentRunLoop {
     }
 
     private void completeText(AgentRunContext ctx, String content) {
+        completeText(ctx, content, null);
+    }
+
+    private void completeText(AgentRunContext ctx, String content, Map<String, ?> clarifyToolArguments) {
         ObjectNode meta = null;
         ClarifyCandidateBlock clarify = ctx.getPendingClarify();
         if (clarify != null) {
@@ -598,6 +605,12 @@ public class AgentRunLoop {
             Integer turnIndex = ctx.getUserTurnIndex() > 0 ? ctx.getUserTurnIndex() : null;
             String topicGroup = AgentClarificationMetaCodec.topicGroupOf(clarify, toolRegistry);
             AgentClarificationMetaCodec.writeLifecycle(block, LocalDateTime.now(clock), turnIndex, topicGroup);
+            // 选择模式（§1.2）：按来源只读工具入参特征判定，仅写入 meta，不进入模型提示。
+            String selectionMode = AgentClarificationMetaCodec.selectionModeOf(clarify,
+                    clarifyToolArguments, toolRegistry);
+            if (selectionMode != null) {
+                block.put(AgentClarificationMetaCodec.F_SELECTION_MODE, selectionMode);
+            }
             ArrayNode candidates = block.putArray("candidates");
             for (ClarifyCandidate candidate : clarify.candidates()) {
                 ObjectNode c = candidates.addObject();

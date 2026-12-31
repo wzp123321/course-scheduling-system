@@ -88,6 +88,40 @@ export interface AgentConversationVO {
   updatedAt: string
 }
 
+/* ------------------------------ 结构化澄清候选（6.2） ------------------------------ */
+
+export type AgentClarificationSelectionMode = 'SINGLE' | 'MULTIPLE'
+
+/** 澄清候选：type/id/label 必有，hint 可选（后端 `meta.clarification.candidates[]`） */
+export interface AgentClarificationCandidate {
+  type: string
+  id: number
+  label: string
+  hint?: string | null
+}
+
+/** `agent_message.meta_json.clarification` 结构（design-detail §1.2）；旧数据可缺 selectionMode */
+export interface AgentClarificationMeta {
+  sourceTool: string
+  queryFingerprint?: string
+  createdAt?: string
+  turnIndex?: number
+  topicGroup?: string
+  selectionMode?: AgentClarificationSelectionMode | null
+  candidates: AgentClarificationCandidate[]
+}
+
+/** 候选卡 submit 事件载荷 */
+export interface AgentClarificationSelection {
+  ids: number[]
+  labels: string[]
+}
+
+/** 消息流向上抛出的澄清提交（附所属助手消息 id，供失败提示定位） */
+export interface AgentClarificationSubmitPayload extends AgentClarificationSelection {
+  messageId: number
+}
+
 export type AgentMessageRole = 'USER' | 'ASSISTANT' | 'ACTION_RESULT'
 
 export interface AgentMessageVO {

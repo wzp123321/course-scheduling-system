@@ -45,9 +45,9 @@ const valueClass = computed(() => {
 
 <style scoped>
 .stat-success {
-  color: #1a8f5a;
+  color: var(--el-color-success);
 }
 .stat-warning {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 </style>

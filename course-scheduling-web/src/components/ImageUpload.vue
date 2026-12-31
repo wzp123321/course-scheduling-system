@@ -184,8 +184,8 @@ defineExpose({ clear })
   width: 84px;
   height: 84px;
   display: block;
-  background: #f7f8fa;
-  border: 1px solid #e5e6eb;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -199,7 +199,7 @@ defineExpose({ clear })
   border: none;
   border-radius: 50%;
   background: rgba(29, 33, 41, 0.6);
-  color: #fff;
+  color: var(--el-color-white);
   font-size: 11px;
   line-height: 1;
   display: flex;
@@ -208,7 +208,7 @@ defineExpose({ clear })
   cursor: pointer;
 }
 .img-upload-del:hover {
-  background: #d03050;
+  background: var(--el-color-danger);
 }
 .img-upload-del .el-icon {
   font-size: 11px;
@@ -217,18 +217,18 @@ defineExpose({ clear })
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e6eb;
-  background: #f7f8fa;
-  color: #2b62e6;
+  border: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-light);
+  color: var(--el-color-primary);
   font-size: 20px;
 }
 .img-upload-add-box {
   width: 84px;
   height: 84px;
-  border: 1px dashed #dcdfe6;
+  border: 1px dashed var(--el-border-color);
   border-radius: 4px;
-  background: #fafbfc;
-  color: #86909c;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -237,13 +237,13 @@ defineExpose({ clear })
   transition: border-color 0.15s, color 0.15s;
 }
 .img-upload-add-box:hover {
-  border-color: #2b62e6;
-  color: #2b62e6;
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 .img-upload-tip {
   margin-top: 4px;
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   line-height: 1.5;
 }
 </style>

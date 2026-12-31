@@ -22,6 +22,7 @@ import { debounce } from '@/utils/debounce'
 import { formatYuan } from '@/utils/money'
 import { positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import StatusTag from '@/components/StatusTag.vue'
+import RoleAvatar from '@/components/RoleAvatar.vue'
 import StudentFormDialog from './students/StudentFormDialog.vue'
 import StudentPriceDialog from './students/StudentPriceDialog.vue'
 import StudentSubjectDialog from './students/StudentSubjectDialog.vue'
@@ -521,9 +522,12 @@ watch(
         @selection-change="onSelectionChange"
       >
       <el-table-column type="selection" width="42" />
-      <el-table-column label="姓名" min-width="100">
+      <el-table-column label="姓名" min-width="130">
         <template #default="{ row }">
-          <el-button link type="primary" class="link-btn" @click="openDetail(row)">{{ row.name }}</el-button>
+          <div class="name-cell">
+            <RoleAvatar role="STUDENT" :size="24" :name="row.name" />
+            <el-button link type="primary" class="link-btn" @click="openDetail(row)">{{ row.name }}</el-button>
+          </div>
         </template>
       </el-table-column>
       <el-table-column label="性别" width="70">
@@ -669,6 +673,12 @@ watch(
 .batch-count {
   margin-right: 4px;
   white-space: nowrap;
+}
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 </style>
 

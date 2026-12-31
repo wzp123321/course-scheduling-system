@@ -22,6 +22,7 @@ import {
   getWorkbenchOverview,
 } from "@/api/workbench";
 import OpConfirmDialog from "@/components/OpConfirmDialog.vue";
+import RoleAvatar from "@/components/RoleAvatar.vue";
 import CompleteLessonDialog from "@/components/lesson/CompleteLessonDialog.vue";
 import BatchLessonDialog from "@/components/lesson/BatchLessonDialog.vue";
 import LeaveLessonDialog from "@/components/lesson/LeaveLessonDialog.vue";
@@ -258,6 +259,10 @@ const billRows = computed(() =>
 function summaryBarWidth(value: number, max: number): string {
   if (!max) return "0%";
   return `${Math.max(value > 0 ? 4 : 0, Math.round((value / max) * 100))}%`;
+}
+/** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
+function studentNameText(name: string | null | undefined): string {
+  return name?.trim() || "未命名学生";
 }
 function taughtMax(): number {
   return Math.max(1, ...(summary.value?.trend ?? []).map((r) => r.taughtCount));
@@ -1165,8 +1170,8 @@ watch(
                   <tr v-for="bill in billRows" :key="bill.id">
                     <td>
                       <div class="wbv-bill-student">
-                        <span class="wbv-bill-avatar">{{ bill.studentName.slice(0, 1) }}</span>
-                        <strong>{{ bill.studentName }}</strong>
+                        <RoleAvatar role="STUDENT" :size="24" :name="bill.studentName" />
+                        <strong>{{ studentNameText(bill.studentName) }}</strong>
                       </div>
                     </td>
                     <td class="num">{{ bill.month }}</td>
@@ -1315,20 +1320,20 @@ watch(
 }
 .wbv-head h1 {
   margin: 0;
-  color: var(--wbv-text, #252a31);
-  font-size: 20px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-2xl);
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
 .wbv-sub {
   margin: 2px 0 0;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   line-height: 1.5;
 }
 .wbv-sub strong {
-  color: #8b5313;
+  color: var(--el-color-warning);
   font-weight: 600;
 }
 .wbv-month-heading {
@@ -1348,20 +1353,20 @@ watch(
 .wbv-date-today {
   height: 24px;
   padding: 0 8px;
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 4px;
-  background: var(--wbv-panel, #fff);
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  background: var(--wbv-panel);
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   cursor: pointer;
 }
 .wbv-date-today.active {
-  color: var(--wbv-text-3, #9a9b96);
+  color: var(--wbv-text-3);
   cursor: default;
 }
 .wbv-date-today:not(:disabled):hover {
-  border-color: #275ec4;
-  color: #275ec4;
+  border-color: var(--wbv-accent);
+  color: var(--wbv-accent);
 }
 .wbv-month-nav {
   display: inline-grid;
@@ -1373,13 +1378,13 @@ watch(
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--wbv-text-3, #9a9b96);
+  color: var(--wbv-text-3);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 .wbv-month-nav:hover {
-  background: #eaeae5;
-  color: var(--wbv-text, #252a31);
+  background: var(--wbv-hover);
+  color: var(--wbv-text);
 }
 .wbv-month-nav:focus-visible,
 .wbv-text-cta:focus-visible,
@@ -1395,13 +1400,13 @@ watch(
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #255fbf;
-  font-size: 12px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
   cursor: pointer;
 }
 .wbv-text-cta:hover {
-  color: #1d4b9b;
+  color: var(--wbv-accent-hover);
 }
 .wbv-error {
   display: flex;
@@ -1413,7 +1418,7 @@ watch(
   border-radius: 6px;
   background: var(--el-color-danger-light-9);
   color: var(--el-color-danger);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .wbv-error-inset {
   margin: 0 12px 10px;
@@ -1441,9 +1446,9 @@ watch(
 /* 月度卡片 */
 .wbv-card {
   min-width: 0;
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 8px;
-  background: var(--wbv-panel, #fff);
+  background: var(--wbv-panel);
   overflow: hidden;
 }
 .wbv-overview-body {
@@ -1463,16 +1468,16 @@ watch(
 .wbv-sum-cell + .wbv-sum-cell {
   padding-right: 0;
   padding-left: 16px;
-  border-left: 1px solid var(--wbv-line-soft, #efede8);
+  border-left: 1px solid var(--wbv-line-soft);
 }
 .wbv-sum-label {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
 }
 .wbv-sum-value {
   margin-top: 4px;
-  color: var(--wbv-text, #252a31);
-  font-size: 28px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-4xl);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -1480,22 +1485,22 @@ watch(
 }
 .wbv-sum-value span {
   margin-left: 5px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
   font-weight: 500;
   letter-spacing: 0;
 }
 .wbv-sum-value.wbv-sum-money {
-  font-size: 26px;
+  font-size: var(--wbv-font-3xl);
 }
 .wbv-sum-meta {
   margin: 4px 0 0;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   line-height: 1.5;
 }
 .wbv-sum-meta strong {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
   font-weight: 600;
 }
 .wbv-history-head {
@@ -1507,19 +1512,19 @@ watch(
 }
 .wbv-history-head h2 {
   margin: 0 0 4px;
-  color: var(--wbv-text, #252a31);
-  font-size: 15px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-lg);
   font-weight: 650;
 }
 .wbv-history-head p {
   margin: 0;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .wbv-trend-period {
   padding-top: 2px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   white-space: nowrap;
 }
 .wbv-history-table {
@@ -1534,37 +1539,37 @@ watch(
 }
 .wbv-history-table th {
   height: 36px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  background: #fbfbf8;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  border-bottom: 1px solid var(--wbv-line-soft);
+  background: var(--wbv-surface);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-weight: 500;
 }
 .wbv-history-table td {
   padding-top: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  border-bottom: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   vertical-align: middle;
 }
 .wbv-history-table tbody tr:last-child td {
   border-bottom: 0;
 }
 .wbv-history-table tbody tr.selected td {
-  background: #f8faff;
+  background: var(--wbv-accent-soft);
 }
 .wbv-history-month strong {
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .wbv-history-month span {
   margin-left: 6px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .wbv-bar-cell {
   display: grid;
@@ -1580,33 +1585,33 @@ watch(
   display: block;
   height: 4px;
   border-radius: 4px;
-  background: #ecebe6;
+  background: var(--wbv-track);
   overflow: hidden;
 }
 .wbv-inline-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #7898d8;
+  background: var(--el-color-primary-light-3);
   transition: width 0.2s ease;
 }
 .wbv-inline-bar.is-money i {
-  background: #b7a17a;
+  background: var(--el-color-warning-light-3);
 }
 .wbv-trend-notes {
   display: flex;
   justify-content: space-between;
   gap: 20px;
   padding: 8px 14px 10px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   line-height: 1.5;
 }
 .wbv-table-empty {
   height: 140px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
   text-align: center !important;
 }
 
@@ -1617,7 +1622,7 @@ watch(
   justify-content: space-between;
   gap: 16px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
+  border-bottom: 1px solid var(--wbv-line-soft);
 }
 .wbv-subtabs {
   display: flex;
@@ -1629,16 +1634,16 @@ watch(
   padding: 9px 2px 8px;
   border: 0;
   background: transparent;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 13px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 .wbv-subtab:hover {
-  color: #255fbf;
+  color: var(--wbv-accent);
 }
 .wbv-subtab.active {
-  color: #255fbf;
+  color: var(--wbv-accent);
   font-weight: 600;
 }
 .wbv-subtab.active::after {
@@ -1647,23 +1652,23 @@ watch(
   bottom: -1px;
   left: 0;
   height: 2px;
-  background: #255fbf;
+  background: var(--wbv-accent);
   content: "";
 }
 .wbv-subcount {
   margin-left: 4px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-variant-numeric: tabular-nums;
 }
 .wbv-subtab.active .wbv-subcount {
-  color: #5d7fbe;
+  color: var(--wbv-accent);
 }
 .wbv-detail-note {
   display: flex;
   align-items: center;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   white-space: nowrap;
 }
 .wbv-detail-panel {
@@ -1687,8 +1692,8 @@ watch(
   width: 144px;
 }
 .wbv-filter-note {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   line-height: 1.5;
 }
 .wbv-pager {
@@ -1697,9 +1702,9 @@ watch(
   justify-content: space-between;
   gap: 16px;
   padding: 8px 12px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .wbv-pager > .el-pagination {
   /* 浮动助手固定在视口右下；分页靠右时留出让位，避免被它挡住。 */
@@ -1713,7 +1718,7 @@ watch(
 }
 .wbv-bill-table {
   width: 100%;
-  min-width: 700px;
+  min-width: 760px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -1723,20 +1728,20 @@ watch(
   text-align: left;
 }
 .wbv-bill-table th {
-  height: 36px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  background: #fbfbf8;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  height: 38px;
+  border-top: 1px solid var(--wbv-line-soft);
+  border-bottom: 1px solid var(--wbv-line-soft);
+  background: var(--wbv-surface);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-weight: 500;
 }
 .wbv-bill-table td {
   padding-top: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  border-bottom: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-base);
 }
 .wbv-bill-table tbody tr:last-child td {
   border-bottom: 0;
@@ -1750,36 +1755,24 @@ watch(
   gap: 8px;
   min-width: 0;
 }
-.wbv-bill-avatar {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #e9ebee;
-  color: #68717d;
-  font-size: 10px;
-  font-weight: 600;
-}
 .wbv-bill-student strong {
   overflow: hidden;
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .wbv-bill-amount {
-  color: var(--wbv-text, #252a31) !important;
+  color: var(--wbv-text) !important;
   font-weight: 600;
 }
 .wbv-paid {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #3f7a58;
-  font-size: 12px;
+  color: var(--el-color-success);
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .wbv-paid i {
@@ -1792,13 +1785,13 @@ watch(
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: #255fbf;
-  font-size: 11px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-xs);
   cursor: pointer;
   white-space: nowrap;
 }
 .wbv-row-link:hover {
-  color: #1d4b9b;
+  color: var(--wbv-accent-hover);
 }
 .wbv-bill-empty {
   display: flex;
@@ -1841,22 +1834,22 @@ watch(
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  color: var(--wbv-text, #252a31);
+  color: var(--wbv-text);
 }
 .wbv-missed-note {
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 6px;
-  background: #f8f8f4;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  background: var(--wbv-surface);
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   line-height: 1.6;
 }
 .wbv-drawer-pager {
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--wbv-panel);
 }
 
 @media (max-width: 1200px) {
@@ -1881,7 +1874,7 @@ watch(
     margin-top: 18px;
     padding-top: 18px;
     padding-left: 0;
-    border-top: 1px solid var(--wbv-line-soft, #efede8);
+    border-top: 1px solid var(--wbv-line-soft);
     border-left: 0;
   }
   .wbv-trend-notes {

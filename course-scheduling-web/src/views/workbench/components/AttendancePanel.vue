@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
 }
 .attendance-month-label {
   color: var(--el-text-color-regular);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-tools {
   display: flex;
@@ -582,7 +582,7 @@ onBeforeUnmount(() => {
   background: var(--el-fill-color-light);
   color: var(--el-text-color-regular);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -596,7 +596,7 @@ onBeforeUnmount(() => {
 }
 .attendance-history-hint {
   color: var(--el-color-warning);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-state {
   flex: 1 1 auto;
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   background: var(--el-color-primary-light-9);
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-summary-line {
   display: flex;
@@ -646,19 +646,19 @@ onBeforeUnmount(() => {
   align-items: baseline;
   gap: 4px;
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .attendance-summary-item .attendance-summary-value {
   color: var(--el-text-color-primary);
-  font-size: 14px;
+  font-size: var(--wbv-font-base);
   font-weight: 600;
 }
 .attendance-summary-more {
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--el-color-primary);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-summary-more[open] {
   flex-basis: 100%;
@@ -696,15 +696,15 @@ onBeforeUnmount(() => {
 }
 .attendance-summary-label {
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-summary-value {
-  font-size: 18px;
+  font-size: var(--wbv-font-xl);
   color: var(--el-text-color-primary);
 }
 .attendance-summary-value small {
   margin-left: 3px;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
@@ -715,7 +715,7 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
   background: var(--el-bg-color);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-deferrals {
   padding: 0;
@@ -731,7 +731,7 @@ onBeforeUnmount(() => {
 .attendance-pill {
   padding: 1px 8px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   color: var(--el-text-color-regular);
   background: var(--el-fill-color-light);
 }
@@ -746,7 +746,7 @@ onBeforeUnmount(() => {
   background: var(--el-color-warning-light-9);
   border: 1px solid var(--el-color-warning-light-5);
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-history-months {
   display: flex;
@@ -757,7 +757,7 @@ onBeforeUnmount(() => {
 }
 .attendance-muted {
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-deferral-row {
   display: flex;
@@ -782,7 +782,7 @@ onBeforeUnmount(() => {
   flex: 1 1 220px;
   min-width: 0;
   color: var(--el-color-warning-dark-2);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -800,7 +800,7 @@ onBeforeUnmount(() => {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
 }
 .attendance-grid th,
 .attendance-grid td {
@@ -822,7 +822,7 @@ onBeforeUnmount(() => {
   display: block;
   font-weight: 400;
   color: var(--el-text-color-secondary);
-  font-size: 11px;
+  font-size: var(--wbv-font-xs);
   margin-top: 2px;
 }
 .attendance-date-col {
@@ -839,7 +839,7 @@ onBeforeUnmount(() => {
 .attendance-date-col small {
   color: var(--el-text-color-secondary);
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--wbv-font-xs);
 }
 .attendance-date-head {
   top: 0;
@@ -865,7 +865,7 @@ onBeforeUnmount(() => {
   border-radius: 3px;
   background: var(--el-color-primary);
   color: var(--el-color-white);
-  font-size: 10px;
+  font-size: var(--wbv-font-xs);
   font-weight: 400;
   vertical-align: middle;
 }
@@ -915,11 +915,11 @@ onBeforeUnmount(() => {
 }
 .attendance-card-subject {
   color: var(--el-text-color-regular);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   overflow-wrap: anywhere;
 }
 .attendance-card-result {
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
   font-weight: 500;
   color: var(--el-color-primary);
 }
@@ -931,7 +931,7 @@ onBeforeUnmount(() => {
   font-weight: 400;
 }
 .attendance-card-reason {
-  font-size: 11px;
+  font-size: var(--wbv-font-xs);
   line-height: 1.5;
   color: var(--el-color-warning-dark-2);
   white-space: pre-wrap;
@@ -957,7 +957,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--el-color-warning-light-5);
 }
 .attendance-card-noimage {
-  font-size: 10px;
+  font-size: var(--wbv-font-xs);
   color: var(--el-text-color-secondary);
 }
 .attendance-makeup-badge {
@@ -966,7 +966,7 @@ onBeforeUnmount(() => {
   border-radius: 3px;
   background: var(--el-color-success);
   color: var(--el-color-white);
-  font-size: 10px;
+  font-size: var(--wbv-font-xs);
   line-height: 16px;
   font-weight: 500;
   align-self: flex-start;

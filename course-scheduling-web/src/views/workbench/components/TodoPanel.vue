@@ -94,7 +94,7 @@ const missedLinkText = computed(() =>
 <style scoped>
 .todo-total {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color);
   padding: 1px 8px;
@@ -135,18 +135,18 @@ const missedLinkText = computed(() =>
 }
 .missed-label {
   display: block;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   color: var(--el-text-color-regular);
 }
 .missed-banner strong {
   display: block;
-  font-size: 22px;
+  font-size: var(--wbv-font-xxl);
   color: var(--el-color-primary);
   line-height: 1.3;
   margin-top: 2px;
 }
 .missed-banner small {
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   font-weight: 400;
   color: var(--el-text-color-secondary);
   margin-left: 2px;
@@ -155,7 +155,7 @@ const missedLinkText = computed(() =>
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: var(--wbv-font-xs);
   color: var(--el-color-primary);
   font-weight: 500;
   white-space: nowrap;
@@ -165,13 +165,13 @@ const missedLinkText = computed(() =>
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
   font-weight: 600;
   color: var(--el-text-color-primary);
   margin: 14px 0 4px;
 }
 .todo-count {
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
@@ -188,7 +188,7 @@ const missedLinkText = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--wbv-font-sm);
 }
 .todo-name {
   color: var(--el-text-color-primary);
@@ -199,7 +199,7 @@ const missedLinkText = computed(() =>
   font-weight: 600;
 }
 .todo-meta {
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   color: var(--el-text-color-secondary);
   margin-top: 2px;
 }

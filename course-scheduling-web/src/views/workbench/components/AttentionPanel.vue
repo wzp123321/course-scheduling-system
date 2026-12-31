@@ -160,9 +160,9 @@ const missedMonthLabel = computed(() => {
 
 <style scoped>
 .att-card {
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 8px;
-  background: var(--wbv-panel, #fff);
+  background: var(--wbv-panel);
   overflow: hidden;
 }
 .att-head {
@@ -174,13 +174,13 @@ const missedMonthLabel = computed(() => {
 }
 .att-head h2 {
   margin: 0;
-  color: var(--wbv-text, #252a31);
-  font-size: 14px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 650;
 }
 .att-count {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
 }
 .att-list {
   display: flex;
@@ -194,7 +194,7 @@ const missedMonthLabel = computed(() => {
   width: 100%;
   padding: 11px 18px;
   border: 0;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
+  border-top: 1px solid var(--wbv-line-soft);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -202,7 +202,7 @@ const missedMonthLabel = computed(() => {
   transition: background 0.15s;
 }
 .att-row:hover {
-  background: #f8f8f4;
+  background: var(--wbv-surface);
 }
 .att-row:focus-visible {
   outline: 2px solid var(--el-color-primary-light-7);
@@ -215,14 +215,14 @@ const missedMonthLabel = computed(() => {
   gap: 4px;
 }
 .att-type {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   line-height: 1.2;
 }
 .att-title {
   overflow: hidden;
-  color: var(--wbv-text, #252a31);
-  font-size: 13px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-sm);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -232,24 +232,24 @@ const missedMonthLabel = computed(() => {
   flex: 0 0 auto;
   align-items: center;
   gap: 2px;
-  color: #255fbf;
-  font-size: 12px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .att-more {
   margin: 0;
   padding: 11px 18px 12px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  border-top: 1px solid var(--wbv-line-soft);
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   line-height: 1.5;
 }
 .att-more-link {
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: #255fbf;
+  color: var(--wbv-accent);
   font: inherit;
   cursor: pointer;
 }
@@ -259,7 +259,7 @@ const missedMonthLabel = computed(() => {
   flex-direction: column;
   gap: 4px;
   padding: 22px 18px 26px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
+  border-top: 1px solid var(--wbv-line-soft);
   text-align: center;
 }
 .att-empty-mark {
@@ -268,18 +268,18 @@ const missedMonthLabel = computed(() => {
   height: 26px;
   margin-bottom: 3px;
   place-items: center;
-  border: 1px solid #c5d8ca;
+  border: 1px solid var(--el-color-success-light-7);
   border-radius: 50%;
-  color: #3e7a57;
-  font-size: 13px;
+  color: var(--el-color-success);
+  font-size: var(--wbv-font-sm);
 }
 .att-empty p {
   margin: 0;
-  color: var(--wbv-text, #252a31);
-  font-size: 13px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-sm);
 }
 .att-empty > span:last-child {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 </style>

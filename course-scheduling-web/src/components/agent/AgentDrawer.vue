@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Clock, Close, Plus } from '@element-plus/icons-vue'
+import { Clock, Close, Plus, Rank, RefreshRight } from '@element-plus/icons-vue'
 import { XSender } from 'vue-element-plus-x'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentContextStore } from '@/stores/agentContext'
-import type { AgentArea, AgentGuideLinkVO, AgentPageContextKey } from '@/types/agent'
+import type {
+  AgentArea,
+  AgentClarificationSubmitPayload,
+  AgentGuideLinkVO,
+  AgentPageContextKey,
+} from '@/types/agent'
 import { validatedGuideLink } from '@/utils/agent'
 import AgentContextBar from './AgentContextBar.vue'
 import AgentMessageList from './AgentMessageList.vue'
@@ -135,6 +140,152 @@ function onReloadPage(): void {
     window.location.reload()
   }
 }
+
+// ---- 结构化澄清候选卡：提交只拼追问文本走既有 sendMessage（POST /api/agent/runs），不触碰动作确认 ----
+const clarificationErrors = ref<Record<number, string>>({})
+
+/** 追问文本只含候选 ID 与标签，便于服务端按当前有效候选集合校验；不含任何业务参数或操作指令 */
+function buildClarificationMessage(payload: AgentClarificationSubmitPayload): string {
+  const picks = payload.ids.map((id, index) => {
+    const label = payload.labels[index] ?? ''
+    return label ? `#${id} ${label}` : `#${id}`
+  })
+  return `澄清选择：${picks.join('；')}`
+}
+
+function setClarificationError(messageId: number, message: string | null): void {
+  const next = { ...clarificationErrors.value }
+  if (message === null) delete next[messageId]
+  else next[messageId] = message
+  clarificationErrors.value = next
+}
+
+async function onClarificationSubmit(payload: AgentClarificationSubmitPayload): Promise<void> {
+  if (payload.ids.length === 0) return
+  if (!canSend.value) {
+    setClarificationError(payload.messageId, '当前无法发送：助手未就绪或正在处理上一条消息，请稍后再提交')
+    return
+  }
+  const ok = await agent.sendMessage(buildClarificationMessage(payload))
+  if (ok) {
+    setClarificationError(payload.messageId, null)
+    return
+  }
+  setClarificationError(
+    payload.messageId,
+    agent.inputError || agent.notice?.message || '提交失败，请点击重试，或在输入框重新描述要查询的内容',
+  )
+}
+
+// ---- 标题栏拖拽平移：只改本地偏移 ref，不触碰 stores/agent.ts、SSE 运行与动作卡状态 ----
+interface DragStart {
+  pointerId: number
+  startX: number
+  startY: number
+  originX: number
+  originY: number
+}
+
+/** 拖动面板时至少保留在视口内的可见边距（px） */
+const DRAG_VISIBLE_MARGIN = 16
+const dragOffset = ref({ x: 0, y: 0 })
+const dragStart = ref<DragStart | null>(null)
+const drawerPanelRef = ref<HTMLElement | null>(null)
+
+/**
+ * 将偏移量钳制在视口内：面板矩形至少保留 DRAG_VISIBLE_MARGIN 像素可见。
+ * getBoundingClientRect 已包含当前 transform，先减去当前偏移还原基准矩形。
+ */
+function clampOffset(dx: number, dy: number): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x: dx, y: dy }
+  const el = drawerPanelRef.value
+  if (!el || typeof el.getBoundingClientRect !== 'function') return { x: dx, y: dy }
+  const rect = el.getBoundingClientRect()
+  const { x: currentX, y: currentY } = dragOffset.value
+  const baseLeft = rect.left - currentX
+  const baseTop = rect.top - currentY
+  const width = rect.width
+  const height = rect.height
+  if (width <= 0 || height <= 0) return { x: dx, y: dy }
+  const minLeft = DRAG_VISIBLE_MARGIN - width
+  const maxLeft = window.innerWidth - DRAG_VISIBLE_MARGIN
+  const minTop = DRAG_VISIBLE_MARGIN - height
+  const maxTop = window.innerHeight - DRAG_VISIBLE_MARGIN
+  let nextX = dx
+  let nextY = dy
+  const left = baseLeft + dx
+  const top = baseTop + dy
+  if (left < minLeft) nextX = dx + (minLeft - left)
+  else if (left > maxLeft) nextX = dx + (maxLeft - left)
+  if (top < minTop) nextY = dy + (minTop - top)
+  else if (top > maxTop) nextY = dy + (maxTop - top)
+  return { x: Math.round(nextX), y: Math.round(nextY) }
+}
+
+function isHeadActionTarget(target: EventTarget | null): boolean {
+  return typeof Element !== 'undefined' && target instanceof Element && target.closest('.agent-head-actions') !== null
+}
+
+function onDragStart(event: PointerEvent): void {
+  if (typeof event.button === 'number' && event.button !== 0) return
+  // 操作按钮区域不触发拖拽
+  if (isHeadActionTarget(event.target)) return
+  const origin = dragOffset.value
+  dragStart.value = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    originX: origin.x,
+    originY: origin.y,
+  }
+  const el = event.currentTarget as HTMLElement | null
+  if (el && typeof el.setPointerCapture === 'function') {
+    try {
+      el.setPointerCapture(event.pointerId)
+    } catch {
+      // 忽略指针已失效等异常，不阻塞拖拽
+    }
+  }
+}
+
+function onDragMove(event: PointerEvent): void {
+  const start = dragStart.value
+  if (!start || start.pointerId !== event.pointerId) return
+  const dx = start.originX + (event.clientX - start.startX)
+  const dy = start.originY + (event.clientY - start.startY)
+  dragOffset.value = clampOffset(dx, dy)
+}
+
+function endDrag(event: PointerEvent): void {
+  const start = dragStart.value
+  if (!start || start.pointerId !== event.pointerId) return
+  dragStart.value = null
+  const el = event.currentTarget as HTMLElement | null
+  if (el && typeof el.hasPointerCapture === 'function' && typeof el.releasePointerCapture === 'function') {
+    try {
+      if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId)
+    } catch {
+      // 忽略释放捕获异常
+    }
+  }
+}
+
+function resetDrawerOffset(): void {
+  dragStart.value = null
+  dragOffset.value = { x: 0, y: 0 }
+}
+
+function onWindowResize(): void {
+  dragOffset.value = clampOffset(dragOffset.value.x, dragOffset.value.y)
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') window.addEventListener('resize', onWindowResize)
+})
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') window.removeEventListener('resize', onWindowResize)
+})
 </script>
 
 <template>
@@ -153,9 +304,23 @@ function onReloadPage(): void {
     aria-label="教师助手"
     :data-agent-area="area"
   >
-    <div class="agent-shell">
-      <header class="agent-head">
+    <div
+      ref="drawerPanelRef"
+      class="agent-shell"
+      :style="{ transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }"
+    >
+      <header
+        class="agent-head"
+        :class="{ dragging: dragStart !== null }"
+        @pointerdown="onDragStart"
+        @pointermove="onDragMove"
+        @pointerup="endDrag"
+        @pointercancel="endDrag"
+      >
         <div class="agent-head-brand">
+          <span class="agent-head-drag-handle" title="按住拖动面板" aria-hidden="true">
+            <el-icon class="agent-head-drag-icon"><Rank /></el-icon>
+          </span>
           <span class="agent-head-title">教师助手</span>
           <span
             class="agent-head-dot"
@@ -164,6 +329,15 @@ function onReloadPage(): void {
           ></span>
         </div>
         <div class="agent-head-actions">
+          <el-button
+            class="agent-icon-btn agent-reset-btn"
+            link
+            title="复位右侧"
+            aria-label="复位右侧"
+            @click="resetDrawerOffset"
+          >
+            <el-icon><RefreshRight /></el-icon>
+          </el-button>
           <el-button
             class="agent-icon-btn"
             link
@@ -256,6 +430,8 @@ function onReloadPage(): void {
             :loading-older="agent.messageOlderLoading"
             :streaming-text="agent.streamingText"
             :action-load-failures="agent.actionLoadFailures"
+            :clarification-errors="clarificationErrors"
+            :clarification-busy="agent.sendPhase === 'submitting' || running"
             @load-older="agent.loadOlderMessages()"
             @action-confirm="agent.confirmAction($event)"
             @action-cancel="agent.cancelAction($event)"
@@ -263,6 +439,7 @@ function onReloadPage(): void {
             @action-refresh="agent.loadAction($event)"
             @guide-open="onGuideOpen"
             @reload-page="onReloadPage"
+            @clarification-submit="onClarificationSubmit"
           />
 
           <div v-if="emptyExamples.length > 0" class="agent-examples">
@@ -344,12 +521,28 @@ function onReloadPage(): void {
   </el-drawer>
 </template>
 
+<style>
+/*
+ * Element Plus 默认 `.el-drawer__body { overflow: auto }` 会以抽屉内容区为裁切边界：
+ * `.agent-shell` 的 translate 平移向左/上拖时被裁切、向右/下拖时出现滚动条。
+ * 仅对助手抽屉放开溢出，使面板可被拖到视口内任意位置（面板范围仍由 clampOffset 限制在视口内）；
+ * 消息滚动由内部 `.agent-body`（overflow-y: auto）独立承担，输入区固定在底部不受影响。
+ */
+.el-drawer.agent-drawer > .el-drawer__body {
+  overflow: visible;
+  min-height: 0;
+}
+</style>
+
 <style scoped>
 .agent-shell {
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* 面板被拖出抽屉原位置后仍需自身不透明底色，避免与业务页面内容叠加 */
+  background: var(--el-bg-color);
+  will-change: transform;
 }
 .agent-head {
   flex: none;
@@ -360,11 +553,27 @@ function onReloadPage(): void {
   padding: 0 12px 0 16px;
   background: var(--el-bg-color);
   border-bottom: 1px solid var(--el-border-color-lighter);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.agent-head.dragging {
+  cursor: grabbing;
 }
 .agent-head-brand {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.agent-head-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.agent-head-drag-icon {
+  font-size: 15px;
+  color: var(--el-text-color-placeholder);
 }
 .agent-head-title {
   font-size: 15px;
@@ -388,6 +597,7 @@ function onReloadPage(): void {
   display: flex;
   align-items: center;
   gap: 2px;
+  cursor: default;
 }
 .agent-icon-btn {
   width: 30px;

@@ -60,7 +60,7 @@ body {
   height: 36px;
   border-radius: 6px;
   background: var(--el-color-primary);
-  color: var(--el-bg-color);
+  color: var(--el-color-white);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -125,7 +125,7 @@ body {
 .brand-name {
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-bg-color);
+  color: var(--css-sidebar-text);
   line-height: 1.2;
 }
 .side-menu {
@@ -137,7 +137,7 @@ body {
   padding: 0 8px 10px;
   --el-menu-bg-color: transparent;
   --el-menu-text-color: var(--css-sidebar-text);
-  --el-menu-active-color: var(--el-bg-color);
+  --el-menu-active-color: var(--el-color-white);
   --el-menu-hover-bg-color: var(--css-sidebar-hover);
   --el-menu-item-height: 36px;
   --el-menu-item-font-size: 13px;
@@ -163,7 +163,7 @@ body {
 }
 .side-menu .el-menu-item.is-active {
   background: var(--el-color-primary);
-  color: var(--el-bg-color);
+  color: var(--el-color-white);
   font-weight: 500;
 }
 .side-menu .el-menu-item .el-icon {
@@ -195,7 +195,7 @@ body {
   background: transparent;
 }
 .aside-foot button.app-switcher-icon:hover {
-  color: var(--el-bg-color);
+  color: var(--css-sidebar-text);
   border-color: var(--el-color-primary-light-5);
   background: var(--css-sidebar-hover);
 }
@@ -240,23 +240,19 @@ body {
   cursor: pointer;
   outline: none;
 }
+/* 头像尺寸变量化：仅约束占位尺寸，背景/图标色交给 el-avatar 主题变量 */
 .u-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
+  --u-avatar-size: 24px;
+  width: var(--u-avatar-size);
+  height: var(--u-avatar-size);
+  flex: 0 0 auto;
 }
 .u-name {
   font-size: 13px;
   color: var(--el-text-color-primary);
 }
-.hd-user .el-icon {
+/* 只约束账号菜单右侧箭头，避免影响头像内部的 el-icon */
+.hd-user > .el-icon {
   font-size: 11px;
   color: var(--el-text-color-secondary);
 }

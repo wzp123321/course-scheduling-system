@@ -3,12 +3,14 @@ import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/index.css'
 import App from './App.vue'
 import router from './router'
 import { refreshToken } from './api/auth'
 import { setTokenRefresher, setUnauthorizedHandler } from './api/request'
 import { useAuthStore } from './stores/auth'
+import { useThemeStore } from './stores/theme'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -37,5 +39,8 @@ setUnauthorizedHandler(() => {
   const query = current.fullPath && current.fullPath !== '/' ? { redirect: current.fullPath } : {}
   void router.replace({ name: 'login', query })
 })
+
+// 挂载前先应用已持久化的主题，避免首屏先浅色后深色闪屏
+useThemeStore(pinia).applyTheme()
 
 app.mount('#app')

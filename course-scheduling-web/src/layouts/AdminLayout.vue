@@ -56,7 +56,7 @@ const MENU_GROUPS: MenuGroup[] = [
   {
     group: '数据',
     items: [
-      { label: '统计看板', to: '/admin/analytics', icon: markRaw(DataAnalysis) },
+      { label: '首页', to: '/admin/analytics', icon: markRaw(DataAnalysis) },
       { label: '操作记录', to: '/admin/operation-logs', icon: markRaw(Document) },
     ],
   },

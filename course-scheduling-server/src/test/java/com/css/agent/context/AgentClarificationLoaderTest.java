@@ -3,10 +3,13 @@ package com.css.agent.context;
 import com.css.agent.config.AgentProperties;
 import com.css.agent.entity.AgentMessage;
 import com.css.agent.mapper.AgentMessageMapper;
+import com.css.agent.tool.AgentTool;
 import com.css.agent.tool.AgentToolGroup;
+import com.css.agent.tool.AgentToolRegistry;
 import com.css.agent.tool.AgentToolRouteSelector;
 import com.css.agent.tool.ClarifyCandidate;
 import com.css.agent.tool.ClarifyCandidateBlock;
+import com.css.agent.tool.ToolType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -16,10 +19,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -59,8 +65,14 @@ class AgentClarificationLoaderTest {
         return AgentClarificationMetaCodec.formatCreatedAt(time);
     }
 
-    /** 构造 meta_json；传 null 表示省略该生命周期字段（用于旧格式/缺字段用例）。 */
+    /** 构造 meta_json；传 null 表示省略该字段（用于旧格式/缺字段用例）。 */
     private String metaJson(String createdAt, Integer turnIndex, String topicGroup, List<ClarifyCandidate> candidates) {
+        return metaJson(createdAt, turnIndex, topicGroup, candidates, null);
+    }
+
+    /** 构造 meta_json（可附带可选 selectionMode）。 */
+    private String metaJson(String createdAt, Integer turnIndex, String topicGroup, List<ClarifyCandidate> candidates,
+                            String selectionMode) {
         ObjectNode root = objectMapper.createObjectNode();
         ObjectNode clarification = root.putObject("clarification");
         clarification.put("sourceTool", "student_search");
@@ -84,6 +96,9 @@ class AgentClarificationLoaderTest {
         if (topicGroup != null) {
             clarification.put(AgentClarificationMetaCodec.F_TOPIC_GROUP, topicGroup);
         }
+        if (selectionMode != null) {
+            clarification.put(AgentClarificationMetaCodec.F_SELECTION_MODE, selectionMode);
+        }
         try {
             return objectMapper.writeValueAsString(root);
         } catch (Exception ex) {
@@ -94,6 +109,16 @@ class AgentClarificationLoaderTest {
     private AgentClarificationLoader newLoader(AgentMessageMapper mapper, AgentToolRouteSelector selector,
                                                AgentProperties properties) {
         return new AgentClarificationLoader(mapper, objectMapper, properties, selector, CLOCK);
+    }
+
+    /** 构造仅包含指定名称/类型工具的注册表替身。 */
+    private AgentToolRegistry registryWithTool(String name, ToolType type) {
+        AgentToolRegistry registry = mock(AgentToolRegistry.class);
+        when(registry.find(any())).thenReturn(Optional.empty());
+        AgentTool tool = new AgentTool(name, name, name, AgentToolGroup.STUDENT, type,
+                Set.of(), objectMapper.createObjectNode(), null);
+        when(registry.find(name)).thenReturn(Optional.of(tool));
+        return registry;
     }
 
     private AgentClarificationContext load(AgentProperties properties, String metaJson, String currentMessage,
@@ -323,5 +348,85 @@ class AgentClarificationLoaderTest {
         when(selector2.detectGroups(any(), any())).thenReturn(Set.of(AgentToolGroup.STUDENT));
         AgentClarificationLoader failingLoader = newLoader(failingMapper, selector2, props(600, 1));
         assertTrue(failingLoader.loadBefore(1L, 2L, STUDENT_MESSAGE, AgentPageContext.empty(), 200L).isEmpty());
+    }
+
+    @Test
+    void selectionModeIsOptionalAndIgnoredByLoaderAndToBlock() {
+        String createdAt = at(NOW.minusSeconds(60));
+        ClarifyCandidateBlock expectedBlock = new ClarifyCandidateBlock("student_search", FINGERPRINT, defaultCandidates());
+        for (String mode : new String[]{null, AgentClarificationMetaCodec.MODE_SINGLE,
+                AgentClarificationMetaCodec.MODE_MULTIPLE, "UNKNOWN_MODE"}) {
+            String meta = metaJson(createdAt, 1, "STUDENT", defaultCandidates(), mode);
+            if (mode == null) {
+                assertFalse(meta.contains(AgentClarificationMetaCodec.F_SELECTION_MODE));
+            } else {
+                assertTrue(meta.contains("\"" + AgentClarificationMetaCodec.F_SELECTION_MODE + "\":\"" + mode + "\""));
+            }
+            AgentClarificationContext context = load(meta, STUDENT_MESSAGE, Set.of(AgentToolGroup.STUDENT), 2L);
+            assertFalse(context.isEmpty());
+            assertEquals(2, context.candidates().size());
+            assertEquals(expectedBlock, context.toBlock());
+        }
+    }
+
+    @Test
+    void selectionModeOfDetectsBatchArgumentsFromReadOnlyTools() {
+        ClarifyCandidateBlock block = new ClarifyCandidateBlock("student_search", FINGERPRINT, defaultCandidates());
+        AgentToolRegistry readOnly = registryWithTool("student_search", ToolType.READ_ONLY);
+        assertEquals(AgentClarificationMetaCodec.MODE_MULTIPLE,
+                AgentClarificationMetaCodec.selectionModeOf(block, Map.of("studentIds", List.of(12L, 18L)), readOnly));
+        assertEquals(AgentClarificationMetaCodec.MODE_MULTIPLE,
+                AgentClarificationMetaCodec.selectionModeOf(block, Map.of("slotIds", List.of(1L, 2L)), readOnly));
+        assertEquals(AgentClarificationMetaCodec.MODE_MULTIPLE,
+                AgentClarificationMetaCodec.selectionModeOf(block, Map.of("ids", new long[]{1L, 2L}), readOnly));
+        assertEquals(AgentClarificationMetaCodec.MODE_MULTIPLE,
+                AgentClarificationMetaCodec.selectionModeOf(block, Map.of("queries",
+                        List.of(Map.of("name", "王小明"), Map.of("name", "王小明"))), readOnly));
+        // 普通标量参数（无法构成批量特征）按 SINGLE 处理
+        assertEquals(AgentClarificationMetaCodec.MODE_SINGLE,
+                AgentClarificationMetaCodec.selectionModeOf(block, Map.of("name", "王小明", "status", "在读"), readOnly));
+        assertEquals(AgentClarificationMetaCodec.MODE_SINGLE,
+                AgentClarificationMetaCodec.selectionModeOf(block,
+                        Map.of("studentId", 12L, "fields", List.of("name", "gradeCode")), readOnly));
+
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, null, readOnly));
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, Map.of(), readOnly));
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(null, Map.of("studentIds", List.of(12L)), readOnly));
+    }
+
+    @Test
+    void selectionModeOfRejectsNonReadOnlyOrUnknownSourceTool() {
+        ClarifyCandidateBlock block = new ClarifyCandidateBlock("student_search", FINGERPRINT, defaultCandidates());
+        Map<String, ?> batchArgs = Map.of("studentIds", List.of(12L, 18L));
+
+        // 非只读工具（PREPARE/GUIDE）不参与候选选择模式判定
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, batchArgs,
+                registryWithTool("student_search", ToolType.PREPARE)));
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, batchArgs,
+                registryWithTool("student_search", ToolType.GUIDE)));
+        // 未知工具或缺少注册表无法判定只读性
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, batchArgs,
+                registryWithTool("schedule_prepare", ToolType.READ_ONLY)));
+        assertNull(AgentClarificationMetaCodec.selectionModeOf(block, batchArgs, null));
+    }
+
+    @Test
+    void writeLifecycleOverloadWritesOptionalSelectionMode() {
+        ObjectNode legacy = objectMapper.createObjectNode();
+        AgentClarificationMetaCodec.writeLifecycle(legacy, NOW.minusSeconds(60), 1, "STUDENT");
+        assertFalse(legacy.has(AgentClarificationMetaCodec.F_SELECTION_MODE));
+
+        ObjectNode multiple = objectMapper.createObjectNode();
+        AgentClarificationMetaCodec.writeLifecycle(multiple, NOW.minusSeconds(60), 1, "STUDENT",
+                AgentClarificationMetaCodec.MODE_MULTIPLE);
+        assertEquals(AgentClarificationMetaCodec.MODE_MULTIPLE,
+                multiple.get(AgentClarificationMetaCodec.F_SELECTION_MODE).asText());
+        assertEquals("STUDENT", multiple.get(AgentClarificationMetaCodec.F_TOPIC_GROUP).asText());
+        assertEquals(1, multiple.get(AgentClarificationMetaCodec.F_TURN_INDEX).asInt());
+        assertEquals(at(NOW.minusSeconds(60)), multiple.get(AgentClarificationMetaCodec.F_CREATED_AT).asText());
+
+        ObjectNode absent = objectMapper.createObjectNode();
+        AgentClarificationMetaCodec.writeLifecycle(absent, NOW.minusSeconds(60), 1, "STUDENT", null);
+        assertTrue(absent.get(AgentClarificationMetaCodec.F_SELECTION_MODE).isNull());
     }
 }

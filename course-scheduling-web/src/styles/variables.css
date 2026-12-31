@@ -63,3 +63,72 @@
   --css-table-head-bg: #f7f8fa;
   --css-table-row-hover: #f7f9fc;
 }
+
+/* 深色主题：色值取 Element Plus 暗色语义（theme-chalk/dark/css-vars.css），并同步 --css-* 派生变量 */
+html.dark {
+  /* 主色 */
+  --el-color-primary: #409eff;
+  --el-color-primary-light-3: #3375b9;
+  --el-color-primary-light-5: #2a598a;
+  --el-color-primary-light-7: #213d5b;
+  --el-color-primary-light-8: #1d3043;
+  --el-color-primary-light-9: #18222b;
+  --el-color-primary-dark-2: #66b1ff;
+
+  /* 文本 */
+  --el-text-color-primary: #e5eaf3;
+  --el-text-color-regular: #cfd3dc;
+  --el-text-color-secondary: #a3a6ad;
+  --el-text-color-placeholder: #8d9095;
+
+  /* 表面与填充（--el-color-white 在深色下翻转为深色前景，供彩色底上的文字使用） */
+  --el-color-white: #141414;
+  --el-bg-color: #141414;
+  --el-bg-color-page: #0a0a0a;
+  --el-bg-color-overlay: #1d1e1f;
+  --el-fill-color-blank: #141414;
+  --el-fill-color-light: #262727;
+  --el-fill-color: #303030;
+  --el-fill-color-lighter: #1d1d1d;
+
+  /* 边框 */
+  --el-border-color: #4c4d4f;
+  --el-border-color-light: #414243;
+  --el-border-color-lighter: #363637;
+
+  /* 语义色 */
+  --el-color-success: #67c23a;
+  --el-color-success-light-3: #4e8e2f;
+  --el-color-success-light-5: #3e6b27;
+  --el-color-success-light-7: #2d481f;
+  --el-color-success-light-8: #25371c;
+  --el-color-success-light-9: #1c2518;
+  --el-color-success-dark-2: #85ce61;
+
+  --el-color-warning: #e6a23c;
+  --el-color-warning-light-3: #a77730;
+  --el-color-warning-light-5: #7d5b28;
+  --el-color-warning-light-7: #533f20;
+  --el-color-warning-light-8: #3e301c;
+  --el-color-warning-light-9: #292218;
+  --el-color-warning-dark-2: #ebb563;
+
+  --el-color-danger: #f56c6c;
+  --el-color-danger-light-3: #b25252;
+  --el-color-danger-light-5: #854040;
+  --el-color-danger-light-7: #582e2e;
+  --el-color-danger-light-8: #412626;
+  --el-color-danger-light-9: #2a1d1d;
+  --el-color-danger-dark-2: #f78989;
+
+  /* 布局壳 */
+  --css-sidebar-bg: #0a0a0a;
+  --css-sidebar-text: #a3a6ad;
+  --css-sidebar-group: #8d9095;
+  --css-sidebar-hover: #262727;
+  --css-page-bg: #0a0a0a;
+  --css-panel-border: #363637;
+  --css-divider-inner: #2b2b2c;
+  --css-table-head-bg: #1d1e1f;
+  --css-table-row-hover: #262727;
+}

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { WorkbenchLessonVO } from '@/types/workbench'
 import LessonActionButtons from '@/components/LessonActionButtons.vue'
+import RoleAvatar from '@/components/RoleAvatar.vue'
 
 /**
  * 今日课表：按时间排列，完成后收起操作，只把还能办理的课次留出按钮。
@@ -72,6 +73,11 @@ function timeText(value: string | null | undefined): string {
   return value ? value.slice(0, 5) : '—'
 }
 
+/** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
+function studentNameText(name: string | null | undefined): string {
+  return name?.trim() || '未命名学生'
+}
+
 function statusTone(status: string): string {
   if (status === 'COMPLETED') return 'success'
   if (status === 'PARTIAL') return 'warning'
@@ -139,8 +145,8 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
 
         <div class="tl-main">
           <div class="tl-title">
-            <span class="tl-avatar">{{ lesson.studentName.slice(0, 1) }}</span>
-            <span class="tl-name">{{ lesson.studentName }}</span>
+            <RoleAvatar role="STUDENT" :size="24" :name="lesson.studentName" />
+            <span class="tl-name">{{ studentNameText(lesson.studentName) }}</span>
             <span class="tl-subject">{{ lesson.subjectName }}</span>
             <span v-if="lesson.isMakeup" class="tl-makeup">顺延</span>
           </div>
@@ -154,7 +160,7 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
           <el-checkbox
             v-if="lesson.operable"
             :model-value="selectedIds.has(lesson.lessonId)"
-            :aria-label="`选择${lesson.studentName}的课次`"
+            :aria-label="`选择${studentNameText(lesson.studentName)}的课次`"
             @change="onCheckChange(lesson.lessonId, $event)"
           />
           <span :class="['tl-status-text', `tone-${statusTone(lesson.status)}`]">
@@ -183,9 +189,9 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border: 1px solid var(--wbv-line, #e7e5df);
+  border: 1px solid var(--wbv-line);
   border-radius: 8px;
-  background: var(--wbv-panel, #fff);
+  background: var(--wbv-panel);
   overflow: hidden;
 }
 .tl-head {
@@ -197,14 +203,14 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
 }
 .tl-head h2 {
   margin: 0 0 4px;
-  color: var(--wbv-text, #252a31);
-  font-size: 15px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-lg);
   font-weight: 650;
 }
 .tl-head p {
   margin: 0;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .tl-progress {
   display: flex;
@@ -212,13 +218,13 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   align-items: center;
   gap: 8px;
   padding-top: 2px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   white-space: nowrap;
 }
 .tl-progress strong {
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   font-variant-numeric: tabular-nums;
 }
 .tl-batch {
@@ -226,12 +232,12 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
+  border-top: 1px solid var(--wbv-line-soft);
   background: var(--el-fill-color-lighter);
 }
 .tl-batch-count {
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   margin-right: auto;
 }
 .tl-track {
@@ -240,37 +246,37 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   height: 4px;
   overflow: hidden;
   border-radius: 3px;
-  background: #ecebe6;
+  background: var(--wbv-track);
 }
 .tl-track i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #5f86d9;
+  background: var(--el-color-primary-light-3);
   transition: width 0.2s ease;
 }
 .tl-body {
   min-height: 160px;
-  border-top: 1px solid var(--wbv-line-soft, #efede8);
+  border-top: 1px solid var(--wbv-line-soft);
 }
 .tl-row {
   display: grid;
-  grid-template-columns: 58px minmax(160px, 1fr) 102px auto;
+  grid-template-columns: 64px minmax(180px, 1fr) 112px auto;
   align-items: center;
-  column-gap: 16px;
-  min-height: 64px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--wbv-line-soft, #efede8);
+  column-gap: 14px;
+  min-height: 68px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--wbv-line-soft);
   transition: background 0.15s;
 }
 .tl-row:last-child {
   border-bottom: 0;
 }
 .tl-row:hover {
-  background: #fbfbf8;
+  background: var(--wbv-surface);
 }
 .tl-row.is-actionable {
-  background: #f8fafe;
+  background: var(--wbv-accent-soft);
   box-shadow: inset 2px 0 0 var(--el-color-primary-light-7);
 }
 .tl-row.agent-guided-lesson {
@@ -284,14 +290,14 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 .tl-time strong {
-  color: var(--wbv-text-2, #656c75);
-  font-size: 13px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   font-weight: 600;
 }
 .tl-main {
@@ -303,22 +309,10 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   gap: 8px;
   min-width: 0;
 }
-.tl-avatar {
-  display: inline-grid;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: #e9ebee;
-  color: #68717d;
-  font-size: 11px;
-  font-weight: 600;
-}
 .tl-name {
   overflow: hidden;
-  color: var(--wbv-text, #252a31);
-  font-size: 14px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -326,27 +320,28 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
 .tl-subject {
   flex: 0 0 auto;
   padding: 2px 7px;
-  border: 1px solid #e3e5e9;
+  border: 1px solid var(--wbv-line);
   border-radius: 3px;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 11px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-xs);
   line-height: 1.4;
+  white-space: nowrap;
 }
 .tl-makeup {
   flex: 0 0 auto;
-  color: #a55a00;
-  font-size: 11px;
+  color: var(--el-color-warning);
+  font-size: var(--wbv-font-xs);
 }
 .tl-meta {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 7px 0 0 34px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  margin: 7px 0 0 32px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
 }
 .tl-need {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 .tl-status {
   display: flex;
@@ -356,7 +351,7 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .tl-dot {
@@ -367,47 +362,47 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   background: currentColor;
 }
 .tone-success {
-  color: #3f7a58;
+  color: var(--el-color-success);
 }
 .tone-warning {
-  color: #a55a00;
+  color: var(--el-color-warning);
 }
 .tone-neutral {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
 }
 .tone-muted {
-  color: var(--wbv-text-3, #9a9b96);
+  color: var(--wbv-text-3);
 }
 .tl-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  min-width: 182px;
+  min-width: 200px;
 }
 .tl-btn {
-  height: 27px;
-  padding: 0 10px;
-  font-size: 12px;
+  height: 30px;
+  padding: 0 11px;
+  font-size: var(--wbv-font-sm);
 }
 .tl-btn-outline {
-  border-color: #d5dfef;
-  background: #fff;
-  color: #255fbf;
+  border-color: var(--el-color-primary-light-7);
+  background: var(--wbv-panel);
+  color: var(--wbv-accent);
 }
 .tl-btn-outline:hover {
-  border-color: #9cb5e4;
-  background: #f5f8ff;
-  color: #255fbf;
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--wbv-accent);
 }
 .tl-quiet {
   padding: 0 3px;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
 }
 .tl-note {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 .tl-empty {
   display: flex;
@@ -416,17 +411,17 @@ function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
   flex-direction: column;
   justify-content: center;
   gap: 5px;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 12px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-sm);
 }
 .tl-empty p {
   margin: 0;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 13px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
 }
 @media (max-width: 980px) {
   .tl-row {
-    grid-template-columns: 52px minmax(130px, 1fr) auto;
+    grid-template-columns: 60px minmax(150px, 1fr) auto;
   }
   .tl-actions {
     grid-column: 2 / -1;

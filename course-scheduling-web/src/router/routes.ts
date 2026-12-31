@@ -32,7 +32,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'analytics',
         name: 'admin-dashboard',
         component: () => import('@/views/admin/DashboardView.vue'),
-        meta: { title: '统计看板', desc: '按月汇总课次进度与实收' },
+        meta: { title: '首页', desc: '按月汇总课次进度与实收' },
       },
       {
         path: 'students',

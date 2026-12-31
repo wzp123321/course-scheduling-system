@@ -111,13 +111,13 @@ function go(target: 'workbench' | 'admin'): void {
   align-items: center;
   padding: 3px;
   gap: 2px;
-  background: #f2f3f5;
+  background: var(--el-fill-color);
   border-radius: 6px;
 }
 .app-switcher button {
   border: none;
   background: transparent;
-  color: #4e5969;
+  color: var(--el-text-color-regular);
   font-size: 13px;
   font-weight: 500;
   line-height: 24px;
@@ -127,11 +127,11 @@ function go(target: 'workbench' | 'admin'): void {
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .app-switcher button:hover:not(.active) {
-  color: #1d2129;
+  color: var(--el-text-color-primary);
 }
 .app-switcher button.active {
-  background: #fff;
-  color: #2b62e6;
-  box-shadow: 0 1px 2px rgba(29, 33, 41, 0.08);
+  background: var(--el-bg-color);
+  color: var(--el-color-primary);
+  box-shadow: var(--el-box-shadow-light);
 }
 </style>

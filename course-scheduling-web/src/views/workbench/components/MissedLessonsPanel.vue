@@ -45,7 +45,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
       empty-text="上月没有漏点课次"
       :border="false"
     >
-      <el-table-column label="日期 / 时段" min-width="132">
+      <el-table-column label="日期 / 时段" min-width="146">
         <template #default="{ row }">
           <div class="ml-date">
             <strong>{{ shortDate(row.lessonDate) }}</strong>
@@ -53,7 +53,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="学生" min-width="112">
+      <el-table-column label="学生" min-width="126">
         <template #default="{ row }">
           <div class="ml-student">
             <strong>{{ row.studentName }}</strong>
@@ -61,13 +61,13 @@ function timeRange(lesson: WorkbenchLessonVO): string {
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="学科" min-width="64" prop="subjectName" />
-      <el-table-column label="状态" min-width="98">
+      <el-table-column label="学科" min-width="74" prop="subjectName" />
+      <el-table-column label="状态" min-width="108">
         <template #default="{ row }">
           <span class="ml-status"><i />{{ row.statusLabel }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" min-width="162" align="right">
+      <el-table-column label="操作" min-width="184" align="right">
         <template #default="{ row }">
           <LessonActionButtons
             :operable="row.operable"
@@ -87,19 +87,19 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   min-width: 0;
 }
 .ml-table {
-  --el-table-border-color: var(--wbv-line-soft, #efede8);
-  --el-table-header-bg-color: #fbfbf8;
-  --el-table-row-hover-bg-color: #fbfbf8;
+  --el-table-border-color: var(--wbv-line-soft);
+  --el-table-header-bg-color: var(--wbv-surface);
+  --el-table-row-hover-bg-color: var(--wbv-surface);
   --el-table-bg-color: transparent;
   --el-table-tr-bg-color: transparent;
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
 }
 .ml-table :deep(th.el-table__cell) {
   height: 38px;
   padding: 0;
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-weight: 500;
 }
 .ml-table :deep(td.el-table__cell) {
@@ -109,7 +109,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   padding: 0 12px;
 }
 .ml-table :deep(.el-table__body tr.is-actionable > td.el-table__cell) {
-  background: #f8fafe;
+  background: var(--wbv-accent-soft);
 }
 .ml-table :deep(.el-table__body tr.agent-guided-lesson > td.el-table__cell) {
   box-shadow: inset 0 2px 0 var(--el-color-primary-light-5), inset 0 -2px 0 var(--el-color-primary-light-5);
@@ -121,14 +121,14 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   min-width: 0;
 }
 .ml-date strong {
-  color: var(--wbv-text, #252a31);
-  font-size: 12px;
+  color: var(--wbv-text);
+  font-size: var(--wbv-font-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ml-date span {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
@@ -140,29 +140,29 @@ function timeRange(lesson: WorkbenchLessonVO): string {
 }
 .ml-student strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--wbv-font-base);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ml-makeup {
   flex: 0 0 auto;
-  color: #a55a00;
-  font-size: 10px;
+  color: var(--el-color-warning);
+  font-size: var(--wbv-font-xs);
 }
 .ml-status {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--wbv-text-2, #656c75);
-  font-size: 12px;
+  color: var(--wbv-text-2);
+  font-size: var(--wbv-font-sm);
   white-space: nowrap;
 }
 .ml-status i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #b39a7e;
+  background: var(--el-color-warning-light-3);
 }
 .ml-actions {
   display: flex;
@@ -174,17 +174,17 @@ function timeRange(lesson: WorkbenchLessonVO): string {
 .ml-action {
   margin: 0 !important;
   padding: 2px 4px;
-  color: #255fbf;
-  font-size: 11px;
+  color: var(--wbv-accent);
+  font-size: var(--wbv-font-xs);
 }
 .ml-action.primary {
   font-weight: 600;
 }
 .ml-action.quiet {
-  color: var(--wbv-text-2, #656c75);
+  color: var(--wbv-text-2);
 }
 .ml-note {
-  color: var(--wbv-text-3, #9a9b96);
-  font-size: 11px;
+  color: var(--wbv-text-3);
+  font-size: var(--wbv-font-xs);
 }
 </style>
