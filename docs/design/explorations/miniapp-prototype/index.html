@@ -1,0 +1,1932 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>课时管理 · 小程序原型</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --line: #e3e8f0;
+      --line-soft: #edf0f5;
+      --ink: #182234;
+      --ink-soft: #40506a;
+      --muted: #6f7d92;
+      --faint: #98a3b5;
+      --primary: #10a0b4;
+      --primary-ink: #0a6c7e;
+      --primary-dark: #0b8398;
+      --primary-soft: #e6f6f9;
+      --primary-line: #b6e2ea;
+      --success: #177a59;
+      --success-soft: #eaf7f1;
+      --warning: #ad620a;
+      --warning-soft: #fff3df;
+      --neutral-soft: #f0f2f6;
+      --danger: #c24c4c;
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #e9edf4;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+    [hidden] { display: none !important; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* 手机壳 */
+    .device {
+      width: 375px;
+      height: 812px;
+      background: var(--bg);
+      border: 1px solid #c9d2e0;
+      border-radius: 28px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 18px 48px rgba(24, 34, 52, 0.12);
+    }
+    .status-bar {
+      height: 44px;
+      flex: 0 0 44px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .status-icons { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+    .status-signal { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+    .status-signal i { display: block; width: 3px; background: var(--ink); border-radius: 1px; }
+    .status-signal i:nth-child(1) { height: 4px; }
+    .status-signal i:nth-child(2) { height: 6px; }
+    .status-signal i:nth-child(3) { height: 8px; }
+    .status-signal i:nth-child(4) { height: 11px; }
+    .status-battery { width: 22px; height: 11px; border: 1px solid var(--ink); border-radius: 2px; padding: 1px; position: relative; }
+    .status-battery::after { content: ""; display: block; width: 15px; height: 7px; background: var(--ink); border-radius: 1px; }
+    .status-battery::before { content: ""; position: absolute; right: -3px; top: 3px; width: 2px; height: 5px; background: var(--ink); border-radius: 0 1px 1px 0; }
+
+    /* 微信导航栏 */
+    .nav-bar {
+      height: 44px;
+      flex: 0 0 44px;
+      background: #fff;
+      border-bottom: 1px solid var(--line-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 0 12px;
+    }
+    .nav-title { font-size: 16px; font-weight: 600; }
+    .nav-back {
+      position: absolute;
+      left: 12px;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+    }
+    .nav-capsule {
+      position: absolute;
+      right: 10px;
+      width: 78px;
+      height: 30px;
+      border: 1px solid #d8dee8;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.92);
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+    }
+    .capsule-dots { display: flex; gap: 3px; }
+    .capsule-dots i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink); }
+    .capsule-sep { width: 1px; height: 15px; background: #d8dee8; }
+    .capsule-circle { width: 14px; height: 14px; border: 1.6px solid var(--ink); border-radius: 50%; position: relative; }
+    .capsule-circle::after { content: ""; position: absolute; inset: 3px; background: var(--ink); border-radius: 50%; }
+
+    /* 页面容器 */
+    .page { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+    .page::-webkit-scrollbar { width: 0; }
+
+    /* 今日汇总条 */
+    .day-summary {
+      background: #fff;
+      padding: 14px 16px 13px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .day-date { font-size: 17px; font-weight: 650; }
+    .day-week { font-size: 12px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+    .day-count { font-size: 12px; color: var(--muted); }
+    .day-count strong { color: var(--primary-ink); font-weight: 600; }
+
+    /* 月份切换条 */
+    .month-bar {
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .month-label { font-size: 16px; font-weight: 650; }
+    .month-nav { display: flex; gap: 8px; }
+    .month-btn {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink-soft);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .month-btn:disabled { color: #c5cedc; background: var(--surface-soft); cursor: default; }
+
+    /* 视图切换 */
+    .seg {
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      padding: 0 10px;
+    }
+    .seg button {
+      flex: 1;
+      height: 40px;
+      border: 0;
+      background: transparent;
+      font-size: 13px;
+      color: var(--muted);
+      position: relative;
+    }
+    .seg button.active { color: var(--primary-ink); font-weight: 600; }
+    .seg button.active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: 42px;
+      height: 2px;
+      background: var(--primary);
+      border-radius: 2px 2px 0 0;
+    }
+    .filter-row {
+      background: #fff;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      gap: 8px;
+    }
+    .filter-chip {
+      padding: 4px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .filter-chip.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); font-weight: 500; }
+
+    .section-gap { height: 10px; }
+    .list-wrap { padding-bottom: 38px; }
+    .empty { margin: 40px 24px; text-align: center; color: var(--muted); font-size: 13px; }
+    .empty-title { color: var(--ink-soft); font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+
+    /* 课次卡片 */
+    .lesson-card {
+      background: #fff;
+      margin: 0 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 13px 13px;
+    }
+    .lesson-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .lesson-time { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    .tag-pending { background: var(--primary-soft); color: var(--primary-ink); }
+    .tag-completed { background: var(--success-soft); color: var(--success); }
+    .tag-partial { background: var(--warning-soft); color: var(--warning); }
+    .tag-leave { background: var(--neutral-soft); color: var(--ink-soft); }
+    .tag-paid { background: var(--success-soft); color: var(--success); }
+    .tag-unpaid { background: var(--warning-soft); color: var(--warning); }
+    .lesson-student { font-size: 16px; font-weight: 650; letter-spacing: 0.01em; }
+    .lesson-meta { font-size: 12px; color: var(--muted); margin-left: 8px; font-weight: 400; }
+    .lesson-info { margin-bottom: 10px; }
+    .lesson-detail {
+      border-top: 1px solid var(--line-soft);
+      padding-top: 9px;
+      margin-top: 9px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      line-height: 1.65;
+    }
+    .detail-line { display: flex; gap: 6px; }
+    .detail-label { color: var(--muted); flex: 0 0 42px; }
+    .detail-text { flex: 1; word-break: break-word; }
+    .amount { color: var(--warning); font-weight: 600; }
+    .link-btn {
+      border: 0;
+      background: transparent;
+      color: var(--primary-ink);
+      padding: 0;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .lesson-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--primary-ink); border-color: var(--primary-line); }
+    .btn-outline:active { background: var(--primary-soft); }
+    .btn-plain { background: #fff; color: var(--ink-soft); border-color: var(--line); }
+    .btn-full { width: 100%; height: 42px; font-size: 15px; }
+    .btn-block { flex: 1; }
+    .note-entry { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+    /* 月度排课：按日期分组 */
+    .date-group-head {
+      padding: 10px 16px 6px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .date-group-head strong { color: var(--ink-soft); font-weight: 600; }
+    .compact-row {
+      background: #fff;
+      margin: 0 10px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .compact-time { font-size: 12px; color: var(--muted); min-width: 86px; }
+    .compact-main { flex: 1; min-width: 0; }
+    .compact-name { font-size: 14px; font-weight: 600; }
+    .compact-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    /* 汇总卡 */
+    .summary-card {
+      background: #fff;
+      margin: 10px 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 12px;
+    }
+    .summary-card-title { font-size: 12px; color: var(--muted); }
+    .summary-big { font-size: 26px; font-weight: 700; margin-top: 4px; letter-spacing: -0.01em; }
+    .summary-big .unit { font-size: 14px; font-weight: 500; margin-right: 2px; }
+    .summary-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin-top: 14px;
+      border-top: 1px solid var(--line-soft);
+      padding-top: 12px;
+      text-align: center;
+    }
+    .summary-grid > div + div { border-left: 1px solid var(--line-soft); }
+    .summary-num { font-size: 17px; font-weight: 650; }
+    .summary-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .summary-foot {
+      display: flex;
+      gap: 16px;
+      margin-top: 12px;
+      border-top: 1px solid var(--line-soft);
+      padding-top: 10px;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    /* 按学生汇总 / 收费单 */
+    .student-card {
+      background: #fff;
+      margin: 0 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .student-head {
+      width: 100%;
+      border: 0;
+      background: #fff;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+    }
+    .student-name { font-size: 15px; font-weight: 650; }
+    .student-grade { font-size: 11px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+    .student-min { font-size: 12px; color: var(--primary-ink); font-weight: 500; margin-top: 2px; }
+    .student-counts {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 10px;
+      padding: 0 13px 11px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .student-counts b { color: var(--ink); font-weight: 600; font-size: 13px; margin-right: 2px; }
+    .expand-list { border-top: 1px solid var(--line-soft); background: var(--surface-soft); }
+    .expand-row {
+      padding: 9px 13px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .expand-row:last-child { border-bottom: 0; }
+    .expand-note { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .bill-card {
+      width: 100%;
+      background: #fff;
+      margin: 0 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .bill-name { font-size: 15px; font-weight: 650; }
+    .bill-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .bill-right { text-align: right; }
+    .bill-amount { font-size: 16px; font-weight: 650; }
+    .bill-arrow { color: var(--faint); margin-left: 4px; font-size: 15px; }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      font-size: 13px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .detail-row:last-child { border-bottom: 0; }
+    .detail-row .muted { color: var(--muted); font-size: 12px; }
+    .detail-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .detail-total .val { font-size: 20px; }
+
+    /* 我的 */
+    .profile-card {
+      background: #fff;
+      margin: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .profile-name { font-size: 16px; font-weight: 650; }
+    .profile-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .cell-group {
+      background: #fff;
+      margin: 0 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .cell {
+      width: 100%;
+      border: 0;
+      background: #fff;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      font-size: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .cell:last-child { border-bottom: 0; }
+    .cell-value { color: var(--muted); font-size: 13px; }
+    .cell-arrow { color: var(--faint); margin-left: 6px; }
+    .cell-note {
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.65;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .cell-danger { color: var(--danger); justify-content: center; }
+
+    /* 授权与绑定 */
+    .auth-page { padding: 52px 26px 24px; }
+    .auth-logo {
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 700;
+      margin: 0 auto 18px;
+    }
+    .auth-title { text-align: center; font-size: 20px; font-weight: 650; }
+    .auth-desc { text-align: center; font-size: 13px; color: var(--muted); margin: 8px 0 34px; line-height: 1.7; }
+    .auth-tip { text-align: center; font-size: 12px; color: var(--faint); margin-top: 16px; line-height: 1.6; }
+    .bind-page { padding: 22px 18px 24px; }
+    .bind-title { font-size: 18px; font-weight: 650; margin: 0 0 6px; }
+    .bind-desc { font-size: 13px; color: var(--muted); margin: 0 0 26px; line-height: 1.6; }
+    .bind-tip { font-size: 12px; color: var(--faint); margin-top: 16px; line-height: 1.7; }
+    .field { margin-bottom: 16px; }
+    .field-label { font-size: 13px; font-weight: 500; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .field-req { color: var(--danger); margin-right: 2px; }
+    .field-hint { font-size: 11px; color: var(--faint); font-weight: 400; }
+    .input, .textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      padding: 9px 11px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .input:focus, .textarea:focus { border-color: var(--primary); outline: none; }
+    .textarea { resize: none; min-height: 72px; }
+    .field-error { color: var(--danger); font-size: 12px; margin-top: 5px; }
+    .notice {
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-line);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    /* 图片选择 */
+    .pics { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pic-add, .pic-item {
+      width: 62px;
+      height: 62px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      position: relative;
+    }
+    .pic-add { border: 1px dashed #c5cedc; background: var(--surface-soft); color: var(--faint); }
+    .pic-item { background: #dcf3f7; color: var(--primary-ink); font-size: 12px; font-weight: 500; border: 1px solid var(--primary-line); }
+    .pic-del {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(24, 34, 52, 0.72);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+    }
+    .pic-thumbs { display: flex; gap: 6px; margin-top: 6px; }
+    .pic-thumb { width: 44px; height: 44px; border-radius: 4px; background: #dcf3f7; color: var(--primary-ink); font-size: 11px; display: grid; place-items: center; border: 1px solid var(--primary-line); }
+
+    /* 原因类目 */
+    .reason-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+    .chip.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); font-weight: 500; }
+    .duration-row { display: flex; align-items: center; gap: 8px; }
+    .duration-row .input { width: 96px; }
+    .duration-row .unit { font-size: 13px; color: var(--muted); }
+    .quick-chips { display: flex; gap: 6px; }
+    .quick-chip {
+      padding: 4px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .quick-chip.active { border-color: var(--primary); color: var(--primary-ink); background: var(--primary-soft); }
+
+    /* 助手 */
+    .assistant-page { display: flex; flex-direction: column; overflow: hidden; }
+    .assistant-chat { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 10px; }
+    .assistant-chat::-webkit-scrollbar { width: 0; }
+    .msg { max-width: 88%; display: flex; flex-direction: column; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.assistant { align-self: stretch; align-items: flex-start; }
+    .msg-bubble { padding: 9px 12px; border-radius: 10px; font-size: 14px; line-height: 1.6; word-break: break-word; }
+    .msg.user .msg-bubble { background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant .msg-bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+    .typing { display: flex; gap: 4px; align-items: center; padding: 12px 14px; }
+    .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); animation: typing-dot 1s infinite ease-in-out; }
+    .typing i:nth-child(2) { animation-delay: 0.15s; }
+    .typing i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes typing-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+    .suggest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .suggest-chip { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--primary-line); background: #fff; color: var(--primary-ink); font-size: 12px; }
+    .action-card { width: 100%; margin-top: 8px; border: 1px solid var(--primary-line); border-radius: 8px; background: var(--surface-soft); overflow: hidden; }
+    .action-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 11px; background: var(--primary-soft); color: var(--primary-ink); font-size: 13px; font-weight: 600; }
+    .action-state { font-size: 11px; font-weight: 500; color: var(--primary-ink); white-space: nowrap; }
+    .action-card.done { border-color: #bfe3d2; }
+    .action-card.done .action-head { background: var(--success-soft); color: var(--success); }
+    .action-card.done .action-state { color: var(--success); }
+    .action-card.cancelled { border-color: var(--line); }
+    .action-card.cancelled .action-head { background: var(--neutral-soft); color: var(--muted); }
+    .action-card.cancelled .action-state { color: var(--muted); }
+    .action-body { padding: 9px 11px 4px; font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
+    .action-body .detail-line + .detail-line { margin-top: 2px; }
+    .action-foot { display: flex; gap: 8px; padding: 8px 11px 10px; }
+    .action-foot .btn { height: 30px; padding: 0 12px; font-size: 12px; flex: 1; }
+    .action-note { padding: 8px 11px 10px; font-size: 12px; color: var(--muted); }
+    .composer { flex: 0 0 auto; border-top: 1px solid var(--line); background: #fff; padding: 8px 10px 36px; }
+    .composer-row { display: flex; align-items: center; gap: 8px; }
+    .voice-btn { height: 38px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--primary-line); background: var(--primary-soft); color: var(--primary-ink); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .voice-btn.recording { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .assistant-input { flex: 1; min-width: 0; height: 38px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; font-size: 14px; }
+    .assistant-input:focus { border-color: var(--primary); outline: none; }
+    .send-btn { height: 38px; padding: 0 13px; border-radius: 6px; border: 0; background: var(--primary); color: #fff; font-size: 14px; font-weight: 500; }
+    .send-btn:disabled { background: #a3d1da; }
+    .voice-panel { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 7px 10px; border-radius: 6px; background: var(--primary-soft); border: 1px solid var(--primary-line); font-size: 12px; color: var(--primary-ink); }
+    .voice-bars { display: flex; gap: 2px; align-items: flex-end; height: 14px; }
+    .voice-bars i { width: 3px; background: var(--primary); border-radius: 1px; animation: voice-bar 0.8s infinite ease-in-out; }
+    .voice-bars i:nth-child(2) { animation-delay: 0.15s; }
+    .voice-bars i:nth-child(3) { animation-delay: 0.3s; }
+    .voice-bars i:nth-child(4) { animation-delay: 0.45s; }
+    @keyframes voice-bar { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+
+    /* 底部导航 */
+    .tabbar {
+      height: 56px;
+      flex: 0 0 56px;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: stretch;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tab {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .tab.active { color: var(--primary-ink); font-weight: 500; }
+    .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    /* 中间的「助手」做凸起大圆钮，与其余线性图标 Tab 区分 */
+    .tab.tab-assistant { position: relative; flex: 0 0 84px; }
+    .tab-assistant .fab {
+      position: absolute;
+      top: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 3px solid #fff;
+      box-shadow: 0 6px 16px rgba(16, 160, 180, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .tab-assistant .fab svg { width: 27px; height: 27px; fill: #fff; stroke: none; }
+    .tab-assistant .tab-label { position: absolute; left: 0; right: 0; bottom: 7px; text-align: center; font-size: 10px; line-height: 1; color: var(--primary-ink); }
+    .tab-assistant.active .tab-label { font-weight: 600; }
+    .tab-assistant.active .fab { box-shadow: 0 8px 20px rgba(16, 160, 180, 0.45); }
+    .tab-assistant:active .fab { transform: translateX(-50%) scale(0.94); }
+    .tab-badge { position: relative; }
+    .tab-badge::after {
+      content: attr(data-count);
+      position: absolute;
+      top: -4px;
+      right: -12px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      border-radius: 8px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      line-height: 15px;
+      text-align: center;
+    }
+
+    /* 半屏面板 */
+    .mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 34, 52, 0.42);
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+    }
+    .sheet {
+      width: 100%;
+      max-height: 86%;
+      background: #fff;
+      border-radius: 14px 14px 0 0;
+      display: flex;
+      flex-direction: column;
+      animation: slide-up 0.18s ease-out;
+    }
+    @keyframes slide-up { from { transform: translateY(18px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+    .sheet-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--line-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sheet-title { font-size: 16px; font-weight: 650; }
+    .sheet-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sheet-close { border: 0; background: transparent; font-size: 20px; color: var(--muted); line-height: 1; padding: 2px 4px; }
+    .sheet-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+    .sheet-foot {
+      padding: 10px 16px 16px;
+      border-top: 1px solid var(--line-soft);
+      display: flex;
+      gap: 10px;
+    }
+    .sheet-foot .btn { height: 40px; flex: 1; font-size: 14px; }
+    .fold-toggle { border: 0; background: transparent; padding: 0; color: var(--primary-ink); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 4px; }
+    .fold-body { margin-top: 12px; }
+
+    /* 提示与确认框 */
+    .toast {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%);
+      background: rgba(24, 34, 52, 0.86);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      z-index: 40;
+      max-width: 260px;
+      text-align: center;
+      pointer-events: none;
+    }
+    .dialog-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 34, 52, 0.42);
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+    }
+    .dialog { width: 100%; background: #fff; border-radius: 10px; overflow: hidden; }
+    .dialog-body { padding: 22px 20px 18px; text-align: center; }
+    .dialog-title { font-size: 16px; font-weight: 650; margin-bottom: 8px; }
+    .dialog-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .dialog-foot { display: flex; border-top: 1px solid var(--line-soft); }
+    .dialog-foot button { flex: 1; height: 44px; border: 0; background: #fff; font-size: 14px; color: var(--ink-soft); }
+    .dialog-foot button + button { border-left: 1px solid var(--line-soft); }
+    .dialog-foot .dialog-confirm { color: var(--primary-ink); font-weight: 600; }
+
+    @media (max-width: 420px), (max-height: 860px) {
+      body { background: var(--bg); }
+      .device { width: 100vw; height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="device" id="device">
+    <div class="status-bar">
+      <span class="num">09:41</span>
+      <div class="status-icons">
+        <span class="status-signal"><i></i><i></i><i></i><i></i></span>
+        <span>5G</span>
+        <span class="status-battery"></span>
+      </div>
+    </div>
+
+    <div class="nav-bar">
+      <button class="nav-back" id="navBack" hidden type="button" aria-label="返回">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"></path></svg>
+      </button>
+      <span class="nav-title" id="navTitle">今日课表</span>
+      <div class="nav-capsule" aria-hidden="true">
+        <span class="capsule-dots"><i></i><i></i><i></i></span>
+        <span class="capsule-sep"></span>
+        <span class="capsule-circle"></span>
+      </div>
+    </div>
+
+    <div class="page" id="pageToday">
+      <div class="day-summary">
+        <div><span class="day-date">1月5日</span><span class="day-week">周二</span></div>
+        <div class="day-count num" id="dayCount"></div>
+      </div>
+      <div class="section-gap"></div>
+      <div class="list-wrap" id="lessonList"></div>
+    </div>
+
+    <div class="page" id="pageMonth" hidden>
+      <div class="month-bar">
+        <span class="month-label num" id="monthLabel"></span>
+        <div class="month-nav">
+          <button class="month-btn" type="button" data-month-step="-1" aria-label="上个月">‹</button>
+          <button class="month-btn" type="button" data-month-step="1" aria-label="下个月">›</button>
+        </div>
+      </div>
+      <div class="seg" id="monthSeg">
+        <button type="button" data-mview="schedule" class="active">排课</button>
+        <button type="button" data-mview="attendance">实际上课</button>
+      </div>
+      <div id="monthContent" class="list-wrap" style="padding-top:10px"></div>
+    </div>
+
+    <div class="page" id="pageBills" hidden>
+      <div class="month-bar">
+        <span class="month-label num" id="billMonthLabel"></span>
+        <div class="month-nav">
+          <button class="month-btn" type="button" data-month-step="-1" aria-label="上个月">‹</button>
+          <button class="month-btn" type="button" data-month-step="1" aria-label="下个月">›</button>
+        </div>
+      </div>
+      <div id="billContent" class="list-wrap" style="padding-top:10px"></div>
+    </div>
+
+    <div class="page assistant-page" id="pageAssistant" hidden>
+      <div class="assistant-chat" id="assistantChat"></div>
+      <div class="composer">
+        <div class="voice-panel" id="voicePanel" hidden>
+          <span class="voice-bars"><i></i><i></i><i></i><i></i></span>
+          <span id="voicePanelText">正在听… 松开结束</span>
+        </div>
+        <div class="composer-row">
+          <button class="voice-btn" id="voiceBtn" type="button" aria-label="按住说话">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+            <span id="voiceBtnText">按住说话</span>
+          </button>
+          <input class="assistant-input" id="assistantInput" type="text" maxlength="500" placeholder="说点什么或打字输入" autocomplete="off" />
+          <button class="send-btn" id="assistantSend" type="button" disabled>发送</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="pageMine" hidden>
+      <div class="profile-card">
+        <div class="avatar">陈</div>
+        <div>
+          <div class="profile-name">陈老师</div>
+          <div class="profile-sub num" id="bindPhone">138****6204 · 已绑定</div>
+        </div>
+      </div>
+      <div class="cell-group">
+        <div class="cell-note">建档、排课、收款与退费请在电脑端「管理后台」办理；这里只查看，不做修改。</div>
+        <button class="cell" type="button" id="goAdminTip">
+          <span>账号绑定</span>
+          <span class="cell-value" id="bindStatus">已绑定手机号 <span class="cell-arrow">›</span></span>
+        </button>
+      </div>
+      <div class="cell-group">
+        <button class="cell cell-danger" type="button" id="logoutBtn">退出登录</button>
+      </div>
+    </div>
+
+    <div class="page auth-page" id="pageAuth" hidden>
+      <div class="auth-logo">课</div>
+      <div class="auth-title">课时管理</div>
+      <div class="auth-desc">授权后绑定手机号，与电脑端<br />共用同一教师账号</div>
+      <button class="btn btn-primary btn-full" type="button" id="wechatAuthBtn">微信授权登录</button>
+      <div class="auth-tip">仅用于查看排课、上课与收费情况，以及登记上课</div>
+    </div>
+
+    <div class="page bind-page" id="pageBind" hidden>
+      <h2 class="bind-title">绑定手机号</h2>
+      <p class="bind-desc">使用电脑端注册时的手机号与密码，绑定后两处数据同步。</p>
+      <div class="field">
+        <div class="field-label"><span><span class="field-req">*</span>手机号</span></div>
+        <input class="input num" id="bindPhoneInput" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入手机号" />
+        <div class="field-error" id="bindPhoneErr" hidden></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="field-req">*</span>密码</span></div>
+        <input class="input" id="bindPwdInput" type="password" maxlength="32" placeholder="请输入电脑端登录密码" />
+        <div class="field-error" id="bindPwdErr" hidden></div>
+      </div>
+      <button class="btn btn-primary btn-full" type="button" id="bindSubmitBtn">绑定并登录</button>
+      <div class="bind-tip">试用：已注册账号 <span class="num">13800136204</span> / <span class="num">12345678</span>；<span class="num">13900139001</span> 可看「已绑定其他微信」提示</div>
+    </div>
+
+    <div class="tabbar" id="tabbar">
+      <button class="tab active" type="button" data-tab="today">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path><path d="M8 13h2M14 13h2M8 16.5h2"></path></svg>
+        <span class="tab-badge" id="todayTabBadge" data-count="0">今日</span>
+      </button>
+      <button class="tab" type="button" data-tab="month">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 3v3M16.5 3v3M3.5 9.5h17M8 13.5h2M14 13.5h2M8 16.8h2"></path></svg>
+        <span>月度</span>
+      </button>
+      <button class="tab tab-assistant" type="button" data-tab="assistant" aria-label="助手">
+        <span class="fab">
+          <svg viewBox="0 0 24 24"><path d="M10.6 3.6c.6 3.9 2.9 6.2 6.8 6.8-3.9.6-6.2 2.9-6.8 6.8-.6-3.9-2.9-6.2-6.8-6.8 3.9-.6 6.2-2.9 6.8-6.8z"></path><path d="M18 14.4c.3 1.8 1.3 2.8 3 3-1.7.3-2.7 1.3-3 3-.3-1.7-1.3-2.7-3-3 1.7-.2 2.7-1.2 3-3z"></path></svg>
+        </span>
+        <span class="tab-label">助手</span>
+      </button>
+      <button class="tab" type="button" data-tab="bills">
+        <svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 11.5h6M9 15h3.5"></path></svg>
+        <span>收费</span>
+      </button>
+      <button class="tab" type="button" data-tab="mine">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 19.5c.6-3.3 3.4-5.2 7.5-5.2s6.9 1.9 7.5 5.2"></path></svg>
+        <span>我的</span>
+      </button>
+    </div>
+
+    <div class="mask" id="sheetMask" hidden>
+      <div class="sheet" id="sheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title" id="sheetTitle"></div>
+            <div class="sheet-sub" id="sheetSub"></div>
+          </div>
+          <button class="sheet-close" type="button" id="sheetClose" aria-label="关闭">×</button>
+        </div>
+        <div class="sheet-body" id="sheetBody"></div>
+        <div class="sheet-foot" id="sheetFoot"></div>
+      </div>
+    </div>
+
+    <div class="dialog-mask" id="dialogMask" hidden>
+      <div class="dialog">
+        <div class="dialog-body">
+          <div class="dialog-title" id="dialogTitle"></div>
+          <div class="dialog-text" id="dialogText"></div>
+        </div>
+        <div class="dialog-foot">
+          <button type="button" id="dialogCancel">取消</button>
+          <button type="button" class="dialog-confirm" id="dialogConfirm">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </div>
+
+  <script>
+    const REASONS = [
+      { code: 'ILLNESS', label: '生病' },
+      { code: 'FAMILY', label: '家里有事' },
+      { code: 'WEATHER', label: '天气' },
+      { code: 'OTHER', label: '其他' }
+    ];
+    const MONTHS = ['2026-12', '2027-01', '2027-02'];
+    const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    function makeLesson(id, date, start, end, student, grade, status, priceYuan, extra) {
+      return Object.assign({
+        id, date, start, end, student, grade, subject: '语文',
+        plannedMinutes: 90, priceYuan, status, note: null, pictures: [], isToday: false
+      }, extra || {});
+    }
+
+    const MONTH_DATA = {
+      '2027-01': {
+        label: '2027年1月',
+        lessons: [
+          makeLesson(101, '2027-01-05', '08:30', '10:00', '张明轩', '三年级', 'COMPLETED', 150, {
+            isToday: true, note: { content: '《语文园地二》字词与句式练习', homework: '背诵第 5 课', feedback: '课堂状态好' }
+          }),
+          makeLesson(102, '2027-01-05', '14:00', '15:30', '李思琪', '四年级', 'PENDING', 180, { isToday: true }),
+          makeLesson(103, '2027-01-05', '16:00', '17:30', '王梓涵', '五年级', 'PENDING', 200, { isToday: true }),
+          makeLesson(104, '2027-01-07', '08:30', '10:00', '李思琪', '四年级', 'COMPLETED', 180),
+          makeLesson(105, '2027-01-07', '14:00', '15:30', '王梓涵', '五年级', 'PARTIAL', 200, { actualMinutes: 60 }),
+          makeLesson(106, '2027-01-09', '09:00', '10:30', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(107, '2027-01-09', '10:30', '12:00', '李思琪', '四年级', 'LEAVE', 180, { reasonLabel: '生病', reasonDetail: '发烧在家休息' }),
+          makeLesson(108, '2027-01-12', '08:30', '10:00', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(109, '2027-01-12', '14:00', '15:30', '王梓涵', '五年级', 'COMPLETED', 200),
+          makeLesson(110, '2027-01-14', '08:30', '10:00', '李思琪', '四年级', 'PENDING', 180),
+          makeLesson(111, '2027-01-14', '16:00', '17:30', '王梓涵', '五年级', 'PENDING', 200),
+          makeLesson(112, '2027-01-16', '09:00', '10:30', '张明轩', '三年级', 'PENDING', 150),
+          makeLesson(113, '2027-01-19', '08:30', '10:00', '李思琪', '四年级', 'PENDING', 180),
+          makeLesson(114, '2027-01-19', '14:00', '15:30', '王梓涵', '五年级', 'PENDING', 200),
+          makeLesson(115, '2027-01-21', '08:30', '10:00', '张明轩', '三年级', 'PENDING', 150),
+          makeLesson(116, '2027-01-23', '10:30', '12:00', '李思琪', '四年级', 'PENDING', 180)
+        ],
+        bills: [
+          { id: 301, student: '张明轩', grade: '三年级', month: '2027-01', status: 'PAID', paidDate: '2027-01-04', lessonCount: 4, unitPrice: 150, deduction: 0, remark: '' },
+          { id: 302, student: '李思琪', grade: '四年级', month: '2027-01', status: 'UNPAID', paidDate: null, lessonCount: 4, unitPrice: 180, deduction: 0, remark: '' },
+          { id: 303, student: '王梓涵', grade: '五年级', month: '2027-01', status: 'PAID', paidDate: '2027-01-03', lessonCount: 4, unitPrice: 200, deduction: 60, remark: '上月少上折价已扣减' }
+        ]
+      },
+      '2026-12': {
+        label: '2026年12月',
+        lessons: [
+          makeLesson(201, '2026-12-03', '08:30', '10:00', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(202, '2026-12-05', '14:00', '15:30', '李思琪', '四年级', 'COMPLETED', 180),
+          makeLesson(203, '2026-12-08', '16:00', '17:30', '王梓涵', '五年级', 'PARTIAL', 180, { actualMinutes: 60 }),
+          makeLesson(204, '2026-12-10', '08:30', '10:00', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(205, '2026-12-12', '10:30', '12:00', '李思琪', '四年级', 'LEAVE', 180, { reasonLabel: '家里有事', reasonDetail: '外出探亲' }),
+          makeLesson(206, '2026-12-17', '14:00', '15:30', '王梓涵', '五年级', 'COMPLETED', 180),
+          makeLesson(207, '2026-12-19', '09:00', '10:30', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(208, '2026-12-22', '08:30', '10:00', '李思琪', '四年级', 'COMPLETED', 180),
+          makeLesson(209, '2026-12-24', '16:00', '17:30', '王梓涵', '五年级', 'COMPLETED', 180),
+          makeLesson(210, '2026-12-26', '09:00', '10:30', '张明轩', '三年级', 'COMPLETED', 150),
+          makeLesson(211, '2026-12-29', '14:00', '15:30', '李思琪', '四年级', 'COMPLETED', 180),
+          makeLesson(212, '2026-12-31', '16:00', '17:30', '王梓涵', '五年级', 'COMPLETED', 180)
+        ],
+        bills: [
+          { id: 291, student: '张明轩', grade: '三年级', month: '2026-12', status: 'PAID', paidDate: '2026-12-03', lessonCount: 4, unitPrice: 150, deduction: 0, remark: '' },
+          { id: 292, student: '李思琪', grade: '四年级', month: '2026-12', status: 'PAID', paidDate: '2026-12-05', lessonCount: 4, unitPrice: 180, deduction: 0, remark: '' },
+          { id: 293, student: '王梓涵', grade: '五年级', month: '2026-12', status: 'PAID', paidDate: '2026-12-04', lessonCount: 4, unitPrice: 200, deduction: 0, remark: '' }
+        ]
+      },
+      '2027-02': {
+        label: '2027年2月',
+        lessons: [
+          makeLesson(401, '2027-02-02', '08:30', '10:00', '张明轩', '三年级', 'PENDING', 150),
+          makeLesson(402, '2027-02-04', '14:00', '15:30', '李思琪', '四年级', 'PENDING', 180),
+          makeLesson(403, '2027-02-06', '16:00', '17:30', '王梓涵', '五年级', 'PENDING', 200),
+          makeLesson(404, '2027-02-09', '08:30', '10:00', '张明轩', '三年级', 'PENDING', 150),
+          makeLesson(405, '2027-02-11', '14:00', '15:30', '李思琪', '四年级', 'PENDING', 180),
+          makeLesson(406, '2027-02-13', '16:00', '17:30', '王梓涵', '五年级', 'PENDING', 200)
+        ],
+        bills: [
+          { id: 411, student: '张明轩', grade: '三年级', month: '2027-02', status: 'UNPAID', paidDate: null, lessonCount: 4, unitPrice: 150, deduction: 0, remark: '' },
+          { id: 412, student: '李思琪', grade: '四年级', month: '2027-02', status: 'UNPAID', paidDate: null, lessonCount: 4, unitPrice: 180, deduction: 0, remark: '' },
+          { id: 413, student: '王梓涵', grade: '五年级', month: '2027-02', status: 'UNPAID', paidDate: null, lessonCount: 4, unitPrice: 200, deduction: 66.67, remark: '上月少上折价已扣减' }
+        ]
+      }
+    };
+
+    function deductionOf(l, minutes) {
+      return Math.round((l.plannedMinutes - minutes) / l.plannedMinutes * l.priceYuan * 100) / 100;
+    }
+    function actualMinutesOf(l) {
+      if (l.status === 'COMPLETED') return l.plannedMinutes;
+      if (l.status === 'PARTIAL') return l.actualMinutes;
+      return 0;
+    }
+    function deductionYuanOf(l) {
+      return l.status === 'PARTIAL' ? deductionOf(l, l.actualMinutes) : 0;
+    }
+    function billTotal(b) { return b.lessonCount * b.unitPrice - b.deduction; }
+
+    const state = {
+      loggedIn: true,
+      view: 'today',
+      month: '2027-01',
+      monthView: 'schedule',
+      billFilter: 'ALL',
+      expandedStudents: {},
+      lessons: MONTH_DATA['2027-01'].lessons,
+      assistant: {
+        messages: [
+          {
+            id: 1, role: 'assistant',
+            text: '我是课时助手。可以用语音或打字问我「今天还有几节没点」「这个月收了多少钱」，也可以让我把某节课登记为已完成或部分上课。按住左下角按钮说话，识别结果会填进输入框，可修改后再发送。',
+            suggestions: ['今天还有几节没点', '把李思琪的课标记完成', '这个月收了多少钱']
+          }
+        ],
+        nextId: 2,
+        voiceIdx: 0,
+        recording: false,
+        voiceBusy: false,
+        thinking: false
+      },
+      sheet: null,
+      bindFailures: 0,
+      bindCooldownTimer: null,
+      toastTimer: null
+    };
+
+    /* 原型账号口径：手机号为主账号，openid 为附属标识；与「我的」页 138****6204 一致 */
+    const DEMO_ACCOUNTS = {
+      '13800136204': { password: '12345678', openidTaken: false },
+      '13900139001': { password: '12345678', openidTaken: true }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const statusTag = {
+      PENDING: { text: '待上课', cls: 'tag-pending' },
+      COMPLETED: { text: '已完成', cls: 'tag-completed' },
+      PARTIAL: { text: '部分上课', cls: 'tag-partial' },
+      LEAVE: { text: '已请假', cls: 'tag-leave' }
+    };
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function fmtYuan(n) { return Number(n).toFixed(2).replace(/\.00$/, ''); }
+    function fmtShortDate(date) {
+      const p = date.split('-');
+      return Number(p[1]) + '月' + Number(p[2]) + '日';
+    }
+    function weekdayOf(date) {
+      const d = new Date(date + 'T00:00:00');
+      return WEEKDAYS[d.getDay()];
+    }
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => { el.hidden = true; }, 1900);
+    }
+    function todayLessons() { return state.lessons.filter((l) => l.isToday); }
+    function pendingToday() { return todayLessons().filter((l) => l.status === 'PENDING').length; }
+
+    function renderNav() {
+      const titles = { today: '今日课表', month: '月度', bills: '收费', assistant: '助手', mine: '我的', auth: '微信授权', bind: '绑定手机号' };
+      $('navTitle').textContent = titles[state.view];
+      $('navBack').hidden = state.view !== 'bind';
+      $('tabbar').hidden = !state.loggedIn;
+      ['today', 'month', 'bills', 'assistant', 'mine', 'auth', 'bind'].forEach((v) => {
+        $('page' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = state.view !== v || (!state.loggedIn && v !== 'auth' && v !== 'bind');
+      });
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === state.view));
+      const badge = $('todayTabBadge');
+      const n = pendingToday();
+      badge.dataset.count = n;
+      badge.hidden = n === 0;
+    }
+
+    /* 今日 */
+    function renderLessons() {
+      const list = todayLessons();
+      const n = pendingToday();
+      $('dayCount').innerHTML = '今日 <strong class="num">' + list.length + '</strong> 节 · 待点 <strong class="num">' + n + '</strong> 节';
+      $('lessonList').innerHTML = list.map((l) => lessonCardHtml(l)).join('') || '<div class="empty"><div class="empty-title">今日没有课程</div>可以休息一下</div>';
+    }
+
+    function lessonCardHtml(l) {
+      const tag = statusTag[l.status];
+      let detail = '';
+      if (l.status === 'COMPLETED') {
+        detail = '<div class="lesson-detail"><span>已按计划完成 ' + l.plannedMinutes + ' 分钟</span></div>';
+        if (l.note) {
+          detail += '<div class="lesson-detail">' +
+            '<div class="detail-line"><span class="detail-label">内容</span><span class="detail-text">' + esc(l.note.content) + '</span></div>' +
+            (l.note.homework ? '<div class="detail-line"><span class="detail-label">作业</span><span class="detail-text">' + esc(l.note.homework) + '</span></div>' : '') +
+            '</div>';
+        }
+      } else if (l.status === 'PARTIAL') {
+        detail = '<div class="lesson-detail">' +
+          '<div>实上 <span class="num">' + l.actualMinutes + ' / ' + l.plannedMinutes + '</span> 分钟 · 少上折价 <span class="amount num">¥' + fmtYuan(deductionYuanOf(l)) + '</span>，并入下月收费单扣减</div>' +
+          (l.note ? '<div class="detail-line" style="margin-top:4px"><span class="detail-label">内容</span><span class="detail-text">' + esc(l.note.content) + '</span></div>' : '') +
+          '</div>';
+      } else if (l.status === 'LEAVE') {
+        detail = '<div class="lesson-detail">' +
+          '<div>' + esc(l.reasonLabel) + '：' + esc(l.reasonDetail) + '</div>' +
+          '<div style="color:var(--muted);margin-top:2px">已生成 1 节待排，不退款</div>' +
+          '</div>';
+      }
+      const entry = l.status !== 'PENDING'
+        ? '<div class="note-entry"><button class="link-btn" type="button" data-act="note" data-id="' + l.id + '">' + (l.note ? '查看 / 修改课后记录' : '补录课后记录') + '</button></div>'
+        : '';
+      const actions = l.status === 'PENDING'
+        ? '<div class="lesson-actions">' +
+            '<button class="btn btn-primary btn-block" type="button" data-act="complete" data-id="' + l.id + '">一键完成</button>' +
+            '<button class="btn btn-outline" type="button" data-act="partial" data-id="' + l.id + '">部分上课</button>' +
+            '<button class="btn btn-plain" type="button" data-act="leave" data-id="' + l.id + '">请假</button>' +
+          '</div>'
+        : '';
+      return '<div class="lesson-card">' +
+        '<div class="lesson-top"><span class="lesson-time num">' + l.start + ' - ' + l.end + '</span><span class="tag ' + tag.cls + '">' + tag.text + '</span></div>' +
+        '<div class="lesson-info"><span class="lesson-student">' + esc(l.student) + '</span><span class="lesson-meta">' + esc(l.grade) + ' · ' + esc(l.subject) + '</span></div>' +
+        detail + actions + entry +
+        '</div>';
+    }
+
+    /* 月度 - 排课 / 实际上课 */
+    function attendanceSummary(lessons) {
+      const s = { completed: 0, partial: 0, leave: 0, pending: 0, actualMinutes: 0, shortMinutes: 0, deduction: 0 };
+      lessons.forEach((l) => {
+        if (l.status === 'COMPLETED') s.completed++;
+        else if (l.status === 'PARTIAL') { s.partial++; s.deduction += deductionYuanOf(l); }
+        else if (l.status === 'LEAVE') s.leave++;
+        else if (l.status === 'PENDING') s.pending++;
+        s.actualMinutes += actualMinutesOf(l);
+        if (l.status === 'PARTIAL') s.shortMinutes += l.plannedMinutes - l.actualMinutes;
+      });
+      return s;
+    }
+
+    function renderMonth() {
+      const d = MONTH_DATA[state.month];
+      $('monthLabel').textContent = d.label;
+      document.querySelectorAll('#monthSeg button').forEach((b) => b.classList.toggle('active', b.dataset.mview === state.monthView));
+      const idx = MONTHS.indexOf(state.month);
+      document.querySelectorAll('.month-btn').forEach((b) => {
+        const step = Number(b.dataset.monthStep);
+        b.disabled = (step < 0 && idx <= 0) || (step > 0 && idx >= MONTHS.length - 1);
+      });
+      $('monthContent').innerHTML = state.monthView === 'schedule' ? scheduleHtml(d.lessons) : attendanceHtml(d.lessons);
+    }
+
+    function scheduleHtml(lessons) {
+      const sorted = lessons.slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+      const groups = [];
+      sorted.forEach((l) => {
+        let g = groups.find((x) => x.date === l.date);
+        if (!g) { g = { date: l.date, items: [] }; groups.push(g); }
+        g.items.push(l);
+      });
+      if (!groups.length) return '<div class="empty"><div class="empty-title">本月暂无排课</div></div>';
+      return groups.map((g) =>
+        '<div class="date-group-head"><strong>' + fmtShortDate(g.date) + ' ' + weekdayOf(g.date) + '</strong><span class="num">' + g.items.length + ' 节</span></div>' +
+        g.items.map((l) => {
+          const tag = statusTag[l.status];
+          return '<div class="compact-row">' +
+            '<span class="compact-time num">' + l.start + '-' + l.end + '</span>' +
+            '<div class="compact-main"><div class="compact-name">' + esc(l.student) + '</div><div class="compact-sub">' + esc(l.grade) + ' · ' + esc(l.subject) + '</div></div>' +
+            '<span class="tag ' + tag.cls + '">' + tag.text + '</span>' +
+            '</div>';
+        }).join('')
+      ).join('');
+    }
+
+    function attendanceHtml(lessons) {
+      const s = attendanceSummary(lessons);
+      const attended = s.completed + s.partial;
+      let html = '<div class="summary-card">' +
+        '<div class="summary-card-title">本月上课汇总</div>' +
+        '<div class="summary-big num">' + attended + '<span class="unit"> 节已上</span></div>' +
+        '<div class="summary-sub num">共排 ' + lessons.length + ' 节 · 到课 ' + s.completed + ' · 部分上课 ' + s.partial + '</div>' +
+        '<div class="summary-grid">' +
+          '<div><div class="summary-num num">' + s.completed + '</div><div class="summary-lbl">到课</div></div>' +
+          '<div><div class="summary-num num">' + s.partial + '</div><div class="summary-lbl">部分</div></div>' +
+          '<div><div class="summary-num num">' + s.leave + '</div><div class="summary-lbl">请假</div></div>' +
+          '<div><div class="summary-num num">' + s.pending + '</div><div class="summary-lbl">待点</div></div>' +
+        '</div>' +
+        '<div class="summary-foot"><span>实上 <b class="num">' + s.actualMinutes + '</b> 分钟</span><span>少上折价 <b class="amount num">¥' + fmtYuan(s.deduction) + '</b></span></div>' +
+        '</div>' +
+        '<div class="date-group-head"><strong>按学生查看</strong><span>点姓名展开明细</span></div>';
+
+      const names = [];
+      lessons.forEach((l) => { if (!names.includes(l.student)) names.push(l.student); });
+      names.forEach((name) => {
+        const mine = lessons.filter((l) => l.student === name);
+        const m = attendanceSummary(mine);
+        const open = !!state.expandedStudents[state.month + '|' + name];
+        const grade = mine[0].grade;
+        html += '<div class="student-card">' +
+          '<button class="student-head" type="button" data-student="' + esc(name) + '">' +
+            '<div><span class="student-name">' + esc(name) + '</span><span class="student-grade">' + esc(grade) + '</span>' +
+            '<div class="student-min num">实上 ' + m.actualMinutes + ' 分钟' + (m.deduction ? ' · 折价 ¥' + fmtYuan(m.deduction) : '') + '</div></div>' +
+            '<span style="color:var(--faint)">' + (open ? '▲' : '▼') + '</span>' +
+          '</button>' +
+          '<div class="student-counts">' +
+            '<span><b class="num">' + m.completed + '</b>到课</span>' +
+            '<span><b class="num">' + m.partial + '</b>部分</span>' +
+            '<span><b class="num">' + m.leave + '</b>请假</span>' +
+            '<span><b class="num">' + m.pending + '</b>待点</span>' +
+          '</div>' +
+          (open ? '<div class="expand-list">' + mine.slice().sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).map((l) => {
+            const tag = statusTag[l.status];
+            const mins = l.status === 'PENDING' || l.status === 'LEAVE' ? '—' : actualMinutesOf(l) + ' / ' + l.plannedMinutes + ' 分钟';
+            return '<div class="expand-row"><div><div class="num">' + fmtShortDate(l.date) + ' ' + l.start + '-' + l.end + '</div>' +
+              (l.note ? '<div class="expand-note">' + esc(l.note.content) + '</div>' : (l.status === 'LEAVE' ? '<div class="expand-note">' + esc(l.reasonLabel) + '：' + esc(l.reasonDetail) + '</div>' : '')) +
+              '</div><div style="text-align:right"><span class="tag ' + tag.cls + '">' + tag.text + '</span><div class="expand-note num">' + mins + '</div></div></div>';
+          }).join('') + '</div>' : '') +
+          '</div>';
+      });
+      return html;
+    }
+
+    /* 收费（只读） */
+    function renderBills() {
+      const d = MONTH_DATA[state.month];
+      $('billMonthLabel').textContent = d.label;
+      const idx = MONTHS.indexOf(state.month);
+      document.querySelectorAll('.month-btn').forEach((b) => {
+        const step = Number(b.dataset.monthStep);
+        b.disabled = (step < 0 && idx <= 0) || (step > 0 && idx >= MONTHS.length - 1);
+      });
+      const paid = d.bills.filter((b) => b.status === 'PAID');
+      const unpaid = d.bills.filter((b) => b.status === 'UNPAID');
+      const income = paid.reduce((sum, b) => sum + billTotal(b), 0);
+      const shown = state.billFilter === 'PAID' ? paid : (state.billFilter === 'UNPAID' ? unpaid : d.bills);
+
+      let html = '<div class="summary-card">' +
+        '<div class="summary-card-title">本月实际收费</div>' +
+        '<div class="summary-big num"><span class="unit">¥</span>' + fmtYuan(income) + '</div>' +
+        '<div class="summary-sub num">已收 ' + paid.length + ' 单 · 未收 ' + unpaid.length + ' 单（仅展示，收款请在电脑端办理）</div>' +
+        '</div>' +
+        '<div class="filter-row">' +
+          [['ALL', '全部'], ['PAID', '已收'], ['UNPAID', '未收']].map(([k, v]) =>
+            '<button class="filter-chip ' + (state.billFilter === k ? 'active' : '') + '" type="button" data-bill-filter="' + k + '">' + v + '</button>'
+          ).join('') +
+        '</div>';
+      if (!shown.length) html += '<div class="empty"><div class="empty-title">暂无收费单</div></div>';
+      shown.forEach((b) => {
+        const total = billTotal(b);
+        const tag = b.status === 'PAID' ? '<span class="tag tag-paid">已收</span>' : '<span class="tag tag-unpaid">未收</span>';
+        html += '<button class="bill-card" type="button" data-bill-id="' + b.id + '">' +
+          '<div><div class="bill-name">' + esc(b.student) + '</div>' +
+          '<div class="bill-sub num">' + b.lessonCount + ' 节 × ¥' + fmtYuan(b.unitPrice) + (b.deduction ? ' − 折价 ¥' + fmtYuan(b.deduction) : '') +
+          (b.paidDate ? ' · 收款 ' + b.paidDate : '') + '</div></div>' +
+          '<div class="bill-right"><div class="bill-amount num">¥' + fmtYuan(total) + '</div>' + tag + '<span class="bill-arrow">›</span></div>' +
+          '</button>';
+      });
+      $('billContent').innerHTML = html;
+    }
+
+    function openBillDetail(id) {
+      const b = MONTH_DATA[state.month].bills.find((x) => x.id === Number(id));
+      if (!b) return;
+      const total = billTotal(b);
+      const body =
+        '<div class="detail-row"><span class="muted">收费月份</span><span class="num">' + b.month + '</span></div>' +
+        '<div class="detail-row"><span class="muted">学生</span><span>' + esc(b.student) + ' · ' + esc(b.grade) + '</span></div>' +
+        '<div class="detail-row"><span class="muted">课次明细</span><span class="num">' + b.lessonCount + ' 节 × ¥' + fmtYuan(b.unitPrice) + ' = ¥' + fmtYuan(b.lessonCount * b.unitPrice) + '</span></div>' +
+        (b.deduction ? '<div class="detail-row"><span class="muted">少上折价扣减</span><span class="amount num">− ¥' + fmtYuan(b.deduction) + '</span></div>' : '') +
+        '<div class="detail-row"><span class="muted">收费状态</span><span>' + (b.status === 'PAID' ? '已收' : '未收') + (b.paidDate ? ' · ' + b.paidDate : '') + '</span></div>' +
+        (b.remark ? '<div class="detail-row"><span class="muted">备注</span><span>' + esc(b.remark) + '</span></div>' : '') +
+        '<div class="detail-total"><span>合计</span><span class="val num">¥' + fmtYuan(total) + '</span></div>';
+      openSheet({
+        title: '收费单详情', sub: esc(b.student) + ' · ' + b.month,
+        bodyHtml: body,
+        footHtml: '<button class="btn btn-plain" type="button" id="sheetCancel">关闭</button>'
+      });
+      $('sheetCancel').addEventListener('click', closeSheet);
+    }
+
+    function render() {
+      renderNav();
+      if (state.view === 'today') renderLessons();
+      if (state.view === 'month') renderMonth();
+      if (state.view === 'bills') renderBills();
+      if (state.view === 'assistant') renderAssistant();
+      if (state.view === 'mine') $('bindPhone').textContent = state.loggedIn ? '138****6204 · 已绑定' : '未绑定';
+    }
+
+    /* 图片控件 */
+    function picPickerHtml(pics) {
+      let html = '<div class="pics">';
+      pics.forEach((p, i) => {
+        html += '<div class="pic-item">图 ' + (i + 1) + '<button class="pic-del" type="button" data-pic-del="' + i + '" aria-label="删除图片">×</button></div>';
+      });
+      if (pics.length < 3) html += '<button class="pic-add" type="button" data-pic-add="1">+</button>';
+      return html + '</div>';
+    }
+    function bindPicEvents(pics) {
+      $('sheetBody').querySelectorAll('[data-pic-add]').forEach((btn) => btn.addEventListener('click', () => {
+        if (pics.length < 3) { pics.push('图 ' + (pics.length + 1)); refreshSheet(); }
+      }));
+      $('sheetBody').querySelectorAll('[data-pic-del]').forEach((btn) => btn.addEventListener('click', () => {
+        pics.splice(Number(btn.dataset.picDel), 1); refreshSheet();
+      }));
+    }
+
+    function openSheet(config) {
+      state.sheet = config;
+      $('sheetMask').hidden = false;
+      refreshSheet();
+    }
+    function refreshSheet() {
+      const s = state.sheet;
+      if (!s) return;
+      $('sheetTitle').textContent = s.title;
+      $('sheetSub').textContent = s.sub || '';
+      $('sheetBody').innerHTML = typeof s.bodyHtml === 'function' ? s.bodyHtml() : s.bodyHtml;
+      $('sheetFoot').innerHTML = typeof s.footHtml === 'function' ? s.footHtml() : s.footHtml;
+      if (state.sheet.onRender) state.sheet.onRender();
+    }
+    function closeSheet() { $('sheetMask').hidden = true; state.sheet = null; }
+    function getLesson(id) { return state.lessons.find((l) => l.id === Number(id)); }
+
+    /* 一键完成 */
+    function completeLesson(id) {
+      const l = getLesson(id);
+      if (!l || l.status !== 'PENDING') return;
+      l.status = 'COMPLETED';
+      l.actualMinutes = l.plannedMinutes;
+      l.note = null;
+      render();
+      showToast('已完成 · 可补录课后记录');
+    }
+
+    /* 部分上课 */
+    function openPartial(id) {
+      const l = getLesson(id);
+      if (!l) return;
+      const draft = { minutes: 60, note: { content: '', homework: '', feedback: '' }, remark: '', pictures: [], showNote: false };
+      const body = () => {
+        const m = draft.minutes;
+        const hint = m > 0 && m < l.plannedMinutes
+          ? '少上 ' + (l.plannedMinutes - m) + ' 分钟 · 折价 <span class="amount num">¥' + fmtYuan(deductionOf(l, m)) + '</span>，并入下月收费单扣减'
+          : '实上时长需大于 0 且少于 ' + l.plannedMinutes + ' 分钟';
+        return '' +
+          '<div class="field"><div class="field-label"><span><span class="field-req">*</span>实上时长</span><span class="field-hint">计划 ' + l.plannedMinutes + ' 分钟</span></div>' +
+            '<div class="duration-row"><input class="input num" id="pMinutes" type="number" min="1" max="' + (l.plannedMinutes - 1) + '" maxlength="3" value="' + m + '" /><span class="unit">分钟</span>' +
+              '<div class="quick-chips">' + [45, 60, 75].filter((v) => v < l.plannedMinutes).map((v) => '<button class="quick-chip ' + (m === v ? 'active' : '') + '" type="button" data-quick="' + v + '">' + v + '</button>').join('') + '</div>' +
+            '</div><div class="notice" style="margin-top:10px;margin-bottom:0" id="pDeduction">' + hint + '</div></div>' +
+          '<div class="field"><div class="field-label"><span>操作备注</span><span class="field-hint">选填 · 0/500</span></div>' +
+            '<textarea class="textarea" id="pRemark" maxlength="500" placeholder="填写本次情况说明">' + esc(draft.remark) + '</textarea></div>' +
+          '<div class="field"><div class="field-label"><span>图片</span><span class="field-hint">选填 · 最多 3 张</span></div>' + picPickerHtml(draft.pictures) + '</div>' +
+          '<div style="border-top:1px solid var(--line-soft);padding-top:12px">' +
+            '<button class="fold-toggle" type="button" id="pNoteToggle">' + (draft.showNote ? '收起课后记录' : '填写课后记录（选填）') + (draft.showNote ? ' ▲' : ' ▼') + '</button>' +
+            (draft.showNote ? '<div class="fold-body">' + noteFieldsHtml(draft.note) + '</div>' : '') +
+          '</div><div class="field-error" id="pError" hidden></div>';
+      };
+      const foot = '<button class="btn btn-plain" type="button" id="sheetCancel">取消</button><button class="btn btn-primary" type="button" id="pSubmit">确认部分上课</button>';
+      openSheet({
+        title: '部分上课', sub: l.student + ' · ' + l.start + ' - ' + l.end,
+        bodyHtml: body, footHtml: foot,
+        onRender: () => {
+          const saveDraft = () => {
+            draft.minutes = Number($('pMinutes').value);
+            draft.remark = $('pRemark').value;
+            ['content', 'homework', 'feedback'].forEach((k) => { const el = $('n' + k); if (el) draft.note[k] = el.value; });
+          };
+          $('pMinutes').addEventListener('input', () => {
+            saveDraft();
+            const m = draft.minutes;
+            $('pDeduction').innerHTML = m > 0 && m < l.plannedMinutes
+              ? '少上 ' + (l.plannedMinutes - m) + ' 分钟 · 折价 <span class="amount num">¥' + fmtYuan(deductionOf(l, m)) + '</span>，并入下月收费单扣减'
+              : '实上时长需大于 0 且少于 ' + l.plannedMinutes + ' 分钟';
+            $('sheetBody').querySelectorAll('[data-quick]').forEach((c) => c.classList.toggle('active', Number(c.dataset.quick) === m));
+          });
+          $('pRemark').addEventListener('input', saveDraft);
+          $('sheetBody').querySelectorAll('[data-quick]').forEach((c) => c.addEventListener('click', () => {
+            saveDraft(); draft.minutes = Number(c.dataset.quick); refreshSheet();
+          }));
+          $('pNoteToggle').addEventListener('click', () => { saveDraft(); draft.showNote = !draft.showNote; refreshSheet(); });
+          ['content', 'homework', 'feedback'].forEach((k) => { const el = $('n' + k); if (el) el.addEventListener('input', saveDraft); });
+          bindPicEvents(draft.pictures);
+          $('sheetCancel').addEventListener('click', closeSheet);
+          $('pSubmit').addEventListener('click', () => {
+            saveDraft();
+            const m = draft.minutes;
+            if (!Number.isInteger(m) || m < 1 || m >= l.plannedMinutes) {
+              $('pError').textContent = '实上时长需为 1 至 ' + (l.plannedMinutes - 1) + ' 分钟的整数';
+              $('pError').hidden = false;
+              return;
+            }
+            l.status = 'PARTIAL';
+            l.actualMinutes = m;
+            l.note = draft.showNote && Object.values(draft.note).some((v) => v.trim()) ? Object.assign({}, draft.note) : null;
+            l.pictures = draft.pictures.slice();
+            closeSheet(); render(); showToast('已登记部分上课');
+          });
+        }
+      });
+    }
+
+    /* 请假 */
+    function openLeave(id) {
+      const l = getLesson(id);
+      if (!l) return;
+      const draft = { reasonType: '', reasonDetail: '', remark: '', pictures: [] };
+      const body = () => '' +
+        '<div class="notice">请假后自动生成 1 节待排课次，不退款；可在电脑端排课时补上。</div>' +
+        '<div class="field"><div class="field-label"><span><span class="field-req">*</span>原因类目</span></div>' +
+          '<div class="reason-chips">' + REASONS.map((r) => '<button class="chip ' + (draft.reasonType === r.code ? 'active' : '') + '" type="button" data-reason="' + r.code + '">' + r.label + '</button>').join('') + '</div></div>' +
+        '<div class="field"><div class="field-label"><span><span class="field-req">*</span>原因说明</span><span class="field-hint">0/500</span></div>' +
+          '<textarea class="textarea" id="lDetail" maxlength="500" placeholder="请简要说明请假原因">' + esc(draft.reasonDetail) + '</textarea></div>' +
+        '<div class="field"><div class="field-label"><span>操作备注</span><span class="field-hint">选填 · 0/500</span></div>' +
+          '<textarea class="textarea" id="lRemark" maxlength="500" placeholder="填写其他说明">' + esc(draft.remark) + '</textarea></div>' +
+        '<div class="field"><div class="field-label"><span>图片</span><span class="field-hint">选填 · 最多 3 张</span></div>' + picPickerHtml(draft.pictures) + '</div>' +
+        '<div class="field-error" id="lError" hidden></div>';
+      const foot = '<button class="btn btn-plain" type="button" id="sheetCancel">取消</button><button class="btn btn-primary" type="button" id="lSubmit">确认请假</button>';
+      openSheet({
+        title: '请假', sub: l.student + ' · ' + l.start + ' - ' + l.end,
+        bodyHtml: body, footHtml: foot,
+        onRender: () => {
+          const saveDraft = () => { draft.reasonDetail = $('lDetail').value; draft.remark = $('lRemark').value; };
+          $('sheetBody').querySelectorAll('[data-reason]').forEach((btn) => btn.addEventListener('click', () => {
+            saveDraft(); draft.reasonType = btn.dataset.reason; refreshSheet();
+          }));
+          $('lDetail').addEventListener('input', saveDraft);
+          $('lRemark').addEventListener('input', saveDraft);
+          bindPicEvents(draft.pictures);
+          $('sheetCancel').addEventListener('click', closeSheet);
+          $('lSubmit').addEventListener('click', () => {
+            saveDraft();
+            if (!draft.reasonType) { $('lError').textContent = '请选择原因类目'; $('lError').hidden = false; return; }
+            if (!draft.reasonDetail.trim()) { $('lError').textContent = '请填写原因说明'; $('lError').hidden = false; return; }
+            l.status = 'LEAVE';
+            l.reasonLabel = REASONS.find((r) => r.code === draft.reasonType).label;
+            l.reasonDetail = draft.reasonDetail.trim();
+            l.pictures = draft.pictures.slice();
+            closeSheet(); render(); showToast('已请假 · 生成 1 节待排');
+          });
+        }
+      });
+    }
+
+    function noteFieldsHtml(n) {
+      return '' +
+        '<div class="field"><div class="field-label"><span>本节课内容</span><span class="field-hint">选填 · 0/500</span></div>' +
+          '<textarea class="textarea" id="ncontent" maxlength="500" placeholder="可写章节与授课内容">' + esc(n.content) + '</textarea></div>' +
+        '<div class="field"><div class="field-label"><span>作业</span><span class="field-hint">选填 · 0/200</span></div>' +
+          '<textarea class="textarea" id="nhomework" maxlength="200" style="min-height:58px" placeholder="布置的作业">' + esc(n.homework) + '</textarea></div>' +
+        '<div class="field"><div class="field-label"><span>简要反馈</span><span class="field-hint">选填 · 0/300</span></div>' +
+          '<textarea class="textarea" id="nfeedback" maxlength="300" style="min-height:58px" placeholder="课堂表现简述">' + esc(n.feedback) + '</textarea></div>' +
+        '<div class="field"><div class="field-label"><span>图片</span><span class="field-hint">选填 · 最多 3 张</span></div><div id="nPics"></div></div>';
+    }
+
+    function openNote(id, readonly) {
+      const l = getLesson(id);
+      if (!l) return;
+      const n = Object.assign({ content: '', homework: '', feedback: '' }, l.note || {});
+      const pics = (l.pictures || []).slice();
+      const body = readonly && !l.note
+        ? '<div class="empty" style="margin:36px 10px"><div class="empty-title">尚无课后记录</div></div>'
+        : noteFieldsHtml(n);
+      const foot = readonly
+        ? (l.note
+            ? '<button class="btn btn-plain" type="button" id="sheetCancel">关闭</button><button class="btn btn-primary" type="button" id="noteEdit">修改</button>'
+            : '<button class="btn btn-plain" type="button" id="sheetCancel">关闭</button><button class="btn btn-primary" type="button" id="noteEdit">补录</button>')
+        : '<button class="btn btn-plain" type="button" id="sheetCancel">取消</button><button class="btn btn-primary" type="button" id="noteSave">保存记录</button>';
+      openSheet({
+        title: '课后记录', sub: l.student + ' · ' + l.start + ' - ' + l.end,
+        bodyHtml: body, footHtml: foot,
+        onRender: () => {
+          const picHost = $('nPics');
+          if (picHost) {
+            picHost.innerHTML = picPickerHtml(pics) + (pics.length ? '<div class="pic-thumbs">' + pics.map((p) => '<span class="pic-thumb">' + esc(p) + '</span>').join('') + '</div>' : '');
+            bindPicEvents(pics);
+          }
+          ['content', 'homework', 'feedback'].forEach((k) => { const el = $('n' + k); if (el && readonly) el.readOnly = true; });
+          $('sheetCancel').addEventListener('click', closeSheet);
+          if (readonly) $('noteEdit').addEventListener('click', () => openNote(id, false));
+          else $('noteSave').addEventListener('click', () => {
+            const next = { content: $('ncontent').value.trim(), homework: $('nhomework').value.trim(), feedback: $('nfeedback').value.trim() };
+            l.note = Object.values(next).some(Boolean) ? next : null;
+            l.pictures = pics.slice();
+            closeSheet(); render(); showToast('课后记录已保存');
+          });
+        }
+      });
+    }
+
+    /* 助手 */
+    function assistantPush(msg) {
+      msg.id = state.assistant.nextId++;
+      state.assistant.messages.push(msg);
+      return msg;
+    }
+    function assistantActionCard(m) {
+      const a = m.action;
+      const l = getLesson(a.lessonId);
+      const meta = l ? esc(l.student) + ' · ' + fmtShortDate(l.date) + ' ' + l.start + '-' + l.end + ' · ' + esc(l.subject) : '';
+      const stateText = a.state === 'done' ? '已执行' : (a.state === 'cancelled' ? '已取消' : '待确认');
+      const cls = a.state === 'done' ? 'done' : (a.state === 'cancelled' ? 'cancelled' : '');
+      let html = '<div class="action-card ' + cls + '">' +
+        '<div class="action-head"><span>' + esc(a.title) + '</span><span class="action-state">' + stateText + '</span></div>' +
+        '<div class="action-body">' +
+          '<div class="detail-line"><span class="detail-label">课次</span><span class="detail-text">' + meta + '</span></div>' +
+          '<div class="detail-line"><span class="detail-label">影响</span><span class="detail-text">' + esc(a.impact) + '</span></div>' +
+        '</div>';
+      if (a.state === 'pending') {
+        html += '<div class="action-foot">' +
+          '<button class="btn btn-plain" type="button" data-action-cancel="' + m.id + '">取消</button>' +
+          '<button class="btn btn-primary" type="button" data-action-confirm="' + m.id + '">确认执行</button>' +
+          '</div>';
+      } else if (a.state === 'done') {
+        html += '<div class="action-note">' + esc(a.doneText || '已登记') + '</div>';
+      } else {
+        html += '<div class="action-note">未登记，课次状态保持不变。</div>';
+      }
+      return html + '</div>';
+    }
+    function assistantMessageHtml(m) {
+      if (m.role === 'user') {
+        return '<div class="msg user"><div class="msg-bubble">' + esc(m.text) + '</div></div>';
+      }
+      let html = '<div class="msg assistant"><div class="msg-bubble">' + esc(m.text) + '</div>';
+      if (m.action) html += assistantActionCard(m);
+      if (m.suggestions && m.suggestions.length) {
+        html += '<div class="suggest-row">' + m.suggestions.map((s) =>
+          '<button class="suggest-chip" type="button" data-suggest="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>';
+      }
+      return html + '</div>';
+    }
+    function renderAssistant() {
+      const el = $('assistantChat');
+      let html = state.assistant.messages.map(assistantMessageHtml).join('');
+      if (state.assistant.thinking) {
+        html += '<div class="msg assistant"><div class="msg-bubble typing"><i></i><i></i><i></i></div></div>';
+      }
+      el.innerHTML = html;
+      el.scrollTop = el.scrollHeight;
+      updateAssistantSend();
+    }
+    function updateAssistantSend() {
+      $('assistantSend').disabled = state.assistant.thinking || !$('assistantInput').value.trim();
+    }
+    function assistantStudentNames() {
+      const names = [];
+      Object.keys(MONTH_DATA).forEach((k) => MONTH_DATA[k].lessons.forEach((l) => {
+        if (names.indexOf(l.student) < 0) names.push(l.student);
+      }));
+      return names;
+    }
+    function assistantReply(text) {
+      const t = text.replace(/\s+/g, '');
+      const stu = assistantStudentNames().find((n) => t.indexOf(n) >= 0) || null;
+      const month = MONTH_DATA['2027-01'];
+
+      if (/请假/.test(t)) {
+        return [{ role: 'assistant', text: '请假需要选择原因类目并填写说明，请在今日课表中对应课程点「请假」办理。' }];
+      }
+      if (stu && /实上/.test(t)) {
+        const mine = month.lessons.filter((l) => l.student === stu);
+        const s = attendanceSummary(mine);
+        return [{
+          role: 'assistant',
+          text: '2027年1月 ' + stu + ' 共排 ' + mine.length + ' 节：到课 ' + s.completed + '、部分 ' + s.partial + '、请假 ' + s.leave + '、待点 ' + s.pending +
+            '；实上 ' + s.actualMinutes + ' 分钟' + (s.deduction ? '，少上折价 ¥' + fmtYuan(s.deduction) : '') + '。'
+        }];
+      }
+      if (stu && /完成|上完/.test(t)) {
+        const l = todayLessons().find((x) => x.student === stu);
+        if (!l) return [{ role: 'assistant', text: '今日没有 ' + stu + ' 的课程。' }];
+        if (l.status !== 'PENDING') {
+          return [{ role: 'assistant', text: stu + ' 今日的课已是「' + statusTag[l.status].text + '」，无需重复登记。' }];
+        }
+        return [{
+          role: 'assistant',
+          text: '已找到 ' + stu + ' 今日的课次，确认后我会登记为已完成。',
+          action: {
+            kind: 'complete', lessonId: l.id, state: 'pending',
+            title: '登记为已完成',
+            impact: '计入到课 1 节，按计划 ' + l.plannedMinutes + ' 分钟计实上，不产生少上折价。'
+          }
+        }];
+      }
+      if (stu && /部分|只上|\d+分钟/.test(t)) {
+        const l = todayLessons().find((x) => x.student === stu);
+        if (!l) return [{ role: 'assistant', text: '今日没有 ' + stu + ' 的课程。' }];
+        if (l.status !== 'PENDING') {
+          return [{ role: 'assistant', text: stu + ' 今日的课已是「' + statusTag[l.status].text + '」，如需调整请到今日课表查看。' }];
+        }
+        const mm = t.match(/(\d+)分钟/);
+        if (!mm) {
+          return [{ role: 'assistant', text: '登记部分上课需要实上时长，请告诉我上了多少分钟，例如「' + stu + ' 只上了 60 分钟」。' }];
+        }
+        const mins = Number(mm[1]);
+        if (mins < 1 || mins >= l.plannedMinutes) {
+          return [{ role: 'assistant', text: '实上时长需大于 0 且少于计划 ' + l.plannedMinutes + ' 分钟，请重新告诉我分钟数。' }];
+        }
+        return [{
+          role: 'assistant',
+          text: '已找到 ' + stu + ' 今日的课次，按实上 ' + mins + ' 分钟登记。',
+          action: {
+            kind: 'partial', lessonId: l.id, minutes: mins, state: 'pending',
+            title: '登记为部分上课',
+            impact: '实上 ' + mins + ' 分钟，少上 ' + (l.plannedMinutes - mins) + ' 分钟，折价 ¥' + fmtYuan(deductionOf(l, mins)) + ' 并入下月收费单扣减。'
+          }
+        }];
+      }
+      if (/收费|收入|收了|多少钱|账单/.test(t)) {
+        const paid = month.bills.filter((b) => b.status === 'PAID');
+        const unpaid = month.bills.filter((b) => b.status === 'UNPAID');
+        const income = paid.reduce((s, b) => s + billTotal(b), 0);
+        return [{
+          role: 'assistant',
+          text: '2027年1月实际收费 ¥' + fmtYuan(income) + '，已收 ' + paid.length + ' 单，未收 ' + unpaid.length + ' 单' +
+            (unpaid.length ? '（' + unpaid.map((b) => b.student + ' ¥' + fmtYuan(billTotal(b))).join('、') + '）' : '') + '。'
+        }];
+      }
+      if (/待点|没点|还有几节|几节课|今日|今天/.test(t)) {
+        const list = todayLessons();
+        const pend = list.filter((l) => l.status === 'PENDING');
+        if (!pend.length) return [{ role: 'assistant', text: '今日 ' + list.length + ' 节课已全部登记，没有待点的课次。' }];
+        return [{
+          role: 'assistant',
+          text: '今日共排 ' + list.length + ' 节，待点 ' + pend.length + ' 节：' + pend.map((l) => l.student + ' ' + l.start + '-' + l.end).join('、') + '。'
+        }];
+      }
+      return [{
+        role: 'assistant',
+        text: '我可以查今日待点、本月收费和某位学生的实际上课情况，也可以把课次登记为已完成或部分上课。可以试试：「今天还有几节没点」。'
+      }];
+    }
+    function assistantSend() {
+      const input = $('assistantInput');
+      const text = input.value.trim();
+      if (!text || state.assistant.thinking) return;
+      input.value = '';
+      assistantPush({ role: 'user', text });
+      state.assistant.thinking = true;
+      renderAssistant();
+      setTimeout(() => {
+        const replies = assistantReply(text);
+        state.assistant.thinking = false;
+        replies.forEach((r) => assistantPush(r));
+        renderAssistant();
+      }, 480);
+    }
+    function findAssistantMessage(msgId) {
+      const id = Number(msgId);
+      return state.assistant.messages.find((m) => m.id === id) || null;
+    }
+    function assistantConfirmAction(msgId) {
+      const m = findAssistantMessage(msgId);
+      const a = m && m.action;
+      if (!a || a.state !== 'pending') return;
+      const l = getLesson(a.lessonId);
+      if (!l || l.status !== 'PENDING') {
+        a.state = 'cancelled';
+        renderAssistant();
+        return;
+      }
+      if (a.kind === 'complete') {
+        l.status = 'COMPLETED';
+        l.actualMinutes = l.plannedMinutes;
+        l.note = null;
+        a.doneText = '已登记完成，今日课表已同步';
+        showToast('已完成 · 可补录课后记录');
+      } else if (a.kind === 'partial') {
+        const mins = a.minutes;
+        l.status = 'PARTIAL';
+        l.actualMinutes = mins;
+        a.doneText = '已登记部分上课，折价 ¥' + fmtYuan(deductionOf(l, mins)) + ' 并入下月收费单';
+        showToast('已登记部分上课');
+      }
+      a.state = 'done';
+      render();
+    }
+    function assistantCancelAction(msgId) {
+      const m = findAssistantMessage(msgId);
+      if (!m || !m.action || m.action.state !== 'pending') return;
+      m.action.state = 'cancelled';
+      renderAssistant();
+    }
+    function voiceBtnRender(recording) {
+      $('voiceBtn').classList.toggle('recording', recording);
+      $('voiceBtnText').textContent = recording ? '松开结束' : '按住说话';
+    }
+    function showVoicePanel(mode) {
+      $('voicePanel').hidden = false;
+      $('voicePanelText').textContent = mode === 'listening' ? '正在听… 松开结束' : '识别中…';
+    }
+    function hideVoicePanel() { $('voicePanel').hidden = true; }
+    function voiceStart() {
+      if (state.assistant.recording || state.assistant.voiceBusy) return;
+      state.assistant.recording = true;
+      voiceBtnRender(true);
+      showVoicePanel('listening');
+    }
+    function voiceStop() {
+      if (!state.assistant.recording) return;
+      state.assistant.recording = false;
+      state.assistant.voiceBusy = true;
+      voiceBtnRender(false);
+      showVoicePanel('recognizing');
+      const phrases = ['把李思琪的课标记完成', '今天还有几节没点', '这个月收了多少钱', '张明轩这个月实上了多少分钟'];
+      const phrase = phrases[state.assistant.voiceIdx % phrases.length];
+      state.assistant.voiceIdx++;
+      setTimeout(() => {
+        state.assistant.voiceBusy = false;
+        hideVoicePanel();
+        $('assistantInput').value = phrase;
+        updateAssistantSend();
+        $('assistantInput').focus();
+        showToast('已识别，可修改后发送');
+      }, 620);
+    }
+
+    /* 事件绑定 */
+    $('lessonList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const id = btn.dataset.id, act = btn.dataset.act;
+      if (act === 'complete') completeLesson(id);
+      else if (act === 'partial') openPartial(id);
+      else if (act === 'leave') openLeave(id);
+      else if (act === 'note') openNote(id, true);
+    });
+
+    document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
+      state.view = tab.dataset.tab;
+      render();
+      document.querySelectorAll('.page').forEach((p) => { p.scrollTop = 0; });
+    }));
+
+    document.querySelectorAll('.month-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const idx = MONTHS.indexOf(state.month) + Number(btn.dataset.monthStep);
+      if (idx < 0 || idx >= MONTHS.length) return;
+      state.month = MONTHS[idx];
+      render();
+    }));
+
+    $('monthSeg').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mview]');
+      if (!btn) return;
+      state.monthView = btn.dataset.mview;
+      renderMonth();
+    });
+
+    $('monthContent').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-student]');
+      if (!btn) return;
+      const key = state.month + '|' + btn.dataset.student;
+      state.expandedStudents[key] = !state.expandedStudents[key];
+      renderMonth();
+    });
+
+    $('billContent').addEventListener('click', (e) => {
+      const f = e.target.closest('[data-bill-filter]');
+      if (f) { state.billFilter = f.dataset.billFilter; renderBills(); return; }
+      const b = e.target.closest('[data-bill-id]');
+      if (b) openBillDetail(b.dataset.billId);
+    });
+
+    $('sheetClose').addEventListener('click', closeSheet);
+    $('sheetMask').addEventListener('click', (e) => { if (e.target === $('sheetMask')) closeSheet(); });
+
+    function openDialog(title, text, onConfirm) {
+      $('dialogTitle').textContent = title;
+      $('dialogText').textContent = text;
+      $('dialogMask').hidden = false;
+      $('dialogCancel').onclick = () => { $('dialogMask').hidden = true; };
+      $('dialogConfirm').onclick = () => { $('dialogMask').hidden = true; onConfirm(); };
+    }
+
+    $('logoutBtn').addEventListener('click', () => {
+      openDialog('退出登录', '退出后需要重新微信授权并绑定手机号', () => {
+        state.loggedIn = false; state.view = 'auth'; render();
+      });
+    });
+    $('goAdminTip').addEventListener('click', () => showToast('建档、排课与收款请在电脑端办理'));
+    $('wechatAuthBtn').addEventListener('click', () => {
+      state.view = 'bind';
+      state.bindFailures = 0;
+      clearInterval(state.bindCooldownTimer);
+      state.bindCooldownTimer = null;
+      $('bindPhoneInput').value = '';
+      $('bindPwdInput').value = '';
+      $('bindSubmitBtn').disabled = false;
+      $('bindSubmitBtn').textContent = '绑定并登录';
+      setBindErrors('', '');
+      render();
+    });
+    $('navBack').addEventListener('click', () => { state.view = 'auth'; render(); });
+
+    function setBindErrors(phoneMsg, pwdMsg) {
+      $('bindPhoneErr').hidden = !phoneMsg;
+      if (phoneMsg) $('bindPhoneErr').textContent = phoneMsg;
+      $('bindPwdErr').hidden = !pwdMsg;
+      if (pwdMsg) $('bindPwdErr').textContent = pwdMsg;
+    }
+
+    /* 连续失败 5 次进入 60 秒退避，与服务端 LoginAttemptGuard 同口径 */
+    function startBindCooldown() {
+      const btn = $('bindSubmitBtn');
+      let left = 60;
+      btn.disabled = true;
+      btn.textContent = '请 ' + left + ' 秒后再试';
+      clearInterval(state.bindCooldownTimer);
+      state.bindCooldownTimer = setInterval(() => {
+        left -= 1;
+        if (left > 0) { btn.textContent = '请 ' + left + ' 秒后再试'; return; }
+        clearInterval(state.bindCooldownTimer);
+        state.bindCooldownTimer = null;
+        state.bindFailures = 0;
+        btn.disabled = false;
+        btn.textContent = '绑定并登录';
+        setBindErrors('', '');
+      }, 1000);
+    }
+
+    $('bindSubmitBtn').addEventListener('click', () => {
+      if ($('bindSubmitBtn').disabled) return;
+      const phone = $('bindPhoneInput').value.trim();
+      const pwd = $('bindPwdInput').value;
+      if (!/^1\d{10}$/.test(phone)) { setBindErrors('请输入 11 位手机号', ''); return; }
+      if (!pwd) { setBindErrors('', '请输入电脑端登录密码'); return; }
+      const fail = (phoneMsg, pwdMsg) => {
+        state.bindFailures += 1;
+        if (state.bindFailures >= 5) { setBindErrors('', '手机号或密码错误，请 60 秒后再试'); startBindCooldown(); return; }
+        setBindErrors(phoneMsg, pwdMsg);
+      };
+      const account = DEMO_ACCOUNTS[phone];
+      // 40106：手机号未注册，单独提示去电脑端注册
+      if (!account) { fail('该手机号尚未注册，请先在电脑端注册教师账号', ''); return; }
+      // 40102：密码错误（与 Web 登录同口径，不区分账号是否存在）
+      if (account.password !== pwd) { fail('', '手机号或密码错误'); return; }
+      // 40904：该微信已绑定其他账号
+      if (account.openidTaken) {
+        setBindErrors('', '');
+        openDialog('绑定失败', '该微信已绑定其他账号，请先在「我的」解绑或使用原账号登录', () => {});
+        return;
+      }
+      state.bindFailures = 0;
+      setBindErrors('', '');
+      state.loggedIn = true; state.view = 'today'; render(); showToast('绑定成功');
+    });
+
+    /* 助手事件 */
+    $('assistantInput').addEventListener('input', updateAssistantSend);
+    $('assistantInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') assistantSend(); });
+    $('assistantSend').addEventListener('click', assistantSend);
+    $('assistantChat').addEventListener('click', (e) => {
+      const sug = e.target.closest('[data-suggest]');
+      if (sug) {
+        $('assistantInput').value = sug.dataset.suggest;
+        updateAssistantSend();
+        $('assistantInput').focus();
+        return;
+      }
+      const c = e.target.closest('[data-action-confirm]');
+      if (c) { assistantConfirmAction(c.dataset.actionConfirm); return; }
+      const x = e.target.closest('[data-action-cancel]');
+      if (x) assistantCancelAction(x.dataset.actionCancel);
+    });
+    const voiceBtn = $('voiceBtn');
+    voiceBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); voiceStart(); });
+    voiceBtn.addEventListener('pointerup', (e) => { e.preventDefault(); voiceStop(); });
+    voiceBtn.addEventListener('pointercancel', voiceStop);
+    voiceBtn.addEventListener('pointerleave', voiceStop);
+    voiceBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    render();
+  </script>
+</body>
+</html>
