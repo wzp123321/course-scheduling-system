@@ -102,6 +102,19 @@ body {
   height: 100vh;
   overflow: hidden;
 }
+/* 垂直内容列：承载驾驶舱氛围层，header/main 抬到氛围层之上 */
+.shell-col {
+  position: relative;
+  min-width: 0;
+}
+.shell-col > .m-atmosphere {
+  z-index: 0;
+}
+.shell-col > .header,
+.shell-col > .main {
+  position: relative;
+  z-index: 1;
+}
 .aside {
   background: var(--css-sidebar-bg);
   display: flex;
@@ -927,4 +940,44 @@ table.tgrid {
 /* 助手引导定位的课次高亮（自定义类，不覆写组件内部结构） */
 .el-table .agent-guided-lesson > td.el-table__cell {
   background-color: var(--el-color-warning-light-9);
+}
+
+/* ---------- 深色驾驶舱全局覆盖（ui-dark-cockpit-redesign） ---------- */
+/* 卡片玻璃化：所有列表页/看板的 .panel/.stat/.page 一处生效 */
+html.dark .panel,
+html.dark .page,
+html.dark .stat,
+html.dark .side-panel,
+html.dark .sched-bar,
+html.dark .grid-wrap,
+html.dark .login-box {
+  background: var(--css-glass-bg);
+  border-color: var(--css-glass-border);
+  box-shadow: var(--css-glass-shadow);
+}
+/* 菜单选中态发光 + 品牌名渐变流动 */
+html.dark .side-menu .el-menu-item.is-active {
+  box-shadow: 0 0 12px rgba(63, 109, 246, 0.35);
+}
+html.dark .brand-name,
+html.dark .wbv-brand-name {
+  background: linear-gradient(90deg, #e8eefc, var(--css-neon-cyan), var(--css-neon-purple), #e8eefc);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: m-gradient 9s ease-in-out infinite;
+}
+/* 趋势横条霓虹化（看板/概况页复用的 bar-fill） */
+html.dark .bar-fill {
+  background: linear-gradient(90deg, var(--el-color-primary), var(--css-neon-cyan));
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.dark .brand-name,
+  html.dark .wbv-brand-name {
+    animation: none !important;
+    -webkit-text-fill-color: currentColor;
+    background: none;
+  }
 }

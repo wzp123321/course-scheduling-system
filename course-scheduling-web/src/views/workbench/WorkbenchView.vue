@@ -58,6 +58,7 @@ import {
 import { formatYuan } from "@/utils/money";
 import AttentionPanel from "./components/AttentionPanel.vue";
 import AttendancePanel from "./components/AttendancePanel.vue";
+import CockpitDashboard from "./cockpit/CockpitDashboard.vue";
 import MonthSwitcher from "@/components/MonthSwitcher.vue";
 import MissedLessonsPanel from "./components/MissedLessonsPanel.vue";
 import MonthLessonsPanel from "./components/MonthLessonsPanel.vue";
@@ -69,7 +70,7 @@ import { toActionTarget } from "./workbenchLogic";
  * 教师工作台：今日课程、月度概况、月度明细、学生与课程。
  * 月度口径：已上/已排按 lesson_date，实收按 paid_date；办理动作仍以服务端 operable 为准。
  */
-type TopView = "today" | "overview" | "detail" | "students";
+type TopView = "cockpit" | "today" | "overview" | "detail" | "students";
 type DetailTab = "course" | "bill" | "attendance";
 type DetailView = "detail-course" | "detail-bill" | "detail-attendance";
 
@@ -80,11 +81,12 @@ const agentContext = useAgentContextStore();
 const CONTEXT_OWNER = "workbench-home";
 const DEFAULT_PAGE_SIZE = 10;
 
-const rawView = computed(() => singleQueryValue(route.query.view) ?? "today");
+const rawView = computed(() => singleQueryValue(route.query.view) ?? "cockpit");
 const activeView = computed<TopView>(() => {
   if (rawView.value === "overview" || rawView.value === "students") {
     return rawView.value;
   }
+  if (rawView.value === "cockpit") return "cockpit";
   if (rawView.value.startsWith("detail")) return "detail";
   return "today";
 });
@@ -835,8 +837,10 @@ watch(
 
 <template>
   <div class="wbv-page" :class="{ 'is-attendance': activeView === 'detail' && detailTab === 'attendance' }">
+    <!-- 驾驶舱（默认首屏） -->
+    <CockpitDashboard v-if="activeView === 'cockpit'" />
     <!-- 今日课程 -->
-    <template v-if="activeView === 'today'">
+    <template v-else-if="activeView === 'today'">
       <header class="wbv-head">
         <div>
           <h1>{{ todayHeading }}</h1>

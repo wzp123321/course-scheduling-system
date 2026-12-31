@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Calendar, DataAnalysis, Money, Tickets, User } from '@element-plus/icons-vue'
+import { Calendar, DataAnalysis, Money, Odometer, Tickets, User } from '@element-plus/icons-vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
 import AgentLauncher from '@/components/agent/AgentLauncher.vue'
@@ -14,7 +14,7 @@ const router = useRouter()
 const agent = useAgentStore()
 const agentContext = useAgentContextStore()
 
-type TopView = 'today' | 'overview' | 'detail' | 'students'
+type TopView = 'cockpit' | 'today' | 'overview' | 'detail' | 'students'
 interface NavItem {
   key: TopView
   label: string
@@ -23,6 +23,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
+  { key: 'cockpit', label: '驾驶舱', icon: Odometer, target: 'cockpit' },
   { key: 'today', label: '今日课程', icon: Calendar, target: 'today' },
   { key: 'overview', label: '月度概况', icon: DataAnalysis, target: 'overview' },
   { key: 'detail', label: '月度明细', icon: Tickets, target: 'detail-course' },
@@ -31,18 +32,20 @@ const navItems: NavItem[] = [
 
 const routeView = computed(() => {
   const raw = route.query.view
-  return typeof raw === 'string' ? raw : 'today'
+  return typeof raw === 'string' ? raw : 'cockpit'
 })
 
 const activeView = computed<TopView>(() => {
   const view = routeView.value
-  if (view === 'overview' || view === 'students') return view
+  if (view === 'cockpit' || view === 'overview' || view === 'students') return view
   if (view.startsWith('detail')) return 'detail'
-  return 'today'
+  if (view === 'today' || view === 'missed') return 'today'
+  return 'cockpit'
 })
 
 const pageTitle = computed(() => {
   const view = routeView.value
+  if (view === 'cockpit') return '驾驶舱'
   if (view === 'overview') return '月度概况'
   if (view === 'detail-bill') return '月度明细 · 收费明细'
   if (view === 'detail-attendance') return '月度明细 · 上课情况'
@@ -109,6 +112,11 @@ onBeforeUnmount(() => {
     </aside>
 
     <div class="wbv-workspace">
+      <div class="m-atmosphere" aria-hidden="true">
+        <span class="m-orb cyan"></span>
+        <span class="m-orb blue"></span>
+        <span class="m-orb purple"></span>
+      </div>
       <header class="wbv-topbar">
         <span class="wbv-topbar-title">{{ pageTitle }}</span>
       </header>
@@ -159,22 +167,22 @@ onBeforeUnmount(() => {
 }
 
 html.dark .wbv-shell {
-  --wbv-bg: #141414;
-  --wbv-panel: #1d1e1f;
-  --wbv-line: #363637;
-  --wbv-line-soft: #2b2b2c;
-  --wbv-text: #e5eaf3;
-  --wbv-text-2: #cfd3dc;
-  --wbv-text-3: #a3a6ad;
-  --wbv-side-bg: #18191a;
-  --wbv-hover: #262727;
-  --wbv-surface: #222324;
-  --wbv-track: #333538;
-  --wbv-accent: #79a7ff;
-  --wbv-accent-hover: #a3c0ff;
-  --wbv-accent-soft: #1c2637;
-  --wbv-side-active: #1f2d47;
-  --wbv-side-active-text: #a3c0ff;
+  --wbv-bg: #0b0f1a;
+  --wbv-panel: #0e1526;
+  --wbv-line: #243050;
+  --wbv-line-soft: #1c2740;
+  --wbv-text: #e8eefc;
+  --wbv-text-2: #b6c2da;
+  --wbv-text-3: #8ea0c0;
+  --wbv-side-bg: #0a0e18;
+  --wbv-hover: #16203a;
+  --wbv-surface: #111a2e;
+  --wbv-track: #1c2740;
+  --wbv-accent: #6b8df8;
+  --wbv-accent-hover: #93acfa;
+  --wbv-accent-soft: #121a3a;
+  --wbv-side-active: #1f316e;
+  --wbv-side-active-text: #cdd9ff;
   --wbv-font-xs: 12px;
   --wbv-font-sm: 13px;
   --wbv-font-base: 14px;
@@ -358,6 +366,7 @@ html.dark .wbv-shell {
   min-height: 0;
   flex-direction: column;
   height: 100vh;
+  position: relative;
 }
 .wbv-topbar {
   display: flex;
@@ -378,11 +387,14 @@ html.dark .wbv-shell {
   min-height: 0;
   overflow: auto;
   padding: 12px 16px 16px;
+  position: relative;
 }
 .wbv-view {
   width: 100%;
   height: 100%;
   min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 @media (max-width: 1100px) {

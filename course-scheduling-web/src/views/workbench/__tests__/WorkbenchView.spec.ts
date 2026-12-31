@@ -457,7 +457,8 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mountWorkbench(path = '/workbench') {
+/** 默认带 view=today：驾驶舱成为无参默认视图后，本文件聚焦既有四视图行为，显式指定视图 */
+async function mountWorkbench(path = '/workbench?view=today') {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
@@ -481,6 +482,7 @@ async function mountWorkbench(path = '/workbench') {
         MissedLessonsPanel,
         AttentionPanel,
         AttendancePanel,
+        CockpitDashboard: true,
         CompleteLessonDialog,
         PartialLessonDialog,
         LeaveLessonDialog,
@@ -809,12 +811,12 @@ describe('views/workbench/WorkbenchView 助手 LESSON_DAILY 引导', () => {
     expect(scrollIntoViewMock.mock.instances[0]?.getAttribute('data-lesson-id')).toBe('7')
   })
 
-  it('引导参数非法：提示且不切视图，清理引导 query', async () => {
+  it('引导参数非法：提示且不切视图（留在默认驾驶舱），清理引导 query', async () => {
     const { wrapper, router } = await mountWorkbench('/workbench?intent=daily&lessonId=abc&from=assistant')
 
     expect(elMessage.warning).toHaveBeenCalledWith('引导已失效，请在原页面重新办理')
     expect(lessonApi.getLesson).not.toHaveBeenCalled()
-    expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)
+    expect(wrapper.find('cockpit-dashboard-stub').exists()).toBe(true)
     expect(router.currentRoute.value.query).toEqual({ from: 'assistant' })
   })
 

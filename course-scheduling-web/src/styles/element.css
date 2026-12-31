@@ -23,3 +23,11 @@
 .el-message-box {
   --el-messagebox-border-radius: 8px;
 }
+
+/* 深色驾驶舱：表格行 hover 加一层霓虹左缘与底色提亮（浅色不生效） */
+html.dark .el-table .el-table__row:hover > td.el-table__cell {
+  background-color: var(--css-table-row-hover);
+}
+html.dark .el-table .el-table__row:hover > td.el-table__cell:first-child {
+  box-shadow: inset 2px 0 0 var(--el-color-primary-light-5);
+}

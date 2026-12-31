@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
   <el-container class="shell">
     <el-aside class="aside" width="208px">
         <div class="brand">
-          <div class="logo-sq">课</div>
+          <div class="logo-sq m-glow">课</div>
           <div class="brand-name">课时管理</div>
         </div>
       <el-menu class="side-menu" :default-active="activeMenu" @select="onSelect">
@@ -119,7 +119,12 @@ onBeforeUnmount(() => {
       </div>
     </el-aside>
 
-    <el-container direction="vertical" style="min-width: 0">
+    <el-container direction="vertical" class="shell-col">
+      <div class="m-atmosphere" aria-hidden="true">
+        <span class="m-orb cyan"></span>
+        <span class="m-orb blue"></span>
+        <span class="m-orb purple"></span>
+      </div>
       <el-header class="header" height="52px">
         <div class="hd-left">
           <div class="hd-title">{{ pageTitle }}</div>

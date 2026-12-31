@@ -508,7 +508,7 @@ watch(
       </template>
       <el-button :icon="Upload" @click="importVisible = true">导入</el-button>
       <el-button :icon="Download" @click="onExport">导出</el-button>
-      <el-button type="primary" :icon="Plus" @click="openAdd">新增学生</el-button>
+      <el-button type="primary" :icon="Plus" class="m-shine" @click="openAdd">新增学生</el-button>
     </div>
 
     <div class="table-scroll">

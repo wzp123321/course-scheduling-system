@@ -107,5 +107,21 @@ const text = computed(() => {
 </script>
 
 <template>
-  <el-tag :type="tagType" :size="size" effect="light">{{ text }}</el-tag>
+  <el-tag :type="tagType" :size="size" effect="light" class="status-tag">
+    <span class="status-tag-dot" aria-hidden="true"></span>
+    {{ text }}
+  </el-tag>
 </template>
+
+<style scoped>
+/* 呼吸发光点：颜色随 tag 语义色（currentColor），motion.css 统一动效与降级 */
+.status-tag-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+</style>

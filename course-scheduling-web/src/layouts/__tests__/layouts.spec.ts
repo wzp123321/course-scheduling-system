@@ -255,7 +255,7 @@ describe('layouts/WorkbenchLayout', () => {
     })
   }
 
-  it('顶栏标题由工作台视图决定：默认今日课程，左侧四入口可切换且不依赖路由 meta.title', async () => {
+  it('顶栏标题由工作台视图决定：默认驾驶舱，左侧五入口可切换且不依赖路由 meta.title', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -266,17 +266,24 @@ describe('layouts/WorkbenchLayout', () => {
         stubs: { AccountMenu: true, RouterView: true, AgentLauncher: true, AgentDrawer: true },
       },
     })
-    expect(wrapper.find('.wbv-topbar-title').text()).toBe('今日课程')
+    expect(wrapper.find('.wbv-topbar-title').text()).toBe('驾驶舱')
     expect(wrapper.find('.wbv-brand').text()).toContain('课时管理')
     expect(wrapper.findAll('.wbv-nav .wbv-nav-item').map((item) => item.text())).toEqual([
+      '驾驶舱',
       '今日课程',
       '月度概况',
       '月度明细',
       '学生与课程',
     ])
-    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('今日课程')
+    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('驾驶舱')
 
     await wrapper.findAll('.wbv-nav .wbv-nav-item')[1].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.view).toBe('today')
+    expect(wrapper.find('.wbv-topbar-title').text()).toBe('今日课程')
+    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('今日课程')
+
+    await wrapper.findAll('.wbv-nav .wbv-nav-item')[2].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('overview')
     expect(wrapper.find('.wbv-topbar-title').text()).toBe('月度概况')
@@ -285,7 +292,7 @@ describe('layouts/WorkbenchLayout', () => {
 
   it('工作区切换器只保留在左下身份区且为 icon-only，顶栏不再放旧切换器或跳链', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
-    await router.push('/workbench')
+    await router.push('/workbench?view=today')
     await router.isReady()
     const wrapper = mount(WorkbenchLayout, {
       global: {

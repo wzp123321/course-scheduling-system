@@ -36,6 +36,14 @@
   --css-radius-card: 8px;
   --css-shadow-card: 0 1px 4px rgba(31, 36, 48, 0.08);
   --css-shadow-card-hover: 0 4px 12px rgba(31, 36, 48, 0.12);
+  /* 玻璃拟态 Token：浅色下退化为普通卡片面（驾驶舱光效为深色专属） */
+  --css-glass-bg: var(--el-bg-color);
+  --css-glass-border: var(--el-border-color-light);
+  --css-glass-shadow: 0 1px 4px rgba(31, 36, 48, 0.08);
+  /* 霓虹点缀：浅色下取品牌蓝兜底 */
+  --css-neon-cyan: #2b62e6;
+  --css-neon-purple: #2b62e6;
+  --css-neon-blue: #2b62e6;
 
   /* 语义色（FR-01，PRD 附录 A 亮色系；阶梯按 Element Plus 公式 mix 派生，估算值） */
   --el-color-success: #00b578;
@@ -77,71 +85,84 @@
   --css-table-row-hover: #f7f9fc;
 }
 
-/* 深色主题：色值取 Element Plus 暗色语义（theme-chalk/dark/css-vars.css），并同步 --css-* 派生变量 */
+/* 深色驾驶舱主题（ui-dark-cockpit-redesign）：深蓝底 + 玻璃拟态卡片 + 霓虹点缀；
+   色值对齐已定稿 mockup_dark.html，EP 变量按语义映射，阶梯按 mix 公式派生（估算值） */
 html.dark {
-  /* 主色 */
-  --el-color-primary: #409eff;
-  --el-color-primary-light-3: #3375b9;
-  --el-color-primary-light-5: #2a598a;
-  --el-color-primary-light-7: #213d5b;
-  --el-color-primary-light-8: #1d3043;
-  --el-color-primary-light-9: #18222b;
-  --el-color-primary-dark-2: #66b1ff;
+  /* 主色（霓虹蓝） */
+  --el-color-primary: #3f6df6;
+  --el-color-primary-light-3: #3558c4;
+  --el-color-primary-light-5: #2a449c;
+  --el-color-primary-light-7: #1f316e;
+  --el-color-primary-light-8: #182553;
+  --el-color-primary-light-9: #121a3a;
+  --el-color-primary-dark-2: #6b8df8;
+
+  /* 霓虹点缀（供渐变文字/发光节点/扫光使用，深色专属） */
+  --css-neon-cyan: #22d3ee;
+  --css-neon-purple: #8b7bff;
+  --css-neon-blue: #3f6df6;
 
   /* 文本 */
-  --el-text-color-primary: #e5eaf3;
-  --el-text-color-regular: #cfd3dc;
-  --el-text-color-secondary: #a3a6ad;
-  --el-text-color-placeholder: #8d9095;
+  --el-text-color-primary: #e8eefc;
+  --el-text-color-regular: #b6c2da;
+  --el-text-color-secondary: #8ea0c0;
+  --el-text-color-placeholder: #5d6880;
 
   /* 表面与填充（--el-color-white 在深色下翻转为深色前景，供彩色底上的文字使用） */
-  --el-color-white: #141414;
-  --el-bg-color: #141414;
-  --el-bg-color-page: #0a0a0a;
-  --el-bg-color-overlay: #1d1e1f;
-  --el-fill-color-blank: #141414;
-  --el-fill-color-light: #262727;
-  --el-fill-color: #303030;
-  --el-fill-color-lighter: #1d1d1d;
+  --el-color-white: #0e1526;
+  --el-bg-color: #0e1526;
+  --el-bg-color-page: #0b0f1a;
+  --el-bg-color-overlay: #131c30;
+  --el-fill-color-blank: #0e1526;
+  --el-fill-color-light: #16203a;
+  --el-fill-color: #1b2745;
+  --el-fill-color-lighter: #111a2e;
 
-  /* 边框 */
-  --el-border-color: #4c4d4f;
-  --el-border-color-light: #414243;
-  --el-border-color-lighter: #363637;
+  /* 边框（低饱和蓝灰，替代中性灰） */
+  --el-border-color: #2c3a5c;
+  --el-border-color-light: #243050;
+  --el-border-color-lighter: #1c2740;
 
-  /* 语义色 */
-  --el-color-success: #67c23a;
-  --el-color-success-light-3: #4e8e2f;
-  --el-color-success-light-5: #3e6b27;
-  --el-color-success-light-7: #2d481f;
-  --el-color-success-light-8: #25371c;
-  --el-color-success-light-9: #1c2518;
-  --el-color-success-dark-2: #85ce61;
+  /* 玻璃拟态卡片体系 */
+  --css-glass-bg: rgba(14, 21, 38, 0.78);
+  --css-glass-border: rgba(72, 96, 150, 0.32);
+  --css-glass-shadow: 0 8px 24px rgba(3, 8, 20, 0.55), inset 0 1px 0 rgba(140, 170, 255, 0.06);
 
-  --el-color-warning: #e6a23c;
-  --el-color-warning-light-3: #a77730;
-  --el-color-warning-light-5: #7d5b28;
-  --el-color-warning-light-7: #533f20;
-  --el-color-warning-light-8: #3e301c;
-  --el-color-warning-light-9: #292218;
-  --el-color-warning-dark-2: #ebb563;
+  /* 语义色（霓虹化：success 青 / warning 橙 / danger 红） */
+  --el-color-success: #00e08f;
+  --el-color-success-light-3: #00a86c;
+  --el-color-success-light-5: #007c50;
+  --el-color-success-light-7: #065238;
+  --el-color-success-light-8: #0a3f2c;
+  --el-color-success-light-9: #0c2f22;
+  --el-color-success-dark-2: #3df0a8;
 
-  --el-color-danger: #f56c6c;
-  --el-color-danger-light-3: #b25252;
-  --el-color-danger-light-5: #854040;
-  --el-color-danger-light-7: #582e2e;
-  --el-color-danger-light-8: #412626;
-  --el-color-danger-light-9: #2a1d1d;
-  --el-color-danger-dark-2: #f78989;
+  --el-color-warning: #ffb020;
+  --el-color-warning-light-3: #c28417;
+  --el-color-warning-light-5: #8f6212;
+  --el-color-warning-light-7: #5f4110;
+  --el-color-warning-light-8: #48320f;
+  --el-color-warning-light-9: #362710;
+  --el-color-warning-dark-2: #ffc253;
+
+  --el-color-danger: #ff5d6e;
+  --el-color-danger-light-3: #c24552;
+  --el-color-danger-light-5: #8f333e;
+  --el-color-danger-light-7: #5e222a;
+  --el-color-danger-light-8: #471a20;
+  --el-color-danger-light-9: #351519;
+  --el-color-danger-dark-2: #ff8592;
 
   /* 布局壳 */
-  --css-sidebar-bg: #0a0a0a;
-  --css-sidebar-text: #a3a6ad;
-  --css-sidebar-group: #8d9095;
-  --css-sidebar-hover: #262727;
-  --css-page-bg: #0a0a0a;
-  --css-panel-border: #363637;
-  --css-divider-inner: #2b2b2c;
-  --css-table-head-bg: #1d1e1f;
-  --css-table-row-hover: #262727;
+  --css-sidebar-bg: #0a0e18;
+  --css-sidebar-text: #8ea0c0;
+  --css-sidebar-group: #5d6880;
+  --css-sidebar-hover: #16203a;
+  --css-page-bg: #0b0f1a;
+  --css-panel-border: #243050;
+  --css-divider-inner: #1c2740;
+  --css-table-head-bg: #111a2e;
+  --css-table-row-hover: #16203a;
+  /* 卡片阴影换玻璃投影 */
+  --css-shadow-card: var(--css-glass-shadow);
 }

@@ -8,9 +8,10 @@ export const STORAGE_KEY = 'css-ui-theme'
 
 function readStoredTheme(): ThemeMode {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+    // 默认深色驾驶舱；显式存过 'light' 才回浅色
+    return localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark'
   } catch {
-    return 'light'
+    return 'dark'
   }
 }
 
