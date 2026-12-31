@@ -978,13 +978,18 @@ html.dark .side-menu .el-menu-item.is-active {
   box-shadow: 0 0 14px rgba(59, 130, 246, 0.18), inset 0 0 14px rgba(59, 130, 246, 0.16);
   animation: m-active-glow 2.8s ease-in-out infinite;
 }
-/* 选中项右侧科技感脉冲点 */
+/* 选中项右侧科技感脉冲点：绝对定位贴菜单项右缘并垂直居中（float 在 el-menu-item 内会被文本截断行为干扰） */
+html.dark .side-menu .el-menu-item.is-active {
+  position: relative;
+}
 html.dark .side-menu .el-menu-item.is-active::after {
   content: '';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 5px;
   height: 5px;
-  float: right;
-  margin-top: 15px;
   border-radius: 50%;
   background: var(--css-neon-cyan);
   box-shadow: 0 0 6px var(--css-neon-cyan);
