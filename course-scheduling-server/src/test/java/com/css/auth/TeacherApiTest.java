@@ -288,7 +288,7 @@ class TeacherApiTest extends AbstractApiTest {
         String token = reg.get("token").asText();
         long id = reg.get("teacher").get("id").asLong();
 
-        mockMvc.perform(post("/api/teachers/me/password")
+        MvcResult changed = mockMvc.perform(post("/api/teachers/me/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .header("X-Source-Client", "web-admin")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -296,7 +296,11 @@ class TeacherApiTest extends AbstractApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.message").value("ok"))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                // 契约 §2.5：响应 data = LoginResultVO（新令牌 + 教师信息），调用方须替换本地旧令牌
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.teacher.id").value(id))
+                .andReturn();
+        String changedToken = readRoot(changed).get("data").get("token").asText();
 
         // 库内密码为新的 BCrypt 哈希，非明文
         Teacher saved = teacherMapper.selectById(id);
@@ -306,17 +310,22 @@ class TeacherApiTest extends AbstractApiTest {
         assertTrue(passwordEncoder.matches("newpass123", saved.getPasswordHash()));
         assertFalse(passwordEncoder.matches("password1", saved.getPasswordHash()));
 
+        // 改密响应返回的新令牌可直接访问受保护接口
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + changedToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.id").value(id));
+
+        // 旧令牌已随 token_version 自增被吊销：401 + 40101
+        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+
         // 旧密码登录失败，新密码登录成功
         loginFails(phone, "password1");
         String newToken = loginOk(phone, "newpass123");
 
         mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + newToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.id").value(id));
-
-        // 旧令牌在过期前仍有效（JWT 无状态，不作废）
-        mockMvc.perform(post("/api/teachers/me").header("X-Source-Client", "web-admin").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.id").value(id));

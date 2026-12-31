@@ -424,7 +424,7 @@ class ActionExecutionIntegrationTest extends AbstractApiTest {
                 Integer waits = jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM performance_schema.data_lock_waits w "
                                 + "JOIN performance_schema.data_locks r ON r.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID "
-                                + "WHERE r.OBJECT_SCHEMA = DATABASE() AND r.OBJECT_NAME = 'student' "
+                                + "WHERE r.OBJECT_SCHEMA = DATABASE() AND r.OBJECT_NAME = 'css_student' "
                                 + "AND r.LOCK_TYPE = 'RECORD'", Integer.class);
                 if (waits != null && waits > 0) {
                     return true;
