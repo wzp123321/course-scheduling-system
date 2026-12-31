@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -117,6 +117,9 @@ const teacher: TeacherVO = {
   profileCompleted: true,
   lastLoginAt: null,
   createdAt: '2027-01-01 10:00:00',
+  adminChecklistDismissedAt: null,
+  workbenchGuideSeenAt: null,
+  miniappGuideSeenAt: null,
 }
 
 function makeAdminRouter() {
@@ -155,6 +158,7 @@ describe('layouts/AdminLayout', () => {
       },
     })
     expect(wrapper.findAll('.menu-group').map((item) => item.text())).toEqual([
+      '工作台',
       '教务',
       '账务',
       '数据',
@@ -162,6 +166,11 @@ describe('layouts/AdminLayout', () => {
     ])
     expect(wrapper.findAll('.el-menu-item').map((item) => item.text())).toEqual([
       '首页',
+      '驾驶舱',
+      '今日课程',
+      '月度概况',
+      '月度明细',
+      '学生与课程',
       '学生管理',
       '停课与待复课',
       '排课管理',
@@ -276,6 +285,10 @@ describe('layouts/AdminLayout', () => {
 })
 
 describe('layouts/WorkbenchLayout', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+  })
+
   function makeWorkbenchRouter(meta?: Record<string, unknown>) {
     return createRouter({
       history: createMemoryHistory(),
@@ -286,7 +299,7 @@ describe('layouts/WorkbenchLayout', () => {
     })
   }
 
-  it('顶栏标题由工作台视图决定：默认驾驶舱，左侧五入口可切换且不依赖路由 meta.title', async () => {
+  it('统一侧栏：工作台与管理端共用一个导航栏，顶栏标题随视图切换且菜单选中态跟随', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench')
     await router.isReady()
@@ -294,34 +307,53 @@ describe('layouts/WorkbenchLayout', () => {
       global: {
         plugins: [router, makePinia()],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true, AgentLauncher: true, AgentDrawer: true },
+        stubs: {
+          AccountMenu: true,
+          RouterView: true,
+          AgentLauncher: true,
+          AgentDrawer: true,
+          WorkbenchGuideDialog: true,
+        },
       },
     })
     expect(wrapper.find('.wbv-topbar-title').text()).toBe('驾驶舱')
-    expect(wrapper.find('.wbv-brand').text()).toContain('课时管理')
-    expect(wrapper.findAll('.wbv-nav .wbv-nav-item').map((item) => item.text())).toEqual([
+    // 统一侧栏：工作台组 + 管理端各组在同一菜单里，反馈入口（开发者收件箱）无需切应用
+    const items = wrapper.findAll('.el-menu-item')
+    expect(items.map((item) => item.text())).toEqual([
+      '首页',
       '驾驶舱',
       '今日课程',
       '月度概况',
       '月度明细',
       '学生与课程',
+      '学生管理',
+      '停课与待复课',
+      '排课管理',
+      '课次管理',
+      '时段模板',
+      '收费单',
+      '退费单',
+      '操作记录',
+      '学科管理',
+      '开发者收件箱',
     ])
-    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('驾驶舱')
+    expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=cockpit')
 
-    await wrapper.findAll('.wbv-nav .wbv-nav-item')[1].trigger('click')
+    const itemByText = (label: string) => items.find((item) => item.text() === label)!
+    await itemByText('今日课程').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('today')
     expect(wrapper.find('.wbv-topbar-title').text()).toBe('今日课程')
-    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('今日课程')
+    expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=today')
 
-    await wrapper.findAll('.wbv-nav .wbv-nav-item')[2].trigger('click')
+    await itemByText('月度概况').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('overview')
     expect(wrapper.find('.wbv-topbar-title').text()).toBe('月度概况')
-    expect(wrapper.find('.wbv-nav .wbv-nav-item.active').text()).toBe('月度概况')
+    expect(wrapper.findComponent(ElMenu).props('defaultActive')).toBe('/workbench?view=overview')
   })
 
-  it('工作区切换器只保留在左下身份区且为 icon-only，顶栏不再放旧切换器或跳链', async () => {
+  it('工作区切换器固定在侧栏底部且为 icon-only，账号入口在顶栏右侧', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
     await router.push('/workbench?view=today')
     await router.isReady()
@@ -329,16 +361,67 @@ describe('layouts/WorkbenchLayout', () => {
       global: {
         plugins: [router, makePinia()],
         components: sharedComponents,
-        stubs: { AccountMenu: true, RouterView: true, AgentLauncher: true, AgentDrawer: true },
+        stubs: {
+          AccountMenu: true,
+          RouterView: true,
+          AgentLauncher: true,
+          AgentDrawer: true,
+          WorkbenchGuideDialog: true,
+        },
       },
     })
     const switcher = wrapper.findComponent({ name: 'AppSwitcher' })
     expect(switcher.exists()).toBe(true)
     expect(switcher.props('iconOnly')).toBe(true)
-    expect(wrapper.find('.wbv-account .app-switcher-icon').exists()).toBe(true)
-    expect(wrapper.find('.wbv-account .app-switcher').exists()).toBe(false)
+    expect(wrapper.find('.aside-foot .app-switcher-icon').exists()).toBe(true)
+    expect(wrapper.find('.aside-foot .app-switcher').exists()).toBe(false)
     expect(wrapper.find('.wbv-topbar .app-switcher').exists()).toBe(false)
     expect(wrapper.find('.wbv-topbar .app-switcher-icon').exists()).toBe(false)
-    expect(wrapper.find('.wbv-topbar').text()).toBe('今日课程')
+    expect(wrapper.find('.wbv-topbar account-menu-stub').exists()).toBe(true)
+  })
+
+  const guideStubs = {
+    AccountMenu: true,
+    RouterView: true,
+    AgentLauncher: true,
+    AgentDrawer: true,
+    WorkbenchGuideDialog: true,
+  }
+
+  async function mountWorkbench(overrides: Partial<TeacherVO> = {}) {
+    const router = makeWorkbenchRouter()
+    await router.push('/workbench')
+    await router.isReady()
+    const pinia = makePinia()
+    if (Object.keys(overrides).length) {
+      useAuthStore().teacher = { ...teacher, ...overrides }
+    }
+    return mount(WorkbenchLayout, {
+      global: { plugins: [router, pinia], components: sharedComponents, stubs: guideStubs },
+    })
+  }
+
+  it('首次指引：画像已完善且 workbenchGuideSeenAt 为空时弹出，同一会话再次进入不再弹', async () => {
+    const first = await mountWorkbench()
+    const dialog = first.findComponent({ name: 'WorkbenchGuideDialog' })
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.props('modelValue')).toBe(true)
+    first.unmount()
+
+    const second = await mountWorkbench()
+    expect(second.findComponent({ name: 'WorkbenchGuideDialog' }).props('modelValue')).toBe(false)
+    second.unmount()
+  })
+
+  it('已读指引（workbenchGuideSeenAt 非空）不弹', async () => {
+    const wrapper = await mountWorkbench({ workbenchGuideSeenAt: '2027-01-02 09:00:00' })
+    expect(wrapper.findComponent({ name: 'WorkbenchGuideDialog' }).props('modelValue')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('画像未完成时不弹工作台指引（由画像引导优先）', async () => {
+    const wrapper = await mountWorkbench({ profileCompleted: false })
+    expect(wrapper.findComponent({ name: 'WorkbenchGuideDialog' }).props('modelValue')).toBe(false)
+    wrapper.unmount()
   })
 })
