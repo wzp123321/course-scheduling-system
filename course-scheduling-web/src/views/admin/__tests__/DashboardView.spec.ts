@@ -371,7 +371,7 @@ describe('views/admin/DashboardView', () => {
   it('主题切换后图表配色从 CSS 变量重新派生并重绘（复用实例）', async () => {
     // 默认主题已改为深色；本用例从浅色出发验证切换重绘，显式从浅色起
     localStorage.setItem('css-ui-theme', 'light')
-    const { wrapper } = mountView()
+    mountView()
     await flushPromises()
 
     const lightOption = echartsMock.instances[0].setOption.mock.calls[0][0]

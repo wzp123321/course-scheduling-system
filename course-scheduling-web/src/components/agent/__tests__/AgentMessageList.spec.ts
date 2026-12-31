@@ -36,7 +36,7 @@ const fakeAgent = vi.hoisted(() => ({
   openDrawer: vi.fn(),
   closeDrawer: vi.fn(),
   startNewConversation: vi.fn(),
-  sendMessage: vi.fn(async () => true),
+  sendMessage: vi.fn(async (_text: string) => true),
   retryPendingSend: vi.fn(async () => true),
   loadConversationList: vi.fn(),
   clearNotice: vi.fn(),
