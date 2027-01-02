@@ -27,7 +27,7 @@ export const EXPORT_PAGE_SIZE = 100
 const MAX_EXPORT_PAGES = 100
 const FONT_NAME = 'Microsoft YaHei'
 
-export async function fetchAllPages<T>(fetcher: PageFetcher<T>): Promise<T[]> {
+export const fetchAllPages = async <T>(fetcher: PageFetcher<T>): Promise<T[]> => {
   const first = await fetcher(1, EXPORT_PAGE_SIZE)
   const all = [...(first.list ?? [])]
   const pages = Math.min(Math.ceil((first.total ?? 0) / EXPORT_PAGE_SIZE), MAX_EXPORT_PAGES)
@@ -37,13 +37,13 @@ export async function fetchAllPages<T>(fetcher: PageFetcher<T>): Promise<T[]> {
   )
   for (const res of rest) all.push(...(res.list ?? []))
   return all
-}
+};
 
-export async function buildTableExcelBlob(
+export const buildTableExcelBlob = async (
   headers: readonly string[],
   rows: readonly ExportRow[],
   sheetName: string,
-): Promise<Blob> {
+): Promise<Blob> => {
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet(sheetName)
   sheet.columns = headers.map((title) => ({
@@ -66,18 +66,18 @@ export async function buildTableExcelBlob(
   return new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
-}
+};
 
-export async function downloadTableExcel(
+export const downloadTableExcel = async (
   baseName: string,
   headers: readonly string[],
   rows: readonly ExportRow[],
   sheetName: string,
-): Promise<number> {
+): Promise<number> => {
   const blob = await buildTableExcelBlob(headers, rows, sheetName)
   downloadBlob(blob, `${baseName}.xlsx`)
   return rows.length
-}
+};
 
 const text = (value: string | null | undefined): string => (value ?? '').trim()
 const yuan = (cents: number | null | undefined): number | null =>
@@ -90,7 +90,7 @@ export const BILL_HEADERS = [
   '扣减明细', '收款日期', '备注', '创建时间',
 ]
 
-export function billExportRows(data: readonly BillListItemVO[]): ExportRow[] {
+export const billExportRows = (data: readonly BillListItemVO[]): ExportRow[] => {
   return data.map((b) => [
     b.month,
     b.studentName,
@@ -103,14 +103,14 @@ export function billExportRows(data: readonly BillListItemVO[]): ExportRow[] {
     text(b.remark),
     text(b.createdAt),
   ])
-}
+};
 
-export async function exportBills(query: { month?: string | null; studentId?: number | null; status?: string }): Promise<number> {
+export const exportBills = async (query: { month?: string | null; studentId?: number | null; status?: string }): Promise<number> => {
   const params = cleanParams({ month: query.month, studentId: query.studentId, status: query.status })
   const rows = await fetchAllPages<BillListItemVO>((page, size) =>
     listBills({ ...params, page, size } as BillListQuery))
   return downloadTableExcel(`收费单_${query.month || '全部'}`, BILL_HEADERS, billExportRows(rows), '收费单')
-}
+};
 
 /* -------------------------------- 退费单 -------------------------------- */
 
@@ -118,7 +118,7 @@ export const REFUND_HEADERS = [
   '账单月份', '学生', '状态', '退费金额(元)', '退费明细', '退费日期', '备注', '创建时间',
 ]
 
-export function refundExportRows(data: readonly RefundListItemVO[]): ExportRow[] {
+export const refundExportRows = (data: readonly RefundListItemVO[]): ExportRow[] => {
   return data.map((r) => [
     r.billMonth,
     r.studentName,
@@ -129,21 +129,21 @@ export function refundExportRows(data: readonly RefundListItemVO[]): ExportRow[]
     text(r.remark),
     text(r.createdAt),
   ])
-}
+};
 
-export async function exportRefunds(query: { status?: string; studentId?: number | null }): Promise<number> {
+export const exportRefunds = async (query: { status?: string; studentId?: number | null }): Promise<number> => {
   const params = cleanParams({ status: query.status, studentId: query.studentId })
   const rows = await fetchAllPages<RefundListItemVO>((page, size) =>
     listRefunds({ ...params, page, size } as RefundListQuery))
   return downloadTableExcel('退费单', REFUND_HEADERS, refundExportRows(rows), '退费单')
-}
+};
 
 export const REFUND_PENDING_HEADERS = [
   '学生', '学科', '来源月份', '来源课次日期', '计划时长(分钟)', '少上时长(分钟)',
   '折价金额(元)', '状态', '处理时间', '备注', '创建时间',
 ]
 
-export function refundPendingExportRows(data: readonly RefundPendingVO[]): ExportRow[] {
+export const refundPendingExportRows = (data: readonly RefundPendingVO[]): ExportRow[] => {
   return data.map((r) => [
     r.studentName,
     r.subjectName,
@@ -157,14 +157,14 @@ export function refundPendingExportRows(data: readonly RefundPendingVO[]): Expor
     text(r.remark),
     text(r.createdAt),
   ])
-}
+};
 
-export async function exportRefundPendings(query: { status?: string; studentId?: number | null }): Promise<number> {
+export const exportRefundPendings = async (query: { status?: string; studentId?: number | null }): Promise<number> => {
   const params = cleanParams({ status: query.status, studentId: query.studentId })
   const rows = await fetchAllPages<RefundPendingVO>((page, size) =>
     listRefundPendings({ ...params, page, size } as RefundPendingListQuery))
   return downloadTableExcel('未挂账退款', REFUND_PENDING_HEADERS, refundPendingExportRows(rows), '未挂账退款')
-}
+};
 
 /* -------------------------------- 课次 -------------------------------- */
 
@@ -174,7 +174,7 @@ export const LESSON_HEADERS = [
   '顺延原日期', '账单月份', '备注', '课后记录',
 ]
 
-export function lessonExportRows(data: readonly LessonListItemVO[]): ExportRow[] {
+export const lessonExportRows = (data: readonly LessonListItemVO[]): ExportRow[] => {
   return data.map((l) => [
     text(l.lessonDate),
     text(l.slotName),
@@ -193,9 +193,9 @@ export function lessonExportRows(data: readonly LessonListItemVO[]): ExportRow[]
     text(l.remark),
     l.hasNote ? '有' : '无',
   ])
-}
+};
 
-export async function exportLessons(query: { month?: string | null; studentId?: number | null; subjectId?: number | null; status?: string; includeDead?: boolean }): Promise<number> {
+export const exportLessons = async (query: { month?: string | null; studentId?: number | null; subjectId?: number | null; status?: string; includeDead?: boolean }): Promise<number> => {
   const params = cleanParams({
     month: query.month,
     studentId: query.studentId,
@@ -206,7 +206,7 @@ export async function exportLessons(query: { month?: string | null; studentId?: 
   const rows = await fetchAllPages<LessonListItemVO>((page, size) =>
     listLessons({ ...params, page, size } as LessonListQuery))
   return downloadTableExcel(`课次_${query.month || '全部'}`, LESSON_HEADERS, lessonExportRows(rows), '课次')
-}
+};
 
 /* ------------------------------ 操作记录 ------------------------------ */
 
@@ -226,7 +226,7 @@ export const OPLOG_HEADERS = [
   '状态变化', '备注', '原因类型', '原因说明', 'traceId',
 ]
 
-export function operationLogExportRows(data: readonly OperationLogVO[]): ExportRow[] {
+export const operationLogExportRows = (data: readonly OperationLogVO[]): ExportRow[] => {
   return data.map((l) => [
     text(l.createdAt),
     text(l.actorName),
@@ -243,11 +243,11 @@ export function operationLogExportRows(data: readonly OperationLogVO[]): ExportR
     text(l.reasonDetail),
     text(l.traceId),
   ])
-}
+};
 
-export async function exportOperationLogs(query: AdminOperationLogQuery): Promise<number> {
+export const exportOperationLogs = async (query: AdminOperationLogQuery): Promise<number> => {
   const params = cleanParams(query)
   const rows = await fetchAllPages<OperationLogVO>((page, size) =>
     listGlobalOperationLogs({ ...params, page, size } as GlobalOperationLogQuery))
   return downloadTableExcel('操作记录', OPLOG_HEADERS, operationLogExportRows(rows), '操作记录')
-}
+};

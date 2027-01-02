@@ -13,7 +13,7 @@ const router = useRouter()
 const pwdVisible = ref(false)
 const deleteVisible = ref(false)
 
-function onCommand(command: string | number | object): void {
+const onCommand = (command: string | number | object): void => {
   if (command === 'pwd') {
     pwdVisible.value = true
   } else if (command === 'delete') {
@@ -21,8 +21,9 @@ function onCommand(command: string | number | object): void {
   } else if (command === 'logout') {
     void handleLogout()
   }
-}
+};
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 async function handleLogout(): Promise<void> {
   try {
     await ElMessageBox.confirm('确定退出登录吗？', '退出登录', {
@@ -33,7 +34,7 @@ async function handleLogout(): Promise<void> {
   } catch {
     return
   }
-  auth.logout()
+  await auth.logout()
   await router.replace({ name: 'login' })
   ElMessage.info('已退出登录')
 }

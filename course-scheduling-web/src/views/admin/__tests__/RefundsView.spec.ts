@@ -57,7 +57,7 @@ const OpConfirmStub = defineComponent({
   },
 })
 
-function makePending(overrides: Partial<RefundPendingVO> = {}): RefundPendingVO {
+const makePending = (overrides: Partial<RefundPendingVO> = {}): RefundPendingVO => {
   return {
     id: 21,
     studentId: 9,
@@ -77,9 +77,9 @@ function makePending(overrides: Partial<RefundPendingVO> = {}): RefundPendingVO 
     createdAt: '2026-12-19 10:00:00',
     ...overrides,
   }
-}
+};
 
-function makeRefund(overrides: Partial<RefundListItemVO> = {}): RefundListItemVO {
+const makeRefund = (overrides: Partial<RefundListItemVO> = {}): RefundListItemVO => {
   return {
     id: 31,
     studentId: 9,
@@ -96,9 +96,9 @@ function makeRefund(overrides: Partial<RefundListItemVO> = {}): RefundListItemVO
     updatedAt: '2026-12-20 10:00:00',
     ...overrides,
   }
-}
+};
 
-function mountView() {
+const mountView = () => {
   return mount(RefundsView, {
     global: {
       components: {
@@ -121,11 +121,11 @@ function mountView() {
       },
     },
   })
-}
+};
 
-function opDialog(wrapper: ReturnType<typeof mountView>, title: string) {
+const opDialog = (wrapper: ReturnType<typeof mountView>, title: string) => {
   return wrapper.findAllComponents(OpConfirmStub).find((c) => c.props('title') === title)!
-}
+};
 
 const successSpy = vi.spyOn(ElMessage, 'success')
 

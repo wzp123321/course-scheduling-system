@@ -31,11 +31,11 @@ const route = useRoute()
 const router = useRouter()
 
 /** `SLOT_MANAGE` 只定位到时段模板原页面：无目标 ID，不自动打开弹窗或提交 */
-async function consumeSlotGuide(): Promise<void> {
+const consumeSlotGuide = async (): Promise<void> => {
   if (singleQueryValue(route.query.intent) !== 'slots') return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent'])
   await router.replace({ path: route.path, query: rest, hash: route.hash })
-}
+};
 
 watch(
   () => route.query.intent,
@@ -45,7 +45,7 @@ watch(
   { immediate: true },
 )
 
-async function load(): Promise<void> {
+const load = async (): Promise<void> => {
   loading.value = true
   try {
     slots.value = (await listSlots()) ?? []
@@ -54,29 +54,29 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false
   }
-}
+};
 
 onMounted(() => {
   agentContext.setPageContext(CONTEXT_OWNER, { routeName: 'admin-slots' })
   void load()
 })
 
-function openAdd(): void {
+const openAdd = (): void => {
   formState.slot = null
   formState.visible = true
-}
+};
 
-function openEdit(row: SlotVO): void {
+const openEdit = (row: SlotVO): void => {
   formState.slot = row
   formState.visible = true
-}
+};
 
-function onSaved(): void {
+const onSaved = (): void => {
   void load()
-}
+};
 
 /** 上移 / 下移：乐观更新 → PUT /api/slots/sort 提交完整 ID 排列 → 以后端返回顺序为准；失败回滚 */
-async function move(index: number, delta: number): Promise<void> {
+const move = async (index: number, delta: number): Promise<void> => {
   if (sorting.value) return
   const target = index + delta
   if (index < 0 || index >= slots.value.length) return
@@ -101,9 +101,9 @@ async function move(index: number, delta: number): Promise<void> {
   } finally {
     sorting.value = false
   }
-}
+};
 
-async function onDelete(row: SlotVO): Promise<void> {
+const onDelete = async (row: SlotVO): Promise<void> => {
   try {
     await ElMessageBox.confirm(
       `删除时段 ${row.startTime}-${row.endTime} 后将不再出现在排课网格；已排课次保留原时段快照，不受影响。是否继续？`,
@@ -120,7 +120,7 @@ async function onDelete(row: SlotVO): Promise<void> {
   } catch {
     // 请求层已提示（如 40401 对象不存在）
   }
-}
+};
 </script>
 
 <template>
@@ -131,6 +131,7 @@ async function onDelete(row: SlotVO): Promise<void> {
     </div>
     <div class="table-scroll">
       <el-table :data="slots" v-loading="loading" row-key="id" empty-text="暂无时段模板" height="100%">
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="开始时间" min-width="120">
         <template #default="{ row }">
           <span class="num">{{ row.startTime }}</span>

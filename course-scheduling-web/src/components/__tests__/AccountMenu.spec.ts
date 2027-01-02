@@ -4,6 +4,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+const authApi = vi.hoisted(() => ({
+  logout: vi.fn().mockResolvedValue(null),
+}))
+vi.mock('@/api/auth', async () => {
+  const actual = await vi.importActual<typeof import('@/api/auth')>('@/api/auth')
+  return { ...actual, logout: authApi.logout }
+})
+
 import AccountMenu from '../AccountMenu.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { TeacherVO } from '@/types/teacher'
@@ -64,7 +72,7 @@ afterEach(() => {
   document.documentElement.classList.remove('dark')
 })
 
-async function mountMenu() {
+const mountMenu = async () => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -92,7 +100,7 @@ async function mountMenu() {
     },
   })
   return { view: wrapper, router, auth }
-}
+};
 
 describe('components/AccountMenu 账户菜单', () => {
   it('主题/反馈/「新手指引」均不在下拉中（反馈入口在顶栏 TopbarActions，新手指引已移至管理端首页），菜单项顺序为 密码/退出/注销，退出前有分隔线', async () => {
@@ -131,6 +139,7 @@ describe('components/AccountMenu 账户菜单', () => {
     await flushPromises()
 
     expect(ElMessageBox.confirm).toHaveBeenCalled()
+    expect(authApi.logout).toHaveBeenCalledTimes(1)
     expect(replaceSpy).toHaveBeenCalledWith({ name: 'login' })
     expect(auth.token).toBe('')
     expect(auth.teacher).toBeNull()

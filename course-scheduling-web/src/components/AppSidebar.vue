@@ -111,10 +111,10 @@ const cityLabel = computed(() => {
   return city || '未设置城市'
 })
 
-function onSelect(index: string): void {
+const onSelect = (index: string): void => {
   if (index === route.path || index === route.fullPath) return
   void router.push(index)
-}
+};
 </script>
 
 <template>

@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 「我的」页交互单测（页面级）：覆盖缓存展示与静默刷新、刷新失败保留缓存、
  * 未登录跳授权页、新手指引重看开关、前往后台文案引导、
  * 解绑微信（确认/取消/失败/防重入）、退出登录（确认/取消）。
  */
-jest.mock('../api/auth', () => ({ wechatUnbind: jest.fn() }));
+jest.mock('../api/auth', () => ({ wechatUnbind: jest.fn(), logout: jest.fn() }));
 jest.mock('../api/teachers', () => ({ fetchMe: jest.fn() }));
 jest.mock('../utils/auth', () => ({
   getTeacher: jest.fn(),
@@ -11,11 +12,12 @@ jest.mock('../utils/auth', () => ({
   clearSession: jest.fn()
 }));
 
-import { wechatUnbind } from '../api/auth';
+import { logout, wechatUnbind } from '../api/auth';
 import { fetchMe } from '../api/teachers';
 import { clearSession, getTeacher, setTeacher } from '../utils/auth';
 
 const unbindMock = wechatUnbind as jest.Mock;
+const logoutMock = logout as jest.Mock;
 const fetchMeMock = fetchMe as jest.Mock;
 const getTeacherMock = getTeacher as jest.Mock;
 const setTeacherMock = setTeacher as jest.Mock;
@@ -36,11 +38,11 @@ const wxMock = {
 };
 (globalThis as unknown as { wx: unknown }).wx = wxMock;
 
-function flushAsync(): Promise<void> {
+const flushAsync = (): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
+};
 
-function createPage(): PageInstance {
+const createPage = (): PageInstance => {
   const inst = {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data))
@@ -49,14 +51,14 @@ function createPage(): PageInstance {
     Object.assign(inst.data, patch);
   };
   return inst;
-}
+};
 
 /** 让 wx.showModal 以指定确认结果回调 */
-function modalConfirms(confirm: boolean): void {
+const modalConfirms = (confirm: boolean): void => {
   wxMock.showModal.mockImplementation((opts: { success?: (res: { confirm: boolean }) => void }) => {
     opts.success?.({ confirm });
   });
-}
+};
 
 const cachedTeacher = { id: 1, name: '张老师', phone: '13800136204', openid: 'o1' };
 
@@ -66,7 +68,6 @@ beforeAll(() => {
     configs.push(cfg as Record<string, any>);
   };
   // 依赖的授权页同样会在有 Page 时注册，按数据特征取「我的」页配置
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../pages/mine/index');
   pageConfig = configs.find((cfg) => cfg.data && 'phoneMasked' in cfg.data) as Record<string, any>;
 });
@@ -183,7 +184,8 @@ describe('pages/mine 解绑与退出', () => {
     expect(wxMock.showModal).not.toHaveBeenCalled();
   });
 
-  test('退出登录：确认后清会话回授权页；取消则不动', () => {
+  test('退出登录：确认后调用服务端登出并清会话回授权页；取消则不动', async () => {
+    logoutMock.mockResolvedValue(null);
     const page = createPage();
     modalConfirms(false);
     page.onLogout();
@@ -192,6 +194,8 @@ describe('pages/mine 解绑与退出', () => {
 
     modalConfirms(true);
     page.onLogout();
+    await flushAsync();
+    expect(logoutMock).toHaveBeenCalledTimes(1);
     expect(clearSessionMock).toHaveBeenCalledTimes(1);
     expect(wxMock.reLaunch).toHaveBeenCalledWith({ url: '/pages/auth/index' });
   });

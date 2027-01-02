@@ -4,17 +4,17 @@
  * 页面不含建档 / 排课 / 收款 / 退费任何入口。
  * 纯函数（掩码 / 状态文案）置于 Page 注册之前，供 tests/bind-form.test.ts 单测。
  */
-import { wechatUnbind } from '../../api/auth';
+import { logout, wechatUnbind } from '../../api/auth';
 import { fetchMe } from '../../api/teachers';
 import { getTeacher, setTeacher, clearSession } from '../../utils/auth';
-import { maskPhone } from '../auth/index';
+import { maskPhone } from '../../utils/format';
 
 // ---------- 纯函数（可独立单测） ----------
 
 /** 微信绑定状态文案：openid 非空即已绑定 */
-export function wechatBoundText(openid: string | null): string {
+export const wechatBoundText = (openid: string | null): string => {
   return openid ? '已绑定' : '未绑定';
-}
+};
 
 // ---------- 页面逻辑 ----------
 
@@ -99,7 +99,7 @@ if (typeof Page === 'function') {
       });
     },
 
-    /** 退出登录：清本地令牌回授权页 */
+    /** 退出登录：先请求服务端吊销令牌（失败不阻塞），再清本地会话回授权页 */
     onLogout() {
       wx.showModal({
         title: '退出登录',
@@ -109,8 +109,12 @@ if (typeof Page === 'function') {
           if (!res.confirm) {
             return;
           }
-          clearSession();
-          wx.reLaunch({ url: '/pages/auth/index' });
+          logout()
+            .catch(() => undefined)
+            .then(() => {
+              clearSession();
+              wx.reLaunch({ url: '/pages/auth/index' });
+            });
         }
       });
     }

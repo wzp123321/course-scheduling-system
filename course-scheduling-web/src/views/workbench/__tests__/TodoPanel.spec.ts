@@ -20,7 +20,7 @@ const ElIcon = defineComponent({
   },
 })
 
-function makeTodo(id: number, overrides: Partial<RefundPendingVO> = {}): RefundPendingVO {
+const makeTodo = (id: number, overrides: Partial<RefundPendingVO> = {}): RefundPendingVO => {
   return {
     id,
     studentId: 10 + id,
@@ -40,9 +40,9 @@ function makeTodo(id: number, overrides: Partial<RefundPendingVO> = {}): RefundP
     createdAt: '2026-12-01 10:00:00',
     ...overrides,
   }
-}
+};
 
-function mountPanel(todos: RefundPendingVO[], missedCount = 2) {
+const mountPanel = (todos: RefundPendingVO[], missedCount = 2) => {
   return mount(TodoPanel, {
     props: { todos, missedCount, missedMonth: '2026-11', loading: false },
     global: {
@@ -50,7 +50,7 @@ function mountPanel(todos: RefundPendingVO[], missedCount = 2) {
       directives: { loading: {} },
     },
   })
-}
+};
 
 describe('components/TodoPanel 待办折叠', () => {
   it('待办不足或恰好 3 条时全部展示，不出现展开入口', () => {

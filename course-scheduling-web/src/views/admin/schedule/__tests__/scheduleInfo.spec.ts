@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { BoardChip, BoardDayView } from '../useScheduleBoard'
 import { summarizeScheduleBoard } from '../scheduleInfo'
 
-function chip(overrides: Partial<BoardChip>): BoardChip {
+const chip = (overrides: Partial<BoardChip>): BoardChip => {
   return {
     key: 'k',
     kind: 'server',
@@ -18,9 +18,9 @@ function chip(overrides: Partial<BoardChip>): BoardChip {
     movable: true,
     ...overrides,
   }
-}
+};
 
-function day(date: string, editable: boolean, chips: BoardChip[]): BoardDayView {
+const day = (date: string, editable: boolean, chips: BoardChip[]): BoardDayView => {
   return {
     date,
     day: Number(date.slice(-2)),
@@ -29,7 +29,7 @@ function day(date: string, editable: boolean, chips: BoardChip[]): BoardDayView 
     editable,
     cells: [{ slotId: 1, key: `${date}#1`, editable, chips }],
   }
-}
+};
 
 describe('views/admin/schedule/scheduleInfo', () => {
   it('汇总当前课表、草稿、顺延、其他学科与可编辑天数', () => {

@@ -10,38 +10,43 @@ import { LoginResult, Teacher } from '../types/index';
 export type GuideScene = 'ADMIN_CHECKLIST' | 'WORKBENCH' | 'MINIAPP';
 
 /** §2.2 手机号密码登录（小程序侧兜底登录方式，复用 Web 端同一接口） */
-export function phoneLogin(phone: string, password: string): Promise<LoginResult> {
+export const phoneLogin = (phone: string, password: string): Promise<LoginResult> => {
   return request<LoginResult>('/api/auth/login', 'POST', { phone, password });
-}
+};
 
 /** §2.2b 微信绑定并登录：code 为 wx.login 临时凭证 */
-export function wechatBind(
+export const wechatBind = (
   code: string,
   phone: string,
   password: string
-): Promise<LoginResult> {
+): Promise<LoginResult> => {
   return request<LoginResult>('/api/auth/wechat/bind', 'POST', {
     code,
     phone,
     password
   });
-}
+};
 
 /** §2.2c 解绑微信（需登录） */
-export function wechatUnbind(): Promise<null> {
+export const wechatUnbind = (): Promise<null> => {
   return request<null>('/api/auth/wechat/unbind', 'POST', {});
-}
+};
+
+/** 登出：服务端吊销当前账号已签发的全部令牌（失败由调用方忽略并继续清本地会话） */
+export const logout = (): Promise<null> => {
+  return request<null>('/api/auth/logout', 'POST', {}, { silent: true });
+};
 
 /** §2.2a 令牌续期：旧 JWT（可已过期）换新 JWT */
-export function refreshToken(oldToken: string): Promise<LoginResult> {
+export const refreshToken = (oldToken: string): Promise<LoginResult> => {
   return request<LoginResult>('/api/auth/refresh', 'POST', { token: oldToken });
-}
+};
 
 /**
  * 引导已读标记（POST /api/teachers/me/guide-ack，幂等，响应更新后的 TeacherVO）。
  * 成功后写回本地教师缓存（utils/auth.setTeacher）；失败静默（不弹全局提示），由调用方吞掉不阻塞操作。
  */
-export function ackGuide(scene: GuideScene): Promise<Teacher> {
+export const ackGuide = (scene: GuideScene): Promise<Teacher> => {
   return request<Teacher>(
     '/api/teachers/me/guide-ack',
     'POST',
@@ -53,4 +58,4 @@ export function ackGuide(scene: GuideScene): Promise<Teacher> {
     }
     return teacher;
   });
-}
+};

@@ -22,7 +22,7 @@ const visible = computed(() => {
 
 const allDone = computed(() => (props.status ? isOnboardingAllDone(props.status) : false))
 
-async function dismiss(): Promise<void> {
+const dismiss = async (): Promise<void> => {
   if (dismissing.value) return
   dismissing.value = true
   try {
@@ -33,7 +33,7 @@ async function dismiss(): Promise<void> {
   } finally {
     dismissing.value = false
   }
-}
+};
 </script>
 
 <template>

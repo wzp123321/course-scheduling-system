@@ -20,33 +20,33 @@ import type {
  */
 
 /** #45 POST /api/workbench/overview 顶部指标 + 今日课表 + 待办（不传参则服务端按东八区今天默认） */
-export function getWorkbenchOverview(query: WorkbenchQuery = {}): Promise<WorkbenchOverviewVO> {
+export const getWorkbenchOverview = (query: WorkbenchQuery = {}): Promise<WorkbenchOverviewVO> => {
   return request.post<WorkbenchOverviewVO>('/workbench/overview', undefined, { params: query })
-}
+};
 
 /** #46 POST /api/workbench/month-lessons 本月排课（学科筛选 / 查看 + 已过日期补点） */
-export function getWorkbenchMonthLessons(query: WorkbenchMonthQuery = {}): Promise<WorkbenchMonthLessonsVO> {
+export const getWorkbenchMonthLessons = (query: WorkbenchMonthQuery = {}): Promise<WorkbenchMonthLessonsVO> => {
   return request.post<WorkbenchMonthLessonsVO>('/workbench/month-lessons', undefined, { params: query })
-}
+};
 
 /** #47 POST /api/workbench/missed-lessons 上月漏点（默认服务端当前月的上一自然月） */
-export function getWorkbenchMissedLessons(query: WorkbenchMissedQuery = {}): Promise<WorkbenchMissedLessonsVO> {
+export const getWorkbenchMissedLessons = (query: WorkbenchMissedQuery = {}): Promise<WorkbenchMissedLessonsVO> => {
   return request.post<WorkbenchMissedLessonsVO>('/workbench/missed-lessons', undefined, { params: query })
-}
+};
 
 /** POST /api/workbench/attendance 上课情况（只读月度网格、顺延清单、汇总） */
-export function getWorkbenchAttendance(query: AttendanceQuery = {}): Promise<AttendanceMonthVO> {
+export const getWorkbenchAttendance = (query: AttendanceQuery = {}): Promise<AttendanceMonthVO> => {
   return request.post<AttendanceMonthVO>('/workbench/attendance', undefined, { params: query })
-}
+};
 
 /** POST /api/workbench/month-summary 月度概况（已上按课程日期、实收按收款日期） */
-export function getWorkbenchMonthSummary(query: { month?: string } = {}): Promise<WorkbenchMonthSummaryVO> {
+export const getWorkbenchMonthSummary = (query: { month?: string } = {}): Promise<WorkbenchMonthSummaryVO> => {
   return request.post<WorkbenchMonthSummaryVO>('/workbench/month-summary', undefined, { params: query })
-}
+};
 
 /** POST /api/workbench/students 工作台快捷学生目录（仅当前教师名下） */
-export function listWorkbenchStudents(
+export const listWorkbenchStudents = (
   query: WorkbenchStudentQuery = {},
-): Promise<PageResult<WorkbenchStudentVO>> {
+): Promise<PageResult<WorkbenchStudentVO>> => {
   return request.post<PageResult<WorkbenchStudentVO>>('/workbench/students', undefined, { params: query })
-}
+};

@@ -17,15 +17,15 @@ const THIN_BORDER = {
   right: { style: 'thin' as const, color: { argb: 'FFD9E2EF' } },
 }
 
-function daysInMonth(month: string): { year: number; monthNumber: number; days: number } {
+const daysInMonth = (month: string): { year: number; monthNumber: number; days: number } => {
   const [year, rawMonth] = month.split('-').map(Number)
   return { year, monthNumber: rawMonth, days: new Date(year, rawMonth, 0).getDate() }
-}
+};
 
-export function buildScheduleTemplateWorkbook(
+export const buildScheduleTemplateWorkbook = (
   workbook: Workbook,
   input: ScheduleTemplateInput,
-): void {
+): void => {
   const { year, monthNumber, days } = daysInMonth(input.month)
   if (!year || !monthNumber || !Number.isFinite(days)) {
     throw new Error('月份格式非法')
@@ -72,9 +72,9 @@ export function buildScheduleTemplateWorkbook(
       cell.alignment = { vertical: 'middle', horizontal: 'center' }
     }
   }
-}
+};
 
-export async function createScheduleTemplateBlob(input: ScheduleTemplateInput): Promise<Blob> {
+export const createScheduleTemplateBlob = async (input: ScheduleTemplateInput): Promise<Blob> => {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
   workbook.creator = '课程排课系统'
@@ -87,4 +87,4 @@ export async function createScheduleTemplateBlob(input: ScheduleTemplateInput): 
   return new Blob([body], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
-}
+};

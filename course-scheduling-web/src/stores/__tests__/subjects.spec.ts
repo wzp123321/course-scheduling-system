@@ -7,13 +7,13 @@ vi.mock('@/api/subject', () => subjectApi)
 import { useSubjectsStore } from '../subjects'
 import type { SubjectVO } from '@/types/subject'
 
-function makeSubject(id: number, name: string, enabled = true): SubjectVO {
+const makeSubject = (id: number, name: string, enabled = true): SubjectVO => {
   return { id, name, enabled, sortOrder: id, studentCount: 0, priceMin: null, priceMax: null }
-}
+};
 
 const subjects: SubjectVO[] = [makeSubject(1, '语文'), makeSubject(2, '数学')]
 
-function deferred<T>() {
+const deferred = <T>() => {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
   const promise = new Promise<T>((res, rej) => {
@@ -21,7 +21,7 @@ function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
-}
+};
 
 beforeEach(() => {
   setActivePinia(createPinia())

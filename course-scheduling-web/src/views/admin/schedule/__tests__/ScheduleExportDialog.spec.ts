@@ -85,7 +85,7 @@ const ElIconStub = defineComponent({
   setup: (_, { slots }) => () => h('span', { class: 'icon-stub' }, slots.default?.()),
 })
 
-async function mountDialog(props: Partial<InstanceType<typeof ScheduleExportDialog>['$props']> = {}) {
+const mountDialog = async (props: Partial<InstanceType<typeof ScheduleExportDialog>['$props']> = {}) => {
   const wrapper = mount(ScheduleExportDialog, {
     props: {
       modelValue: true,
@@ -111,13 +111,13 @@ async function mountDialog(props: Partial<InstanceType<typeof ScheduleExportDial
   })
   await nextTick()
   return wrapper
-}
+};
 
-function buttonByText(wrapper: Awaited<ReturnType<typeof mountDialog>>, text: string) {
+const buttonByText = (wrapper: Awaited<ReturnType<typeof mountDialog>>, text: string) => {
   const button = wrapper.findAllComponents(ElButtonStub).find((item) => item.text().includes(text))
   if (!button) throw new Error(`未找到按钮：${text}`)
   return button
-}
+};
 
 describe('schedule/ScheduleExportDialog', () => {
   it('初始不选中任何学生，不能直接导出；搜索、全选结果后按人数与课次汇总', async () => {

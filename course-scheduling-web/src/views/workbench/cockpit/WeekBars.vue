@@ -16,10 +16,10 @@ const props = defineProps<{ data: BarItem[]; loading?: boolean }>()
 /** 相对最大值的柱高百分比；最大值为 0 时空态（data 异步到达，用 computed 保持响应） */
 const max = computed(() => props.data.reduce((acc, b) => Math.max(acc, b.value), 0))
 
-function heightOf(value: number): string {
+const heightOf = (value: number): string => {
   if (max.value <= 0) return '0%'
   return `${Math.max((value / max.value) * 100, value > 0 ? 8 : 2)}%`
-}
+};
 </script>
 
 <template>
@@ -89,7 +89,7 @@ function heightOf(value: number): string {
   width: 100%;
   border-radius: 5px 5px 2px 2px;
   background: linear-gradient(180deg, var(--el-color-primary), var(--el-color-primary-light-5));
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.18);
+  box-shadow: var(--wbv-glow-cyan-soft);
 }
 .s-bar.s-current {
   background: linear-gradient(180deg, var(--css-neon-cyan), var(--el-color-primary));

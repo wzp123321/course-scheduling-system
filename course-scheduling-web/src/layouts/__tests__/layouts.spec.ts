@@ -122,7 +122,7 @@ const teacher: TeacherVO = {
   miniappGuideSeenAt: null,
 }
 
-function makeAdminRouter() {
+const makeAdminRouter = () => {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -131,9 +131,9 @@ function makeAdminRouter() {
       { path: '/admin/bills', name: 'bills', component: Dummy, meta: { title: '收费单', desc: '每生每月一张' } },
     ],
   })
-}
+};
 
-function makePinia(withTeacher = true) {
+const makePinia = (withTeacher = true) => {
   const pinia = createPinia()
   setActivePinia(pinia)
   if (withTeacher) {
@@ -142,7 +142,7 @@ function makePinia(withTeacher = true) {
     auth.teacher = teacher
   }
   return pinia
-}
+};
 
 describe('layouts/AdminLayout', () => {
   it('渲染侧栏菜单分组、当前页标题、城市与日期，切换器固定在左下角菜单底部', async () => {
@@ -287,7 +287,7 @@ describe('layouts/WorkbenchLayout', () => {
     sessionStorage.clear()
   })
 
-  function makeWorkbenchRouter(meta?: Record<string, unknown>) {
+  const makeWorkbenchRouter = (meta?: Record<string, unknown>) => {
     return createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -295,7 +295,7 @@ describe('layouts/WorkbenchLayout', () => {
         { path: '/admin/analytics', name: 'analytics', component: Dummy },
       ],
     })
-  }
+  };
 
   it('工作台侧栏只含工作台菜单，顶栏左日期右侧按钮组，菜单选中态跟随视图', async () => {
     const router = makeWorkbenchRouter({ title: '今日工作台' })
@@ -382,7 +382,7 @@ describe('layouts/WorkbenchLayout', () => {
     WorkbenchGuideDialog: true,
   }
 
-  async function mountWorkbench(overrides: Partial<TeacherVO> = {}) {
+  const mountWorkbench = async (overrides: Partial<TeacherVO> = {}) => {
     const router = makeWorkbenchRouter()
     await router.push('/workbench')
     await router.isReady()
@@ -393,7 +393,7 @@ describe('layouts/WorkbenchLayout', () => {
     return mount(WorkbenchLayout, {
       global: { plugins: [router, pinia], components: sharedComponents, stubs: guideStubs },
     })
-  }
+  };
 
   it('首次指引：画像已完善且 workbenchGuideSeenAt 为空时弹出，同一会话再次进入不再弹', async () => {
     const first = await mountWorkbench()

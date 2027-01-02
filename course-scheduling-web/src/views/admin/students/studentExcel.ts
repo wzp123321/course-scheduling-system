@@ -21,19 +21,19 @@ interface WorksheetDataValidations {
   readonly model?: Record<string, unknown>
 }
 
-function dataValidationsOf(sheet: ExcelJS.Worksheet): WorksheetDataValidations {
+const dataValidationsOf = (sheet: ExcelJS.Worksheet): WorksheetDataValidations => {
   return (sheet as unknown as { dataValidations: WorksheetDataValidations }).dataValidations
-}
+};
 
-function priceHeader(name: string): string {
+const priceHeader = (name: string): string => {
   return `${name}单价(元)`
-}
+};
 
-function headersOf(subjects: readonly StudentSubjectColumn[]): string[] {
+const headersOf = (subjects: readonly StudentSubjectColumn[]): string[] => {
   return [...BASE_HEADERS, ...subjects.map((s) => priceHeader(s.name))]
-}
+};
 
-function cellText(row: ExcelJS.Row | unknown[], index: number): string {
+const cellText = (row: ExcelJS.Row | unknown[], index: number): string => {
   const cell = Array.isArray(row) ? row[index] : row.getCell(index + 1)
   if (!cell) return ''
   const value = Array.isArray(row) ? cell : (cell as ExcelJS.Cell).value
@@ -47,22 +47,22 @@ function cellText(row: ExcelJS.Row | unknown[], index: number): string {
     }
   }
   return String(value).trim()
-}
+};
 
-function styleHeader(worksheet: ExcelJS.Worksheet, headers: readonly string[]): void {
+const styleHeader = (worksheet: ExcelJS.Worksheet, headers: readonly string[]): void => {
   worksheet.columns = headers.map((title) => ({ header: title, key: title, width: Math.max(14, title.length * 2 + 4) }))
   const row = worksheet.getRow(1)
   row.height = 26
   row.font = { name: FONT_NAME, size: 11, bold: true, color: { argb: 'FFFFFFFF' } }
   row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2B62E6' } }
   row.alignment = { vertical: 'middle', horizontal: 'center' }
-}
+};
 
-async function buildWorkbook(
+const buildWorkbook = async (
   headers: readonly string[],
   data: readonly (readonly string[])[],
   gradeLabels: readonly string[] = [],
-): Promise<Blob> {
+): Promise<Blob> => {
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet('学生档案', { views: [{ state: 'frozen', ySplit: 1 }] })
   styleHeader(sheet, headers)
@@ -89,15 +89,15 @@ async function buildWorkbook(
   return new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
-}
+};
 
 /** 按当前列表筛选结果导出学生档案（单价列与当前启用学科一致）。 */
-export async function buildStudentExportBlob(
+export const buildStudentExportBlob = async (
   rows: readonly StudentListItemVO[],
   subjects: readonly StudentSubjectColumn[],
   gradeItems: readonly DictItem[],
   genderOptions: readonly Option[],
-): Promise<Blob> {
+): Promise<Blob> => {
   const gradeLabel = (code: string) => gradeItems.find((item) => item.code === code)?.label ?? code
   const genderLabel = (code: string) => genderOptions.find((item) => item.value === code)?.label ?? code
   return buildWorkbook(
@@ -118,13 +118,13 @@ export async function buildStudentExportBlob(
     ]),
     gradeItems.filter((item) => item.enabled).map((item) => item.label),
   )
-}
+};
 
 /** 下载导入模板（表头 + 1 行示例，年级列为启用年级下拉，不含真实数据）。 */
-export async function downloadStudentTemplate(
+export const downloadStudentTemplate = async (
   subjects: readonly StudentSubjectColumn[],
   gradeLabels: readonly string[] = [],
-): Promise<void> {
+): Promise<void> => {
   const blob = await buildWorkbook(
     headersOf(subjects),
     [
@@ -133,14 +133,14 @@ export async function downloadStudentTemplate(
     gradeLabels,
   )
   downloadBlob(blob, '学生导入模板.xlsx')
-}
+};
 
 export interface StudentParseResult {
   rows: StudentCreateReq[]
   errors: string[]
 }
 
-function parseCsv(text: string): string[][] {
+const parseCsv = (text: string): string[][] => {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '')
   return lines.map((line) => {
     const cells: string[] = []
@@ -165,43 +165,43 @@ function parseCsv(text: string): string[][] {
     cells.push(current.trim())
     return cells
   })
-}
+};
 
-function yuanToCents(text: string): number | null {
+const yuanToCents = (text: string): number | null => {
   if (!text) return null
   const value = Number(text)
   if (!Number.isFinite(value) || value <= 0 || value > 99999) return null
   return Math.round(value * 100)
-}
+};
 
-function genderCode(text: string, genderOptions: readonly Option[]): string {
+const genderCode = (text: string, genderOptions: readonly Option[]): string => {
   if (!text) return ''
   const hit = genderOptions.find((item) => item.value === text || item.label === text)
   return hit ? String(hit.value) : ''
-}
+};
 
-function gradeCode(text: string, gradeItems: readonly DictItem[]): string {
+const gradeCode = (text: string, gradeItems: readonly DictItem[]): string => {
   if (!text) return ''
   const hit = gradeItems.find((item) => item.code === text || item.label === text)
   return hit ? hit.code : text
-}
+};
 
-function readFileBuffer(file: File): Promise<ArrayBuffer> {
+const readFileBuffer = (file: File): Promise<ArrayBuffer> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as ArrayBuffer)
     reader.onerror = () => reject(new Error('文件读取失败'))
     reader.readAsArrayBuffer(file)
   })
-}
+};
 
 /** 解析 .xlsx / .csv 导入文件；返回结构化建档请求与行级解析错误。 */
-export async function parseStudentImportFile(
+export const parseStudentImportFile = async (
   file: File,
   subjects: readonly StudentSubjectColumn[],
   gradeItems: readonly DictItem[],
   genderOptions: readonly Option[],
-): Promise<StudentParseResult> {
+): Promise<StudentParseResult> => {
   const buffer = await readFileBuffer(file)
   let table: (ExcelJS.Row | unknown[])[]
   if (file.name.toLowerCase().endsWith('.csv')) {
@@ -288,4 +288,4 @@ export async function parseStudentImportFile(
     })
   })
   return { rows, errors }
-}
+};

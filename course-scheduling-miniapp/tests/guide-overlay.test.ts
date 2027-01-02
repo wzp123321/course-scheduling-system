@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 一次性 4 格导览遮罩组件（components/guide-overlay）单测：
  * 仅负责展示与关闭事件，不自行写入已读标记（由宿主页决定是否 ack）。
@@ -18,7 +19,6 @@ beforeAll(() => {
   ) => {
     componentConfig = cfg;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../components/guide-overlay/index');
 });
 

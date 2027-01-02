@@ -17,8 +17,8 @@ public record LessonCorrectRequest(
         @Size(max = 500, message = "备注不能超过 500 个字符") String remark,
         @Size(max = 3, message = "最多上传 3 张图片") List<Long> attachmentIds,
         @Valid LessonNoteRequest note,
-        String reasonType,
-        String reasonDetail) {
+        @Size(max = 20, message = "请假原因类型不能超过 20 个字符") String reasonType,
+        @Size(max = 500, message = "请假原因说明不能超过 500 个字符") String reasonDetail) {
 
     public LessonCorrectRequest(String targetStatus, Integer actualMinutes, String remark,
                                 List<Long> attachmentIds, LessonNoteRequest note) {

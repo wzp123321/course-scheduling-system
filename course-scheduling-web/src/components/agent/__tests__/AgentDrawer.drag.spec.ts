@@ -129,16 +129,16 @@ const ElIconStub = defineComponent({
 
 const DRAWER_WIDTH = 600
 
-function setViewport(width: number, height: number): void {
+const setViewport = (width: number, height: number): void => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
   Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height })
-}
+};
 
 /**
  * 在 jsdom 中模拟右侧停靠的抽屉面板矩形：宽度随视口收缩（与 maxWidth: calc(100vw - 16px) 一致），
  * 位置 = 右侧停靠基准位置 + 当前 style.transform 的 translate 偏移。
  */
-function installPanelRect(el: HTMLElement): void {
+const installPanelRect = (el: HTMLElement): void => {
   Object.defineProperty(el, 'getBoundingClientRect', {
     configurable: true,
     value: () => {
@@ -166,9 +166,9 @@ function installPanelRect(el: HTMLElement): void {
       } as DOMRect
     },
   })
-}
+};
 
-function installPointerCapture(el: HTMLElement) {
+const installPointerCapture = (el: HTMLElement) => {
   const setPointerCapture = vi.fn()
   const releasePointerCapture = vi.fn()
   const hasPointerCapture = vi.fn(() => true)
@@ -176,9 +176,9 @@ function installPointerCapture(el: HTMLElement) {
   Object.defineProperty(el, 'hasPointerCapture', { configurable: true, value: hasPointerCapture })
   Object.defineProperty(el, 'releasePointerCapture', { configurable: true, value: releasePointerCapture })
   return { setPointerCapture, releasePointerCapture, hasPointerCapture }
-}
+};
 
-async function mountDrawer() {
+const mountDrawer = async () => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/admin', component: { render: () => h('div') } }],
@@ -197,11 +197,11 @@ async function mountDrawer() {
   const shell = wrapper.find('.agent-shell').element as HTMLElement
   installPanelRect(shell)
   return wrapper
-}
+};
 
-function shellTransform(wrapper: Awaited<ReturnType<typeof mountDrawer>>): string {
+const shellTransform = (wrapper: Awaited<ReturnType<typeof mountDrawer>>): string => {
   return (wrapper.find('.agent-shell').element as HTMLElement).style.transform
-}
+};
 
 beforeEach(() => {
   setViewport(1000, 800)

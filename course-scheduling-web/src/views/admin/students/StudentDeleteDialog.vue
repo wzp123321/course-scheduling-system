@@ -38,7 +38,7 @@ watch(visible, (show) => {
   }
 })
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (!props.student || submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -54,7 +54,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

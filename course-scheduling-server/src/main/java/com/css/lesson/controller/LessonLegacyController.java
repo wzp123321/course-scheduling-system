@@ -33,7 +33,7 @@ public class LessonLegacyController {
     /** 跨月份查询早于上月的待上课课次（当前教师范围内，服务端过滤后分页）。 */
     @PostMapping("/legacy-pending")
     public ApiResponse<PageResult<LessonListItemVO>> legacyPending(@CurrentTeacher LoginTeacher teacher,
-                                                                   @RequestBody(required = false) LessonLegacyQuery query) {
+                                                                   @Valid @RequestBody(required = false) LessonLegacyQuery query) {
         return ApiResponse.ok(lessonService.pageLegacyPending(teacher.id(), query));
     }
 

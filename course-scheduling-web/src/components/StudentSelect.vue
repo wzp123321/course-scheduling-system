@@ -47,11 +47,11 @@ const initialListReady = new Promise<void>((resolve) => {
   resolveInitialList = resolve
 })
 
-function toOption(student: { id: number; name: string; gradeLabel?: string | null }): StudentOption {
+const toOption = (student: { id: number; name: string; gradeLabel?: string | null }): StudentOption => {
   return { value: student.id, label: student.name, sub: student.gradeLabel || '' }
-}
+};
 
-async function fetchList(keyword: string): Promise<void> {
+const fetchList = async (keyword: string): Promise<void> => {
   const my = ++seq
   loading.value = true
   try {
@@ -63,22 +63,22 @@ async function fetchList(keyword: string): Promise<void> {
   } finally {
     if (my === seq) loading.value = false
   }
-}
+};
 
 const debouncedSearch = debounce((keyword: string) => {
   void fetchList(keyword)
 }, 300)
 
-function onSearch(keyword: string): void {
+const onSearch = (keyword: string): void => {
   loading.value = true
   debouncedSearch(keyword ?? '')
-}
+};
 
-function onFocus(): void {
+const onFocus = (): void => {
   if (options.value.length === 0 && !loading.value) void fetchList('')
-}
+};
 
-async function resolveSelected(id: number): Promise<void> {
+const resolveSelected = async (id: number): Promise<void> => {
   // 首次列表可能已包含该学生：等首次加载完成再判断，命中则无需请求详情
   if (!initialListDone) await initialListReady
   if (props.modelValue !== id) return
@@ -94,7 +94,7 @@ async function resolveSelected(id: number): Promise<void> {
   } catch {
     if (props.modelValue === id) selected.value = null
   }
-}
+};
 
 watch(
   () => props.modelValue,
@@ -116,7 +116,7 @@ const mergedOptions = computed<StudentOption[]>(() => {
   return options.value
 })
 
-function onUpdate(value: unknown): void {
+const onUpdate = (value: unknown): void => {
   const next = value === null || value === undefined || value === '' ? null : Number(value)
   if (next === null || Number.isNaN(next)) {
     selected.value = null
@@ -127,7 +127,7 @@ function onUpdate(value: unknown): void {
   selected.value = mergedOptions.value.find((item) => item.value === next) ?? { value: next, label: String(next), sub: '' }
   emit('update:modelValue', next)
   emit('change', next)
-}
+};
 
 onMounted(() => {
   void fetchList('').finally(() => {

@@ -8,6 +8,7 @@ import java.util.List;
 /** 提交使用反馈请求。 */
 public record FeedbackCreateRequest(
         @NotBlank(message = "请选择反馈类别")
+        @Size(max = 20, message = "反馈类别不能超过 20 个字符")
         String category,
         @NotBlank(message = "请填写反馈标题")
         @Size(max = 100, message = "标题不能超过 100 个字符")

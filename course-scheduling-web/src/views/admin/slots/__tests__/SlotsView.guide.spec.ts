@@ -23,7 +23,7 @@ const SlotFormDialogStub = defineComponent({
   },
 })
 
-async function mountView(path: string) {
+const mountView = async (path: string) => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
@@ -51,7 +51,7 @@ async function mountView(path: string) {
     await nextTick()
   }
   return { wrapper, router }
-}
+};
 
 beforeEach(() => {
   for (const fn of Object.values(elMessage)) fn.mockClear()

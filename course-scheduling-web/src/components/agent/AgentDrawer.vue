@@ -84,83 +84,83 @@ watch(
   },
 )
 
-function retryStatus(): void {
+const retryStatus = (): void => {
   void agent.loadStatus(props.area)
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (!canSend.value) return
   const text = senderRef.value?.getModelValue().text?.trim() ?? ''
   if (!text) return
   const ok = await agent.sendMessage(text)
   if (ok) senderRef.value?.clear()
-}
+};
 
-async function retrySend(): Promise<void> {
+const retrySend = async (): Promise<void> => {
   if (agent.sendPhase !== 'uncertain') return
   const ok = await agent.retryPendingSend()
   if (ok) senderRef.value?.clear()
-}
+};
 
-function pickExample(text: string): void {
+const pickExample = (text: string): void => {
   if (!canSend.value) return
   senderRef.value?.setText(text)
   senderRef.value?.focus('last')
-}
+};
 
-function onNewConversation(): void {
+const onNewConversation = (): void => {
   showHistory.value = false
   agent.startNewConversation()
   senderRef.value?.clear()
-}
+};
 
-async function onSelectConversation(id: number): Promise<void> {
+const onSelectConversation = async (id: number): Promise<void> => {
   showHistory.value = false
   await agent.selectConversation(id)
-}
+};
 
-function onDismissContext(key: AgentPageContextKey): void {
+const onDismissContext = (key: AgentPageContextKey): void => {
   ctxStore.dismissKey(key)
-}
+};
 
-function onClearContext(): void {
+const onClearContext = (): void => {
   ctxStore.dismissAll()
-}
+};
 
-function onGuideOpen(link: AgentGuideLinkVO): void {
+const onGuideOpen = (link: AgentGuideLinkVO): void => {
   const target = validatedGuideLink(link)
   if (!target) return
   // 先关面板（不取消任何动作），再导航到已校验的站内目标
   agent.closeDrawer()
   void router.push({ path: target.path, query: target.query })
-}
+};
 
-function onReloadPage(): void {
+const onReloadPage = (): void => {
   if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
     window.location.reload()
   }
-}
+};
 
 // ---- 结构化澄清候选卡：提交只拼追问文本走既有 sendMessage（POST /api/agent/runs），不触碰动作确认 ----
 const clarificationErrors = ref<Record<number, string>>({})
 
 /** 追问文本只含候选 ID 与标签，便于服务端按当前有效候选集合校验；不含任何业务参数或操作指令 */
-function buildClarificationMessage(payload: AgentClarificationSubmitPayload): string {
+const buildClarificationMessage = (payload: AgentClarificationSubmitPayload): string => {
   const picks = payload.ids.map((id, index) => {
     const label = payload.labels[index] ?? ''
     return label ? `#${id} ${label}` : `#${id}`
   })
   return `澄清选择：${picks.join('；')}`
-}
+};
 
-function setClarificationError(messageId: number, message: string | null): void {
+const setClarificationError = (messageId: number, message: string | null): void => {
   const next = { ...clarificationErrors.value }
   if (message === null) delete next[messageId]
   else next[messageId] = message
   clarificationErrors.value = next
-}
+};
 
-async function onClarificationSubmit(payload: AgentClarificationSubmitPayload): Promise<void> {
+const onClarificationSubmit = async (payload: AgentClarificationSubmitPayload): Promise<void> => {
   if (payload.ids.length === 0) return
   if (!canSend.value) {
     setClarificationError(payload.messageId, '当前无法发送：助手未就绪或正在处理上一条消息，请稍后再提交')
@@ -175,7 +175,7 @@ async function onClarificationSubmit(payload: AgentClarificationSubmitPayload): 
     payload.messageId,
     agent.inputError || agent.notice?.message || '提交失败，请点击重试，或在输入框重新描述要查询的内容',
   )
-}
+};
 
 // ---- 标题栏拖拽平移：只改本地偏移 ref，不触碰 stores/agent.ts、SSE 运行与动作卡状态 ----
 interface DragStart {
@@ -196,7 +196,7 @@ const drawerPanelRef = ref<HTMLElement | null>(null)
  * 将偏移量钳制在视口内：面板矩形至少保留 DRAG_VISIBLE_MARGIN 像素可见。
  * getBoundingClientRect 已包含当前 transform，先减去当前偏移还原基准矩形。
  */
-function clampOffset(dx: number, dy: number): { x: number; y: number } {
+const clampOffset = (dx: number, dy: number): { x: number; y: number } => {
   if (typeof window === 'undefined') return { x: dx, y: dy }
   const el = drawerPanelRef.value
   if (!el || typeof el.getBoundingClientRect !== 'function') return { x: dx, y: dy }
@@ -220,13 +220,13 @@ function clampOffset(dx: number, dy: number): { x: number; y: number } {
   if (top < minTop) nextY = dy + (minTop - top)
   else if (top > maxTop) nextY = dy + (maxTop - top)
   return { x: Math.round(nextX), y: Math.round(nextY) }
-}
+};
 
-function isHeadActionTarget(target: EventTarget | null): boolean {
+const isHeadActionTarget = (target: EventTarget | null): boolean => {
   return typeof Element !== 'undefined' && target instanceof Element && target.closest('.agent-head-actions') !== null
-}
+};
 
-function onDragStart(event: PointerEvent): void {
+const onDragStart = (event: PointerEvent): void => {
   if (typeof event.button === 'number' && event.button !== 0) return
   // 操作按钮区域不触发拖拽
   if (isHeadActionTarget(event.target)) return
@@ -246,17 +246,17 @@ function onDragStart(event: PointerEvent): void {
       // 忽略指针已失效等异常，不阻塞拖拽
     }
   }
-}
+};
 
-function onDragMove(event: PointerEvent): void {
+const onDragMove = (event: PointerEvent): void => {
   const start = dragStart.value
   if (!start || start.pointerId !== event.pointerId) return
   const dx = start.originX + (event.clientX - start.startX)
   const dy = start.originY + (event.clientY - start.startY)
   dragOffset.value = clampOffset(dx, dy)
-}
+};
 
-function endDrag(event: PointerEvent): void {
+const endDrag = (event: PointerEvent): void => {
   const start = dragStart.value
   if (!start || start.pointerId !== event.pointerId) return
   dragStart.value = null
@@ -268,16 +268,16 @@ function endDrag(event: PointerEvent): void {
       // 忽略释放捕获异常
     }
   }
-}
+};
 
-function resetDrawerOffset(): void {
+const resetDrawerOffset = (): void => {
   dragStart.value = null
   dragOffset.value = { x: 0, y: 0 }
-}
+};
 
-function onWindowResize(): void {
+const onWindowResize = (): void => {
   dragOffset.value = clampOffset(dragOffset.value.x, dragOffset.value.y)
-}
+};
 
 onMounted(() => {
   if (typeof window !== 'undefined') window.addEventListener('resize', onWindowResize)

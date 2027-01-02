@@ -35,17 +35,17 @@ const statusTypes: Record<FeedbackStatus, 'info' | 'warning' | 'primary' | 'succ
 const statusOptions: FeedbackStatus[] = ['NEW', 'TRIAGED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
 const categoryOptions: FeedbackCategory[] = ['BUG', 'SUGGESTION', 'OTHER']
 
-function statusType(status: string): 'info' | 'warning' | 'primary' | 'success' | 'danger' {
+const statusType = (status: string): 'info' | 'warning' | 'primary' | 'success' | 'danger' => {
   return statusTypes[status as FeedbackStatus] ?? 'info'
-}
+};
 
-function statusLabel(status: string): string {
+const statusLabel = (status: string): string => {
   return statusLabels[status] ?? status
-}
+};
 
-function categoryLabel(category: string): string {
+const categoryLabel = (category: string): string => {
   return categoryLabels[category] ?? category
-}
+};
 
 const token = ref(import.meta.env.DEV ? 'dev-feedback-inbox' : '')
 const connected = ref(false)
@@ -69,6 +69,7 @@ onMounted(() => {
   if (token.value) void load()
 })
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 async function load(): Promise<void> {
   if (!token.value.trim()) {
     ElMessage.warning('请输入开发者收件箱口令')
@@ -90,15 +91,15 @@ async function load(): Promise<void> {
   }
 }
 
-function openDetail(row: FeedbackRecord): void {
+const openDetail = (row: FeedbackRecord): void => {
   current.value = row
   editForm.status = (row.status as FeedbackStatus) || 'NEW'
   editForm.developerNote = row.developerNote ?? ''
   editForm.reply = ''
   dialogVisible.value = true
-}
+};
 
-async function save(): Promise<void> {
+const save = async (): Promise<void> => {
   const record = current.value
   if (!record || saving.value) return
   saving.value = true
@@ -120,7 +121,7 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false
   }
-}
+};
 </script>
 
 <template>
@@ -132,6 +133,7 @@ async function save(): Promise<void> {
           type="password"
           show-password
           clearable
+          maxlength="128"
           placeholder="开发者收件箱口令"
           style="width: 220px"
           @keyup.enter="load"
@@ -163,6 +165,7 @@ async function save(): Promise<void> {
 
     <div class="table-scroll">
       <el-table :data="list" v-loading="loading" row-key="id" height="100%" empty-text="暂无反馈">
+        <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column label="标题" min-width="220">
           <template #default="{ row }">
             <el-button link type="primary" class="link-btn" @click="openDetail(row)">{{ row.title }}</el-button>

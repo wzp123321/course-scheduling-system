@@ -85,6 +85,50 @@
   --css-divider-inner: #f0f1f3;
   --css-table-head-bg: #f7f8fa;
   --css-table-row-hover: #f7f9fc;
+
+  /* 工作台派生变量：统一由主题变量映射，随浅/深主题切换 */
+  --css-font-md: 15px;
+  --css-font-xl: 18px;
+  --css-font-2xl: 22px;
+  --css-font-3xl: 26px;
+  --css-font-4xl: 28px;
+  --wbv-bg: var(--el-bg-color-page);
+  --wbv-panel: var(--el-bg-color);
+  --wbv-line: var(--el-border-color-light);
+  --wbv-line-soft: var(--el-border-color-lighter);
+  --wbv-text: var(--el-text-color-primary);
+  --wbv-text-2: var(--el-text-color-regular);
+  --wbv-text-3: var(--el-text-color-secondary);
+  --wbv-side-bg: var(--el-fill-color-blank);
+  --wbv-hover: var(--el-fill-color-light);
+  --wbv-surface: var(--el-fill-color-lighter);
+  --wbv-track: var(--el-border-color-lighter);
+  --wbv-accent: var(--el-color-primary);
+  --wbv-accent-hover: var(--el-color-primary-dark-2);
+  --wbv-accent-soft: var(--el-color-primary-light-9);
+  --wbv-side-active: var(--el-color-primary-light-9);
+  --wbv-side-active-text: var(--el-color-primary);
+  --wbv-nav-dot: var(--el-color-primary);
+  --wbv-font-xs: var(--css-font-xs);
+  --wbv-font-sm: var(--css-font-sm);
+  --wbv-font-base: var(--css-font-base);
+  --wbv-font-lg: var(--css-font-md);
+  --wbv-font-xl: var(--css-font-xl);
+  --wbv-font-2xl: var(--css-font-title);
+  --wbv-font-xxl: var(--css-font-2xl);
+  --wbv-font-3xl: var(--css-font-3xl);
+  --wbv-font-4xl: var(--css-font-4xl);
+
+  /* 装饰性透明层与霓虹投影（cockpit / 上传遮罩） */
+  --wbv-mask-overlay: rgba(29, 33, 41, 0.6);
+  --wbv-surface-glass: rgba(255, 255, 255, 0.02);
+  --wbv-border-glass: rgba(255, 255, 255, 0.08);
+  --wbv-glow-cyan: 0 0 8px rgba(34, 211, 238, 0.55);
+  --wbv-ring-cyan: 0 0 0 2px rgba(34, 211, 238, 0.25);
+  --wbv-glow-green: 0 0 8px rgba(0, 224, 143, 0.5);
+  --wbv-glow-red: 0 0 6px rgba(255, 93, 110, 0.55);
+  --wbv-glow-amber: 0 0 6px rgba(255, 176, 32, 0.45);
+  --wbv-glow-cyan-soft: 0 0 10px rgba(34, 211, 238, 0.18);
 }
 
 /* 深色驾驶舱主题（ui-dark-cockpit-redesign）：深蓝底 + 玻璃拟态卡片 + 霓虹点缀；
@@ -168,4 +212,5 @@ html.dark {
   --css-table-row-hover: #16203a;
   /* 卡片阴影换玻璃投影 */
   --css-shadow-card: var(--css-glass-shadow);
+  --wbv-nav-dot: var(--css-neon-cyan);
 }

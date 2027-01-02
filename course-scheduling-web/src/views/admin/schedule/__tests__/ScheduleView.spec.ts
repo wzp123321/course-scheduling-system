@@ -54,20 +54,20 @@ const teacher: TeacherVO = {
   createdAt: '2027-01-01 10:00:00',
 }
 
-function makeSubject(id: number, name: string): SubjectVO {
+const makeSubject = (id: number, name: string): SubjectVO => {
   return { id, name, enabled: true, sortOrder: id, studentCount: 0, priceMin: null, priceMax: null }
-}
+};
 
 const subjects = [makeSubject(1, '语文'), makeSubject(2, '数学')]
 
-function makeGridFor(month: string, subjectId: number): ScheduleGridVO {
+const makeGridFor = (month: string, subjectId: number): ScheduleGridVO => {
   const grid = makeGrid()
   return {
     ...grid,
     month,
     subject: { id: subjectId, name: subjectId === 2 ? '数学' : '语文' },
   }
-}
+};
 
 const MonthSwitcherStub = defineComponent({
   name: 'MonthSwitcher',
@@ -139,14 +139,14 @@ const ScheduleExportDialogStub = defineComponent({
   setup: () => () => h('div', { class: 'export-dialog-stub' }),
 })
 
-async function settle(): Promise<void> {
+const settle = async (): Promise<void> => {
   for (let i = 0; i < 3; i += 1) {
     await flushPromises()
     await nextTick()
   }
-}
+};
 
-async function mountView() {
+const mountView = async () => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
@@ -185,7 +185,7 @@ async function mountView() {
   })
   await settle()
   return wrapper
-}
+};
 
 beforeEach(() => {
   localStorage.clear()

@@ -40,17 +40,17 @@ const statusTypes: Record<FeedbackStatus, 'info' | 'warning' | 'primary' | 'succ
   CLOSED: 'info',
 }
 
-function statusType(status: string): 'info' | 'warning' | 'primary' | 'success' | 'danger' {
+const statusType = (status: string): 'info' | 'warning' | 'primary' | 'success' | 'danger' => {
   return statusTypes[status as FeedbackStatus] ?? 'info'
-}
+};
 
-function statusLabel(status: string): string {
+const statusLabel = (status: string): string => {
   return statusLabels[status] ?? status
-}
+};
 
-function categoryLabel(category: string): string {
+const categoryLabel = (category: string): string => {
   return categoryLabels[category] ?? category
-}
+};
 
 const activeTab = ref<'submit' | 'mine'>('submit')
 const form = reactive({
@@ -77,6 +77,7 @@ watch(visible, (show) => {
   void loadMine()
 })
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function resetForm(): void {
   form.category = 'BUG'
   form.title = ''
@@ -88,6 +89,7 @@ function resetForm(): void {
   submitting.value = false
 }
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 async function loadMine(): Promise<void> {
   loadingMine.value = true
   try {
@@ -99,7 +101,7 @@ async function loadMine(): Promise<void> {
   }
 }
 
-async function runAssist(): Promise<void> {
+const runAssist = async (): Promise<void> => {
   if (assisting.value) return
   if (!form.title.trim() && !form.content.trim()) {
     ElMessage.warning('请先填写标题或描述，再让 AI 帮你梳理问题')
@@ -119,9 +121,9 @@ async function runAssist(): Promise<void> {
   } finally {
     assisting.value = false
   }
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value) return
   if (!form.title.trim()) {
     ElMessage.warning('请填写反馈标题')
@@ -162,9 +164,9 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 
-async function sendReply(item: FeedbackRecord): Promise<void> {
+const sendReply = async (item: FeedbackRecord): Promise<void> => {
   const content = (replyDrafts[item.id] ?? '').trim()
   if (!content) {
     ElMessage.warning('请填写补充说明')
@@ -182,7 +184,7 @@ async function sendReply(item: FeedbackRecord): Promise<void> {
   } finally {
     replyingId.value = null
   }
-}
+};
 </script>
 
 <template>

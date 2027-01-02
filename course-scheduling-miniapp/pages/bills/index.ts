@@ -77,9 +77,9 @@ interface BillDetailView {
   deductions: DetailDeductionRow[];
 }
 
-function statusOfFilter(filter: BillFilter): 'PAID' | 'UNPAID' | undefined {
+const statusOfFilter = (filter: BillFilter): 'PAID' | 'UNPAID' | undefined => {
   return filter === 'ALL' ? undefined : filter;
-}
+};
 
 Page({
   data: {

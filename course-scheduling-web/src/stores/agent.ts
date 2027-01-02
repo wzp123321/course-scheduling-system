@@ -1,6 +1,17 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import * as agentApi from '@/api/agent'
+import {
+  getAgentStatus,
+  listAgentConversations,
+  getAgentConversation,
+  createAgentRun,
+  cancelAgentRun,
+  getAgentRun,
+  getAgentAction,
+  confirmAgentAction,
+  cancelAgentAction,
+  streamAgentRunEvents,
+} from '@/api/agent'
 import { ApiError } from '@/api/error'
 import { useAuthStore } from './auth'
 import { useAgentContextStore } from './agentContext'
@@ -39,12 +50,12 @@ const RUN_POLL_MAX_MS = 5000
 const MESSAGE_PAGE_SIZE = 30
 const ACTION_PAGE_SIZE = 20
 
-export function isTerminalActionStatus(status: ActionStatus | string): boolean {
+export const isTerminalActionStatus = (status: ActionStatus | string): boolean => {
   return status !== 'PROPOSED'
-}
+};
 
 /** 校验服务端返回/错误 data 是否是完整的 AgentActionVO（只做形状校验，不改写字段） */
-export function isAgentActionVO(value: unknown): value is AgentActionVO {
+export const isAgentActionVO = (value: unknown): value is AgentActionVO => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const a = value as Record<string, unknown>
   return (
@@ -58,20 +69,20 @@ export function isAgentActionVO(value: unknown): value is AgentActionVO {
     (a.preview === null || typeof a.preview === 'object') &&
     (a.result === null || typeof a.result === 'object')
   )
-}
+};
 
-function isApiError(err: unknown): err is ApiError {
+const isApiError = (err: unknown): err is ApiError => {
   return (
     err instanceof ApiError ||
     (!!err && typeof err === 'object' && (err as { name?: string }).name === 'ApiError' && typeof (err as { code?: unknown }).code === 'number')
   )
-}
+};
 
-function errorName(err: unknown): string {
+const errorName = (err: unknown): string => {
   return err && typeof err === 'object' && typeof (err as { name?: unknown }).name === 'string'
     ? (err as { name: string }).name
     : ''
-}
+};
 
 export const useAgentStore = defineStore('agent', () => {
   /* ------------------------------ state ------------------------------ */
@@ -145,36 +156,36 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ 小工具 ------------------------------ */
 
-  function setNotice(kind: 'info' | 'warning' | 'error', message: string): void {
+  const setNotice = (kind: 'info' | 'warning' | 'error', message: string): void => {
     notice.value = { kind, message }
-  }
+  };
 
-  function clearNotice(): void {
+  const clearNotice = (): void => {
     notice.value = null
-  }
+  };
 
-  function clearWatchdog(): void {
+  const clearWatchdog = (): void => {
     if (sseWatchdog !== null) {
       clearTimeout(sseWatchdog)
       sseWatchdog = null
     }
-  }
+  };
 
-  function clearSseReconnect(): void {
+  const clearSseReconnect = (): void => {
     if (sseReconnectTimer !== null) {
       clearTimeout(sseReconnectTimer)
       sseReconnectTimer = null
     }
-  }
+  };
 
-  function clearRunPollTimer(): void {
+  const clearRunPollTimer = (): void => {
     if (runPollTimer !== null) {
       clearTimeout(runPollTimer)
       runPollTimer = null
     }
-  }
+  };
 
-  function abortSseController(): void {
+  const abortSseController = (): void => {
     if (sseController) {
       try {
         sseController.abort()
@@ -183,10 +194,10 @@ export const useAgentStore = defineStore('agent', () => {
       }
       sseController = null
     }
-  }
+  };
 
   /** 仅停止本地运行订阅/轮询（绝不调用服务端 cancel） */
-  function stopRunTransport(): void {
+  const stopRunTransport = (): void => {
     runGeneration++
     clearWatchdog()
     clearSseReconnect()
@@ -194,36 +205,36 @@ export const useAgentStore = defineStore('agent', () => {
     sseAbortReason = null
     abortSseController()
     runTransport.value = 'off'
-  }
+  };
 
-  function stopActionPolling(actionId: number): void {
+  const stopActionPolling = (actionId: number): void => {
     const timer = actionPollTimers.get(actionId)
     if (timer !== undefined) {
       clearTimeout(timer)
       actionPollTimers.delete(actionId)
     }
     actionPollDelays.delete(actionId)
-  }
+  };
 
-  function stopAllActionPolling(): void {
+  const stopAllActionPolling = (): void => {
     for (const timer of actionPollTimers.values()) clearTimeout(timer)
     actionPollTimers.clear()
     actionPollDelays.clear()
-  }
+  };
 
   /** 只 abort 客户端 fetch/timer，不调用任何服务端取消接口 */
-  function stopAllRuntime(): void {
+  const stopAllRuntime = (): void => {
     stopRunTransport()
     stopAllActionPolling()
     cancelRunPending.value = false
-  }
+  };
 
-  function clearStreaming(): void {
+  const clearStreaming = (): void => {
     streamingText.value = ''
     streamingRunId.value = null
-  }
+  };
 
-  function resetConversationDisplay(): void {
+  const resetConversationDisplay = (): void => {
     clearStreaming()
     conversation.value = null
     currentConversationId.value = null
@@ -242,9 +253,9 @@ export const useAgentStore = defineStore('agent', () => {
     confirmPhaseByAction.value = {}
     cancelPhaseByAction.value = {}
     actionLoadFailures.value = {}
-  }
+  };
 
-  function resetForArea(): void {
+  const resetForArea = (): void => {
     conversationList.value = []
     conversationTotal.value = 0
     conversationListPage.value = 1
@@ -253,9 +264,9 @@ export const useAgentStore = defineStore('agent', () => {
     sendPhase.value = 'idle'
     inputError.value = null
     notice.value = null
-  }
+  };
 
-  function markAreaDisabled(a: AgentArea): void {
+  const markAreaDisabled = (a: AgentArea): void => {
     const existing = statusByArea.value[a]
     statusByArea.value = {
       ...statusByArea.value,
@@ -271,21 +282,21 @@ export const useAgentStore = defineStore('agent', () => {
             limits: { actionTtlSeconds: 600, maxMessageChars: 4000, retentionDays: 30 },
           },
     }
-  }
+  };
 
   /* ------------------------------ 数据 upsert ------------------------------ */
 
-  function upsertMessage(message: AgentMessageVO): void {
+  const upsertMessage = (message: AgentMessageVO): void => {
     const index = messages.value.findIndex((m) => m.id === message.id)
     const next = [...messages.value]
     if (index >= 0) next[index] = message
     else next.push(message)
     next.sort((x, y) => x.id - y.id)
     messages.value = next
-  }
+  };
 
   /** 终态动作不可被迟到的 PROPOSED 旧响应回退 */
-  function upsertAction(action: AgentActionVO): void {
+  const upsertAction = (action: AgentActionVO): void => {
     const existing = actionMap.value[action.id]
     if (existing && isTerminalActionStatus(existing.status) && action.status === 'PROPOSED') return
     actionMap.value = { ...actionMap.value, [action.id]: action }
@@ -294,24 +305,24 @@ export const useAgentStore = defineStore('agent', () => {
       delete next[action.id]
       actionLoadFailures.value = next
     }
-  }
+  };
 
-  function applyRunDetail(detail: AgentRunDetailVO): void {
+  const applyRunDetail = (detail: AgentRunDetailVO): void => {
     runMap.value = { ...runMap.value, [detail.run.id]: detail.run }
     if (activeRunId.value === detail.run.id) activeRun.value = detail.run
     if (detail.assistantMessage) upsertMessage(detail.assistantMessage)
     for (const action of detail.actions ?? []) upsertAction(action)
-  }
+  };
 
   /* ------------------------------ 状态 / 区域 ------------------------------ */
 
-  async function loadStatus(targetArea?: AgentArea): Promise<void> {
+  const loadStatus = async (targetArea?: AgentArea): Promise<void> => {
     const a = targetArea ?? area.value
     if (!a) return
     const my = ++statusReqSeq
     statusPhaseByArea.value = { ...statusPhaseByArea.value, [a]: 'loading' }
     try {
-      const status = await agentApi.getAgentStatus(a)
+      const status = await getAgentStatus(a)
       if (my !== statusReqSeq || area.value !== a) return
       statusByArea.value = { ...statusByArea.value, [a]: status }
       statusPhaseByArea.value = { ...statusPhaseByArea.value, [a]: 'ready' }
@@ -323,9 +334,9 @@ export const useAgentStore = defineStore('agent', () => {
         else if (err.code === 40101) stopAllRuntime()
       }
     }
-  }
+  };
 
-  function enterArea(next: AgentArea): void {
+  const enterArea = (next: AgentArea): void => {
     const auth = useAuthStore()
     const teacherId = auth.teacher?.id ?? 0
     if (area.value !== next || boundTeacherId !== teacherId) {
@@ -337,9 +348,9 @@ export const useAgentStore = defineStore('agent', () => {
       useAgentContextStore().clearAll()
     }
     void loadStatus(next)
-  }
+  };
 
-  function leaveArea(left: AgentArea): void {
+  const leaveArea = (left: AgentArea): void => {
     if (area.value !== left) return
     stopAllRuntime()
     const ctx = useAgentContextStore()
@@ -347,17 +358,18 @@ export const useAgentStore = defineStore('agent', () => {
     resetForArea()
     area.value = null
     opened.value = false
-  }
+  };
 
-  function openDrawer(): void {
+  const openDrawer = (): void => {
     // 每次打开都进入新对话；只解除本地显示/订阅，不取消任何服务端 run/action
     startNewConversation()
     opened.value = true
     const a = area.value
     if (!a) return
     void ensureOpened(a)
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function ensureOpened(a: AgentArea): Promise<void> {
     if (statusPhaseByArea.value[a] !== 'ready' || !statusByArea.value[a]) {
       await loadStatus(a)
@@ -369,16 +381,17 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
-  function closeDrawer(): void {
+  const closeDrawer = (): void => {
     // 关闭抽屉只隐藏：绝不取消 run/action
     opened.value = false
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function loadConversationList(page = 1): Promise<void> {
     const a = area.value
     if (!a) return
     try {
-      const res = await agentApi.listAgentConversations({ area: a, page, size: 20 })
+      const res = await listAgentConversations({ area: a, page, size: 20 })
       if (area.value !== a) return
       conversationList.value = Array.isArray(res?.list) ? res.list : []
       conversationTotal.value = typeof res?.total === 'number' ? res.total : conversationList.value.length
@@ -391,7 +404,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ 会话恢复 ------------------------------ */
 
-  async function selectConversation(id: number): Promise<void> {
+  const selectConversation = async (id: number): Promise<void> => {
     const a = area.value
     if (!a) return
     const my = ++conversationSeq
@@ -400,7 +413,7 @@ export const useAgentStore = defineStore('agent', () => {
     resetConversationDisplay()
     currentConversationId.value = id
     try {
-      const detail = await agentApi.getAgentConversation(id)
+      const detail = await getAgentConversation(id)
       if (my !== conversationSeq || area.value !== a || currentConversationId.value !== id) return
       applyConversationDetail(detail, true)
       const runs = detail.runs ?? []
@@ -435,8 +448,9 @@ export const useAgentStore = defineStore('agent', () => {
       }
       setNotice('warning', agentErrorCopy(isApiError(err) ? err.code : null, isApiError(err) ? err.message : null))
     }
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function applyConversationDetail(detail: AgentConversationDetailVO, firstPage: boolean): void {
     conversation.value = detail.conversation
     const list = [...(detail.messages?.list ?? [])].sort((x, y) => x.id - y.id)
@@ -453,7 +467,7 @@ export const useAgentStore = defineStore('agent', () => {
     for (const run of detail.runs ?? []) runMap.value = { ...runMap.value, [run.id]: run }
   }
 
-  async function loadOlderMessages(): Promise<void> {
+  const loadOlderMessages = async (): Promise<void> => {
     const a = area.value
     const id = currentConversationId.value
     if (!a || id === null || messageOlderLoading.value) return
@@ -461,7 +475,7 @@ export const useAgentStore = defineStore('agent', () => {
     const my = conversationSeq
     messageOlderLoading.value = true
     try {
-      const detail = await agentApi.getAgentConversation(id, {
+      const detail = await getAgentConversation(id, {
         messagePage: messagePage.value + 1,
         messageSize: MESSAGE_PAGE_SIZE,
         actionPage: 1,
@@ -478,16 +492,16 @@ export const useAgentStore = defineStore('agent', () => {
     } finally {
       if (my === conversationSeq) messageOlderLoading.value = false
     }
-  }
+  };
 
-  async function loadMoreActions(): Promise<void> {
+  const loadMoreActions = async (): Promise<void> => {
     const a = area.value
     const id = currentConversationId.value
     if (!a || id === null) return
     if (actionPage.value * ACTION_PAGE_SIZE >= actionTotal.value) return
     const my = conversationSeq
     try {
-      const detail = await agentApi.getAgentConversation(id, {
+      const detail = await getAgentConversation(id, {
         messagePage: 1,
         messageSize: MESSAGE_PAGE_SIZE,
         actionPage: actionPage.value + 1,
@@ -501,8 +515,9 @@ export const useAgentStore = defineStore('agent', () => {
     } catch (err) {
       if (isApiError(err) && err.code === 40101) stopAllRuntime()
     }
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function dropCurrentConversation(): void {
     stopRunTransport()
     stopAllActionPolling()
@@ -511,13 +526,13 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   /** 对当前会话重新 GET 详情（首页消息/动作），按 id upsert；不清 confirmPhase */
-  async function refreshCurrentConversation(): Promise<void> {
+  const refreshCurrentConversation = async (): Promise<void> => {
     const a = area.value
     const id = currentConversationId.value
     if (!a || id === null) return
     const my = conversationSeq
     try {
-      const detail = await agentApi.getAgentConversation(id)
+      const detail = await getAgentConversation(id)
       if (my !== conversationSeq || currentConversationId.value !== id || area.value !== a) return
       applyConversationDetail(detail, false)
       startActionPollingForProposed()
@@ -529,11 +544,11 @@ export const useAgentStore = defineStore('agent', () => {
         setNotice('warning', agentErrorCopy(40401))
       }
     }
-  }
+  };
 
   /* ------------------------------ 发送 ------------------------------ */
 
-  async function sendMessage(text: string): Promise<boolean> {
+  const sendMessage = async (text: string): Promise<boolean> => {
     clearStreaming()
     const a = area.value
     if (!a || !statusUsable.value) return false
@@ -561,22 +576,23 @@ export const useAgentStore = defineStore('agent', () => {
     pendingSend.value = { request, text: message }
     sendPhase.value = 'submitting'
     return await postPendingSend()
-  }
+  };
 
   /** 同快照重试：原样复用 pendingSend.request（含原 clientRequestId 与原 context 快照） */
-  async function retryPendingSend(): Promise<boolean> {
+  const retryPendingSend = async (): Promise<boolean> => {
     if (!pendingSend.value || sendPhase.value !== 'uncertain') return false
     sendPhase.value = 'submitting'
     inputError.value = null
     return await postPendingSend()
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function postPendingSend(): Promise<boolean> {
     const pending = pendingSend.value
     const a = area.value
     if (!pending || !a) return false
     try {
-      const created = await agentApi.createAgentRun(pending.request)
+      const created = await createAgentRun(pending.request)
       if (area.value !== a) return false
       pendingSend.value = null
       sendPhase.value = 'idle'
@@ -630,6 +646,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   /** 新会话：只解除当前会话显示/订阅，不取消任何服务端 run 或动作 */
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function startNewConversation(): void {
     conversationSeq++
     stopRunTransport()
@@ -643,6 +660,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ run：详情 / SSE / 轮询 ------------------------------ */
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function attachRun(runId: number, knownStatus?: AgentRunStatus): Promise<void> {
     stopRunTransport()
     if (activeRunId.value !== runId) clearStreaming()
@@ -652,7 +670,7 @@ export const useAgentStore = defineStore('agent', () => {
     if (known && activeRun.value?.id !== runId) activeRun.value = known
     let detail: AgentRunDetailVO | null = null
     try {
-      detail = await agentApi.getAgentRun(runId)
+      detail = await getAgentRun(runId)
     } catch (err) {
       if (gen !== runGeneration || activeRunId.value !== runId) return
       if (isApiError(err) && err.code === 40101) {
@@ -687,9 +705,10 @@ export const useAgentStore = defineStore('agent', () => {
     startActionPollingForProposed()
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function hydrateWaitingRun(runId: number): Promise<void> {
     try {
-      const detail = await agentApi.getAgentRun(runId)
+      const detail = await getAgentRun(runId)
       if (activeRunId.value !== runId) return
       applyRunDetail(detail)
       startActionPollingForProposed()
@@ -703,7 +722,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
-  function armWatchdog(runId: number, gen: number, ctrl: AbortController): void {
+  const armWatchdog = (runId: number, gen: number, ctrl: AbortController): void => {
     clearWatchdog()
     sseWatchdog = setTimeout(() => {
       sseWatchdog = null
@@ -712,8 +731,9 @@ export const useAgentStore = defineStore('agent', () => {
       sseAbortReason = 'watchdog'
       ctrl.abort()
     }, AGENT_SSE_WATCHDOG_MS)
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function openSse(runId: number, gen: number): Promise<void> {
     if (gen !== runGeneration || activeRunId.value !== runId || runTransport.value !== 'sse') return
     clearSseReconnect()
@@ -723,7 +743,7 @@ export const useAgentStore = defineStore('agent', () => {
     sseAbortReason = null
     armWatchdog(runId, gen, ctrl)
     try {
-      await agentApi.streamAgentRunEvents(runId, {
+      await streamAgentRunEvents(runId, {
         lastEventId: runSeqByRunId.value[runId] ?? 0,
         signal: ctrl.signal,
         onBytes: () => {
@@ -774,6 +794,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function scheduleReconnect(runId: number, gen: number, immediate: boolean): void {
     if (gen !== runGeneration || activeRunId.value !== runId || runTransport.value !== 'sse') return
     clearSseReconnect()
@@ -791,6 +812,7 @@ export const useAgentStore = defineStore('agent', () => {
     }, delay)
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function startRunPolling(runId: number, gen: number): void {
     if (gen !== runGeneration || activeRunId.value !== runId) return
     clearWatchdog()
@@ -802,20 +824,21 @@ export const useAgentStore = defineStore('agent', () => {
     void pollRunOnce(runId, gen)
   }
 
-  function scheduleRunPoll(runId: number, gen: number, delay: number): void {
+  const scheduleRunPoll = (runId: number, gen: number, delay: number): void => {
     clearRunPollTimer()
     runPollTimer = setTimeout(() => {
       runPollTimer = null
       void pollRunOnce(runId, gen)
     }, delay)
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function pollRunOnce(runId: number, gen: number): Promise<void> {
     if (gen !== runGeneration || activeRunId.value !== runId || runTransport.value !== 'polling') return
     const a = area.value
     const conv = currentConversationId.value
     try {
-      const detail = await agentApi.getAgentRun(runId)
+      const detail = await getAgentRun(runId)
       if (gen !== runGeneration || activeRunId.value !== runId || area.value !== a || currentConversationId.value !== conv) return
       applyRunDetail(detail)
       const status = detail.run.status
@@ -852,6 +875,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ 事件应用 ------------------------------ */
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function applyAgentEvent(env: AgentSseEnvelope): 'applied' | 'duplicate' | 'gap' | 'ignored' | 'invalid' {
     if (!area.value || env.runId !== activeRunId.value) return 'ignored'
     if (!env || typeof env.seq !== 'number' || typeof env.type !== 'string' || typeof env.runId !== 'number') return 'invalid'
@@ -882,18 +906,117 @@ export const useAgentStore = defineStore('agent', () => {
     return 'applied'
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function setRunSeq(runId: number, seq: number): void {
     runSeqByRunId.value = { ...runSeqByRunId.value, [runId]: seq }
   }
 
-  function patchActiveRun(patch: Partial<AgentRunVO>): void {
+  const patchActiveRun = (patch: Partial<AgentRunVO>): void => {
     if (activeRunId.value === null) return
     const current = activeRun.value
     if (!current) return
     activeRun.value = { ...current, ...patch }
     runMap.value = { ...runMap.value, [current.id]: activeRun.value }
-  }
+  };
 
+  const applyToolStarted = (p: Record<string, unknown>): void => {
+    const id = Number(p.toolCallId)
+    toolProgress.value = {
+      ...toolProgress.value,
+      [id]: {
+        toolCallId: id,
+        toolName: String(p.toolName),
+        status: 'RUNNING',
+        toolGroup: String(p.toolGroup),
+        toolType: String(p.toolType),
+        step: Number(p.step),
+      },
+    }
+  };
+
+  const applyToolCompleted = (p: Record<string, unknown>): void => {
+    const id = Number(p.toolCallId)
+    const prev = toolProgress.value[id]
+    toolProgress.value = {
+      ...toolProgress.value,
+      [id]: {
+        toolCallId: id,
+        toolName: String(p.toolName),
+        status: p.status === 'FAILED' ? 'FAILED' : 'SUCCEEDED',
+        durationMs: Number(p.durationMs),
+        errorCode: (p.errorCode as string | null) ?? null,
+        toolGroup: prev?.toolGroup,
+        toolType: prev?.toolType,
+        step: prev?.step,
+      },
+    }
+  };
+
+  const applyMessageCompleted = (env: AgentSseEnvelope): void => {
+    clearStreaming()
+    const p = env.payload
+    const id = Number(p.messageId)
+    const existed = messages.value.some((m) => m.id === id)
+    upsertMessage({
+      id,
+      conversationId: currentConversationId.value ?? 0,
+      runId: env.runId,
+      role: 'ASSISTANT',
+      content: String(p.content ?? ''),
+      meta: (p.meta as Record<string, unknown> | null) ?? null,
+      actionId: null,
+      createdAt: String(p.createdAt ?? env.createdAt),
+    })
+    if (!existed) messageTotal.value += 1
+  };
+
+  const applyRunWaiting = (env: AgentSseEnvelope): void => {
+    clearStreaming()
+    patchActiveRun({ status: 'WAITING_CONFIRMATION', finishedAt: String(env.payload.finishedAt) })
+    stopRunTransport()
+    void hydrateWaitingRun(env.runId)
+    void loadAction(Number(env.payload.actionId))
+    startActionPollingForProposed()
+  };
+
+  const applyRunCompleted = (env: AgentSseEnvelope): void => {
+    clearStreaming()
+    const p = env.payload
+    patchActiveRun({
+      status: 'COMPLETED',
+      finishedAt: String(p.finishedAt),
+      finalMessageId: (p.finalMessageId as number | null) ?? null,
+      usage: (p.usage as AgentRunVO['usage']) ?? activeRun.value?.usage,
+    })
+    const actionId = p.actionId as number | null
+    stopRunTransport()
+    if (typeof actionId === 'number') void loadAction(actionId)
+    void refreshCurrentConversation()
+    startActionPollingForProposed()
+  };
+
+  const applyRunFailed = (env: AgentSseEnvelope): void => {
+    clearStreaming()
+    const p = env.payload
+    patchActiveRun({
+      status: 'FAILED',
+      finishedAt: String(p.finishedAt),
+      errorCode: String(p.errorCode),
+      errorMessage: String(p.message ?? ''),
+    })
+    setNotice('error', agentErrorCopy(String(p.errorCode), typeof p.message === 'string' ? p.message : null))
+    stopRunTransport()
+    void refreshCurrentConversation()
+  };
+
+  const applyRunCancelled = (env: AgentSseEnvelope): void => {
+    clearStreaming()
+    patchActiveRun({ status: 'CANCELLED', finishedAt: String(env.payload.finishedAt) })
+    stopRunTransport()
+    void refreshCurrentConversation()
+  };
+
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function applyEventPayload(env: AgentSseEnvelope): void {
     const p = env.payload
     switch (env.type) {
@@ -903,39 +1026,12 @@ export const useAgentStore = defineStore('agent', () => {
         patchActiveRun({ status: 'RUNNING', startedAt: String(p.startedAt) })
         break
       }
-      case 'tool.started': {
-        const id = Number(p.toolCallId)
-        toolProgress.value = {
-          ...toolProgress.value,
-          [id]: {
-            toolCallId: id,
-            toolName: String(p.toolName),
-            status: 'RUNNING',
-            toolGroup: String(p.toolGroup),
-            toolType: String(p.toolType),
-            step: Number(p.step),
-          },
-        }
+      case 'tool.started':
+        applyToolStarted(p)
         break
-      }
-      case 'tool.completed': {
-        const id = Number(p.toolCallId)
-        const prev = toolProgress.value[id]
-        toolProgress.value = {
-          ...toolProgress.value,
-          [id]: {
-            toolCallId: id,
-            toolName: String(p.toolName),
-            status: p.status === 'FAILED' ? 'FAILED' : 'SUCCEEDED',
-            durationMs: Number(p.durationMs),
-            errorCode: (p.errorCode as string | null) ?? null,
-            toolGroup: prev?.toolGroup,
-            toolType: prev?.toolType,
-            step: prev?.step,
-          },
-        }
+      case 'tool.completed':
+        applyToolCompleted(p)
         break
-      }
       case 'message.delta': {
         if (activeRunId.value !== env.runId) break
         const chunk = typeof p.delta === 'string' ? p.delta : ''
@@ -947,72 +1043,25 @@ export const useAgentStore = defineStore('agent', () => {
         streamingText.value += chunk
         break
       }
-      case 'message.completed': {
-        clearStreaming()
-        const id = Number(p.messageId)
-        const existed = messages.value.some((m) => m.id === id)
-        upsertMessage({
-          id,
-          conversationId: currentConversationId.value ?? 0,
-          runId: env.runId,
-          role: 'ASSISTANT',
-          content: String(p.content ?? ''),
-          meta: (p.meta as Record<string, unknown> | null) ?? null,
-          actionId: null,
-          createdAt: String(p.createdAt ?? env.createdAt),
-        })
-        if (!existed) messageTotal.value += 1
+      case 'message.completed':
+        applyMessageCompleted(env)
         break
-      }
       case 'action.proposed':
-      case 'guided.proposed': {
+      case 'guided.proposed':
         void loadAction(Number(p.actionId))
         break
-      }
-      case 'run.waiting_confirmation': {
-        clearStreaming()
-        patchActiveRun({ status: 'WAITING_CONFIRMATION', finishedAt: String(p.finishedAt) })
-        stopRunTransport()
-        void hydrateWaitingRun(env.runId)
-        void loadAction(Number(p.actionId))
-        startActionPollingForProposed()
+      case 'run.waiting_confirmation':
+        applyRunWaiting(env)
         break
-      }
-      case 'run.completed': {
-        clearStreaming()
-        patchActiveRun({
-          status: 'COMPLETED',
-          finishedAt: String(p.finishedAt),
-          finalMessageId: (p.finalMessageId as number | null) ?? null,
-          usage: (p.usage as AgentRunVO['usage']) ?? activeRun.value?.usage,
-        })
-        const actionId = p.actionId as number | null
-        stopRunTransport()
-        if (typeof actionId === 'number') void loadAction(actionId)
-        void refreshCurrentConversation()
-        startActionPollingForProposed()
+      case 'run.completed':
+        applyRunCompleted(env)
         break
-      }
-      case 'run.failed': {
-        clearStreaming()
-        patchActiveRun({
-          status: 'FAILED',
-          finishedAt: String(p.finishedAt),
-          errorCode: String(p.errorCode),
-          errorMessage: String(p.message ?? ''),
-        })
-        setNotice('error', agentErrorCopy(String(p.errorCode), typeof p.message === 'string' ? p.message : null))
-        stopRunTransport()
-        void refreshCurrentConversation()
+      case 'run.failed':
+        applyRunFailed(env)
         break
-      }
-      case 'run.cancelled': {
-        clearStreaming()
-        patchActiveRun({ status: 'CANCELLED', finishedAt: String(p.finishedAt) })
-        stopRunTransport()
-        void refreshCurrentConversation()
+      case 'run.cancelled':
+        applyRunCancelled(env)
         break
-      }
       default:
         // 未知事件仅按连续 seq 消费并推进序号，不改可见状态
         break
@@ -1021,10 +1070,11 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ 动作详情 / 轮询 ------------------------------ */
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function loadAction(actionId: number): Promise<void> {
     const a = area.value
     try {
-      const action = await agentApi.getAgentAction(actionId)
+      const action = await getAgentAction(actionId)
       if (area.value !== a) return
       if (currentConversationId.value !== null && action.conversationId !== currentConversationId.value) return
       upsertAction(action)
@@ -1043,12 +1093,14 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function startActionPollingForProposed(): void {
     for (const action of Object.values(actionMap.value)) {
       if (action.mode === 'EXECUTABLE' && action.status === 'PROPOSED') startActionPolling(action.id)
     }
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function startActionPolling(actionId: number, options?: { immediate?: boolean }): void {
     const action = actionMap.value[actionId]
     if (!action || action.mode !== 'EXECUTABLE' || action.status !== 'PROPOSED') return
@@ -1056,6 +1108,7 @@ export const useAgentStore = defineStore('agent', () => {
     scheduleActionPoll(actionId, options?.immediate ? 0 : ACTION_POLL_INITIAL_MS)
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function scheduleActionPoll(actionId: number, delay: number): void {
     if (actionPollTimers.has(actionId)) return
     const timer = setTimeout(() => {
@@ -1065,13 +1118,14 @@ export const useAgentStore = defineStore('agent', () => {
     actionPollTimers.set(actionId, timer)
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function pollActionOnce(actionId: number): Promise<void> {
     const action = actionMap.value[actionId]
     if (!action || action.mode !== 'EXECUTABLE' || action.status !== 'PROPOSED') return
     const a = area.value
     const conv = currentConversationId.value
     try {
-      const latest = await agentApi.getAgentAction(actionId)
+      const latest = await getAgentAction(actionId)
       if (area.value !== a || currentConversationId.value !== conv) return
       if (latest.conversationId !== conv) return
       upsertAction(latest)
@@ -1105,6 +1159,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function setPhase(
     target: typeof confirmPhaseByAction,
     actionId: number,
@@ -1114,6 +1169,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   /** 轮询发现终态：只收敛 uncertain/retryable 阶段，不清正在进行的 submitting */
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function settlePhases(actionId: number): void {
     const cp = confirmPhaseByAction.value[actionId]
     if (cp === 'uncertain' || cp === 'retryable') setPhase(confirmPhaseByAction, actionId, 'idle')
@@ -1122,11 +1178,11 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   /** 响应未知/明确错误后按 GET action 核对（不重放写请求） */
-  async function reconcileAction(actionId: number, kind: 'confirm' | 'cancel'): Promise<void> {
+  const reconcileAction = async (actionId: number, kind: 'confirm' | 'cancel'): Promise<void> => {
     const a = area.value
     const conv = currentConversationId.value
     try {
-      const latest = await agentApi.getAgentAction(actionId)
+      const latest = await getAgentAction(actionId)
       if (area.value !== a || currentConversationId.value !== conv) return
       if (!actionMap.value[actionId] || latest.conversationId !== conv) return
       upsertAction(latest)
@@ -1162,11 +1218,11 @@ export const useAgentStore = defineStore('agent', () => {
       // 查询失败：保持不确定，由动作轮询继续核对，不启用重试
       startActionPolling(actionId)
     }
-  }
+  };
 
   /* ------------------------------ 确认 / 取消动作 ------------------------------ */
 
-  async function confirmAction(actionId: number): Promise<void> {
+  const confirmAction = async (actionId: number): Promise<void> => {
     const action = actionMap.value[actionId]
     if (!action || action.mode !== 'EXECUTABLE' || action.status !== 'PROPOSED' || !action.preview) return
     const phase = confirmPhaseByAction.value[actionId] ?? 'idle'
@@ -1182,7 +1238,7 @@ export const useAgentStore = defineStore('agent', () => {
     const expectedRevision = action.revision
     setPhase(confirmPhaseByAction, actionId, 'submitting')
     try {
-      const result = await agentApi.confirmAgentAction(actionId, expectedRevision)
+      const result = await confirmAgentAction(actionId, expectedRevision)
       if (area.value !== a || currentConversationId.value !== conv) return
       const valid = isAgentActionVO(result) && result.id === actionId
       if (valid) upsertAction(result)
@@ -1199,9 +1255,9 @@ export const useAgentStore = defineStore('agent', () => {
       if (area.value !== a || currentConversationId.value !== conv) return
       await handleActionRequestError(actionId, err, 'confirm')
     }
-  }
+  };
 
-  async function cancelAction(actionId: number): Promise<void> {
+  const cancelAction = async (actionId: number): Promise<void> => {
     const action = actionMap.value[actionId]
     if (!action || action.mode !== 'EXECUTABLE' || action.status !== 'PROPOSED') return
     const phase = cancelPhaseByAction.value[actionId] ?? 'idle'
@@ -1216,7 +1272,7 @@ export const useAgentStore = defineStore('agent', () => {
     const conv = currentConversationId.value
     setPhase(cancelPhaseByAction, actionId, 'submitting')
     try {
-      const result = await agentApi.cancelAgentAction(actionId)
+      const result = await cancelAgentAction(actionId)
       if (area.value !== a || currentConversationId.value !== conv) return
       const valid = isAgentActionVO(result) && result.id === actionId
       if (valid) upsertAction(result)
@@ -1231,8 +1287,9 @@ export const useAgentStore = defineStore('agent', () => {
       if (area.value !== a || currentConversationId.value !== conv) return
       await handleActionRequestError(actionId, err, 'cancel')
     }
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function handleActionRequestError(actionId: number, err: unknown, kind: 'confirm' | 'cancel'): Promise<void> {
     const phases = kind === 'confirm' ? confirmPhaseByAction : cancelPhaseByAction
     const a = area.value
@@ -1311,12 +1368,12 @@ export const useAgentStore = defineStore('agent', () => {
 
   /* ------------------------------ 取消运行 ------------------------------ */
 
-  async function cancelRun(runId: number): Promise<void> {
+  const cancelRun = async (runId: number): Promise<void> => {
     const run = activeRun.value && activeRun.value.id === runId ? activeRun.value : runMap.value[runId]
     if (!run || run.status !== 'RUNNING' || run.cancelRequested || cancelRunPending.value) return
     cancelRunPending.value = true
     try {
-      const updated = await agentApi.cancelAgentRun(runId)
+      const updated = await cancelAgentRun(runId)
       runMap.value = { ...runMap.value, [runId]: updated }
       if (activeRunId.value === runId) {
         activeRun.value = { ...(activeRun.value ?? run), ...updated }
@@ -1339,7 +1396,7 @@ export const useAgentStore = defineStore('agent', () => {
     } finally {
       cancelRunPending.value = false
     }
-  }
+  };
 
   return {
     // state

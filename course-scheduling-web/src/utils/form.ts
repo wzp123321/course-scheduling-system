@@ -12,12 +12,12 @@ import {
 
 const TRIGGER: string[] = ['blur', 'change']
 
-function textOf(value: unknown): string {
+const textOf = (value: unknown): string => {
   return typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value)
-}
+};
 
 /** 必填规则（空串 / 纯空白均视为未填） */
-export function required(message = '此项为必填项'): FormItemRule {
+export const required = (message = '此项为必填项'): FormItemRule => {
   return {
     required: true,
     message,
@@ -30,7 +30,7 @@ export function required(message = '此项为必填项'): FormItemRule {
       callback()
     },
   }
-}
+};
 
 /** 手机号格式：空值放行（与 required 搭配使用），非空须为 1 开头的 11 位数字 */
 export const phoneRule: FormItemRule = {
@@ -72,7 +72,7 @@ export const passwordRule: FormItemRule = {
 }
 
 /** 最大长度规则：空值放行，超过 max 报错 */
-export function maxLenRule(max: number): FormItemRule {
+export const maxLenRule = (max: number): FormItemRule => {
   return {
     trigger: TRIGGER,
     validator: (_rule, value, callback) => {
@@ -84,21 +84,21 @@ export function maxLenRule(max: number): FormItemRule {
       callback(new Error(`最多输入 ${max} 个字符`))
     },
   }
-}
+};
 
 /** 手机号脱敏：13800138000 → 138****8000 */
-export function maskPhone(phone: string | null | undefined): string {
+export const maskPhone = (phone: string | null | undefined): string => {
   if (!phone) return ''
   const digits = phone.trim()
   if (digits.length < 7) return digits
   return `${digits.slice(0, 3)}****${digits.slice(-4)}`
-}
+};
 
 /**
  * 服务器字段错误（40001 → data.fieldErrors）回填到表单的 serverErrors。
  * 命中时返回 true；其他错误返回 false（由请求层统一提示）。
  */
-export function applyServerErrors(target: Ref<Record<string, string>>, err: unknown): boolean {
+export const applyServerErrors = (target: Ref<Record<string, string>>, err: unknown): boolean => {
   const map = toFieldErrorMap(err)
   if (!map) return false
   const next: Record<string, string> = { ...target.value }
@@ -107,15 +107,15 @@ export function applyServerErrors(target: Ref<Record<string, string>>, err: unkn
   }
   target.value = next
   return true
-}
+};
 
 /** 字段输入时清除对应的服务器错误 */
-export function clearServerError(target: Ref<Record<string, string>>, field: string): void {
+export const clearServerError = (target: Ref<Record<string, string>>, field: string): void => {
   if (!(field in target.value)) return
   const next: Record<string, string> = { ...target.value }
   delete next[field]
   target.value = next
-}
+};
 
 /* ------------------------------ 时段模板校验（契约 §6.2 / §6.3） ------------------------------ */
 
@@ -126,9 +126,9 @@ export const SLOT_NAME_MAX_LENGTH = 10
 const HHMM_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** 是否为合法 'HH:mm' 时刻 */
-export function isHHmm(value: string): boolean {
+export const isHHmm = (value: string): boolean => {
   return HHMM_PATTERN.test(value)
-}
+};
 
 /**
  * 时段名称：必填 + 1–10 字符（契约 §6.2；trim 后判空与计数，设计拟稿：blur / change 触发）。
@@ -172,7 +172,7 @@ export const slotStartTimeRule: FormItemRule = {
  * 结束时间：必填 'HH:mm' 且须晚于开始时间（契约 §6.2：startTime < endTime）。
  * @param getStart 读取当前开始时间的函数（校验时实时取值，开始时间变化后可重新校验结束时间）
  */
-export function slotEndTimeRule(getStart: () => string): FormItemRule {
+export const slotEndTimeRule = (getStart: () => string): FormItemRule => {
   return {
     trigger: TRIGGER,
     validator: (_rule, value, callback) => {
@@ -193,4 +193,4 @@ export function slotEndTimeRule(getStart: () => string): FormItemRule {
       callback()
     },
   }
-}
+};

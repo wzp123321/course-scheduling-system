@@ -70,23 +70,23 @@ const failedActionIds = computed(() =>
     .filter((id) => !props.actionMap[id]),
 )
 
-function safeNotice(message: AgentMessageVO): string {
+const safeNotice = (message: AgentMessageVO): string => {
   const meta = message.meta
   if (!meta || typeof meta !== 'object') return ''
   const notice = (meta as Record<string, unknown>).privacyNotice
   return typeof notice === 'string' ? notice : ''
-}
+};
 
-function sensitive(message: AgentMessageVO): boolean {
+const sensitive = (message: AgentMessageVO): boolean => {
   const meta = message.meta
   return !!meta && typeof meta === 'object' && (meta as Record<string, unknown>).sentSensitiveData === true
-}
+};
 
-function nonEmptyString(value: unknown): string | undefined {
+const nonEmptyString = (value: unknown): string | undefined => {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
-}
+};
 
-function parseCandidate(raw: unknown): AgentClarificationCandidate | null {
+const parseCandidate = (raw: unknown): AgentClarificationCandidate | null => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const c = raw as Record<string, unknown>
   const id = c.id
@@ -95,13 +95,13 @@ function parseCandidate(raw: unknown): AgentClarificationCandidate | null {
   const label = nonEmptyString(c.label) ?? `${type}#${id}`
   const hint = nonEmptyString(c.hint)
   return hint === undefined ? { type, id, label } : { type, id, label, hint }
-}
+};
 
 /**
  * 解析 `message.meta.clarification`：仅 ASSISTANT 消息、`candidates` 必须是数组且至少 1 个合法候选；
  * `selectionMode` 缺省 / null / 未知值一律按 `SINGLE`（旧 meta_json 向后兼容）。
  */
-function parseClarification(message: AgentMessageVO): AgentClarificationMeta | null {
+const parseClarification = (message: AgentMessageVO): AgentClarificationMeta | null => {
   if (message.role !== 'ASSISTANT') return null
   const meta = message.meta
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null
@@ -128,50 +128,50 @@ function parseClarification(message: AgentMessageVO): AgentClarificationMeta | n
   const topicGroup = nonEmptyString(r.topicGroup)
   if (topicGroup !== undefined) out.topicGroup = topicGroup
   return out
-}
+};
 
 /**
  * 过期判定（只读、无副作用，绝不触发任何写操作）：
  * 1) createdAt（缺省回落消息自身 createdAt）无法解析、早于当前时间超过 TTL、或晚于当前时间 → 过期；
  * 2) 该澄清之后已出现新的用户消息（≥1 条）说明对话已推进，候选不再有效。
  */
-function isClarificationExpired(
+const isClarificationExpired = (
   clarification: AgentClarificationMeta,
   message: AgentMessageVO,
   laterUserMessages: number,
   nowMs: number,
-): boolean {
+): boolean => {
   const createdMs = agentTimeMs(clarification.createdAt ?? message.createdAt ?? null)
   if (Number.isNaN(createdMs)) return true
   const age = nowMs - createdMs
   if (age < 0 || age > CLARIFICATION_TTL_MS) return true
   return laterUserMessages >= 1
-}
+};
 
-function laterUserCount(messages: AgentMessageVO[], index: number): number {
+const laterUserCount = (messages: AgentMessageVO[], index: number): number => {
   let count = 0
   for (let i = index + 1; i < messages.length; i++) {
     if (messages[i].role === 'USER') count++
   }
   return count
-}
+};
 
-function clarificationSubmit(messageId: number, selection: AgentClarificationSelection): void {
+const clarificationSubmit = (messageId: number, selection: AgentClarificationSelection): void => {
   emit('clarification-submit', {
     messageId,
     ids: selection.ids,
     labels: selection.labels,
   })
-}
+};
 
-function clarificationErrorOf(id: string | number): string | undefined {
+const clarificationErrorOf = (id: string | number): string | undefined => {
   return typeof id === 'number' ? props.clarificationErrors?.[id] : undefined
-}
+};
 
-function onClarificationCardSubmit(item: AgentBubbleItem, selection: AgentClarificationSelection): void {
+const onClarificationCardSubmit = (item: AgentBubbleItem, selection: AgentClarificationSelection): void => {
   if (typeof item.id !== 'number') return
   clarificationSubmit(item.id, selection)
-}
+};
 
 const items = computed<AgentBubbleItem[]>(() => {
   const out: AgentBubbleItem[] = props.messages.map((message, index) => {
@@ -214,10 +214,10 @@ const items = computed<AgentBubbleItem[]>(() => {
   return out
 })
 
-function loadOlder(): void {
+const loadOlder = (): void => {
   if (!props.hasOlder || props.loadingOlder) return
   emit('load-older')
-}
+};
 </script>
 
 <template>

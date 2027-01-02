@@ -25,7 +25,7 @@ import {
 } from '../utils/month-view';
 import { AttendanceLesson, Bill, Lesson, WorkbenchLesson } from '../types/index';
 
-function workbenchOf(overrides: Partial<WorkbenchLesson>): WorkbenchLesson {
+const workbenchOf = (overrides: Partial<WorkbenchLesson>): WorkbenchLesson => {
   return {
     lessonId: 1,
     studentId: 1,
@@ -47,9 +47,9 @@ function workbenchOf(overrides: Partial<WorkbenchLesson>): WorkbenchLesson {
     operable: false,
     ...overrides
   };
-}
+};
 
-function lessonOf(overrides: Partial<Lesson>): Lesson {
+const lessonOf = (overrides: Partial<Lesson>): Lesson => {
   return {
     id: 1,
     studentId: 1,
@@ -85,13 +85,13 @@ function lessonOf(overrides: Partial<Lesson>): Lesson {
     updatedAt: '2026-12-01 10:00:00',
     ...overrides
   };
-}
+};
 
-function attendanceOf(overrides: {
+const attendanceOf = (overrides: {
   lesson?: Partial<Lesson>;
   reason?: Partial<AttendanceLesson['reason']>;
   makeup?: AttendanceLesson['makeup'];
-}): AttendanceLesson {
+}): AttendanceLesson => {
   return {
     lesson: lessonOf(overrides.lesson ?? {}),
     reason: {
@@ -110,9 +110,9 @@ function attendanceOf(overrides: {
     action: 'COMPLETE',
     actionLabel: '完成'
   };
-}
+};
 
-function billOf(overrides: Partial<Bill>): Bill {
+const billOf = (overrides: Partial<Bill>): Bill => {
   return {
     id: 1,
     month: '2026-12',
@@ -130,7 +130,7 @@ function billOf(overrides: Partial<Bill>): Bill {
     updatedAt: '2026-12-01 10:00:00',
     ...overrides
   };
-}
+};
 
 describe('月份增减', () => {
   test('同年内加减', () => {

@@ -47,7 +47,7 @@ import LessonsView from '../LessonsView.vue'
 import { currentMonth } from '@/utils/date'
 import type { LessonListItemVO } from '@/types/lesson'
 
-function makeLesson(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
+const makeLesson = (overrides: Partial<LessonListItemVO> = {}): LessonListItemVO => {
   return {
     id: 101,
     studentId: 9,
@@ -83,7 +83,7 @@ function makeLesson(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO
     updatedAt: '',
     ...overrides,
   }
-}
+};
 
 const DrawerStub = defineComponent({
   name: 'LessonDetailDrawer',
@@ -112,7 +112,7 @@ const DeferredStub = defineComponent({
   },
 })
 
-function mountView() {
+const mountView = () => {
   return mount(LessonsView, {
     global: {
       components: {
@@ -143,7 +143,7 @@ function mountView() {
       },
     },
   })
-}
+};
 
 const COMPLETED_ROW = makeLesson()
 const DEFERRED_ROW = makeLesson({

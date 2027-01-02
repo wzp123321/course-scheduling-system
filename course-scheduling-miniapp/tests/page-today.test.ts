@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 「今日」页交互单测（页面级）：覆盖 onShow 加载、失败态、一键完成、部分上课校验、
  * 请假校验与提交、防重入与失败提示。
@@ -53,11 +54,11 @@ const wxMock = {
 let pageConfig: Record<string, any>;
 (globalThis as unknown as { wx: unknown; Page: unknown }).wx = wxMock;
 
-function flushAsync(): Promise<void> {
+const flushAsync = (): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
+};
 
-function wbLesson(overrides: Partial<Record<string, unknown>> = {}) {
+const wbLesson = (overrides: Partial<Record<string, unknown>> = {}) => {
   return {
     lessonId: 11,
     studentId: 3,
@@ -79,9 +80,9 @@ function wbLesson(overrides: Partial<Record<string, unknown>> = {}) {
     operable: true,
     ...overrides
   };
-}
+};
 
-function lessonBase(overrides: Partial<Lesson> = {}): Lesson {
+const lessonBase = (overrides: Partial<Lesson> = {}): Lesson => {
   return {
     id: 11,
     studentId: 3,
@@ -117,17 +118,17 @@ function lessonBase(overrides: Partial<Lesson> = {}): Lesson {
     updatedAt: '',
     ...overrides
   };
-}
+};
 
-function detailOf(overrides: Partial<Lesson> = {}): LessonDetail {
+const detailOf = (overrides: Partial<Lesson> = {}): LessonDetail => {
   return { ...lessonBase(overrides), note: null, operationLogs: [] };
-}
+};
 
-function actionOf(overrides: Partial<Lesson> = {}): LessonAction {
+const actionOf = (overrides: Partial<Lesson> = {}): LessonAction => {
   return { lesson: detailOf(overrides), deferredLessonId: null, cancelledDeferredLessonId: null };
-}
+};
 
-function overviewOf(lessons: unknown[]) {
+const overviewOf = (lessons: unknown[]) => {
   return {
     date: '2026-12-31',
     month: '2026-12',
@@ -135,9 +136,9 @@ function overviewOf(lessons: unknown[]) {
     todayLessons: lessons,
     todos: []
   };
-}
+};
 
-function createPage(): PageInstance {
+const createPage = (): PageInstance => {
   const inst = {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data))
@@ -146,19 +147,18 @@ function createPage(): PageInstance {
     Object.assign(inst.data, patch);
   };
   return inst;
-}
+};
 
-function openedPage(): PageInstance {
+const openedPage = (): PageInstance => {
   const page = createPage();
   page.onShow();
   return page;
-}
+};
 
 beforeAll(() => {
   (globalThis as unknown as { Page: (cfg: Record<string, unknown>) => void }).Page = (cfg) => {
     pageConfig = cfg;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../pages/today/index');
 });
 
@@ -239,7 +239,9 @@ describe('pages/today 一键完成', () => {
     page.onSubmitComplete();
     await flushAsync();
 
-    expect(wxMock.showToast).toHaveBeenCalledWith({ title: '状态已变更', icon: 'none' });
+    expect(wxMock.showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '状态已变更', icon: 'none' })
+    );
     expect(page.data.submitting).toBe(false);
   });
 });

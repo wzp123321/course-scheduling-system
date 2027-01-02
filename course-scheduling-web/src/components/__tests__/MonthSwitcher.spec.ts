@@ -29,12 +29,12 @@ const ElButtonGroup = defineComponent({
   },
 })
 
-function mountSwitcher(props: { modelValue: string; min?: string; max?: string }) {
+const mountSwitcher = (props: { modelValue: string; min?: string; max?: string }) => {
   return mount(MonthSwitcher, {
     props,
     global: { components: { ElButton, ElButtonGroup } },
   })
-}
+};
 
 describe('components/MonthSwitcher', () => {
   it('渲染月份中文标签与上下月按钮', () => {

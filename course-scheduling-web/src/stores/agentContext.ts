@@ -14,7 +14,7 @@ export const useAgentContextStore = defineStore('agentContext', () => {
   const removedKeys = ref<AgentPageContextKey[]>([])
 
   /** 页面传入完整白名单对象（不是 patch）；未知/敏感键在 normalize 中丢弃 */
-  function setPageContext(ownerKey: string, next: AgentPageContext): void {
+  const setPageContext = (ownerKey: string, next: AgentPageContext): void => {
     const normalized = normalizePageContext(next)
     const ownerChanged = owner.value !== ownerKey
     owner.value = ownerKey
@@ -25,27 +25,27 @@ export const useAgentContextStore = defineStore('agentContext', () => {
       // 同一个页面：已经移除且值未变的键继续保持隐藏；若页面值已变化则重新显示
       removedKeys.value = removedKeys.value.filter((key) => key in normalized)
     }
-  }
+  };
 
-  function clearPageContext(ownerKey: string): void {
+  const clearPageContext = (ownerKey: string): void => {
     if (owner.value !== ownerKey) return
     context.value = {}
     owner.value = null
     removedKeys.value = []
-  }
+  };
 
-  function dismissKey(key: AgentPageContextKey): void {
+  const dismissKey = (key: AgentPageContextKey): void => {
     if (!AGENT_CONTEXT_KEYS.includes(key)) return
     if (!removedKeys.value.includes(key)) removedKeys.value = [...removedKeys.value, key]
-  }
+  };
 
   /** “清空上下文”：把当前已登记的全部键标记为移除（owner 不变，下一次页面值变化可重新出现） */
-  function dismissAll(): void {
+  const dismissAll = (): void => {
     removedKeys.value = AGENT_CONTEXT_KEYS.filter((key) => context.value[key] !== undefined)
-  }
+  };
 
   /** 发送前的一次性快照：过滤用户已移除的键、区域不匹配的 routeName 与空值 */
-  function snapshot(area: AgentArea): AgentPageContext | null {
+  const snapshot = (area: AgentArea): AgentPageContext | null => {
     const source = context.value
     const out: AgentPageContext = {}
     const routeName = source.routeName
@@ -65,13 +65,13 @@ export const useAgentContextStore = defineStore('agentContext', () => {
       if (typeof value === 'number') (out as Record<string, unknown>)[key] = value
     }
     return Object.keys(out).length > 0 ? out : null
-  }
+  };
 
-  function clearAll(): void {
+  const clearAll = (): void => {
     context.value = {}
     owner.value = null
     removedKeys.value = []
-  }
+  };
 
   return {
     context,

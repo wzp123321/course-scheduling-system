@@ -1,10 +1,10 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 /** easeOutCubic：数字滚动的缓动曲线，起步快、收尾缓 */
-function easeOutCubic(t: number): number {
+const easeOutCubic = (t: number): number => {
   const clamped = t < 0 ? 0 : t > 1 ? 1 : t
   return 1 - Math.pow(1 - clamped, 3)
-}
+};
 
 interface CountUpOptions {
   /** 单次滚动时长（毫秒），默认 1100ms */
@@ -17,7 +17,7 @@ interface CountUpOptions {
  * KPI 数字滚动：目标值变化时从当前显示值平滑滚动至新值。
  * prefers-reduced-motion 生效时直接显示最终值，不做动画。
  */
-export function useCountUp(target: Ref<number>, options: CountUpOptions = {}) {
+export const useCountUp = (target: Ref<number>, options: CountUpOptions = {}) => {
   const { duration = 1100, format } = options
   const prefersReducedMotion =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -29,19 +29,19 @@ export function useCountUp(target: Ref<number>, options: CountUpOptions = {}) {
   let rafId = 0
   let startValue = 0
 
-  function render(value: number): void {
+  const render = (value: number): void => {
     current.value = value
     display.value = format ? format(value) : String(Math.round(value))
-  }
+  };
 
-  function stop(): void {
+  const stop = (): void => {
     if (rafId) {
       cancelAnimationFrame(rafId)
       rafId = 0
     }
-  }
+  };
 
-  function animateTo(to: number): void {
+  const animateTo = (to: number): void => {
     stop()
     if (prefersReducedMotion?.matches || duration <= 0) {
       render(to)
@@ -65,11 +65,11 @@ export function useCountUp(target: Ref<number>, options: CountUpOptions = {}) {
       }
     }
     rafId = requestAnimationFrame(step)
-  }
+  };
 
   watch(target, (value) => animateTo(value), { immediate: true })
 
   onBeforeUnmount(stop)
 
   return { display, current }
-}
+};

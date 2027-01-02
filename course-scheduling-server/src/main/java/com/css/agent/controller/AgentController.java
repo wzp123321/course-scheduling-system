@@ -8,7 +8,6 @@ import com.css.agent.config.AgentProperties;
 import com.css.agent.dto.AgentActionConfirmRequest;
 import com.css.agent.dto.AgentRunCreateRequest;
 import com.css.agent.policy.AgentArea;
-import com.css.agent.runtime.AgentRunStatus;
 import com.css.agent.service.AgentConversationService;
 import com.css.agent.service.AgentRunService;
 import com.css.agent.tool.AgentTool;
@@ -29,7 +28,7 @@ import com.css.common.web.ApiResponse;
 import com.css.common.web.BizException;
 import com.css.common.web.ErrorCode;
 import com.css.common.web.PageResult;
-import org.springframework.web.bind.annotation.GetMapping;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,7 +38,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * /api/agent JSON 接口：状态、会话、运行创建/取消/查询、动作查询/确认/取消。
@@ -115,7 +113,7 @@ public class AgentController {
 
     @PostMapping("/runs")
     public ApiResponse<AgentRunCreatedVO> createRun(@CurrentTeacher LoginTeacher teacher,
-                                                    @RequestBody(required = false) AgentRunCreateRequest request) {
+                                                    @Valid @RequestBody(required = false) AgentRunCreateRequest request) {
         return ApiResponse.ok(runService.create(teacher, request));
     }
 
@@ -143,7 +141,7 @@ public class AgentController {
 
     @PostMapping("/actions/{actionId}/confirm")
     public ApiResponse<AgentActionVO> confirm(@CurrentTeacher LoginTeacher teacher, @PathVariable Long actionId,
-                                              @RequestBody(required = false) AgentActionConfirmRequest request) {
+                                              @Valid @RequestBody(required = false) AgentActionConfirmRequest request) {
         requirePositive(actionId, "actionId");
         if (request == null) {
             throw BizException.param("body", "请求体不能为空");

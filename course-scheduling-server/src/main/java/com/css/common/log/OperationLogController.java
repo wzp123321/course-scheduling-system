@@ -6,7 +6,6 @@ import com.css.common.security.CurrentTeacher;
 import com.css.common.security.LoginTeacher;
 import com.css.common.web.ApiResponse;
 import com.css.common.web.PageResult;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

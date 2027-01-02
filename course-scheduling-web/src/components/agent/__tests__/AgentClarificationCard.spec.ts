@@ -9,7 +9,7 @@ const candidates = [
   { type: 'STUDENT', id: 15, label: '张三（2023级）' },
 ]
 
-function makeClarification(overrides: Partial<AgentClarificationMeta> = {}): AgentClarificationMeta {
+const makeClarification = (overrides: Partial<AgentClarificationMeta> = {}): AgentClarificationMeta => {
   return {
     sourceTool: 'student.read',
     queryFingerprint: 'fp-1',
@@ -20,23 +20,23 @@ function makeClarification(overrides: Partial<AgentClarificationMeta> = {}): Age
     candidates,
     ...overrides,
   }
-}
+};
 
-function mountCard(props: Record<string, unknown> = {}) {
+const mountCard = (props: Record<string, unknown> = {}) => {
   return mount(AgentClarificationCard, {
     props: { clarification: makeClarification(), expired: false, ...props },
     global: { plugins: [ElementPlus] },
   })
-}
+};
 
-function submitButton(wrapper: ReturnType<typeof mountCard>) {
+const submitButton = (wrapper: ReturnType<typeof mountCard>) => {
   return wrapper.find('.agent-clarify-submit')
-}
+};
 
-function isDisabled(wrapper: ReturnType<typeof mountCard>): boolean {
+const isDisabled = (wrapper: ReturnType<typeof mountCard>): boolean => {
   const el = submitButton(wrapper).element as HTMLButtonElement
   return el.disabled === true || submitButton(wrapper).attributes('disabled') !== undefined
-}
+};
 
 describe('AgentClarificationCard 单选', () => {
   it('selectionMode 为 SINGLE 或缺省时渲染单选组，空选禁用提交', () => {

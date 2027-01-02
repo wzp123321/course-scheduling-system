@@ -21,12 +21,12 @@ const ACTION_LABELS: Record<StudentAction, string> = {
   reopen: '复课',
 }
 
-export function isStudentAction(value: unknown): value is StudentAction {
+export const isStudentAction = (value: unknown): value is StudentAction => {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ACTION_LABELS, value)
-}
+};
 
 /** 当前状态可用的状态操作（按菜单展示顺序） */
-export function statusActions(status: string): StudentAction[] {
+export const statusActions = (status: string): StudentAction[] => {
   switch (status) {
     case 'ACTIVE':
       return ['pause', 'close', 'withdraw']
@@ -37,10 +37,10 @@ export function statusActions(status: string): StudentAction[] {
     default:
       return []
   }
-}
+};
 
 /** 列表「更多」菜单项：修改单价（有收费标准时恒可用）+ 当前状态可用的状态操作 */
-export function studentMenuItems(row: Pick<StudentListItemVO, 'status' | 'prices'>): StudentMenuItem[] {
+export const studentMenuItems = (row: Pick<StudentListItemVO, 'status' | 'prices'>): StudentMenuItem[] => {
   const items: StudentMenuItem[] = []
   if (Array.isArray(row.prices) && row.prices.length > 0) {
     items.push({ key: 'price', label: '修改单价' })
@@ -50,7 +50,7 @@ export function studentMenuItems(row: Pick<StudentListItemVO, 'status' | 'prices
   }
   items.push({ key: 'delete', label: '删除' })
   return items
-}
+};
 
 export interface StudentActionConfig {
   title: string
@@ -107,9 +107,9 @@ export const STUDENT_PRICE_MIN_CENTS = 1
 export const STUDENT_PRICE_MAX_CENTS = 9999900
 
 /** 校验元/节单价输入：返回错误文案，合法返回空串 */
-export function priceInputError(yuan: number | null | undefined): string {
+export const priceInputError = (yuan: number | null | undefined): string => {
   if (typeof yuan !== 'number' || !Number.isFinite(yuan)) return '请填写单价'
   const cents = yuanToCents(yuan)
   if (cents < STUDENT_PRICE_MIN_CENTS || cents > STUDENT_PRICE_MAX_CENTS) return '单价范围 0.01–99999 元/节'
   return ''
-}
+};

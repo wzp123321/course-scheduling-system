@@ -52,22 +52,31 @@
         <view class="summary-card-title">本月上课汇总</view>
         <view class="summary-big num">{{summary.attendedCount}}<text class="unit"> 节已上</text></view>
         <view class="summary-sub num">共排 {{summary.totalCount}} 节 · 到课 {{summary.completedCount}} · 部分上课 {{summary.partialCount}}</view>
+        <view wx:if="{{statusBars.length > 0}}" class="status-bar">
+          <view
+            wx:for="{{statusBars}}"
+            wx:key="label"
+            wx:for-item="seg"
+            class="status-seg tone-{{seg.tone}}"
+            style="flex-grow: {{seg.count}}; flex-basis: 0;"
+          />
+        </view>
         <view class="summary-grid">
           <view class="summary-cell">
             <view class="summary-num num">{{summary.completedCount}}</view>
-            <view class="summary-lbl">到课</view>
+            <view class="summary-lbl"><text class="dot tone-success" />到课</view>
           </view>
           <view class="summary-cell">
             <view class="summary-num num">{{summary.partialCount}}</view>
-            <view class="summary-lbl">部分</view>
+            <view class="summary-lbl"><text class="dot tone-warning" />部分</view>
           </view>
           <view class="summary-cell">
             <view class="summary-num num">{{summary.leaveCount}}</view>
-            <view class="summary-lbl">请假</view>
+            <view class="summary-lbl"><text class="dot tone-danger" />请假</view>
           </view>
           <view class="summary-cell">
             <view class="summary-num num">{{summary.waitingCount}}</view>
-            <view class="summary-lbl">待点</view>
+            <view class="summary-lbl"><text class="dot tone-plain" />待点</view>
           </view>
         </view>
         <view class="summary-foot">

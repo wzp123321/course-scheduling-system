@@ -8,7 +8,7 @@ import AppSwitcher from '../AppSwitcher.vue'
 const ElIcon = defineComponent({ name: 'ElIcon', setup: (_, { slots }) => () => h('i', { class: 'el-icon' }, slots.default?.()) })
 let wrapper: VueWrapper | null = null
 
-async function mountSwitcher(path: string, iconOnly = false) {
+const mountSwitcher = async (path: string, iconOnly = false) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -24,7 +24,7 @@ async function mountSwitcher(path: string, iconOnly = false) {
     global: { plugins: [router], components: { ElIcon } },
   })
   return { wrapper, router }
-}
+};
 
 afterEach(() => {
   wrapper?.unmount()

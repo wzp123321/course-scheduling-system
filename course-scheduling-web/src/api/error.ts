@@ -37,11 +37,11 @@ export class ApiError extends Error {
 }
 
 /** ApiError 且为 40001 字段校验错误时转为 { [field]: message }，否则返回 null */
-export function toFieldErrorMap(err: unknown): Record<string, string> | null {
+export const toFieldErrorMap = (err: unknown): Record<string, string> | null => {
   if (!(err instanceof ApiError) || !err.isFieldValidation) return null
   const map: Record<string, string> = {}
   for (const item of err.fieldErrors) {
     if (!(item.field in map)) map[item.field] = item.message
   }
   return map
-}
+};

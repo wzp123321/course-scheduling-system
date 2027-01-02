@@ -32,11 +32,11 @@ watch(
   { immediate: true },
 )
 
-function clearErr(field: 'name' | 'city'): void {
+const clearErr = (field: 'name' | 'city'): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -50,7 +50,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

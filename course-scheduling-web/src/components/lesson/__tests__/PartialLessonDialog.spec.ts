@@ -47,7 +47,7 @@ const ElInputNumber = defineComponent({
   },
 })
 
-function makeLesson(overrides: Partial<LessonActionTarget> = {}): LessonActionTarget {
+const makeLesson = (overrides: Partial<LessonActionTarget> = {}): LessonActionTarget => {
   return {
     lessonId: 7,
     studentId: 3,
@@ -61,9 +61,9 @@ function makeLesson(overrides: Partial<LessonActionTarget> = {}): LessonActionTa
     plannedMinutes: 90,
     ...overrides,
   }
-}
+};
 
-function mountDialog(lesson = makeLesson(), mode?: 'normal' | 'legacy-backfill') {
+const mountDialog = (lesson = makeLesson(), mode?: 'normal' | 'legacy-backfill') => {
   return mount(PartialLessonDialog, {
     props: { modelValue: true, lesson, ...(mode ? { mode } : {}) },
     global: {
@@ -71,7 +71,7 @@ function mountDialog(lesson = makeLesson(), mode?: 'normal' | 'legacy-backfill')
       stubs: { OpConfirmDialog: OpConfirmDialogStub },
     },
   })
-}
+};
 
 beforeEach(() => {
   studentApi.getStudent.mockReset().mockResolvedValue({

@@ -116,11 +116,11 @@ const {
 
 /* ------------------------------ 加载与刷新 ------------------------------ */
 
-function isTabName(value: string): value is TabName {
+const isTabName = (value: string): value is TabName => {
   return value === 'lessons' || value === 'bills' || value === 'refunds' || value === 'logs'
-}
+};
 
-function loadTab(name: TabName, resetPage: boolean): Promise<void> {
+const loadTab = (name: TabName, resetPage: boolean): Promise<void> => {
   switch (name) {
     case 'lessons':
       return resetPage ? searchLessons() : reloadLessons()
@@ -131,23 +131,23 @@ function loadTab(name: TabName, resetPage: boolean): Promise<void> {
     case 'logs':
       return resetPage ? searchLogs() : reloadLogs()
   }
-}
+};
 
-function activateTab(name: TabName): void {
+const activateTab = (name: TabName): void => {
   if (activated[name]) return
   activated[name] = true
   void loadTab(name, true)
-}
+};
 
-function onTabChange(name: string | number): void {
+const onTabChange = (name: string | number): void => {
   const next = String(name)
   if (!isTabName(next)) return
   tab.value = next
   activateTab(next)
-}
+};
 
 /** 刷新学生详情（档案 / 收费标准 / 课程 / 汇总） */
-async function reloadDetail(): Promise<void> {
+const reloadDetail = async (): Promise<void> => {
   const id = props.studentId
   if (id === null || id === undefined) {
     detail.value = null
@@ -164,9 +164,10 @@ async function reloadDetail(): Promise<void> {
   } finally {
     if (my === detailSeq) detailLoading.value = false
   }
-}
+};
 
 /** 刷新详情与已激活的 tab（编辑 / 改价 / 状态操作成功后由列表页调用） */
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 async function reload(): Promise<void> {
   const tasks: Array<Promise<void>> = [reloadDetail()]
   if (activated.lessons) tasks.push(reloadLessons())
@@ -176,7 +177,7 @@ async function reload(): Promise<void> {
   await Promise.all(tasks)
 }
 
-function onOpen(): void {
+const onOpen = (): void => {
   detail.value = null
   tab.value = 'lessons'
   activated.lessons = false
@@ -185,7 +186,7 @@ function onOpen(): void {
   activated.logs = false
   activateTab('lessons')
   void reloadDetail()
-}
+};
 
 watch([visible, () => props.studentId], ([show, id]) => {
   if (show && id !== null && id !== undefined) onOpen()
@@ -447,7 +448,7 @@ defineExpose({ reload, reloadDetail })
 }
 .stu-bill-detail {
   font-size: 12.5px;
-  color: #4e5969;
+  color: var(--el-text-color-regular);
   line-height: 1.6;
 }
 .stu-tab-foot {

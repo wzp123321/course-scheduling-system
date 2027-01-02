@@ -14,17 +14,17 @@ const tailNodes = computed<InlineNode[]>(() => plainInline(parsed.value.tail))
 
 type TableBlock = Extract<RichBlock, { type: 'table' }>
 
-function headerText(nodes: InlineNode[]): string {
+const headerText = (nodes: InlineNode[]): string => {
   return inlineText(nodes)
-}
+};
 
-function tableRows(block: TableBlock): InlineNode[][][] {
+const tableRows = (block: TableBlock): InlineNode[][][] => {
   return block.rows
-}
+};
 
-function cellText(row: unknown, index: number): string {
+const cellText = (row: unknown, index: number): string => {
   return inlineText(Array.isArray(row) ? (row[index] as InlineNode[] | undefined) ?? [] : [])
-}
+};
 </script>
 
 <template>

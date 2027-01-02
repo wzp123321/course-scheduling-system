@@ -168,8 +168,12 @@ class OperationLogQueryTest extends AbstractApiTest {
         assertEquals("2026-12-28", v2.extra().get("originalPaidDate"));
         assertEquals("Web 管理后台", v2.sourceClientLabel());
         assertEquals(2, v2.attachments().size());
-        assertEquals(new AttachmentVO(att1, "/uploads/2026/12/pay1.png"), v2.attachments().get(0));
-        assertEquals(new AttachmentVO(att2, "/uploads/2026/12/pay2.png"), v2.attachments().get(1));
+        assertEquals(att1, v2.attachments().get(0).id());
+        assertTrue(v2.attachments().get(0).url().matches("^/uploads/2026/12/pay1\\.png\\?exp=\\d+&sig=[0-9a-f]{64}$"),
+                "附件应返回带短时签名的 URL: " + v2.attachments().get(0).url());
+        assertEquals(att2, v2.attachments().get(1).id());
+        assertTrue(v2.attachments().get(1).url().matches("^/uploads/2026/12/pay2\\.png\\?exp=\\d+&sig=[0-9a-f]{64}$"),
+                "附件应返回带短时签名的 URL: " + v2.attachments().get(1).url());
 
         // L1：LESSON 新增排课，fromStatus=null → fromStatusLabel=null
         OperationLogVO v1 = list.get(4);
@@ -390,9 +394,9 @@ class OperationLogQueryTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.list[1].extra.originalPaidDate").value("2026-12-28"))
                 .andExpect(jsonPath("$.data.list[1].attachments.length()").value(2))
                 .andExpect(jsonPath("$.data.list[1].attachments[0].id").value(att1.intValue()))
-                .andExpect(jsonPath("$.data.list[1].attachments[0].url").value("/uploads/2026/12/x1.png"))
+                .andExpect(jsonPath("$.data.list[1].attachments[0].url").value(org.hamcrest.Matchers.startsWith("/uploads/2026/12/x1.png?exp=")))
                 .andExpect(jsonPath("$.data.list[1].attachments[1].id").value(att2.intValue()))
-                .andExpect(jsonPath("$.data.list[1].attachments[1].url").value("/uploads/2026/12/x2.png"))
+                .andExpect(jsonPath("$.data.list[1].attachments[1].url").value(org.hamcrest.Matchers.startsWith("/uploads/2026/12/x2.png?exp=")))
                 // list[2]：STUDENT_PAUSE
                 .andExpect(jsonPath("$.data.list[2].id").value(pauseLog.intValue()))
                 .andExpect(jsonPath("$.data.list[2].objectTypeLabel").value("学生"))

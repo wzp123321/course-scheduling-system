@@ -61,7 +61,7 @@ const DARK_VARS: Record<string, string> = {
   '--el-bg-color-overlay': 'dark-bg-overlay',
 }
 
-function mockCssVars(): void {
+const mockCssVars = (): void => {
   const original = window.getComputedStyle.bind(window)
   vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
     if (el === document.documentElement) {
@@ -70,13 +70,13 @@ function mockCssVars(): void {
     }
     return original(el, pseudo)
   })
-}
+};
 
-function sixMonths(endMonth: string): string[] {
+const sixMonths = (endMonth: string): string[] => {
   return Array.from({ length: 6 }, (_, i) => addMonths(endMonth, i - 5))
-}
+};
 
-function makeStats(month: string, overrides: Partial<DashboardStatsVO> = {}): DashboardStatsVO {
+const makeStats = (month: string, overrides: Partial<DashboardStatsVO> = {}): DashboardStatsVO => {
   return {
     month,
     scheduledLessonCount: 8,
@@ -85,9 +85,9 @@ function makeStats(month: string, overrides: Partial<DashboardStatsVO> = {}): Da
     activeStudentCount: 3,
     ...overrides,
   }
-}
+};
 
-function makeTrend(endMonth: string, overrides: Partial<DashboardTrendMonthVO> = {}): DashboardTrendVO {
+const makeTrend = (endMonth: string, overrides: Partial<DashboardTrendMonthVO> = {}): DashboardTrendVO => {
   return {
     months: sixMonths(endMonth).map((month) => ({
       month,
@@ -97,9 +97,9 @@ function makeTrend(endMonth: string, overrides: Partial<DashboardTrendMonthVO> =
       ...overrides,
     })),
   }
-}
+};
 
-function makeLesson(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
+const makeLesson = (overrides: Partial<LessonListItemVO> = {}): LessonListItemVO => {
   return {
     id: 1,
     studentId: 9,
@@ -135,13 +135,13 @@ function makeLesson(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO
     updatedAt: '2026-12-01 10:00:00',
     ...overrides,
   }
-}
+};
 
-function lessonsPage(list: LessonListItemVO[]) {
+const lessonsPage = (list: LessonListItemVO[]) => {
   return { list, total: list.length, page: 1, size: 100 }
-}
+};
 
-function mountView() {
+const mountView = () => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const wrapper = mount(DashboardView, {
@@ -151,7 +151,7 @@ function mountView() {
     },
   })
   return { wrapper, pinia }
-}
+};
 
 beforeEach(() => {
   vi.restoreAllMocks()

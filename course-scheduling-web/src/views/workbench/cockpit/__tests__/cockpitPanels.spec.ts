@@ -11,7 +11,7 @@ import WeekBars from '../WeekBars.vue'
 import type { RefundPendingVO } from '@/types/billing'
 import type { WorkbenchLessonVO, WorkbenchStatsVO } from '@/types/workbench'
 
-function makeLesson(overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLessonVO {
+const makeLesson = (overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLessonVO => {
   return {
     lessonId: 11,
     studentId: 3,
@@ -33,9 +33,9 @@ function makeLesson(overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLesson
     operable: true,
     ...overrides,
   }
-}
+};
 
-function makePending(overrides: Partial<RefundPendingVO> = {}): RefundPendingVO {
+const makePending = (overrides: Partial<RefundPendingVO> = {}): RefundPendingVO => {
   return {
     id: 21,
     studentId: 3,
@@ -55,9 +55,9 @@ function makePending(overrides: Partial<RefundPendingVO> = {}): RefundPendingVO 
     createdAt: '2026-12-19 10:00:00',
     ...overrides,
   }
-}
+};
 
-function makeStats(overrides: Partial<WorkbenchStatsVO> = {}): WorkbenchStatsVO {
+const makeStats = (overrides: Partial<WorkbenchStatsVO> = {}): WorkbenchStatsVO => {
   return {
     todayLessonCount: 2,
     monthPendingCount: 4,
@@ -68,7 +68,7 @@ function makeStats(overrides: Partial<WorkbenchStatsVO> = {}): WorkbenchStatsVO 
     pausedStudentCount: 1,
     ...overrides,
   }
-}
+};
 
 describe('views/workbench/cockpit/StatusDonut', () => {
   const segments = [

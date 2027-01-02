@@ -152,7 +152,7 @@ watch(districtParentCode, (code) => {
   if (code && !restoringAddress.value) void regions.load(3, code)
 })
 
-function resetForm(): void {
+const resetForm = (): void => {
   form.name = ''
   form.gender = ''
   form.gradeCode = ''
@@ -168,9 +168,9 @@ function resetForm(): void {
   priceErrors.value = {}
   serverErrors.value = {}
   void nextTick(() => formRef.value?.clearValidate())
-}
+};
 
-async function initAdd(my: number): Promise<void> {
+const initAdd = async (my: number): Promise<void> => {
   loadingSubjects.value = true
   try {
     const subjects = await subjectsStore.loadEnabled()
@@ -183,9 +183,9 @@ async function initAdd(my: number): Promise<void> {
   } finally {
     if (my === initSeq) loadingSubjects.value = false
   }
-}
+};
 
-async function initEdit(id: number, my: number): Promise<void> {
+const initEdit = async (id: number, my: number): Promise<void> => {
   loadingDetail.value = true
   try {
     const detail = await getStudent(id)
@@ -210,9 +210,9 @@ async function initEdit(id: number, my: number): Promise<void> {
     restoringAddress.value = false
     if (my === initSeq) loadingDetail.value = false
   }
-}
+};
 
-async function init(): Promise<void> {
+const init = async (): Promise<void> => {
   const my = ++initSeq
   resetForm()
   void enums.ensureLoaded()
@@ -223,31 +223,31 @@ async function init(): Promise<void> {
   } else {
     await initAdd(my)
   }
-}
+};
 
 watch([visible, () => props.studentId], ([show]) => {
   if (show) void init()
 })
 
 /** `address` 是后端字段错误键：表单把省市区与具体地址拼成一个 address 提交，任一子项变动都清除该错误 */
-function clearErr(field: keyof StudentForm | 'address'): void {
+const clearErr = (field: keyof StudentForm | 'address'): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-function clearPriceError(subjectId: number): void {
+const clearPriceError = (subjectId: number): void => {
   if (!(subjectId in priceErrors.value)) return
   const next = { ...priceErrors.value }
   delete next[subjectId]
   priceErrors.value = next
-}
+};
 
-function onPriceInput(row: PriceRow, value: number | undefined): void {
+const onPriceInput = (row: PriceRow, value: number | undefined): void => {
   row.unitPriceYuan = value ?? null
   clearPriceError(row.subjectId)
-}
+};
 
 /** 校验新增时的分学科收费标准（必填、0.01–99999 元/节，换算后 1–9999900 分） */
-function validatePriceRows(): boolean {
+const validatePriceRows = (): boolean => {
   const errors: Record<number, string> = {}
   for (const row of priceRows.value) {
     const message = priceInputError(row.unitPriceYuan)
@@ -262,9 +262,9 @@ function validatePriceRows(): boolean {
   }
   priceErrors.value = errors
   return Object.keys(errors).length === 0
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value || noEnabledSubject.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -304,7 +304,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>
@@ -509,7 +509,7 @@ async function submit(): Promise<void> {
 }
 .stu-form-error {
   padding-left: 88px;
-  color: #d03050;
+  color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.6;
 }

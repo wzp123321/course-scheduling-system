@@ -39,10 +39,10 @@ const AttendanceDetailStub = defineComponent({
     }
   },
 })
-function row(
+const row = (
   lesson: Record<string, unknown>,
   reason: Partial<AttendanceLessonVO['reason']> = {},
-): AttendanceLessonVO {
+): AttendanceLessonVO => {
   return {
     lesson: {
       id: 0,
@@ -72,7 +72,7 @@ function row(
     action: null,
     actionLabel: null,
   } as unknown as AttendanceLessonVO
-}
+};
 
 const slot = { key: '上午|09:00:00|11:00:00', slotName: '上午', slotStart: '09:00:00', slotEnd: '11:00:00' }
 const summary = {
@@ -88,7 +88,7 @@ const summary = {
   makeupAttendedCount: 1,
 }
 
-function data(overrides: Partial<AttendanceMonthVO> = {}): AttendanceMonthVO {
+const data = (overrides: Partial<AttendanceMonthVO> = {}): AttendanceMonthVO => {
   return {
     month: '2026-12',
     today: '2026-12-28',
@@ -111,21 +111,21 @@ function data(overrides: Partial<AttendanceMonthVO> = {}): AttendanceMonthVO {
     summary,
     ...overrides,
   }
-}
+};
 
-function options() {
+const options = () => {
   return {
     global: {
       components: { ElButton, ElDatePicker, ElImage, ElDrawer },
       stubs: { teleport: true, StudentSelect: true, AttendanceDetail: AttendanceDetailStub },
     },
   }
-}
+};
 
-function summaryCard(wrapper: ReturnType<typeof mount>, label: string): string {
+const summaryCard = (wrapper: ReturnType<typeof mount>, label: string): string => {
   const card = wrapper.findAll('.attendance-summary-card').find((node) => node.find('.attendance-summary-label').text() === label)
   return card?.text() ?? ''
-}
+};
 
 beforeEach(() => {
   workbenchApi.getWorkbenchAttendance.mockReset()

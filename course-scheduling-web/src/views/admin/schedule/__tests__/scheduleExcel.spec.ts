@@ -94,12 +94,12 @@ const matrix: ScheduleExportMatrix = {
   ],
 }
 
-function text(workbook: ExcelJS.Workbook): string {
+const text = (workbook: ExcelJS.Workbook): string => {
   const values: string[] = []
   const append = (cell: ExcelJS.Cell) => values.push(String(cell.value ?? ''))
   workbook.worksheets.forEach((worksheet) => worksheet.eachRow((row) => row.eachCell(append)))
   return values.join('\n')
-}
+};
 
 describe('scheduleExcel 真实工作簿 · 月历矩阵', () => {
   it('只生成一个月历工作表：左侧日期、表头时间段、单元格是所选学生姓名', async () => {

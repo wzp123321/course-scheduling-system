@@ -268,7 +268,7 @@ const AttendancePanel = defineComponent({
   },
 })
 
-function makeDialogStub(name: string, className: string, emitsList: string[]) {
+const makeDialogStub = (name: string, className: string, emitsList: string[]) => {
   return defineComponent({
     name,
     props: { modelValue: Boolean, billId: Number },
@@ -277,7 +277,7 @@ function makeDialogStub(name: string, className: string, emitsList: string[]) {
       return () => h('div', { class: className, 'data-visible': String(props.modelValue) })
     },
   })
-}
+};
 const CompleteLessonDialog = makeDialogStub('CompleteLessonDialog', 'complete-dialog-stub', [
   'update:modelValue',
   'success',
@@ -306,7 +306,7 @@ const TODAY = '2026-12-25'
 const MONTH = '2026-12'
 const PREV_MONTH = '2026-11'
 
-function makeLesson(overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLessonVO {
+const makeLesson = (overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLessonVO => {
   return {
     lessonId: 7,
     studentId: 3,
@@ -328,8 +328,8 @@ function makeLesson(overrides: Partial<WorkbenchLessonVO> = {}): WorkbenchLesson
     operable: true,
     ...overrides,
   }
-}
-function makeTodo(id: number): RefundPendingVO {
+};
+const makeTodo = (id: number): RefundPendingVO => {
   return {
     id,
     studentId: 3 + id,
@@ -348,8 +348,8 @@ function makeTodo(id: number): RefundPendingVO {
     remark: '',
     createdAt: '2026-12-01 10:00:00',
   }
-}
-function makeOverview(overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOverviewVO {
+};
+const makeOverview = (overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOverviewVO => {
   return {
     date: TODAY,
     month: MONTH,
@@ -370,8 +370,8 @@ function makeOverview(overrides: Partial<WorkbenchOverviewVO> = {}): WorkbenchOv
     todos: [makeTodo(1), makeTodo(2)],
     ...overrides,
   }
-}
-function makeMonthData(overrides: Partial<WorkbenchMonthLessonsVO> = {}): WorkbenchMonthLessonsVO {
+};
+const makeMonthData = (overrides: Partial<WorkbenchMonthLessonsVO> = {}): WorkbenchMonthLessonsVO => {
   return {
     month: MONTH,
     subjectId: null,
@@ -385,8 +385,8 @@ function makeMonthData(overrides: Partial<WorkbenchMonthLessonsVO> = {}): Workbe
     ],
     ...overrides,
   }
-}
-function makeMissedData(overrides: Partial<WorkbenchMissedLessonsVO> = {}): WorkbenchMissedLessonsVO {
+};
+const makeMissedData = (overrides: Partial<WorkbenchMissedLessonsVO> = {}): WorkbenchMissedLessonsVO => {
   return {
     month: PREV_MONTH,
     total: 8,
@@ -398,8 +398,8 @@ function makeMissedData(overrides: Partial<WorkbenchMissedLessonsVO> = {}): Work
     ],
     ...overrides,
   }
-}
-function makeSummary(overrides: Partial<WorkbenchMonthSummaryVO> = {}): WorkbenchMonthSummaryVO {
+};
+const makeSummary = (overrides: Partial<WorkbenchMonthSummaryVO> = {}): WorkbenchMonthSummaryVO => {
   return {
     month: MONTH,
     taughtCount: 18,
@@ -417,8 +417,8 @@ function makeSummary(overrides: Partial<WorkbenchMonthSummaryVO> = {}): Workbenc
     ],
     ...overrides,
   }
-}
-function makeBillData(overrides: Partial<BillPaidMonthVO> = {}): BillPaidMonthVO {
+};
+const makeBillData = (overrides: Partial<BillPaidMonthVO> = {}): BillPaidMonthVO => {
   const bill = {
     id: 11,
     month: MONTH,
@@ -444,21 +444,21 @@ function makeBillData(overrides: Partial<BillPaidMonthVO> = {}): BillPaidMonthVO
     bills: [bill, { ...bill, id: 12, studentName: '小红' }] as unknown as BillPaidMonthVO['bills'],
     ...overrides,
   }
-}
+};
 
 /* ------------------------------ 挂载辅助 ------------------------------ */
 let activeWrapper: VueWrapper | null = null
 let scrollIntoViewMock = vi.fn()
 
-async function settle(): Promise<void> {
+const settle = async (): Promise<void> => {
   for (let i = 0; i < 6; i += 1) {
     await flushPromises()
     await nextTick()
   }
-}
+};
 
 /** 默认带 view=today：驾驶舱成为无参默认视图后，本文件聚焦既有四视图行为，显式指定视图 */
-async function mountWorkbench(path = '/workbench?view=today') {
+const mountWorkbench = async (path = '/workbench?view=today') => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
@@ -502,7 +502,7 @@ async function mountWorkbench(path = '/workbench?view=today') {
   activeWrapper = wrapper
   await settle()
   return { wrapper, router }
-}
+};
 
 beforeEach(() => {
   localStorage.clear()
@@ -803,7 +803,7 @@ describe('views/workbench/WorkbenchView 助手 LESSON_DAILY 引导', () => {
 
   it('引导今日课次：保持今日课程并按 data-lesson-id 定位', async () => {
     lessonApi.getLesson.mockResolvedValue({ lessonId: 7, lessonDate: TODAY })
-    const { wrapper, router } = await mountWorkbench('/workbench?intent=daily&lessonId=7&date=' + TODAY)
+    const { wrapper, router } = await mountWorkbench(`/workbench?intent=daily&lessonId=7&date=${TODAY}`)
 
     expect(router.currentRoute.value.query).toEqual({ view: 'today' })
     expect(wrapper.find('.today-lessons-panel-stub').exists()).toBe(true)

@@ -7,6 +7,7 @@ import com.css.common.web.PageResult;
 import com.css.student.dto.StudentFilterQuery;
 import com.css.student.service.StudentFilterService;
 import com.css.student.vo.StudentListItemVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,7 +26,7 @@ public class StudentFilterController {
 
     @PostMapping("/filter")
     public ApiResponse<PageResult<StudentListItemVO>> page(@CurrentTeacher LoginTeacher teacher,
-                                                           @RequestBody(required = false) StudentFilterQuery query) {
+                                                           @Valid @RequestBody(required = false) StudentFilterQuery query) {
         StudentFilterQuery q = query == null
                 ? new StudentFilterQuery(null, null, null, null, 1, 20)
                 : query;

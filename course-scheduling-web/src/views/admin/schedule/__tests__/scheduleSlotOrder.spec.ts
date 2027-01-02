@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { sortSlotsByStartTime } from '../scheduleSlotOrder'
 
-function slot(id: number, startTime: string, sortOrder: number) {
+const slot = (id: number, startTime: string, sortOrder: number) => {
   return { id, startTime, endTime: '12:00', name: '', sortOrder }
-}
+};
 
 describe('views/admin/schedule/scheduleSlotOrder', () => {
   it('按开始时间升序，修正 sortOrder 重复导致的乱序', () => {

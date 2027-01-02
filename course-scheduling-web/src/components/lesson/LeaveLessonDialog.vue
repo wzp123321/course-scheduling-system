@@ -50,7 +50,7 @@ const hintText = computed(() => {
   return isBackfill.value ? `${base} 历史遗留补录不会修改已生成的历史收费单。` : base
 })
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const l = props.lesson
   if (!l || submitting.value) return
   if (!reasonType.value) {
@@ -91,7 +91,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type { CSSProperties } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -62,7 +63,7 @@ const {
 )
 
 const exporting = ref(false)
-async function onExportPending(): Promise<void> {
+const onExportPending = async (): Promise<void> => {
   exporting.value = true
   try {
     const count = await exportRefundPendings(pendingQuery)
@@ -72,9 +73,9 @@ async function onExportPending(): Promise<void> {
   } finally {
     exporting.value = false
   }
-}
+};
 
-async function onExportRefunds(): Promise<void> {
+const onExportRefunds = async (): Promise<void> => {
   exporting.value = true
   try {
     const count = await exportRefunds(refundQuery)
@@ -84,7 +85,7 @@ async function onExportRefunds(): Promise<void> {
   } finally {
     exporting.value = false
   }
-}
+};
 
 const transferState = reactive<{ visible: boolean; row: RefundPendingVO | null; loading: boolean }>({
   visible: false,
@@ -92,23 +93,23 @@ const transferState = reactive<{ visible: boolean; row: RefundPendingVO | null; 
   loading: false,
 })
 
-function resetPendingFilters(): void {
+const resetPendingFilters = (): void => {
   pendingQuery.status = ''
   pendingQuery.studentId = null
   void pendingSearch()
-}
+};
 
-function openTransfer(row: RefundPendingVO): void {
+const openTransfer = (row: RefundPendingVO): void => {
   transferState.row = row
   transferState.visible = true
-}
+};
 
-function transferHint(row: RefundPendingVO | null): string {
+const transferHint = (row: RefundPendingVO | null): string => {
   if (!row) return ''
   return `${row.studentName} · ${row.subjectName} · ${monthLabel(row.sourceMonth)} 折价 ${formatYuan(row.amount)}`
-}
+};
 
-async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
+const onTransferConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const row = transferState.row
   if (!row || transferState.loading) return
   transferState.loading = true
@@ -125,7 +126,7 @@ async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     transferState.loading = false
   }
-}
+};
 
 /* ------------------------------ 面板 B：退费单 ------------------------------ */
 
@@ -170,42 +171,42 @@ const refundDate = ref(todayStr())
 const refundDateError = ref('')
 
 /** 到账日期不得晚于今天（东八区，契约 §10.3） */
-function disableFutureDate(date: Date): boolean {
+const disableFutureDate = (date: Date): boolean => {
   return formatDate(date) > todayStr()
-}
+};
 
-function resetRefundFilters(): void {
+const resetRefundFilters = (): void => {
   refundQuery.status = ''
   refundQuery.studentId = null
   void refundSearch()
-}
+};
 
-function openRefunded(row: RefundListItemVO): void {
+const openRefunded = (row: RefundListItemVO): void => {
   refundedState.row = row
   refundDate.value = todayStr()
   refundDateError.value = ''
   refundedState.visible = true
-}
+};
 
-function openDetail(row: RefundListItemVO): void {
+const openDetail = (row: RefundListItemVO): void => {
   detailState.refundId = row.id
   detailState.visible = true
-}
+};
 
-function refundedHint(row: RefundListItemVO | null): string {
+const refundedHint = (row: RefundListItemVO | null): string => {
   if (!row) return ''
   return `${row.studentName} · 退费单 ${formatYuan(row.totalAmount)} · ${monthLabel(row.billMonth)}`
-}
+};
 
-function refundDetailText(row: RefundListItemVO): string {
+const refundDetailText = (row: RefundListItemVO): string => {
   return (
     (row.items ?? [])
       .map((item) => `${item.subjectName} ${item.lessonCount} 节 × ${formatYuan(item.unitPrice)}`)
       .join('，') || '—'
   )
-}
+};
 
-async function onRefundedConfirm(payload: OpConfirmPayload): Promise<void> {
+const onRefundedConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const row = refundedState.row
   if (!row || refundedState.loading) return
   if (!refundDate.value) {
@@ -233,7 +234,7 @@ async function onRefundedConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     refundedState.loading = false
   }
-}
+};
 
 onMounted(() => {
   void enums.ensureLoaded()
@@ -274,7 +275,7 @@ const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
 let guideFullPath = ''
 let guideRunning = false
 
-async function clearGuideQuery(): Promise<void> {
+const clearGuideQuery = async (): Promise<void> => {
   if (route.query.intent === undefined) return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, [
     'intent',
@@ -283,19 +284,19 @@ async function clearGuideQuery(): Promise<void> {
     'studentId',
   ])
   await router.replace({ path: route.path, query: rest })
-}
+};
 
-async function loadRefundForGuide(id: number): Promise<RefundListItemVO | null> {
+const loadRefundForGuide = async (id: number): Promise<RefundListItemVO | null> => {
   try {
     return await getRefund(id)
   } catch {
     ElMessage.warning(GUIDE_INVALID)
     return null
   }
-}
+};
 
 /** 未挂账退款无按 ID 详情接口：逐页（size=100）查找并校验状态，绝不取第一页猜一行 */
-async function findPendingRefund(id: number): Promise<RefundPendingVO | null | 'error'> {
+const findPendingRefund = async (id: number): Promise<RefundPendingVO | null | 'error'> => {
   try {
     let page = 1
     for (;;) {
@@ -311,9 +312,9 @@ async function findPendingRefund(id: number): Promise<RefundPendingVO | null | '
     ElMessage.warning('查询未挂账退款失败，请稍后重试')
     return 'error'
   }
-}
+};
 
-async function handleGuideIntent(): Promise<void> {
+const handleGuideIntent = async (): Promise<void> => {
   const intent = singleQueryValue(route.query.intent)
   if (!intent) {
     guideFullPath = ''
@@ -386,11 +387,16 @@ async function handleGuideIntent(): Promise<void> {
     guideRunning = false
     await clearGuideQuery()
   }
-}
+};
 
-function pendingRowClassName({ row }: { row: RefundPendingVO }): string {
+const pendingCellStyle = ({ row }: { row: RefundPendingVO }): CSSProperties =>
+  guidedPendingId.value !== null && row.id === guidedPendingId.value
+    ? { backgroundColor: 'var(--el-color-warning-light-9)' }
+    : {}
+
+const pendingRowClassName = ({ row }: { row: RefundPendingVO }): string => {
   return guidedPendingId.value !== null && row.id === guidedPendingId.value ? 'agent-guided-row' : ''
-}
+};
 
 watch(
   () => route.query,
@@ -425,7 +431,9 @@ watch(
         empty-text="暂无未挂账退款"
         height="100%"
         :row-class-name="pendingRowClassName"
+        :cell-style="pendingCellStyle"
       >
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="学生" width="92">
         <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
       </el-table-column>
@@ -496,6 +504,7 @@ watch(
 
     <div class="table-scroll">
       <el-table :data="refundList" v-loading="refundLoading" row-key="id" empty-text="暂无退费单" height="100%">
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="学生" width="92">
         <template #default="{ row }"><span class="cell-strong">{{ row.studentName }}</span></template>
       </el-table-column>
@@ -590,7 +599,7 @@ watch(
 <style scoped>
 .panel-filters {
   padding: 10px 16px;
-  border-bottom: 1px solid #e5e6eb;
+  border-bottom: 1px solid var(--el-border-color-light);
   flex-shrink: 0;
 }
 .panel-section-title {
@@ -617,12 +626,8 @@ watch(
   line-height: 1.6;
 }
 .field-error {
-  color: #d03050;
+  color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.6;
-}
-/* 助手引导定位的未挂账退款行（仅高亮，不打开弹窗） */
-:deep(.agent-guided-row) {
-  background: var(--el-color-warning-light-9, #fdf6ec) !important;
 }
 </style>

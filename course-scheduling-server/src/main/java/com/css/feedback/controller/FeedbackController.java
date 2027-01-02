@@ -58,7 +58,7 @@ public class FeedbackController {
     @PostMapping("/inbox/list")
     public ApiResponse<List<FeedbackRecord>> inbox(
             @RequestHeader(value = "X-Feedback-Inbox-Token", required = false) String token,
-            @RequestBody(required = false) FeedbackInboxQuery query) {
+            @Valid @RequestBody(required = false) FeedbackInboxQuery query) {
         return ApiResponse.ok(feedbackService.inbox(token, query));
     }
 

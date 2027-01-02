@@ -31,9 +31,9 @@ interface RawFile {
   size: number
 }
 
-function rawFile(name: string, size = 100): RawFile {
+const rawFile = (name: string, size = 100): RawFile => {
   return { name, size }
-}
+};
 
 const uploaded = (id: number): UploadResultVO => ({
   id,
@@ -42,7 +42,7 @@ const uploaded = (id: number): UploadResultVO => ({
   sizeBytes: 100,
 })
 
-function deferred<T>() {
+const deferred = <T>() => {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
   const promise = new Promise<T>((res, rej) => {
@@ -50,9 +50,9 @@ function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
-}
+};
 
-function mountUpload(props: Record<string, unknown> = {}) {
+const mountUpload = (props: Record<string, unknown> = {}) => {
   const clearFiles = vi.fn()
   const ElUpload = defineComponent({
     name: 'ElUpload',
@@ -67,12 +67,12 @@ function mountUpload(props: Record<string, unknown> = {}) {
     global: { components: { ElUpload, ElImage, ElIcon } },
   })
   return { wrapper, clearFiles, ElUpload }
-}
+};
 
-function onChangeOf(wrapper: ReturnType<typeof mountUpload>['wrapper']): (file: { raw?: RawFile }) => Promise<void> {
+const onChangeOf = (wrapper: ReturnType<typeof mountUpload>['wrapper']): (file: { raw?: RawFile }) => Promise<void> => {
   const upload = wrapper.findComponent({ name: 'ElUpload' })
   return upload.props('onChange') as (file: { raw?: RawFile }) => Promise<void>
-}
+};
 
 const uploadOk = () =>
   uploadImage.mockResolvedValue({ id: 7, url: '/uploads/7.jpg', originalName: 'a.jpg', sizeBytes: 100 })

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.css.common.dict.DictService;
 import com.css.common.dict.DictType;
 import com.css.common.enums.LessonOriginType;
+import com.css.common.file.UploadUrlSigner;
 import com.css.common.enums.LessonStatus;
 import com.css.common.enums.OperationAction;
 import com.css.common.enums.OperationObjectType;
@@ -19,7 +20,6 @@ import com.css.lesson.mapper.LessonListQuery;
 import com.css.lesson.mapper.LessonListRow;
 import com.css.lesson.mapper.LessonMapper;
 import com.css.lesson.service.LessonService;
-import com.css.lesson.vo.LessonListItemVO;
 import com.css.workbench.vo.AttendanceDeferralsVO;
 import com.css.workbench.vo.AttendanceLessonVO;
 import com.css.workbench.vo.AttendanceMakeupVO;
@@ -71,13 +71,16 @@ public class AttendanceService {
     private final OperationLogMapper operationLogMapper;
     private final AttachmentMapper attachmentMapper;
     private final DictService dictService;
+    private final UploadUrlSigner uploadUrlSigner;
 
     public AttendanceService(LessonMapper lessonMapper, OperationLogMapper operationLogMapper,
-                             AttachmentMapper attachmentMapper, DictService dictService) {
+                             AttachmentMapper attachmentMapper, DictService dictService,
+                             UploadUrlSigner uploadUrlSigner) {
         this.lessonMapper = lessonMapper;
         this.operationLogMapper = operationLogMapper;
         this.attachmentMapper = attachmentMapper;
         this.dictService = dictService;
+        this.uploadUrlSigner = uploadUrlSigner;
     }
 
     public AttendanceMonthVO month(Long teacherId, YearMonth month, Long studentId) {
@@ -105,6 +108,102 @@ public class AttendanceService {
         List<LessonListRow> deferralRows = nullSafe(lessonMapper.selectRows(deferralQuery));
 
         // 3. 载入课次及其来源链；补课指向的待排可能在上个月，不能只在当月数据中找。
+        LessonGraph graph = loadLessonGraph(teacherId, rows, deferralRows);
+        Map<Long, Lesson> lessons = graph.lessons();
+        Map<Long, Lesson> deferredChildByOrigin = graph.deferredChildByOrigin();
+        Map<Long, Lesson> makeupByDeferred = graph.makeupByDeferred();
+
+        // 4. 批量查询课次留痕与学生暂停主记录（历史说明回退）。
+        List<OperationLogRow> lessonLogRows = lessons.isEmpty() ? List.of()
+                : nullSafe(operationLogMapper.selectRowsByObjectIds(teacherId,
+                OperationObjectType.LESSON.getCode(), new ArrayList<>(lessons.keySet()), null));
+        Map<Long, List<OperationLogRow>> logsByLesson = new HashMap<>();
+        for (OperationLogRow log : lessonLogRows) {
+            logsByLesson.computeIfAbsent(log.getObjectId(), key -> new ArrayList<>()).add(log);
+        }
+        Set<Long> studentIds = new LinkedHashSet<>();
+        for (Lesson lesson : lessons.values()) {
+            if (lesson.getStudentId() != null) {
+                studentIds.add(lesson.getStudentId());
+            }
+        }
+        List<OperationLogRow> pauseLogRows = studentIds.isEmpty() ? List.of()
+                : nullSafe(operationLogMapper.selectRowsByObjectIds(teacherId,
+                OperationObjectType.STUDENT.getCode(), new ArrayList<>(studentIds),
+                OperationAction.STUDENT_PAUSE.getCode()));
+        Map<Long, List<OperationLogRow>> pauseLogsByStudent = new HashMap<>();
+        for (OperationLogRow log : pauseLogRows) {
+            pauseLogsByStudent.computeIfAbsent(log.getObjectId(), key -> new ArrayList<>()).add(log);
+        }
+        Map<String, String> reasonLabels = new HashMap<>();
+        dictService.items(DictType.ATTENDANCE_REASON).forEach(item -> reasonLabels.put(item.code(), item.label()));
+
+        Resolver resolver = new Resolver(lessons, logsByLesson, pauseLogsByStudent, reasonLabels);
+        Map<Long, Resolved> resolved = new HashMap<>();
+        for (Long id : lessons.keySet()) {
+            resolved.put(id, resolver.resolve(id));
+        }
+        Set<Long> attachmentLogIds = new LinkedHashSet<>();
+        for (Resolved value : resolved.values()) {
+            if (value.attachmentLogId() != null) {
+                attachmentLogIds.add(value.attachmentLogId());
+            }
+        }
+        Map<Long, List<AttachmentVO>> attachments = attachments(attachmentLogIds);
+
+        // 5. 时隙、课次、顺延清单与汇总。
+        List<LessonListRow> orderedRows = sortLessonRows(rows);
+        List<AttendanceSlotVO> slots = buildSlots(orderedRows);
+        List<AttendanceLessonVO> lessonItems = new ArrayList<>(orderedRows.size());
+        for (LessonListRow row : orderedRows) {
+            Lesson lesson = lessons.get(row.getId());
+            Resolved value = resolved.get(row.getId());
+            if (lesson == null || value == null) {
+                continue;
+            }
+            lessonItems.add(item(lesson, row, value, attachments, lessons, logsByLesson,
+                    deferredChildByOrigin, makeupByDeferred));
+        }
+
+        DeferralItems deferralResult = buildDeferralItems(deferralRows, lessons, resolved, attachments,
+                logsByLesson, deferredChildByOrigin, makeupByDeferred);
+        List<AttendanceLessonVO> deferralItems = deferralResult.items();
+        int pendingNow = deferralResult.pendingNow();
+        int scheduledNow = deferralResult.scheduledNow();
+        List<Lesson> historicalPending = nullSafe(lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
+                .select(Lesson::getBelongMonth)
+                .eq(Lesson::getTeacherId, teacherId)
+                .eq(studentId != null, Lesson::getStudentId, studentId)
+                .eq(Lesson::getStatus, DEFERRED_PENDING)
+                .lt(Lesson::getBelongMonth, monthText)));
+        Map<String, Integer> historicalByMonth = new TreeMap<>(Comparator.reverseOrder());
+        for (Lesson historicalLesson : historicalPending) {
+            if (historicalLesson.getBelongMonth() != null) {
+                historicalByMonth.merge(historicalLesson.getBelongMonth(), 1, Integer::sum);
+            }
+        }
+        List<AttendancePendingMonthVO> historyPendingMonths = historicalByMonth.entrySet().stream()
+                .map(entry -> new AttendancePendingMonthVO(entry.getKey(), entry.getValue()))
+                .toList();
+        int historyPendingCount = historicalPending.size();
+        AttendanceDeferralsVO deferrals = new AttendanceDeferralsVO(deferralItems, pendingNow,
+                scheduledNow, historyPendingCount, historyPendingMonths);
+
+        return new AttendanceMonthVO(monthText, today, slots, lessonItems, deferrals,
+                summary(orderedRows));
+    }
+
+    private List<LessonListRow> sortLessonRows(List<LessonListRow> rows) {
+        List<LessonListRow> orderedRows = new ArrayList<>(rows);
+        orderedRows.sort(Comparator.comparing(LessonListRow::getLessonDate,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(LessonListRow::getSlotStart, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(LessonListRow::getSlotEnd, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(LessonListRow::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+        return orderedRows;
+    }
+
+    private LessonGraph loadLessonGraph(Long teacherId, List<LessonListRow> rows, List<LessonListRow> deferralRows) {
         Set<Long> initialIds = new LinkedHashSet<>();
         for (LessonListRow row : rows) {
             initialIds.add(row.getId());
@@ -168,64 +267,15 @@ public class AttendanceService {
                 }
             }
         }
+        return new LessonGraph(lessons, deferredChildByOrigin, makeupByDeferred);
+    }
 
-        // 4. 批量查询课次留痕与学生暂停主记录（历史说明回退）。
-        List<OperationLogRow> lessonLogRows = lessons.isEmpty() ? List.of()
-                : nullSafe(operationLogMapper.selectRowsByObjectIds(teacherId,
-                OperationObjectType.LESSON.getCode(), new ArrayList<>(lessons.keySet()), null));
-        Map<Long, List<OperationLogRow>> logsByLesson = new HashMap<>();
-        for (OperationLogRow log : lessonLogRows) {
-            logsByLesson.computeIfAbsent(log.getObjectId(), key -> new ArrayList<>()).add(log);
-        }
-        Set<Long> studentIds = new LinkedHashSet<>();
-        for (Lesson lesson : lessons.values()) {
-            if (lesson.getStudentId() != null) {
-                studentIds.add(lesson.getStudentId());
-            }
-        }
-        List<OperationLogRow> pauseLogRows = studentIds.isEmpty() ? List.of()
-                : nullSafe(operationLogMapper.selectRowsByObjectIds(teacherId,
-                OperationObjectType.STUDENT.getCode(), new ArrayList<>(studentIds),
-                OperationAction.STUDENT_PAUSE.getCode()));
-        Map<Long, List<OperationLogRow>> pauseLogsByStudent = new HashMap<>();
-        for (OperationLogRow log : pauseLogRows) {
-            pauseLogsByStudent.computeIfAbsent(log.getObjectId(), key -> new ArrayList<>()).add(log);
-        }
-        Map<String, String> reasonLabels = new HashMap<>();
-        dictService.items(DictType.ATTENDANCE_REASON).forEach(item -> reasonLabels.put(item.code(), item.label()));
-
-        Resolver resolver = new Resolver(lessons, logsByLesson, pauseLogsByStudent, reasonLabels);
-        Map<Long, Resolved> resolved = new HashMap<>();
-        for (Long id : lessons.keySet()) {
-            resolved.put(id, resolver.resolve(id));
-        }
-        Set<Long> attachmentLogIds = new LinkedHashSet<>();
-        for (Resolved value : resolved.values()) {
-            if (value.attachmentLogId() != null) {
-                attachmentLogIds.add(value.attachmentLogId());
-            }
-        }
-        Map<Long, List<AttachmentVO>> attachments = attachments(attachmentLogIds);
-
-        // 5. 时隙、课次、顺延清单与汇总。
-        List<LessonListRow> orderedRows = new ArrayList<>(rows);
-        orderedRows.sort(Comparator.comparing(LessonListRow::getLessonDate,
-                        Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(LessonListRow::getSlotStart, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(LessonListRow::getSlotEnd, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(LessonListRow::getId, Comparator.nullsLast(Comparator.naturalOrder())));
-        List<AttendanceSlotVO> slots = buildSlots(orderedRows);
-        List<AttendanceLessonVO> lessonItems = new ArrayList<>(orderedRows.size());
-        for (LessonListRow row : orderedRows) {
-            Lesson lesson = lessons.get(row.getId());
-            Resolved value = resolved.get(row.getId());
-            if (lesson == null || value == null) {
-                continue;
-            }
-            lessonItems.add(item(lesson, row, value, attachments, lessons, logsByLesson,
-                    deferredChildByOrigin, makeupByDeferred));
-        }
-
+    private DeferralItems buildDeferralItems(List<LessonListRow> deferralRows, Map<Long, Lesson> lessons,
+                                             Map<Long, Resolved> resolved,
+                                             Map<Long, List<AttachmentVO>> attachments,
+                                             Map<Long, List<OperationLogRow>> logsByLesson,
+                                             Map<Long, Lesson> deferredChildByOrigin,
+                                             Map<Long, Lesson> makeupByDeferred) {
         List<LessonListRow> orderedDeferrals = new ArrayList<>(deferralRows);
         orderedDeferrals.sort(Comparator.comparing((LessonListRow row) -> originalDate(lessons.get(row.getId()), lessons),
                         Comparator.nullsLast(Comparator.naturalOrder()))
@@ -248,27 +298,14 @@ public class AttendanceService {
             deferralItems.add(item(lesson, row, value, attachments, lessons, logsByLesson,
                     deferredChildByOrigin, makeupByDeferred));
         }
-        List<Lesson> historicalPending = nullSafe(lessonMapper.selectList(new LambdaQueryWrapper<Lesson>()
-                .select(Lesson::getBelongMonth)
-                .eq(Lesson::getTeacherId, teacherId)
-                .eq(studentId != null, Lesson::getStudentId, studentId)
-                .eq(Lesson::getStatus, DEFERRED_PENDING)
-                .lt(Lesson::getBelongMonth, monthText)));
-        Map<String, Integer> historicalByMonth = new TreeMap<>(Comparator.reverseOrder());
-        for (Lesson historicalLesson : historicalPending) {
-            if (historicalLesson.getBelongMonth() != null) {
-                historicalByMonth.merge(historicalLesson.getBelongMonth(), 1, Integer::sum);
-            }
-        }
-        List<AttendancePendingMonthVO> historyPendingMonths = historicalByMonth.entrySet().stream()
-                .map(entry -> new AttendancePendingMonthVO(entry.getKey(), entry.getValue()))
-                .toList();
-        int historyPendingCount = historicalPending.size();
-        AttendanceDeferralsVO deferrals = new AttendanceDeferralsVO(deferralItems, pendingNow,
-                scheduledNow, historyPendingCount, historyPendingMonths);
+        return new DeferralItems(deferralItems, pendingNow, scheduledNow);
+    }
 
-        return new AttendanceMonthVO(monthText, today, slots, lessonItems, deferrals,
-                summary(orderedRows));
+    private record LessonGraph(Map<Long, Lesson> lessons, Map<Long, Lesson> deferredChildByOrigin,
+                               Map<Long, Lesson> makeupByDeferred) {
+    }
+
+    private record DeferralItems(List<AttendanceLessonVO> items, int pendingNow, int scheduledNow) {
     }
 
     private AttendanceLessonVO item(Lesson lesson, LessonListRow row, Resolved value,
@@ -381,7 +418,7 @@ public class AttendanceService {
         }
         for (Attachment attachment : nullSafe(attachmentMapper.selectByLogIds(new ArrayList<>(logIds)))) {
             map.computeIfAbsent(attachment.getLogId(), key -> new ArrayList<>())
-                    .add(new AttachmentVO(attachment.getId(), attachment.getUrl()));
+                    .add(new AttachmentVO(attachment.getId(), uploadUrlSigner.sign(attachment.getUrl())));
         }
         return map;
     }

@@ -13,7 +13,7 @@ import type { AgentSseEnvelope } from '@/types/agent'
 
 const encoder = new TextEncoder()
 
-function sseResponse(chunks: Array<string | Uint8Array>, contentType = 'text/event-stream; charset=utf-8') {
+const sseResponse = (chunks: Array<string | Uint8Array>, contentType = 'text/event-stream; charset=utf-8') => {
   const body = new ReadableStream({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(typeof chunk === 'string' ? encoder.encode(chunk) : chunk)
@@ -27,11 +27,11 @@ function sseResponse(chunks: Array<string | Uint8Array>, contentType = 'text/eve
     body,
     text: async () => '',
   } as unknown as Response
-}
+};
 
-function frame(env: Record<string, unknown>, extra = ''): string {
+const frame = (env: Record<string, unknown>, extra = ''): string => {
   return `event: ${String(env.type)}\nid: ${String(env.seq)}\ndata: ${JSON.stringify(env)}\n${extra}\n`
-}
+};
 
 const started = {
   runId: 7,
@@ -101,7 +101,7 @@ describe('streamAgentRunEvents（SSE 客户端）', () => {
   })
 
   it('容忍心跳注释、CRLF、分块拆帧（包括多字节 UTF-8 被拆开）与多行 data', async () => {
-    const bytes = encoder.encode(frame(started) + frame(message) + ': heartbeat\n\n')
+    const bytes = encoder.encode(`${frame(started)}${frame(message)}: heartbeat\n\n`)
     const chunks: Array<string | Uint8Array> = [': keep-alive\r\n\r\n']
     // 每 3 字节切一块，故意把中文与 JSON 拆开
     for (let i = 0; i < bytes.length; i += 3) chunks.push(bytes.slice(i, i + 3))

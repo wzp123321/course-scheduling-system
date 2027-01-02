@@ -85,12 +85,8 @@ const errorText = computed(() => {
   margin: 8px 12px;
   font-size: 12px;
 }
-.agent-run-progress :deep(.el-card__header) {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.agent-run-progress :deep(.el-card__body) {
-  padding: 8px 10px;
+.agent-run-progress {
+  --el-card-padding: 8px 10px;
 }
 .agent-run-head {
   display: flex;

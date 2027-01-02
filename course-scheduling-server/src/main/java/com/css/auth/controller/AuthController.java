@@ -73,4 +73,11 @@ public class AuthController {
         wechatAuthService.unbind(teacher.id());
         return ApiResponse.ok();
     }
+
+    /** POST /api/auth/logout 登出并吊销当前账号已签发的全部令牌（需登录）。 */
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(@CurrentTeacher LoginTeacher teacher) {
+        authService.logout(teacher.id());
+        return ApiResponse.ok();
+    }
 }

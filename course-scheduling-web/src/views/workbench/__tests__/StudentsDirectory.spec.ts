@@ -8,7 +8,7 @@ import type { WorkbenchStudentVO } from '@/types/workbench'
 
 const workbenchApi = vi.hoisted(() => ({ listWorkbenchStudents: vi.fn() }))
 vi.mock('@/api/workbench', () => workbenchApi)
-vi.mock('@/views/admin/students/StudentDetailDrawer.vue', async () => {
+vi.mock('@/components/student/StudentDetailDrawer.vue', async () => {
   const { defineComponent: d, h: createElement } = await import('vue')
   return {
     default: d({
@@ -103,7 +103,7 @@ const ElPagination = defineComponent({
   },
 })
 
-function makeStudent(overrides: Partial<WorkbenchStudentVO> = {}): WorkbenchStudentVO {
+const makeStudent = (overrides: Partial<WorkbenchStudentVO> = {}): WorkbenchStudentVO => {
   return {
     id: 1,
     name: '张同学',
@@ -118,18 +118,18 @@ function makeStudent(overrides: Partial<WorkbenchStudentVO> = {}): WorkbenchStud
     lastLessonStatusLabel: '已完成',
     ...overrides,
   }
-}
+};
 
 let wrapper: VueWrapper | null = null
 
-async function settle(): Promise<void> {
+const settle = async (): Promise<void> => {
   for (let i = 0; i < 4; i += 1) {
     await flushPromises()
     await nextTick()
   }
-}
+};
 
-async function mountDirectory() {
+const mountDirectory = async () => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
@@ -158,7 +158,7 @@ async function mountDirectory() {
   })
   await settle()
   return { wrapper, router }
-}
+};
 
 beforeEach(() => {
   workbenchApi.listWorkbenchStudents.mockReset().mockResolvedValue({

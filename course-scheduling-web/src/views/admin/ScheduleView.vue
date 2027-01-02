@@ -83,14 +83,14 @@ const exportRoster = computed(() =>
 )
 const scheduleInfo = computed(() => summarizeScheduleBoard(board.days.value, subjectId.value))
 
-function applyAdditions(additions: ScheduleAddition[]): number {
+const applyAdditions = (additions: ScheduleAddition[]): number => {
   for (const item of additions) {
     draft.addFromPool(item.studentId, item.date, item.slotId)
   }
   return additions.length
-}
+};
 
-async function copyPreviousMonth(): Promise<void> {
+const copyPreviousMonth = async (): Promise<void> => {
   if (!grid.value || !subjectId.value || !grid.value.editable || copyingPrevious.value) return
   const targetGrid = grid.value
   const targetSubjectId = subjectId.value
@@ -111,9 +111,9 @@ async function copyPreviousMonth(): Promise<void> {
   } finally {
     copyingPrevious.value = false
   }
-}
+};
 
-function openRepeatDialog(): void {
+const openRepeatDialog = (): void => {
   if (!grid.value || !grid.value.editable) return
   const firstDay = grid.value.days.find((day) => day.editable)?.date ?? grid.value.days[0]?.date ?? ''
   repeatForm.value = {
@@ -123,14 +123,14 @@ function openRepeatDialog(): void {
     weeks: 4,
   }
   repeatVisible.value = true
-}
+};
 
-function isRepeatDateDisabled(date: Date): boolean {
+const isRepeatDateDisabled = (date: Date): boolean => {
   const day = grid.value?.days.find((item) => item.date === formatDate(date))
   return !day?.editable
-}
+};
 
-function confirmRepeat(): void {
+const confirmRepeat = (): void => {
   if (!grid.value) return
   const form = repeatForm.value
   if (form.studentId === null || form.slotId === null || !form.startDate) {
@@ -150,9 +150,9 @@ function confirmRepeat(): void {
   }
   repeatVisible.value = false
   ElMessage.success(`已生成 ${added} 节按周重复草稿，请核对后保存`)
-}
+};
 
-async function loadGrid(): Promise<void> {
+const loadGrid = async (): Promise<void> => {
   if (!subjectId.value) {
     grid.value = null
     return
@@ -178,17 +178,17 @@ async function loadGrid(): Promise<void> {
   } finally {
     if (my === loadSeq) loading.value = false
   }
-}
+};
 
-async function refreshGridAfterSave(): Promise<void> {
+const refreshGridAfterSave = async (): Promise<void> => {
   if (!subjectId.value) return
   const g = await getSchedule({ subjectId: subjectId.value, month: month.value })
   g.slots = sortSlotsByStartTime(g.slots)
   grid.value = g
   draft.rebase(g)
-}
+};
 
-async function submitSave(): Promise<void> {
+const submitSave = async (): Promise<void> => {
   if (!subjectId.value || !grid.value) return
   saving.value = true
   try {
@@ -219,9 +219,9 @@ async function submitSave(): Promise<void> {
   } finally {
     saving.value = false
   }
-}
+};
 
-function handleSave(): void {
+const handleSave = (): void => {
   if (saving.value) return
   if (!grid.value || !grid.value.editable) {
     ElMessage.warning('当前月份只读，不可保存')
@@ -236,14 +236,14 @@ function handleSave(): void {
     return
   }
   void submitSave()
-}
+};
 
-function openExportDialog(): void {
+const openExportDialog = (): void => {
   if (!grid.value) return
   exportVisible.value = true
-}
+};
 
-async function handleScheduleExport(payload: { studentIds: number[]; format: ScheduleExportFormat }): Promise<void> {
+const handleScheduleExport = async (payload: { studentIds: number[]; format: ScheduleExportFormat }): Promise<void> => {
   if (!grid.value || exporting.value) return
   const students = pickScheduleExportStudents(exportRoster.value, payload.studentIds)
   if (!students.length) {
@@ -275,9 +275,9 @@ async function handleScheduleExport(payload: { studentIds: number[]; format: Sch
   } finally {
     exporting.value = false
   }
-}
+};
 
-async function handleTemplateExport(): Promise<void> {
+const handleTemplateExport = async (): Promise<void> => {
   if (!grid.value || templateExporting.value) return
   templateExporting.value = true
   try {
@@ -288,9 +288,9 @@ async function handleTemplateExport(): Promise<void> {
   } finally {
     templateExporting.value = false
   }
-}
+};
 
-async function discardDraft(): Promise<void> {
+const discardDraft = async (): Promise<void> => {
   try {
     await ElMessageBox.confirm('确定放弃当前未保存的排课改动吗？', '放弃草稿', {
       type: 'warning',
@@ -303,27 +303,27 @@ async function discardDraft(): Promise<void> {
   } catch {
     // 用户取消
   }
-}
+};
 
-function cancelPlacement(originLessonId: number): void {
+const cancelPlacement = (originLessonId: number): void => {
   const placement = board.placements.value[originLessonId]
   if (!placement) return
   draft.removeVirtual(placement.clientId)
   board.clearDrag()
   ElMessage.success('已取消排入，顺延课仍挂在待补区')
-}
+};
 
-function persistSelection(): void {
+const persistSelection = (): void => {
   if (selectionTeacherId <= 0) return
   saveScheduleSelection(selectionTeacherId, { month: month.value, subjectId: subjectId.value })
-}
+};
 
-function onSubjectOrMonthChange(): void {
+const onSubjectOrMonthChange = (): void => {
   board.clearDrag()
   staleWarning.value = null
   persistSelection()
   void loadGrid()
-}
+};
 
 watch([subjectId, month], onSubjectOrMonthChange)
 
@@ -345,13 +345,13 @@ onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
 let guideFullPath = ''
 let guideRunning = false
 
-async function clearGuideQuery(): Promise<void> {
+const clearGuideQuery = async (): Promise<void> => {
   if (route.query.intent === undefined) return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'subjectId', 'month'])
   await router.replace({ path: route.path, query: rest })
-}
+};
 
-async function handleGuideIntent(): Promise<void> {
+const handleGuideIntent = async (): Promise<void> => {
   const intent = singleQueryValue(route.query.intent)
   if (intent !== 'schedule') {
     guideFullPath = ''
@@ -408,7 +408,7 @@ async function handleGuideIntent(): Promise<void> {
     guideRunning = false
     await clearGuideQuery()
   }
-}
+};
 
 watch(
   () => route.query,

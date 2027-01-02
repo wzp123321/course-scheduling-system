@@ -70,15 +70,17 @@ class FileUploadTest extends AbstractApiTest {
                 .get("data");
         long id = data.get("id").asLong();
         String url = data.get("url").asText();
-        // /uploads/{yyyy}/{MM}/{uuid}.png
-        assertTrue(url.matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.png$"), "unexpected url: " + url);
+        // /uploads/{yyyy}/{MM}/{uuid}.png?exp=...&sig=...（签名 URL）
+        assertTrue(url.matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.png\\?exp=\\d+&sig=[0-9a-f]{64}$"),
+                "unexpected url: " + url);
+        String rawUrl = url.substring(0, url.indexOf('?'));
 
         // attachment 记录：归属当前教师、log_id=NULL、url/originalName/contentType/sizeBytes 正确
         Attachment saved = attachmentMapper.selectById(id);
         assertNotNull(saved);
         assertEquals(teacher.getId(), saved.getTeacherId());
         assertNull(saved.getLogId());
-        assertEquals(url, saved.getUrl());
+        assertEquals(rawUrl, saved.getUrl(), "库中只保存未签名相对路径");
         assertEquals("photo.png", saved.getOriginalName());
         assertEquals("image/png", saved.getContentType());
         assertEquals((long) PNG_BYTES.length, saved.getSizeBytes());
@@ -86,15 +88,19 @@ class FileUploadTest extends AbstractApiTest {
 
         // 落盘位置：{app.upload.dir}/{yyyy}/{MM}/{uuid}.png，内容一致
         Path baseDir = Paths.get(TEST_UPLOAD_DIR).toAbsolutePath().normalize();
-        Path diskFile = baseDir.resolve(url.substring("/uploads/".length())).normalize();
+        Path diskFile = baseDir.resolve(rawUrl.substring("/uploads/".length())).normalize();
         assertTrue(diskFile.startsWith(baseDir), "file must stay under upload dir: " + diskFile);
         assertTrue(Files.exists(diskFile), "uploaded file should exist on disk: " + diskFile);
         assertArrayEquals(PNG_BYTES, Files.readAllBytes(diskFile));
 
-        // 返回的 url 可经 /uploads/** 静态映射访问（GET 放行，无需令牌）
+        // 未签名直接访问 /uploads/** 一律拒绝；有效签名 URL 可访问；篡改签名被拒绝
+        mockMvc.perform(get(rawUrl))
+                .andExpect(status().isForbidden());
         mockMvc.perform(get(url))
                 .andExpect(status().isOk())
                 .andExpect(content().bytes(PNG_BYTES));
+        mockMvc.perform(get(rawUrl + "?exp=9999999999&sig=" + "0".repeat(64)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -115,7 +121,8 @@ class FileUploadTest extends AbstractApiTest {
         JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .get("data");
         String url = data.get("url").asText();
-        assertTrue(url.matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.jpeg$"), "unexpected url: " + url);
+        assertTrue(url.matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.jpeg\\?exp=\\d+&sig=[0-9a-f]{64}$"),
+                "unexpected url: " + url);
         assertTrue(!url.contains("..") && !url.contains("fakepath"), "stored path must not trust original filename");
 
         Attachment saved = attachmentMapper.selectById(data.get("id").asLong());

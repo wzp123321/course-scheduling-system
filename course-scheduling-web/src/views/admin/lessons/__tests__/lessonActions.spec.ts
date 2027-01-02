@@ -10,7 +10,7 @@ import {
 } from '../lessonActions'
 import type { LessonListItemVO } from '@/types/lesson'
 
-function makeRow(patch: Partial<LessonListItemVO> = {}): LessonListItemVO {
+const makeRow = (patch: Partial<LessonListItemVO> = {}): LessonListItemVO => {
   return {
     id: 1,
     studentId: 1,
@@ -46,7 +46,7 @@ function makeRow(patch: Partial<LessonListItemVO> = {}): LessonListItemVO {
     updatedAt: '2026-12-01T00:00:00',
     ...patch,
   }
-}
+};
 
 describe('correctionOptions', () => {
   it('COMPLETED 可改判部分上课或请假，PARTIAL 可改回已完成、调整时长或请假', () => {

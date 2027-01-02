@@ -69,14 +69,14 @@ const cfg = computed(() => (props.action ? STUDENT_ACTION_CONFIG[props.action] :
 const isReopen = computed(() => props.action === 'reopen')
 const studentName = computed(() => props.student?.name ?? '')
 
-function buildPriceRows(): void {
+const buildPriceRows = (): void => {
   priceRows.value = (props.student?.prices ?? []).map((price) => ({
     subjectId: price.subjectId,
     subjectName: price.subjectName,
     unitPriceYuan: centsToYuan(price.unitPrice),
   }))
   priceError.value = ''
-}
+};
 
 watch(
   [visible, () => props.action, () => props.student?.id],
@@ -90,13 +90,13 @@ watch(
   },
 )
 
-function onPriceInput(row: PriceRow, value: number | undefined): void {
+const onPriceInput = (row: PriceRow, value: number | undefined): void => {
   row.unitPriceYuan = value ?? null
   priceError.value = ''
-}
+};
 
 /** 校验复课单价表（至少一行，每行 0.01–99999 元/节）；通过时返回待提交的 prices */
-function collectReopenPrices(): StudentPriceInput[] | null {
+const collectReopenPrices = (): StudentPriceInput[] | null => {
   if (priceRows.value.length === 0) {
     priceError.value = '该生缺少学科收费标准，无法复课'
     return null
@@ -117,14 +117,14 @@ function collectReopenPrices(): StudentPriceInput[] | null {
   }
   priceError.value = ''
   return result
-}
+};
 
-function callAction(
+const callAction = (
   action: StudentAction,
   id: number,
   base: StudentStateReq,
   prices: StudentPriceInput[] | null,
-): Promise<StudentStateResultVO> {
+): Promise<StudentStateResultVO> => {
   switch (action) {
     case 'close':
       return closeStudent(id, base)
@@ -139,9 +139,9 @@ function callAction(
       return reopenStudent(id, req)
     }
   }
-}
+};
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const action = props.action
   const id = props.student?.id
   if (!action || id === undefined || id === null || submitting.value) return
@@ -178,7 +178,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>
@@ -244,7 +244,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 .reopen-subject {
   width: 64px;
   flex-shrink: 0;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
 }
 .reopen-number {
   flex: 1;
@@ -256,7 +256,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
 .price-error {
   width: 100%;
   margin-top: 4px;
-  color: #d03050;
+  color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.6;
 }

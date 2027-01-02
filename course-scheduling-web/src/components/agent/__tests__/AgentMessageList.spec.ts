@@ -111,7 +111,7 @@ const message = (id: number, role: string, content: string, meta: Record<string,
   createdAt: '2026-12-24 16:00:00',
 })
 
-function mountList(props: Record<string, unknown>) {
+const mountList = (props: Record<string, unknown>) => {
   return mount(AgentMessageList, {
     props: {
       messages: [],
@@ -131,7 +131,7 @@ function mountList(props: Record<string, unknown>) {
       stubs: { AgentActionCard: true, AgentGuideCard: true },
     },
   })
-}
+};
 
 describe('AgentMessageList 气泡映射', () => {
   it('用户消息右对齐、助手消息左对齐、办理结果走独立块', () => {
@@ -216,20 +216,20 @@ describe('AgentMessageList 加载更早与空态', () => {
 
 /* ------------------------------ 结构化澄清候选卡（6.2） ------------------------------ */
 
-function shanghaiNow(offsetMs = 0): string {
+const shanghaiNow = (offsetMs = 0): string => {
   const d = new Date(Date.now() + offsetMs + 8 * 3600 * 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(
     d.getUTCMinutes(),
   )}:${pad(d.getUTCSeconds())}`
-}
+};
 
 const clarifyCandidates = [
   { type: 'STUDENT', id: 12, label: '张三（2024级）', hint: '剩余 3 课时' },
   { type: 'STUDENT', id: 15, label: '张三（2023级）' },
 ]
 
-function clarifyMeta(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+const clarifyMeta = (overrides: Record<string, unknown> = {}): Record<string, unknown> => {
   return {
     clarification: {
       sourceTool: 'student.read',
@@ -242,12 +242,12 @@ function clarifyMeta(overrides: Record<string, unknown> = {}): Record<string, un
       ...overrides,
     },
   }
-}
+};
 
-function isSubmitDisabled(wrapper: ReturnType<typeof mountList>): boolean {
+const isSubmitDisabled = (wrapper: ReturnType<typeof mountList>): boolean => {
   const button = wrapper.find('.agent-clarify-submit')
   return (button.element as HTMLButtonElement).disabled === true || button.attributes('disabled') !== undefined
-}
+};
 
 describe('AgentMessageList 结构化澄清候选卡', () => {
   it('单选：selectionMode 缺省按 SINGLE 渲染候选卡，提交后向上抛 clarification-submit', async () => {
@@ -350,7 +350,7 @@ describe('AgentDrawer 澄清卡提交接线', () => {
     },
   })
 
-  async function mountDrawer() {
+  const mountDrawer = async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/admin', component: { render: () => h('div') } }],
@@ -368,7 +368,7 @@ describe('AgentDrawer 澄清卡提交接线', () => {
         },
       },
     })
-  }
+  };
 
   it('提交只调用既有 agent.sendMessage(结构化追问)，不触发动作确认或其他写操作', async () => {
     fakeAgent.messages = [

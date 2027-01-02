@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import BillDetailBlock from '../BillDetailBlock.vue'
+import BillDetailBlock from '@/components/billing/BillDetailBlock.vue'
 import type { BillListItemVO } from '@/types/billing'
 
-function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
+const makeBill = (overrides: Partial<BillListItemVO> = {}): BillListItemVO => {
   return {
     id: 201,
     month: '2026-12',
@@ -21,7 +21,7 @@ function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
     updatedAt: '2026-12-01 08:00:00',
     ...overrides,
   }
-}
+};
 
 describe('BillDetailBlock 收费单明细块', () => {
   it('无任何明细与折价时展示空状态', () => {

@@ -16,12 +16,12 @@ import {
  * Excel 与图片均为同一套「日期 × 时间段」网格，单元格只出现所选学生。
  * 两种格式都只生成 1 个文件，返回生成的文件数供页面提示。
  */
-export async function exportScheduleFiles(
+export const exportScheduleFiles = async (
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
   format: ScheduleExportFormat,
-): Promise<number> {
+): Promise<number> => {
   if (students.length === 0) throw new Error('请选择要导出的学生')
   const baseName = scheduleExportFileBase(students, meta)
   if (format === 'xlsx') {
@@ -33,10 +33,10 @@ export async function exportScheduleFiles(
   const blob = await renderScheduleImage(students, matrix, meta)
   downloadBlob(blob, `${baseName}.png`)
   return 1
-}
+};
 
 /** 生成并下载空白排课模板（日期 × 时段，单元格留空）。 */
-export async function exportScheduleTemplate(input: ScheduleTemplateInput): Promise<void> {
+export const exportScheduleTemplate = async (input: ScheduleTemplateInput): Promise<void> => {
   const blob = await createScheduleTemplateBlob(input)
   downloadBlob(blob, `排课模板_${monthLabel(input.month).replace(/\s+/g, '')}.xlsx`)
-}
+};

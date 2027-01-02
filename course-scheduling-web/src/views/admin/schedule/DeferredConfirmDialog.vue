@@ -19,9 +19,9 @@ const emit = defineEmits<{
 const placedCount = computed(() => props.cards.filter((c) => !!props.placements[c.originLessonId]).length)
 const leftCount = computed(() => props.cards.length - placedCount.value)
 
-function close(): void {
+const close = (): void => {
   emit('update:modelValue', false)
-}
+};
 </script>
 
 <template>
@@ -35,11 +35,11 @@ function close(): void {
     <div class="task-tip" style="margin-bottom: 12px">
       本次补 <b>{{ placedCount }}</b> 节，剩余 <b>{{ leftCount }}</b> 节未排入
     </div>
-    <div style="border: 1px solid #f0f1f3; border-radius: 4px; overflow: hidden">
+    <div style="border: 1px solid var(--el-border-color-lighter); border-radius: 4px; overflow: hidden">
       <div
         v-for="(card, index) in cards"
         :key="card.originLessonId"
-        style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #f0f1f3"
+        style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--el-border-color-lighter)"
         :style="index === cards.length - 1 ? 'border-bottom: none' : ''"
       >
         <el-tag v-if="placements[card.originLessonId]" type="warning" effect="light" style="flex-shrink: 0">

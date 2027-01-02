@@ -27,7 +27,7 @@ const message = {
   success: vi.spyOn(ElMessage, 'success'),
 }
 
-function mountView() {
+const mountView = () => {
   return mount(LoginView, {
     global: {
       components: {
@@ -38,11 +38,11 @@ function mountView() {
       },
     },
   })
-}
+};
 
-function buttonByText(wrapper: ReturnType<typeof mountView>, text: string) {
+const buttonByText = (wrapper: ReturnType<typeof mountView>, text: string) => {
   return wrapper.findAll('button').find((b) => b.text() === text)!
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

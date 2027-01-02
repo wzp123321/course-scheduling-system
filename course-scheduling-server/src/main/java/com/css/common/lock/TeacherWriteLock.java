@@ -1,6 +1,6 @@
 package com.css.common.lock;
 
-import com.css.auth.mapper.TeacherMapper;
+import com.css.common.security.TeacherAuthLookup;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -12,10 +12,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class TeacherWriteLock {
 
-    private final TeacherMapper teacherMapper;
+    private final TeacherAuthLookup teacherAuthLookup;
 
-    public TeacherWriteLock(TeacherMapper teacherMapper) {
-        this.teacherMapper = teacherMapper;
+    public TeacherWriteLock(TeacherAuthLookup teacherAuthLookup) {
+        this.teacherAuthLookup = teacherAuthLookup;
     }
 
     /**
@@ -30,6 +30,6 @@ public class TeacherWriteLock {
         }
         // 教师不存在时 SELECT 不返回行（真实请求的 teacherId 来自 JWT，必然存在）；
         // 这里不额外抛业务异常，避免只读/纯服务测试使用无 teacher 行的造数时改变既有异常语义。
-        teacherMapper.selectIdForUpdate(teacherId);
+        teacherAuthLookup.lockForUpdate(teacherId);
     }
 }

@@ -6,7 +6,6 @@ import com.css.agent.tool.AgentToolContext;
 import com.css.agent.tool.AgentToolGroup;
 import com.css.agent.tool.AgentToolProvider;
 import com.css.agent.tool.AgentToolSchemas;
-import com.css.agent.tool.ToolErrorCode;
 import com.css.agent.tool.ToolOutcome;
 import com.css.agent.tool.ToolType;
 import com.css.common.enums.OperationObjectType;
@@ -41,7 +40,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -536,8 +534,15 @@ public class TeachingReadToolProvider extends ReadToolSupport implements AgentTo
         assertStudentOwned(ctx, studentId);
         assertSubjectUsable(subjectId);
         WorkbenchLessonListVO monthLessons = workbenchService.monthLessons(ctx.getTeacherId(), month, subjectId, true);
-        int total = 0, completed = 0, partial = 0, pending = 0, paused = 0, leave = 0, rescheduled = 0,
-                deferredScheduled = 0, cancelled = 0;
+        int total = 0;
+        int completed = 0;
+        int partial = 0;
+        int pending = 0;
+        int paused = 0;
+        int leave = 0;
+        int rescheduled = 0;
+        int deferredScheduled = 0;
+        int cancelled = 0;
         for (WorkbenchLessonVO lesson : monthLessons.lessons()) {
             if (studentId != null && !studentId.equals(lesson.studentId())) {
                 continue;

@@ -62,23 +62,23 @@ export interface ScheduleExportMatrix {
   days: ScheduleExportDay[]
 }
 
-function pad2(value: number): string {
+const pad2 = (value: number): string => {
   return String(value).padStart(2, '0')
-}
+};
 
 /** 本地时间 'YYYY-MM-DD HH:mm'，用于文件名与图片页眉。 */
-export function formatScheduleExportTime(date: Date = new Date()): string {
+export const formatScheduleExportTime = (date: Date = new Date()): string => {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`
-}
+};
 
-function lessonKindOf(chip: BoardDayView['cells'][number]['chips'][number]): ScheduleExportLessonKind {
+const lessonKindOf = (chip: BoardDayView['cells'][number]['chips'][number]): ScheduleExportLessonKind => {
   if (chip.isMakeup) return 'makeup'
   if (chip.kind === 'added') return 'added'
   if (chip.kind === 'moved') return 'moved'
   return 'regular'
-}
+};
 
-function kindLabelOf(kind: ScheduleExportLessonKind): string {
+const kindLabelOf = (kind: ScheduleExportLessonKind): string => {
   switch (kind) {
     case 'added':
       return '新增'
@@ -89,7 +89,7 @@ function kindLabelOf(kind: ScheduleExportLessonKind): string {
     default:
       return '常规排课'
   }
-}
+};
 
 /**
  * 从当前棋盘生成学生候选清单：
@@ -97,14 +97,14 @@ function kindLabelOf(kind: ScheduleExportLessonKind): string {
  * - 网格中出现了、但不在当前学科学生池里的跨学科课次学生也会补充进来；
  * - 每个学生的课次只来自棋盘当前投影（移除/调走的课次不会出现在原日期）。
  */
-export function buildScheduleExportStudents(grid: ScheduleGridVO, days: BoardDayView[]): ScheduleExportStudent[] {
+export const buildScheduleExportStudents = (grid: ScheduleGridVO, days: BoardDayView[]): ScheduleExportStudent[] => {
   const result: ScheduleExportStudent[] = []
   const byId = new Map<number, ScheduleExportStudent>()
   const slotOrder = new Map(grid.slots.map((slot, index) => [slot.id, index]))
   const boardDays = new Map(days.map((day) => [day.date, day]))
   const lessonSort = new Map<ScheduleExportLesson, { slotOrder: number; sequence: number }>()
 
-  function ensureStudent(id: number, name: string, gradeLabel = ''): ScheduleExportStudent {
+  const ensureStudent = (id: number, name: string, gradeLabel = ''): ScheduleExportStudent => {
     const existing = byId.get(id)
     if (existing) {
       if (!existing.gradeLabel && gradeLabel) existing.gradeLabel = gradeLabel
@@ -114,7 +114,7 @@ export function buildScheduleExportStudents(grid: ScheduleGridVO, days: BoardDay
     byId.set(id, created)
     result.push(created)
     return created
-  }
+  };
 
   for (const student of grid.students) ensureStudent(student.id, student.name, student.gradeLabel)
 
@@ -162,13 +162,13 @@ export function buildScheduleExportStudents(grid: ScheduleGridVO, days: BoardDay
   }
 
   return result
-}
+};
 
 /** 按弹窗中的勾选顺序返回学生；不存在的 id 会被忽略。 */
-export function pickScheduleExportStudents(
+export const pickScheduleExportStudents = (
   all: ScheduleExportStudent[],
   selectedIds: readonly number[],
-): ScheduleExportStudent[] {
+): ScheduleExportStudent[] => {
   const byId = new Map(all.map((student) => [student.id, student]))
   const picked: ScheduleExportStudent[] = []
   const seen = new Set<number>()
@@ -179,17 +179,17 @@ export function pickScheduleExportStudents(
     if (student) picked.push(student)
   }
   return picked
-}
+};
 
 /**
  * 把当前棋盘投影转换为「日期行 × 时段列」的月历：
  * 每个单元格只收集勾选学生的姓名，其他学生完全不进入导出网格。
  */
-export function buildScheduleExportMatrix(
+export const buildScheduleExportMatrix = (
   grid: ScheduleGridVO,
   days: BoardDayView[],
   selectedIds: readonly number[],
-): ScheduleExportMatrix {
+): ScheduleExportMatrix => {
   const selectedOrder = new Map<number, number>()
   selectedIds.forEach((id, index) => {
     if (!selectedOrder.has(id)) selectedOrder.set(id, index)
@@ -231,53 +231,53 @@ export function buildScheduleExportMatrix(
       }
     }),
   }
-}
+};
 
-export function countScheduleExportLessons(students: readonly ScheduleExportStudent[]): number {
+export const countScheduleExportLessons = (students: readonly ScheduleExportStudent[]): number => {
   return students.reduce((total, student) => total + student.lessons.length, 0)
-}
+};
 
-export function countDraftScheduleExportLessons(students: readonly ScheduleExportStudent[]): number {
+export const countDraftScheduleExportLessons = (students: readonly ScheduleExportStudent[]): number => {
   return students.reduce(
     (total, student) => total + student.lessons.filter((lesson) => lesson.draft).length,
     0,
   )
-}
+};
 
-export function countConflictScheduleExportLessons(students: readonly ScheduleExportStudent[]): number {
+export const countConflictScheduleExportLessons = (students: readonly ScheduleExportStudent[]): number => {
   return students.reduce(
     (total, student) => total + student.lessons.filter((lesson) => lesson.conflict).length,
     0,
   )
-}
+};
 
 /** 去掉 Windows / macOS 文件名非法字符，避免下载失败。 */
-export function sanitizeFilePart(value: string, fallback: string): string {
+export const sanitizeFilePart = (value: string, fallback: string): string => {
   const cleaned = value
     .replace(/[\\/:*?"<>|\r\n\t]/g, '_')
     .replace(/\s+/g, ' ')
     .replace(/^\.+|\.+$/g, '')
     .trim()
   return cleaned.slice(0, 40) || fallback
-}
+};
 
-function fileStamp(generatedAt: string): string {
+const fileStamp = (generatedAt: string): string => {
   return generatedAt.replace(/[-: ]/g, '').slice(0, 12)
-}
+};
 
 /** 文件名不含扩展名；多学生使用首位学生姓名 + 人数，避免过长。 */
-export function scheduleExportFileBase(
+export const scheduleExportFileBase = (
   students: readonly ScheduleExportStudent[],
   meta: ScheduleExportMeta,
-): string {
+): string => {
   const first = students[0]?.name ?? '学生'
   const who = students.length > 1 ? `${first}等${students.length}人` : first
   const month = monthLabel(meta.month).replace(/\s+/g, '')
   return `排课表_${month}_${sanitizeFilePart(who, '学生')}_${sanitizeFilePart(meta.subjectName, '学科')}_${fileStamp(meta.generatedAt)}`
-}
+};
 
 /** 清洗 Excel 工作表名（≤31 字符、不含 : \\ / ? * [ ]、首尾无单引号），同名自动加序号。 */
-export function scheduleSheetNames(names: readonly string[]): string[] {
+export const scheduleSheetNames = (names: readonly string[]): string[] => {
   const used = new Set<string>()
   return names.map((name) => {
     const base =
@@ -296,4 +296,4 @@ export function scheduleSheetNames(names: readonly string[]): string[] {
     used.add(candidate.toLocaleLowerCase())
     return candidate
   })
-}
+};

@@ -27,15 +27,15 @@ import {
 import { planScheduleImageLayout } from '../scheduleImage'
 import type { ScheduleGridVO } from '@/types/schedule'
 
-function setup(grid: ScheduleGridVO = makeGrid()) {
+const setup = (grid: ScheduleGridVO = makeGrid()) => {
   const draft = useScheduleDraft()
   draft.init(grid, makeCtx())
   const gridRef = ref<ScheduleGridVO | null>(grid)
   const board = useScheduleBoard({ draft, grid: gridRef, subjectId: ref(1), loading: ref(false) })
   return { draft, grid: gridRef, board }
-}
+};
 
-function makeExportStudent(id: number, name: string, lessonCount: number): ScheduleExportStudent {
+const makeExportStudent = (id: number, name: string, lessonCount: number): ScheduleExportStudent => {
   const lesson: ScheduleExportLesson = {
     date: '2027-02-06',
     weekdayLabel: '周六',
@@ -56,7 +56,7 @@ function makeExportStudent(id: number, name: string, lessonCount: number): Sched
     gradeLabel: '高一',
     lessons: Array.from({ length: lessonCount }, () => ({ ...lesson })),
   }
-}
+};
 
 beforeEach(() => {
   setActivePinia(createPinia())

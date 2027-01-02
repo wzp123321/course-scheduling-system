@@ -84,7 +84,7 @@ const ElOption = defineComponent({
   },
 })
 
-function makeLesson(): LessonActionTarget {
+const makeLesson = (): LessonActionTarget => {
   return {
     lessonId: 7,
     studentId: 3,
@@ -97,9 +97,9 @@ function makeLesson(): LessonActionTarget {
     slotEnd: '10:30',
     plannedMinutes: 90,
   }
-}
+};
 
-function mountDialog(component: typeof CompleteLessonDialog | typeof LeaveLessonDialog, mode?: 'normal' | 'legacy-backfill') {
+const mountDialog = (component: typeof CompleteLessonDialog | typeof LeaveLessonDialog, mode?: 'normal' | 'legacy-backfill') => {
   return mount(component, {
     props: { modelValue: true, lesson: makeLesson(), ...(mode ? { mode } : {}) },
     global: {
@@ -107,7 +107,7 @@ function mountDialog(component: typeof CompleteLessonDialog | typeof LeaveLesson
       stubs: { OpConfirmDialog: OpConfirmDialogStub },
     },
   })
-}
+};
 
 const action = { lesson: { id: 7 }, deferredLessonId: null, cancelledDeferredLessonId: null }
 
@@ -163,11 +163,11 @@ describe('CompleteLessonDialog 提交模式', () => {
 })
 
 describe('LeaveLessonDialog 提交模式', () => {
-  async function fillReason(wrapper: ReturnType<typeof mountDialog>): Promise<void> {
+  const fillReason = async (wrapper: ReturnType<typeof mountDialog>): Promise<void> => {
     wrapper.findComponent(ElSelect).vm.$emit('update:modelValue', 'ILLNESS')
     wrapper.findComponent(ElInput).vm.$emit('update:modelValue', '感冒发烧')
     await flushPromises()
-  }
+  };
 
   it('默认普通模式仍调用请假接口', async () => {
     const wrapper = mountDialog(LeaveLessonDialog)

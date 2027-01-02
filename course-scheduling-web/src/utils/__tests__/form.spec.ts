@@ -9,7 +9,7 @@ import {
 } from '../form'
 
 /** 同步执行单条规则，返回错误信息（通过则 undefined） */
-function runRule(rule: FormItemRule, value: unknown): string | undefined {
+const runRule = (rule: FormItemRule, value: unknown): string | undefined => {
   let message: string | undefined
   const callback = (error?: string | Error): void => {
     if (error) message = typeof error === 'string' ? error : error.message
@@ -17,7 +17,7 @@ function runRule(rule: FormItemRule, value: unknown): string | undefined {
   const validator = rule.validator as (rule: FormItemRule, value: unknown, callback: (error?: string | Error) => void) => void
   validator(rule, value, callback)
   return message
-}
+};
 
 describe('utils/form 时段校验规则', () => {
   it('isHHmm', () => {

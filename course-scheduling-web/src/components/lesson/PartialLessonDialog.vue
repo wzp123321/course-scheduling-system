@@ -67,16 +67,16 @@ const previewText = computed(() => {
   return `少上 ${formatMinutes(shortMinutes.value)} · 折价 ≈ ${amountText}（${basisText}）；折价在次月收费单扣减，若次月停课或退课无账单可挂则转未挂账退款。`
 })
 
-function resetForm(): void {
+const resetForm = (): void => {
   actualHours.value = Math.max(0.5, minutesToHours(plannedMinutes.value) - 0.5)
   unitPriceCents.value = null
   priceLoading.value = false
   submitting.value = false
   serverErrors.value = {}
-}
+};
 
 /** 当前单价仅用于「≈」估算；失败不阻塞填写（请求静默，避免与提交错误混淆） */
-async function loadUnitPrice(): Promise<void> {
+const loadUnitPrice = async (): Promise<void> => {
   const l = props.lesson
   if (!l) return
   unitPriceCents.value = null
@@ -89,7 +89,7 @@ async function loadUnitPrice(): Promise<void> {
   } finally {
     priceLoading.value = false
   }
-}
+};
 
 watch(
   [visible, () => props.lesson?.studentId, () => props.lesson?.subjectId],
@@ -102,11 +102,11 @@ watch(
   { immediate: true },
 )
 
-function onInput(field: string): void {
+const onInput = (field: string): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const l = props.lesson
   if (!l || submitting.value || priceLoading.value) return
   if (!valid.value) {
@@ -143,7 +143,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

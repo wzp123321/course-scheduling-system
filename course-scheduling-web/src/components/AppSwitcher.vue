@@ -32,7 +32,7 @@ watch(
   { immediate: true },
 )
 
-function go(target: 'workbench' | 'admin'): void {
+const go = (target: 'workbench' | 'admin'): void => {
   if (target === active.value) return
   if (target === 'workbench') {
     void router.push('/workbench')
@@ -45,7 +45,7 @@ function go(target: 'workbench' | 'admin'): void {
     // 无痕 / storage 不可用时回退默认页
   }
   void router.push(last.startsWith('/admin/') ? last : '/admin/analytics')
-}
+};
 </script>
 
 <template>

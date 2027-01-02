@@ -27,7 +27,7 @@ const ElImage = defineComponent({
   },
 })
 
-function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
+const makeLog = (overrides: Partial<OperationLogVO> = {}): OperationLogVO => {
   return {
     id: 1,
     studentId: 3,
@@ -52,9 +52,9 @@ function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
     createdAt: '2027-02-06 10:00:00',
     ...overrides,
   }
-}
+};
 
-function mountTimeline(props: { logs: OperationLogVO[]; loading?: boolean; emptyText?: string }) {
+const mountTimeline = (props: { logs: OperationLogVO[]; loading?: boolean; emptyText?: string }) => {
   return mount(OperationTimeline, {
     props,
     global: {
@@ -68,7 +68,7 @@ function mountTimeline(props: { logs: OperationLogVO[]; loading?: boolean; empty
       },
     },
   })
-}
+};
 
 describe('components/OperationTimeline', () => {
   it('空列表且非加载时展示空态；loading 时展示加载态不展示空态', () => {

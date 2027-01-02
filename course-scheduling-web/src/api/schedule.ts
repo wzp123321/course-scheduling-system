@@ -13,14 +13,14 @@ import type {
  */
 
 /** #32 POST /api/schedule 排课网格数据（subjectId 必填，month=YYYY-MM） */
-export function getSchedule(params: ScheduleGridQuery, config?: RequestConfig): Promise<ScheduleGridVO> {
+export const getSchedule = (params: ScheduleGridQuery, config?: RequestConfig): Promise<ScheduleGridVO> => {
   return request.post<ScheduleGridVO>('/schedule', undefined, { params, ...config })
-}
+};
 
 /** #33 POST /api/schedule/save 批量保存排课（changes 按数组顺序逐条处理） */
-export function saveSchedule(payload: ScheduleSaveReq, config?: RequestConfig): Promise<ScheduleSaveResultVO> {
+export const saveSchedule = (payload: ScheduleSaveReq, config?: RequestConfig): Promise<ScheduleSaveResultVO> => {
   return request.post<ScheduleSaveResultVO>('/schedule/save', payload, config)
-}
+};
 
 /** 详设命名别名（与 getSchedule 等价） */
 export const getScheduleGrid = getSchedule

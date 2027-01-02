@@ -32,21 +32,21 @@ const THIN_BORDER = {
   right: { style: 'thin' as const, color: { argb: COLOR.border } },
 }
 
-function fill(cell: { fill: unknown }, argb: string): void {
+const fill = (cell: { fill: unknown }, argb: string): void => {
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } }
-}
+};
 
-function slotHeader(slot: ScheduleExportSlot): string {
+const slotHeader = (slot: ScheduleExportSlot): string => {
   const timeRange = slot.startTime && slot.endTime ? `${slot.startTime}-${slot.endTime}` : ''
   return [slot.name, timeRange].filter(Boolean).join('\n')
-}
+};
 
-function addScheduleMatrixSheet(
+const addScheduleMatrixSheet = (
   workbook: Workbook,
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
-): void {
+): void => {
   const columnCount = matrix.slots.length + 1
   const sheetName = scheduleSheetNames([`${monthLabel(meta.month)}排课表`])[0]
   const worksheet: Worksheet = workbook.addWorksheet(sheetName, {
@@ -119,23 +119,23 @@ function addScheduleMatrixSheet(
   noteCell.font = { name: FONT_NAME, size: 10, color: { argb: draftCount ? COLOR.draftText : COLOR.secondary } }
   noteCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
 
-}
+};
 
 /** 独立于浏览器下载逻辑，便于用真实工作簿进行单测和验收。 */
-export function buildScheduleWorkbook(
+export const buildScheduleWorkbook = (
   workbook: Workbook,
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
-): void {
+): void => {
   addScheduleMatrixSheet(workbook, students, matrix, meta)
-}
+};
 
-export async function createScheduleExcelBlob(
+export const createScheduleExcelBlob = async (
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
-): Promise<Blob> {
+): Promise<Blob> => {
   // ExcelJS 体积较大，仅在用户确认导出 Excel 时按需加载。
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
@@ -149,4 +149,4 @@ export async function createScheduleExcelBlob(
   return new Blob([body], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
-}
+};

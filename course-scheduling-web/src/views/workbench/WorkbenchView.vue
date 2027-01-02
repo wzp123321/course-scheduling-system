@@ -1,842 +1,164 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  watch,
-} from "vue";
-import { useRoute, useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
 import { ArrowRight } from "@element-plus/icons-vue";
-import { getPaidMonthBills, transferRefundPending } from "@/api/billing";
-import { ApiError } from "@/api/error";
-import { cleanParams } from "@/api/request";
-import { getLesson } from "@/api/lesson";
-import {
-  getWorkbenchMissedLessons,
-  getWorkbenchMonthLessons,
-  getWorkbenchMonthSummary,
-  getWorkbenchOverview,
-} from "@/api/workbench";
+import { useSubjectsStore } from "@/stores/subjects";
+import { formatYuan } from "@/utils/money";
 import OpConfirmDialog from "@/components/OpConfirmDialog.vue";
 import RoleAvatar from "@/components/RoleAvatar.vue";
 import CompleteLessonDialog from "@/components/lesson/CompleteLessonDialog.vue";
 import BatchLessonDialog from "@/components/lesson/BatchLessonDialog.vue";
 import LeaveLessonDialog from "@/components/lesson/LeaveLessonDialog.vue";
 import PartialLessonDialog from "@/components/lesson/PartialLessonDialog.vue";
-import BillDetailDialog from "@/views/admin/billing/BillDetailDialog.vue";
-import { useSubjectsStore } from "@/stores/subjects";
-import { useAgentContextStore } from "@/stores/agentContext";
-import type { BillPaidMonthVO, RefundPendingVO } from "@/types/billing";
-import type { OpConfirmPayload } from "@/types/common";
-import type { LessonActionTarget } from "@/types/lesson";
-import type {
-  WorkbenchLessonVO,
-  WorkbenchMissedLessonsVO,
-  WorkbenchMonthLessonsVO,
-  WorkbenchMonthSummaryVO,
-  WorkbenchOverviewVO,
-} from "@/types/workbench";
-import {
-  addDays,
-  addMonths,
-  currentMonth,
-  monthLabel,
-  todayStr,
-  weekdayLabel,
-} from "@/utils/date";
-import {
-  dateQuery,
-  monthQuery,
-  positiveIdQuery,
-  singleQueryValue,
-  stripGuideQuery,
-} from "@/utils/agent";
-import { formatYuan } from "@/utils/money";
+import BillDetailDialog from "@/components/billing/BillDetailDialog.vue";
+import MonthSwitcher from "@/components/MonthSwitcher.vue";
 import AttentionPanel from "./components/AttentionPanel.vue";
 import AttendancePanel from "./components/AttendancePanel.vue";
 import CockpitDashboard from "./cockpit/CockpitDashboard.vue";
-import MonthSwitcher from "@/components/MonthSwitcher.vue";
 import MissedLessonsPanel from "./components/MissedLessonsPanel.vue";
 import MonthLessonsPanel from "./components/MonthLessonsPanel.vue";
 import TodayLessonsPanel from "./components/TodayLessonsPanel.vue";
 import StudentsDirectory from "./components/StudentsDirectory.vue";
-import { toActionTarget } from "./workbenchLogic";
+import {
+  useWorkbenchView,
+  registerWorkbenchPageContext,
+} from "./hooks/useWorkbenchView";
+import { useWorkbenchModel } from "./hooks/useWorkbenchModel";
+import { useWorkbenchActions } from "./hooks/useWorkbenchActions";
+import { useWorkbenchGuide } from "./hooks/useWorkbenchGuide";
 
 /**
  * 教师工作台：今日课程、月度概况、月度明细、学生与课程。
  * 月度口径：已上/已排按 lesson_date，实收按 paid_date；办理动作仍以服务端 operable 为准。
  */
-type TopView = "cockpit" | "today" | "overview" | "detail" | "students";
-type DetailTab = "course" | "bill" | "attendance";
-type DetailView = "detail-course" | "detail-bill" | "detail-attendance";
-
-const router = useRouter();
-const route = useRoute();
 const subjectsStore = useSubjectsStore();
-const agentContext = useAgentContextStore();
-const CONTEXT_OWNER = "workbench-home";
-const DEFAULT_PAGE_SIZE = 10;
-
-const rawView = computed(() => singleQueryValue(route.query.view) ?? "cockpit");
-const activeView = computed<TopView>(() => {
-  if (rawView.value === "overview" || rawView.value === "students") {
-    return rawView.value;
-  }
-  if (rawView.value === "cockpit") return "cockpit";
-  if (rawView.value.startsWith("detail")) return "detail";
-  return "today";
-});
-const detailTab = computed<DetailTab>(() => {
-  if (rawView.value === "detail-bill") return "bill";
-  if (rawView.value === "detail-attendance") return "attendance";
-  return "course";
-});
-
-const overview = ref<WorkbenchOverviewVO | null>(null);
-const selectedDate = ref("");
-const overviewLoading = ref(true);
-const overviewError = ref(false);
-const selectedMonth = ref("");
-const summary = ref<WorkbenchMonthSummaryVO | null>(null);
-const summaryLoading = ref(false);
-const summaryError = ref(false);
-const monthData = ref<WorkbenchMonthLessonsVO | null>(null);
-const monthLoading = ref(false);
-const monthError = ref(false);
-const billData = ref<BillPaidMonthVO | null>(null);
-const billLoading = ref(false);
-const billError = ref(false);
-const missedData = ref<WorkbenchMissedLessonsVO | null>(null);
-const missedLoading = ref(false);
-const missedError = ref(false);
-const attentionMonthData = ref<WorkbenchMonthLessonsVO | null>(null);
-const attentionPendingLoading = ref(false);
-const monthSubjectId = ref(0);
-const monthPage = ref(1);
-const billPage = ref(1);
-const missedPage = ref(1);
-const monthSize = ref(DEFAULT_PAGE_SIZE);
-const billSize = ref(DEFAULT_PAGE_SIZE);
-const missedSize = ref(DEFAULT_PAGE_SIZE);
-const missedDrawer = ref(false);
-const todayPanelRef = ref<HTMLElement | null>(null);
-
-let overviewPromise: Promise<void> | null = null;
-let summarySeq = 0;
-let monthSeq = 0;
-let billSeq = 0;
-let missedSeq = 0;
-let attentionSeq = 0;
-
-const completeState = reactive<{
-  visible: boolean;
-  target: LessonActionTarget | null;
-}>({ visible: false, target: null });
-const partialState = reactive<{
-  visible: boolean;
-  target: LessonActionTarget | null;
-}>({ visible: false, target: null });
-const leaveState = reactive<{
-  visible: boolean;
-  target: LessonActionTarget | null;
-}>({ visible: false, target: null });
-const batchState = reactive<{
-  visible: boolean;
-  action: "COMPLETED" | "LEAVE";
-  lessonIds: number[];
-}>({ visible: false, action: "COMPLETED", lessonIds: [] });
-const transferState = reactive<{
-  visible: boolean;
-  todo: RefundPendingVO | null;
-  loading: boolean;
-}>({ visible: false, todo: null, loading: false });
-const billDetailState = reactive<{ visible: boolean; billId: number | null }>({
-  visible: false,
-  billId: null,
-});
-
-const stats = computed(() => overview.value?.stats ?? null);
-const todayLessons = computed(() => overview.value?.todayLessons ?? []);
-const missedCount = computed(() => stats.value?.missedCount ?? 0);
-const legacyPendingCount = computed(() => stats.value?.legacyPendingCount ?? 0);
-const deferredPendingCount = computed(() => stats.value?.deferredPendingCount ?? 0);
-const pausedStudentCount = computed(() => stats.value?.pausedStudentCount ?? 0);
-const todayDone = computed(
-  () =>
-    todayLessons.value.filter(
-      (l) => l.status === "COMPLETED" || l.status === "PARTIAL",
-    ).length,
-);
-const todayOperableCount = computed(
-  () => todayLessons.value.filter((l) => l.operable).length,
-);
-const todayPendingCount = computed(
-  () =>
-    todayLessons.value.filter(
-      (l) => l.status === "PENDING" && !l.pausedPending,
-    ).length,
-);
-const attentionPendingCount = computed(() =>
-  Math.max(0, (stats.value?.monthPendingCount ?? 0) - todayPendingCount.value),
-);
-const attentionPendingLessons = computed(() =>
-  (attentionMonthData.value?.lessons ?? []).filter(
-    (l) =>
-      l.status === "PENDING" &&
-      !l.pausedPending &&
-      l.lessonDate !== overview.value?.date &&
-      (!overview.value?.date || l.lessonDate <= overview.value.date),
-  ),
-);
-const attentionTotal = computed(
-  () =>
-    attentionPendingCount.value +
-    missedCount.value +
-    (overview.value?.todos?.length ?? 0) +
-    legacyPendingCount.value +
-    deferredPendingCount.value +
-    pausedStudentCount.value,
-);
-const showAttentionAside = computed(
-  () => overviewLoading.value || attentionPendingLoading.value || attentionTotal.value > 0,
-);
-
-const isSelectedToday = computed(
-  () => !selectedDate.value || selectedDate.value === todayStr(),
-);
-const dayLabel = computed(() => (isSelectedToday.value ? "今天" : "当天"));
-const todayHeading = computed(() => {
-  if (!overview.value?.date) return "今日课程";
-  const [, m, d] = overview.value.date.split("-");
-  return `${Number(m)}月${Number(d)}日，${weekdayLabel(overview.value.date)}`;
-});
-const todayMonthPendingHint = computed(() => {
-  if (!overview.value) return "";
-  return `${dayLabel.value} ${todayLessons.value.length} 节课 · 已记录 ${todayDone.value} 节`;
-});
-const transferHint = computed(() => {
-  const t = transferState.todo;
-  if (!t) return "";
-  return `${t.studentName} · ${t.subjectName} · ${monthLabel(t.sourceMonth)} 折价 ${formatYuan(t.amount)}`;
-});
-
-const monthLabelText = computed(
-  () => monthLabel(selectedMonth.value) || "月度概况",
-);
-const summaryMonthText = computed(() => {
-  const m = Number(selectedMonth.value.split("-")[1] ?? 0);
-  return m ? `${m}月` : "";
-});
-const trendRows = computed(() =>
-  [...(summary.value?.trend ?? [])].reverse(),
-);
-const trendPeriod = computed(() => {
-  const rows = summary.value?.trend ?? [];
-  if (!rows.length) return "";
-  return `${monthLabel(rows[0]?.month)} — ${monthLabel(rows[rows.length - 1]?.month)}`;
-});
-const currentRealMonth = computed(() => currentMonth());
-
-const monthCountBadge = computed(() => {
-  if (monthData.value?.month === selectedMonth.value)
-    return monthData.value.total;
-  if (summary.value?.month === selectedMonth.value)
-    return summary.value.scheduledCount;
-  return "—";
-});
-const billCountBadge = computed(() => {
-  if (billData.value?.month === selectedMonth.value) return billData.value.total;
-  if (summary.value?.month === selectedMonth.value)
-    return summary.value.receivedCount;
-  return "—";
-});
-const billRows = computed(() =>
-  billData.value?.month === selectedMonth.value ? billData.value.bills : [],
-);
-
-function summaryBarWidth(value: number, max: number): string {
-  if (!max) return "0%";
-  return `${Math.max(value > 0 ? 4 : 0, Math.round((value / max) * 100))}%`;
-}
-/** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
-function studentNameText(name: string | null | undefined): string {
-  return name?.trim() || "未命名学生";
-}
-function taughtMax(): number {
-  return Math.max(1, ...(summary.value?.trend ?? []).map((r) => r.taughtCount));
-}
-function amountMax(): number {
-  return Math.max(1, ...(summary.value?.trend ?? []).map((r) => r.receivedAmount));
-}
-
-async function loadOverview(): Promise<void> {
-  if (overviewPromise) return overviewPromise;
-  overviewLoading.value = true;
-  const task = (async (): Promise<void> => {
-    try {
-      overview.value = await getWorkbenchOverview(
-        cleanParams({ date: selectedDate.value || undefined }),
-      );
-      overviewError.value = false;
-      if (!selectedMonth.value) selectedMonth.value = overview.value.month;
-    } catch {
-      overviewError.value = true;
-      if (!selectedMonth.value) selectedMonth.value = currentMonth();
-    } finally {
-      overviewLoading.value = false;
-    }
-  })();
-  overviewPromise = task;
-  try {
-    await task;
-  } finally {
-    if (overviewPromise === task) overviewPromise = null;
-  }
-}
-
-function shiftDate(delta: number): void {
-  const base = overview.value?.date ?? todayStr();
-  const next = addDays(base, delta);
-  selectedDate.value = next === todayStr() ? "" : next;
-  void loadOverview();
-}
-
-function resetToToday(): void {
-  if (!selectedDate.value) return;
-  selectedDate.value = "";
-  void loadOverview();
-}
-
-async function loadSummary(): Promise<void> {
-  const month = selectedMonth.value;
-  if (!month) return;
-  const seq = ++summarySeq;
-  summaryLoading.value = true;
-  summaryError.value = false;
-  try {
-    const res = await getWorkbenchMonthSummary({ month });
-    if (seq !== summarySeq) return;
-    summary.value = res;
-    summaryError.value = false;
-  } catch {
-    if (seq === summarySeq) summaryError.value = true;
-  } finally {
-    if (seq === summarySeq) summaryLoading.value = false;
-  }
-}
-
-async function loadMonthLessons(page = monthPage.value): Promise<void> {
-  const month = selectedMonth.value;
-  if (!month) return;
-  const nextPage = Math.max(1, page);
-  monthPage.value = nextPage;
-  const seq = ++monthSeq;
-  monthLoading.value = true;
-  monthError.value = false;
-  try {
-    const res = await getWorkbenchMonthLessons(
-      cleanParams({
-        month,
-        subjectId: monthSubjectId.value || undefined,
-        includeDead: false,
-        page: nextPage,
-        size: monthSize.value,
-      }),
-    );
-    if (seq !== monthSeq) return;
-    monthData.value = res;
-    monthError.value = false;
-  } catch {
-    if (seq === monthSeq) monthError.value = true;
-  } finally {
-    if (seq === monthSeq) monthLoading.value = false;
-  }
-}
-
-async function loadMonthBills(page = billPage.value): Promise<void> {
-  const month = selectedMonth.value;
-  if (!month) return;
-  const nextPage = Math.max(1, page);
-  billPage.value = nextPage;
-  const seq = ++billSeq;
-  billLoading.value = true;
-  billError.value = false;
-  try {
-    const res = await getPaidMonthBills({
-      month,
-      page: nextPage,
-      size: billSize.value,
-    });
-    if (seq !== billSeq) return;
-    billData.value = res;
-    billError.value = false;
-  } catch {
-    if (seq === billSeq) billError.value = true;
-  } finally {
-    if (seq === billSeq) billLoading.value = false;
-  }
-}
-
-async function loadMissedLessons(page = missedPage.value): Promise<void> {
-  const nextPage = Math.max(1, page);
-  missedPage.value = nextPage;
-  const seq = ++missedSeq;
-  missedLoading.value = true;
-  missedError.value = false;
-  try {
-    missedData.value = await getWorkbenchMissedLessons({
-      page: nextPage,
-      size: missedSize.value,
-    });
-    if (seq !== missedSeq) return;
-    missedError.value = false;
-  } catch {
-    if (seq === missedSeq) missedError.value = true;
-  } finally {
-    if (seq === missedSeq) missedLoading.value = false;
-  }
-}
-
-async function loadAttentionPending(): Promise<void> {
-  const month = overview.value?.month;
-  if (!month) return;
-  const seq = ++attentionSeq;
-  attentionPendingLoading.value = true;
-  try {
-    const res = await getWorkbenchMonthLessons({
-      month,
-      page: 1,
-      size: 100,
-    });
-    if (seq !== attentionSeq) return;
-    attentionMonthData.value = res;
-  } finally {
-    if (seq === attentionSeq) attentionPendingLoading.value = false;
-  }
-}
-
-function setSelectedMonth(month: string): void {
-  if (!month || month === selectedMonth.value) return;
-  // 切换月份时先作废在途响应，避免旧月份数据覆盖新月份。
-  summarySeq += 1;
-  monthSeq += 1;
-  billSeq += 1;
-  summaryLoading.value = false;
-  monthLoading.value = false;
-  billLoading.value = false;
-  selectedMonth.value = month;
-  summary.value = null;
-  summaryError.value = false;
-  monthData.value = null;
-  monthError.value = false;
-  billData.value = null;
-  billError.value = false;
-  monthPage.value = 1;
-  billPage.value = 1;
-}
-
-async function setView(view: "today" | "overview" | DetailView | "students"): Promise<void> {
-  // 切换视图时移除助手引导参数，避免引导在本页被路由变化重复执行。
-  const rest = stripGuideQuery(route.query as Record<string, unknown>, [
-    "intent",
-    "lessonId",
-    "date",
-  ]);
-  rest.view = view;
-  await router.replace({ path: "/workbench", query: rest });
-}
-
-async function onSubjectChange(id: number | string): Promise<void> {
-  monthSubjectId.value = Number(id);
-  monthPage.value = 1;
-  await loadMonthLessons(1);
-}
-
-function onMonthSizeChange(): void {
-  monthPage.value = 1;
-  void loadMonthLessons(1);
-}
-
-function onBillSizeChange(): void {
-  billPage.value = 1;
-  void loadMonthBills(1);
-}
-
-function onMissedSizeChange(): void {
-  missedPage.value = 1;
-  void loadMissedLessons(1);
-}
-
-async function refreshAll(): Promise<void> {
-  await loadOverview();
-  const jobs: Promise<void>[] = [loadMissedLessons(missedPage.value)];
-  if (activeView.value === "today" && overview.value?.month) {
-    jobs.push(loadAttentionPending());
-  } else {
-    // 不在今日页时不在后台刷新摘要；回到今日时由视图 watcher 补拉最新待处理。
-    attentionMonthData.value = null;
-  }
-  if (summary.value?.month === selectedMonth.value) jobs.push(loadSummary());
-  if (monthData.value?.month === selectedMonth.value)
-    jobs.push(loadMonthLessons(monthPage.value));
-  if (billData.value?.month === selectedMonth.value)
-    jobs.push(loadMonthBills(billPage.value));
-  await Promise.allSettled(jobs);
-}
-
-function openComplete(lesson: WorkbenchLessonVO): void {
-  completeState.target = toActionTarget(lesson);
-  completeState.visible = true;
-}
-function openPartial(lesson: WorkbenchLessonVO): void {
-  partialState.target = toActionTarget(lesson);
-  partialState.visible = true;
-}
-function openLeave(lesson: WorkbenchLessonVO): void {
-  leaveState.target = toActionTarget(lesson);
-  leaveState.visible = true;
-}
-function openBatch(action: "COMPLETED" | "LEAVE", lessonIds: number[]): void {
-  batchState.action = action;
-  batchState.lessonIds = lessonIds;
-  batchState.visible = true;
-}
-function onBatchChanged(): void {
-  batchState.visible = false;
-  batchState.lessonIds = [];
-  void refreshAll();
-}
-function onBatchComplete(lessonIds: number[]): void {
-  openBatch("COMPLETED", lessonIds);
-}
-function onBatchLeave(lessonIds: number[]): void {
-  openBatch("LEAVE", lessonIds);
-}
-function openTransfer(todo: RefundPendingVO): void {
-  transferState.todo = todo;
-  transferState.visible = true;
-}
-
-function openLegacyPending(): void {
-  void router.push({ name: "admin-lessons", query: { open: "legacy" } });
-}
-
-function openDeferredPending(): void {
-  void router.push({ name: "admin-lessons", query: { open: "deferred" } });
-}
-
-function openPausedStudents(): void {
-  void router.push({ name: "admin-paused" });
-}
-function openBillDetail(billId: number): void {
-  billDetailState.billId = billId;
-  billDetailState.visible = true;
-}
-function openMissed(): void {
-  missedDrawer.value = true;
-  if (!missedData.value) void loadMissedLessons(1);
-}
-function goMonthCourse(): void {
-  void setView("detail-course");
-}
-
-async function onActionChanged(): Promise<void> {
-  await refreshAll();
-}
-
-async function onTransferConfirm(payload: OpConfirmPayload): Promise<void> {
-  const todo = transferState.todo;
-  if (!todo || transferState.loading) return;
-  transferState.loading = true;
-  try {
-    await transferRefundPending(todo.id, {
-      remark: payload.remark,
-      attachmentIds: payload.attachmentIds,
-    });
-    ElMessage.success(
-      `已标记转账：${todo.studentName} ${formatYuan(todo.amount)}`,
-    );
-    transferState.visible = false;
-    await refreshAll();
-  } catch (err) {
-    if (err instanceof ApiError && err.code === 42205) {
-      transferState.visible = false;
-      await refreshAll();
-    }
-  } finally {
-    transferState.loading = false;
-  }
-}
-
-onMounted(async () => {
-  await subjectsStore.loadEnabled();
-  await loadOverview();
-  if (activeView.value === "today" && !missedData.value) void loadMissedLessons(1);
-});
-
-watch(
+const view = useWorkbenchView();
+const {
   activeView,
-  (view) => {
-    if (view === "today" && !missedData.value && !missedLoading.value)
-      void loadMissedLessons(1);
-  },
-  { immediate: true },
-);
+  detailTab,
+  setView,
+  guidedLessonId,
+  agentContext,
+  CONTEXT_OWNER,
+} = view;
 
-watch(
-  [activeView, () => overview.value?.month],
-  ([view, month]) => {
-    if (view === "today" && month && attentionMonthData.value?.month !== month)
-      void loadAttentionPending();
-  },
-  { immediate: true },
-);
+const model = useWorkbenchModel(view);
+const {
+  overview,
+  overviewLoading,
+  overviewError,
+  selectedMonth,
+  summary,
+  summaryLoading,
+  summaryError,
+  monthData,
+  monthLoading,
+  monthError,
+  billData,
+  billLoading,
+  billError,
+  missedData,
+  missedLoading,
+  missedError,
+  attentionPendingLoading,
+  monthSubjectId,
+  monthPage,
+  billPage,
+  missedPage,
+  monthSize,
+  billSize,
+  missedSize,
+  missedDrawer,
+  todayPanelRef,
+  completeState,
+  partialState,
+  leaveState,
+  batchState,
+  transferState,
+  billDetailState,
+  missedCount,
+  legacyPendingCount,
+  deferredPendingCount,
+  pausedStudentCount,
+  todayLessons,
+  todayOperableCount,
+  attentionPendingCount,
+  attentionPendingLessons,
+  showAttentionAside,
+  isSelectedToday,
+  dayLabel,
+  todayHeading,
+  todayMonthPendingHint,
+  transferHint,
+  monthLabelText,
+  summaryMonthText,
+  trendRows,
+  trendPeriod,
+  currentRealMonth,
+  monthCountBadge,
+  billCountBadge,
+  billRows,
+  summaryBarWidth,
+  studentNameText,
+  taughtMax,
+  amountMax,
+  shiftDate,
+  resetToToday,
+  loadOverview,
+  loadSummary,
+  loadMonthLessons,
+  loadMonthBills,
+  loadMissedLessons,
+  setSelectedMonth,
+  onSubjectChange,
+  onMonthSizeChange,
+  onBillSizeChange,
+  onMissedSizeChange,
+  openMissed,
+} = model;
 
-watch(
-  [activeView, detailTab, selectedMonth],
-  ([view, tab, month]) => {
-    if (!month) return;
-    if (view === "overview" || view === "detail") {
-      if (summary.value?.month !== month && !summaryLoading.value)
-        void loadSummary();
-    }
-    if (view === "detail" && tab === "course") {
-      if (monthData.value?.month !== month && !monthLoading.value)
-        void loadMonthLessons(monthPage.value);
-    } else if (view === "detail" && tab === "bill") {
-      if (billData.value?.month !== month && !billLoading.value)
-        void loadMonthBills(billPage.value);
-    }
-  },
-  { immediate: true },
-);
+const {
+  openComplete,
+  openPartial,
+  openLeave,
+  onBatchChanged,
+  onBatchComplete,
+  onBatchLeave,
+  openTransfer,
+  openLegacyPending,
+  openDeferredPending,
+  openPausedStudents,
+  openBillDetail,
+  goMonthCourse,
+  onActionChanged,
+  onTransferConfirm,
+} = useWorkbenchActions({ model, setView });
 
-// ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
-const guidedLessonId = ref<number | null>(null);
-
-const contextLessonId = computed<number | null>(() => {
-  if (completeState.visible && completeState.target)
-    return completeState.target.lessonId;
-  if (partialState.visible && partialState.target)
-    return partialState.target.lessonId;
-  if (leaveState.visible && leaveState.target)
-    return leaveState.target.lessonId;
-  return guidedLessonId.value;
+registerWorkbenchPageContext({
+  agentContext,
+  CONTEXT_OWNER,
+  overview: model.overview,
+  guidedLessonId,
+  completeState,
+  partialState,
+  leaveState,
 });
 
-watch(
-  [() => overview.value?.date, () => overview.value?.month, contextLessonId],
-  () => {
-    agentContext.setPageContext(CONTEXT_OWNER, {
-      routeName: "workbench-home",
-      date: dateQuery(overview.value?.date) ?? undefined,
-      month: monthQuery(overview.value?.month) ?? undefined,
-      lessonId: contextLessonId.value ?? undefined,
-    });
-  },
-  { immediate: true },
-);
-onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER));
-
-// ------------------------------ 助手：引导 intent（§10.6.2） ------------------------------
-const GUIDE_INVALID = "引导已失效，请在原页面重新办理";
-const GUIDE_SCROLL_MAX_FRAMES = 20;
-let guideFullPath = "";
-let guideRunning = false;
-let guideScrollRafId: number | null = null;
-
-function cancelGuideScrollRetry(): void {
-  if (guideScrollRafId !== null) {
-    cancelAnimationFrame(guideScrollRafId);
-    guideScrollRafId = null;
-  }
-}
-onBeforeUnmount(cancelGuideScrollRetry);
-
-async function clearGuideQuery(): Promise<void> {
-  if (route.query.intent === undefined) return;
-  const rest = stripGuideQuery(route.query as Record<string, unknown>, [
-    "intent",
-    "lessonId",
-    "date",
-  ]);
-  await router.replace({ path: route.path, query: rest });
-}
-
-async function ensureWorkbenchDataLoaded(): Promise<void> {
-  if (!overview.value) await loadOverview();
-}
-
-async function findMonthPageForLesson(lessonId: number): Promise<number | null> {
-  let offset = 0;
-  for (let apiPage = 1; apiPage <= 100; apiPage += 1) {
-    const res = await getWorkbenchMonthLessons({
-      month: selectedMonth.value,
-      subjectId: monthSubjectId.value || undefined,
-      includeDead: false,
-      page: apiPage,
-      size: 100,
-    });
-    const index = res.lessons.findIndex((l) => l.lessonId === lessonId);
-    if (index >= 0) return Math.floor((offset + index) / monthSize.value) + 1;
-    offset += res.lessons.length;
-    if (res.lessons.length === 0 || offset >= res.total) break;
-  }
-  return null;
-}
-
-async function findMissedPageForLesson(
-  lessonId: number,
-  month: string,
-): Promise<number | null> {
-  let offset = 0;
-  for (let apiPage = 1; apiPage <= 100; apiPage += 1) {
-    const res = await getWorkbenchMissedLessons({
-      month,
-      page: apiPage,
-      size: 100,
-    });
-    const index = res.lessons.findIndex((l) => l.lessonId === lessonId);
-    if (index >= 0) return Math.floor((offset + index) / missedSize.value) + 1;
-    offset += res.lessons.length;
-    if (res.lessons.length === 0 || offset >= res.total) break;
-  }
-  return null;
-}
-
-async function scrollToGuided(
-  lessonId: number,
-  where: "today" | "month" | "missed",
-): Promise<void> {
-  await nextTick();
-  const selector =
-    where === "today"
-      ? `.agent-guided-lesson[data-lesson-id="${lessonId}"]`
-      : where === "missed"
-        ? ".wbv-missed-content .agent-guided-lesson"
-        : ".agent-guided-lesson";
-  const root = where === "today" ? todayPanelRef.value : document;
-  const row = root?.querySelector(selector) as HTMLElement | null;
-  row?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-  // 表格/抽屉布局可能晚于单次 nextTick，等目标行有实际尺寸后再滚动一次。
-  cancelGuideScrollRetry();
-  if (row) {
-    let frames = 0;
-    const retryScroll = (): void => {
-      guideScrollRafId = null;
-      if (!row.isConnected) return;
-      if (row.getBoundingClientRect().height > 0) {
-        row.scrollIntoView?.({ behavior: "smooth", block: "center" });
-        return;
-      }
-      if (++frames < GUIDE_SCROLL_MAX_FRAMES) {
-        guideScrollRafId = requestAnimationFrame(retryScroll);
-      }
-    };
-    guideScrollRafId = requestAnimationFrame(retryScroll);
-  }
-}
-
-async function handleGuideIntent(): Promise<void> {
-  const intent = singleQueryValue(route.query.intent);
-  if (!intent) {
-    guideFullPath = "";
-    return;
-  }
-  if (intent !== "daily") return;
-  const key = route.fullPath;
-  if (guideRunning || key === guideFullPath) return;
-  guideFullPath = key;
-  guideRunning = true;
-  try {
-    const lessonId = positiveIdQuery(singleQueryValue(route.query.lessonId));
-    const rawDate = singleQueryValue(route.query.date);
-    const date = rawDate === null ? null : dateQuery(rawDate);
-    if (lessonId === null || (rawDate !== null && date === null)) {
-      ElMessage.warning(GUIDE_INVALID);
-      return;
-    }
-    let detail: Awaited<ReturnType<typeof getLesson>>;
-    try {
-      detail = await getLesson(lessonId);
-    } catch {
-      ElMessage.warning(GUIDE_INVALID);
-      return;
-    }
-    if (date !== null && detail.lessonDate && detail.lessonDate !== date) {
-      ElMessage.warning(GUIDE_INVALID);
-      return;
-    }
-    await ensureWorkbenchDataLoaded();
-    const targetMonth = (detail.lessonDate ?? date ?? "").slice(0, 7);
-    const monthNow = overview.value?.month ?? "";
-    const inToday = todayLessons.value.some((l) => l.lessonId === lessonId);
-
-    if (inToday) {
-      guidedLessonId.value = lessonId;
-      await setView("today");
-      await scrollToGuided(lessonId, "today");
-      return;
-    }
-
-    if (targetMonth && targetMonth === monthNow) {
-      monthSubjectId.value = 0;
-      setSelectedMonth(targetMonth);
-      await setView("detail-course");
-      const page = await findMonthPageForLesson(lessonId);
-      if (page === null) {
-        ElMessage.info(
-          "该课次不在当前课程明细列表中，请切换到对应日期/列表后，按页面原有按钮办理",
-        );
-        return;
-      }
-      guidedLessonId.value = lessonId;
-      await loadMonthLessons(page);
-      await scrollToGuided(lessonId, "month");
-      return;
-    }
-
-    if (targetMonth && monthNow && targetMonth === addMonths(monthNow, -1)) {
-      await setView("today");
-      missedDrawer.value = true;
-      const page = await findMissedPageForLesson(lessonId, targetMonth);
-      if (page === null) {
-        ElMessage.info("该课次不在上月漏点列表中，请按页面原有入口继续办理");
-        return;
-      }
-      guidedLessonId.value = lessonId;
-      await loadMissedLessons(page);
-      await scrollToGuided(lessonId, "missed");
-      return;
-    }
-
-    ElMessage.info(
-      "该课次不在当前日期或列表中，请切换到对应日期/列表后，按页面原有按钮办理",
-    );
-  } finally {
-    guideRunning = false;
-    await clearGuideQuery();
-  }
-}
-
-watch(
-  () => route.query,
-  () => {
-    if (singleQueryValue(route.query.view) === "missed") {
-      missedDrawer.value = true;
-    }
-    void handleGuideIntent();
-  },
-  { immediate: true },
-);
+useWorkbenchGuide({
+  route: view.route,
+  router: view.router,
+  setView,
+  guidedLessonId,
+  model,
+});
 </script>
 
 <template>
-  <div class="wbv-page" :class="{ 'is-attendance': activeView === 'detail' && detailTab === 'attendance' }">
+  <div
+    class="wbv-page"
+    :class="{
+      'is-detail': activeView === 'detail',
+      'is-attendance': activeView === 'detail' && detailTab === 'attendance',
+    }"
+  >
     <!-- 驾驶舱（默认首屏） -->
     <CockpitDashboard v-if="activeView === 'cockpit'" />
     <!-- 今日课程 -->
@@ -1616,7 +938,6 @@ watch(
   height: 140px;
   color: var(--wbv-text-3);
   font-size: var(--wbv-font-sm);
-  text-align: center !important;
 }
 
 /* 月度明细 */
@@ -1768,7 +1089,7 @@ watch(
   white-space: nowrap;
 }
 .wbv-bill-amount {
-  color: var(--wbv-text) !important;
+  color: var(--wbv-text);
   font-weight: 600;
 }
 .wbv-paid {
@@ -1808,6 +1129,42 @@ watch(
 }
 
 /* 上课情况：整页占满一屏，只有月网格滚动 */
+/* 月度明细：仅表格与查询，整页不滚，表体内部滚动、分页固定底部 */
+.wbv-page.is-detail {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.wbv-page.is-detail > .wbv-head {
+  flex: 0 0 auto;
+}
+.wbv-page.is-detail > .wbv-detail-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.wbv-page.is-detail .wbv-detail-top,
+.wbv-page.is-detail .wbv-toolbar,
+.wbv-page.is-detail .wbv-pager {
+  flex: 0 0 auto;
+}
+.wbv-page.is-detail .wbv-detail-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.wbv-page.is-detail .wbv-detail-panel :deep(.ml-wrap),
+.wbv-page.is-detail .wbv-bill-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.wbv-page.is-detail .wbv-detail-panel :deep(.ml-table) {
+  height: 100%;
+}
 .wbv-page.is-attendance {
   height: 100%;
   min-height: 0;

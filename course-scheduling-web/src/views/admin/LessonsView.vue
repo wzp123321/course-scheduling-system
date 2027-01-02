@@ -83,7 +83,7 @@ const { page, size, total, list, loading, search, onSizeChange, onPageChange } =
 const deferredRows = ref<LessonListItemVO[]>([])
 const deferredTotal = ref(0)
 
-async function loadDeferredRows(): Promise<void> {
+const loadDeferredRows = async (): Promise<void> => {
   // 指定状态时不再单独加载（避免与状态筛选结果重复）
   if (query.status !== '') {
     deferredRows.value = []
@@ -98,12 +98,12 @@ async function loadDeferredRows(): Promise<void> {
     deferredRows.value = []
     deferredTotal.value = 0
   }
-}
+};
 
 /** 刷新全部：主列表 + 顺延待排虚拟行 */
-async function refreshAll(): Promise<void> {
+const refreshAll = async (): Promise<void> => {
   await Promise.all([loadDeferredRows(), search()])
-}
+};
 
 /** 当前页展示行：仅未指定状态且第 1 页时把顺延待排置顶 */
 const rows = computed<LessonRow[]>(() => {
@@ -115,21 +115,21 @@ const rows = computed<LessonRow[]>(() => {
   return base
 })
 
-function onFilterChange(): void {
+const onFilterChange = (): void => {
   void refreshAll()
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   query.month = currentMonth()
   query.studentId = null
   query.subjectId = null
   query.status = ''
   query.includeDead = false
   void refreshAll()
-}
+};
 
 const exporting = ref(false)
-async function onExport(): Promise<void> {
+const onExport = async (): Promise<void> => {
   exporting.value = true
   try {
     const count = await exportLessons(query)
@@ -139,7 +139,7 @@ async function onExport(): Promise<void> {
   } finally {
     exporting.value = false
   }
-}
+};
 
 /* ------------------------------ 弹窗 / 抽屉状态 ------------------------------ */
 
@@ -176,12 +176,12 @@ const noteState = reactive<{ visible: boolean; lessonId: number | null }>({
   lessonId: null,
 })
 
-function openDetail(row: LessonRow): void {
+const openDetail = (row: LessonRow): void => {
   drawerState.lessonId = row.id
   drawerState.visible = true
-}
+};
 
-function onRowCommand(row: LessonRow, command: unknown): void {
+const onRowCommand = (row: LessonRow, command: unknown): void => {
   if (!isLessonCorrectionAct(command)) return
   const act: LessonCorrectionAct = command
   if (act === 'partial') {
@@ -195,17 +195,17 @@ function onRowCommand(row: LessonRow, command: unknown): void {
   reasonType.value = ''
   reasonDetail.value = ''
   if (act === 'leave') void dicts.ensureLoaded()
-}
+};
 
 /** 刷新列表 + 若抽屉打开且为同一课次则刷新详情 */
-function refreshWithDrawer(lessonId: number): void {
+const refreshWithDrawer = (lessonId: number): void => {
   void refreshAll()
   if (drawerState.visible && drawerState.lessonId === lessonId) {
     void drawerRef.value?.reload()
   }
-}
+};
 
-async function onConfirmCorrect(payload: OpConfirmPayload): Promise<void> {
+const onConfirmCorrect = async (payload: OpConfirmPayload): Promise<void> => {
   const lesson = correctState.lesson
   const act = correctState.act
   if (!lesson || !act || correctState.loading) return
@@ -241,31 +241,31 @@ async function onConfirmCorrect(payload: OpConfirmPayload): Promise<void> {
   } finally {
     correctState.loading = false
   }
-}
+};
 
-function onPartialSuccess(action: LessonActionVO): void {
+const onPartialSuccess = (action: LessonActionVO): void => {
   const id = action.lesson?.id
   if (id !== undefined) refreshWithDrawer(id)
-}
+};
 
-function onNoteSaved(): void {
+const onNoteSaved = (): void => {
   const id = noteState.lessonId
   if (id !== null && id !== undefined) refreshWithDrawer(id)
-}
+};
 
-function onDrawerEditNote(detail: LessonDetailVO): void {
+const onDrawerEditNote = (detail: LessonDetailVO): void => {
   noteState.lessonId = detail.id
   noteState.visible = true
-}
+};
 
-function onLegacyChanged(): void {
+const onLegacyChanged = (): void => {
   void refreshAll()
-}
+};
 
-function openNote(row: LessonRow): void {
+const openNote = (row: LessonRow): void => {
   noteState.lessonId = row.id
   noteState.visible = true
-}
+};
 
 onMounted(() => {
   void enums.ensureLoaded()
@@ -274,9 +274,9 @@ onMounted(() => {
   void refreshAll()
 })
 
-function canAddNote(row: LessonRow): boolean {
+const canAddNote = (row: LessonRow): boolean => {
   return !row.__virtual && (row.status === 'COMPLETED' || row.status === 'PARTIAL')
-}
+};
 
 // ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
 watch(
@@ -316,13 +316,13 @@ const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
 let guideFullPath = ''
 let guideRunning = false
 
-async function clearGuideQuery(): Promise<void> {
+const clearGuideQuery = async (): Promise<void> => {
   if (route.query.intent === undefined) return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'lessonId'])
   await router.replace({ path: route.path, query: rest })
-}
+};
 
-async function handleGuideIntent(): Promise<void> {
+const handleGuideIntent = async (): Promise<void> => {
   const intent = singleQueryValue(route.query.intent)
   if (!intent) {
     guideFullPath = ''
@@ -370,7 +370,7 @@ async function handleGuideIntent(): Promise<void> {
     guideRunning = false
     await clearGuideQuery()
   }
-}
+};
 
 watch(
   () => route.query,
@@ -437,6 +437,7 @@ watch(
 
     <div class="table-scroll">
       <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无课次" height="100%">
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="日期" width="120">
         <template #default="{ row }">
           <div class="num">{{ row.lessonDate ?? '—' }}</div>
@@ -591,7 +592,7 @@ watch(
   font-size: var(--el-font-size-extra-small);
 }
 .warn-text {
-  color: #d46b08;
+  color: var(--el-color-warning-dark-2);
 }
 .deferred-hint {
   font-size: 12.5px;

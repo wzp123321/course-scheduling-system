@@ -29,10 +29,10 @@ export interface UsePaginationReturn<T> {
  * - `search()` 回到第 1 页；`reload()` 刷新当前页，若当前页已空且 page > 1 自动回退一页；
  * - 请求失败由请求层统一提示，这里仅复位 loading 并保留上次数据 / 空态。
  */
-export function usePagination<T>(
+export const usePagination = <T>(
   fetcher: (params: { page: number; size: number }) => Promise<PageResult<T>>,
   options?: UsePaginationOptions,
-): UsePaginationReturn<T> {
+): UsePaginationReturn<T> => {
   const page = ref(1)
   const size = ref(options?.defaultSize ?? 20)
   const total = ref(0)
@@ -43,7 +43,7 @@ export function usePagination<T>(
   let seq = 0
   let lastOk = false
 
-  async function load(): Promise<void> {
+  const load = async (): Promise<void> => {
     const my = ++seq
     loading.value = true
     lastOk = false
@@ -59,35 +59,35 @@ export function usePagination<T>(
     } finally {
       if (my === seq) loading.value = false
     }
-  }
+  };
 
   /** 筛选条件变化：回到第 1 页重新查询 */
-  async function search(): Promise<void> {
+  const search = async (): Promise<void> => {
     page.value = 1
     await load()
-  }
+  };
 
   /** 当前页刷新（操作成功后）；若当前页已空且 page > 1 则回退一页（设计拟稿） */
-  async function reload(): Promise<void> {
+  const reload = async (): Promise<void> => {
     await load()
     if (lastOk && page.value > 1 && list.value.length === 0) {
       page.value -= 1
       await load()
     }
-  }
+  };
 
   /** 每页条数变化：回到第 1 页 */
-  function onSizeChange(nextSize: number): void {
+  const onSizeChange = (nextSize: number): void => {
     size.value = nextSize
     void search()
-  }
+  };
 
-  function onPageChange(nextPage: number): void {
+  const onPageChange = (nextPage: number): void => {
     page.value = nextPage
     void load()
-  }
+  };
 
   if (options?.immediate === true) void load()
 
   return { page, size, total, list, loading, loaded, load, search, reload, onSizeChange, onPageChange }
-}
+};

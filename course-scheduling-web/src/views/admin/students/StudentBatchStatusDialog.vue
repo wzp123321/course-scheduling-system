@@ -71,7 +71,7 @@ watch(
   },
 )
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const action = props.action
   if (!action || submitting.value) return
   const ids = props.students.map((student) => student.id)
@@ -108,7 +108,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

@@ -39,6 +39,23 @@ public interface StudentQueryMapper {
                                       @Param("limit") int limit);
 
     /**
+     * 当前教师名下按姓名模糊匹配的学生 ID（keyword 已转义），用于收费单等按学生姓名筛选，
+     * 归属经 course.teacher_id 收口，禁止跨教师扫描。
+     */
+    @Select("""
+            <script>
+            SELECT DISTINCT s.id
+            FROM css_student s
+            JOIN css_course c ON c.student_id = s.id
+            WHERE c.teacher_id = #{teacherId}
+            <if test="keyword != null"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            ORDER BY s.id ASC
+            </script>
+            """)
+    List<Long> selectIdsByTeacherAndName(@Param("teacherId") Long teacherId,
+                                         @Param("keyword") String keyword);
+
+    /**
      * 当前教师名下学生总数（过滤条件与 {@link #selectPageByTeacher} 一致）。
      */
     @Select("""

@@ -1,5 +1,6 @@
 package com.css.common.file;
 
+import com.css.common.config.JwtProperties;
 import com.css.common.config.UploadProperties;
 import com.css.common.file.vo.UploadResultVO;
 import com.css.common.log.AttachmentMapper;
@@ -41,6 +42,12 @@ class FileServiceTest {
         return properties;
     }
 
+    private static UploadUrlSigner signer(UploadProperties properties) {
+        JwtProperties jwt = new JwtProperties();
+        jwt.setSecret("test-secret-test-secret-test-secret-0123456789");
+        return new UploadUrlSigner(jwt, properties);
+    }
+
     private static byte[] concat(byte[] head, byte[] tail) {
         byte[] result = new byte[head.length + tail.length];
         System.arraycopy(head, 0, result, 0, head.length);
@@ -62,7 +69,7 @@ class FileServiceTest {
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
         when(attachmentMapper.insert(any(Attachment.class)))
                 .thenThrow(new IllegalStateException("insert failed"));
-        FileService fileService = new FileService(properties, attachmentMapper);
+        FileService fileService = new FileService(properties, attachmentMapper, signer(properties));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "photo.png", "image/png", concat(PNG_MAGIC, new byte[]{1, 2, 3}));
 
@@ -81,7 +88,7 @@ class FileServiceTest {
     @Test
     void uploadRejectsTextContentAsPng() {
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
-        FileService fileService = new FileService(uploadProperties(), attachmentMapper);
+        FileService fileService = new FileService(uploadProperties(), attachmentMapper, signer(uploadProperties()));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "fake.png", "image/png", "not an image".getBytes(StandardCharsets.UTF_8));
 
@@ -92,7 +99,7 @@ class FileServiceTest {
     @Test
     void uploadRejectsJpegContentAsPng() {
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
-        FileService fileService = new FileService(uploadProperties(), attachmentMapper);
+        FileService fileService = new FileService(uploadProperties(), attachmentMapper, signer(uploadProperties()));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "fake.png", "image/png", JPEG_MAGIC);
 
@@ -103,7 +110,7 @@ class FileServiceTest {
     @Test
     void uploadRejectsTooShortHeader() {
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
-        FileService fileService = new FileService(uploadProperties(), attachmentMapper);
+        FileService fileService = new FileService(uploadProperties(), attachmentMapper, signer(uploadProperties()));
         // png 需要 4 字节魔数，这里只有 3 字节
         MockMultipartFile pngShort = new MockMultipartFile(
                 "file", "short.png", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E});
@@ -123,7 +130,7 @@ class FileServiceTest {
     void uploadAcceptsValidMagicForAllowedTypes() {
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
         when(attachmentMapper.insert(any(Attachment.class))).thenReturn(1);
-        FileService fileService = new FileService(uploadProperties(), attachmentMapper);
+        FileService fileService = new FileService(uploadProperties(), attachmentMapper, signer(uploadProperties()));
 
         byte[][] jpg = {concat(JPEG_MAGIC, new byte[]{1, 2})},
                 png = {concat(PNG_MAGIC, new byte[]{1, 2})},

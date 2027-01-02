@@ -12,7 +12,7 @@ vi.mock('@/api/meta', () => metaApi)
 import OperationLogsView from '../OperationLogsView.vue'
 import type { OperationLogVO } from '@/types/common'
 
-function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
+const makeLog = (overrides: Partial<OperationLogVO> = {}): OperationLogVO => {
   return {
     id: 1,
     studentId: 9,
@@ -37,9 +37,9 @@ function makeLog(overrides: Partial<OperationLogVO> = {}): OperationLogVO {
     createdAt: '2026-12-02 10:00:00',
     ...overrides,
   }
-}
+};
 
-function mountView() {
+const mountView = () => {
   return mount(OperationLogsView, {
     global: {
       plugins: [createPinia(), ElementPlus],
@@ -52,7 +52,7 @@ function mountView() {
       },
     },
   })
-}
+};
 
 describe('views/admin/OperationLogsView', () => {
   beforeEach(() => {

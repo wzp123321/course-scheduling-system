@@ -7,7 +7,7 @@
  * 错误提示只弹一次（并发失败不重复弹），静默模式由调用方（如轮询 / 刷新）声明。
  */
 
-/** 网关地址：上线前替换为实际 HTTPS 域名（需在微信公众平台配置合法域名）。 */
+/** 网关地址：正式 HTTPS 域名（需在微信公众平台配置 request 合法域名，禁止回退明文 HTTP / 直连 8080）。 */
 export const BASE_URL = 'https://youkebu.xyz';
 
 export const SOURCE_CLIENT = 'miniapp';
@@ -37,32 +37,43 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // 令牌存取见 utils/auth.ts
 import { getToken, setToken, clearSession } from './auth';
+import { friendlyErrorText, isTechnicalMessage } from './error';
+import { BIZ_CODE, HTTP_STATUS, TOAST_DURATION_MS, TOAST_MAX_CHARS } from './constants';
 
 let toastVisible = false;
 
+/** 技术串兜底过滤：即便调用方直接传入原始错误，也不把错误码/调试信息展示到页面。 */
+const safeToastText = (message: string): string => {
+  if (!message || isTechnicalMessage(message)) {
+    return '操作失败，请稍后重试';
+  }
+  return message;
+};
+
 /** 提示不重复弹：并发请求同时失败时只弹第一条。 */
-export function showErrorOnce(message: string): void {
+export const showErrorOnce = (message: string): void => {
   if (toastVisible) {
     return;
   }
   toastVisible = true;
-  const text = message.length > 16 ? `${message.slice(0, 16)}…` : message;
-  wx.showToast({ title: text || '请求失败', icon: 'none', duration: 1600 });
+  const text = safeToastText(message);
+  const title = text.length > TOAST_MAX_CHARS ? `${text.slice(0, TOAST_MAX_CHARS)}…` : text;
+  wx.showToast({ title, icon: 'none', duration: TOAST_DURATION_MS });
   setTimeout(() => {
     toastVisible = false;
-  }, 1600);
-}
+  }, TOAST_DURATION_MS);
+};
 
 /** 清本地令牌并回到授权页（reLaunch 关闭所有页面栈）。 */
-export function redirectToAuth(): void {
+export const redirectToAuth = (): void => {
   wx.reLaunch({ url: '/pages/auth/index' });
-}
+};
 
 /** 登录失效统一收口：清会话（含教师缓存）并回授权页。 */
-function failUnauthorized(): void {
+const failUnauthorized = (): void => {
   clearSession();
   redirectToAuth();
-}
+};
 
 let refreshInFlight: Promise<string | null> | null = null;
 
@@ -70,7 +81,7 @@ let refreshInFlight: Promise<string | null> | null = null;
  * 401 单飞刷新：用过期令牌调 POST /api/auth/refresh 换发新令牌并写回本地。
  * 并发 401 共享同一次刷新（只发一个 refresh 请求）；失败返回 null，由调用方清会话回授权页。
  */
-function refreshTokenOnce(expiredToken: string): Promise<string | null> {
+const refreshTokenOnce = (expiredToken: string): Promise<string | null> => {
   if (!refreshInFlight) {
     refreshInFlight = new Promise<string | null>((resolve) => {
       wx.request({
@@ -80,7 +91,7 @@ function refreshTokenOnce(expiredToken: string): Promise<string | null> {
         header: { 'content-type': 'application/json', 'X-Source-Client': SOURCE_CLIENT },
         success(res) {
           const body = res.data as ApiResponse<{ token: string }> | undefined;
-          if (res.statusCode === 200 && body && body.code === 0 && body.data && body.data.token) {
+          if (res.statusCode === HTTP_STATUS.OK && body && body.code === BIZ_CODE.OK && body.data && body.data.token) {
             setToken(body.data.token);
             resolve(body.data.token);
           } else {
@@ -103,45 +114,62 @@ function refreshTokenOnce(expiredToken: string): Promise<string | null> {
     );
   }
   return refreshInFlight;
-}
+};
 
 /** 供非 request 通道（如 uploadImage）复用：401 后尝试换发新令牌，失败返回 null。 */
-export function refreshAccessToken(expiredToken: string): Promise<string | null> {
+export const refreshAccessToken = (expiredToken: string): Promise<string | null> => {
   return refreshTokenOnce(expiredToken);
-}
+};
 
-function buildError(
+/** 构造请求层错误对象（统一填充友好文案与布尔标记；upload 等非 request 通道复用）。 */
+export const createApiError = (
   code: number,
   message: string,
   httpStatus: number
-): ApiError {
+): ApiError => {
+  const friendly = friendlyErrorText({ code, message, httpStatus });
   return {
     code,
-    message,
+    message: friendly,
     httpStatus,
-    isSourceClientInvalid: code === 40003,
-    isUnauthorized: code === 40101 || httpStatus === 401
+    isSourceClientInvalid: code === BIZ_CODE.SOURCE_CLIENT_INVALID,
+    isUnauthorized: code === BIZ_CODE.UNAUTHENTICATED || httpStatus === HTTP_STATUS.UNAUTHORIZED
   };
-}
+};
+
+/** 拼查询串：忽略 undefined 与空串，返回带 ? 前缀的串（无参数返回空串）。 */
+export const buildQueryString = (
+  params: Record<string, string | number | boolean | undefined>
+): string => {
+  const pairs: string[] = [];
+  Object.keys(params).forEach((key) => {
+    const value = params[key];
+    if (value !== undefined && value !== '') {
+      pairs.push(`${key}=${encodeURIComponent(String(value))}`);
+    }
+  });
+  return pairs.length ? `?${pairs.join('&')}` : '';
+};
 
 export interface RequestOptions {
   /** 静默模式：失败不弹提示（竞态丢弃 / 后台刷新场景使用） */
   silent?: boolean;
 }
 
-export function request<T>(
+export const request = <T>(
   path: string,
   method: Method,
   data?: unknown,
   options?: RequestOptions
-): Promise<T> {
+): Promise<T> => {
   return doRequest<T>(path, method, data, options, true);
-}
+};
 
 /**
  * 请求实现：allowRefresh=true 时遇到 401/40101 先单飞刷新并重放一次（重放时置 false 防循环）；
  * 刷新失败或不可刷新才清会话回授权页。
  */
+// eslint-disable-next-line func-style -- request 在本函数声明前引用了它，保留函数提升
 function doRequest<T>(
   path: string,
   method: Method,
@@ -165,7 +193,7 @@ function doRequest<T>(
         refreshTokenOnce(token).then((newToken) => {
           if (!newToken) {
             failUnauthorized();
-            reject(buildError(40101, '登录已过期，请重新绑定', 401));
+            reject(createApiError(BIZ_CODE.UNAUTHENTICATED, '登录已过期，请重新绑定', HTTP_STATUS.UNAUTHORIZED));
             return;
           }
           // 用新令牌重放原请求一次；再次 401 不再刷新，直接清会话
@@ -174,7 +202,7 @@ function doRequest<T>(
         return;
       }
       failUnauthorized();
-      reject(buildError(40101, '登录已过期，请重新绑定', 401));
+      reject(createApiError(BIZ_CODE.UNAUTHENTICATED, '登录已过期，请重新绑定', HTTP_STATUS.UNAUTHORIZED));
     };
 
     wx.request({
@@ -183,39 +211,38 @@ function doRequest<T>(
       data: data ?? {},
       header,
       success(res) {
-        if (res.statusCode === 401) {
+        if (res.statusCode === HTTP_STATUS.UNAUTHORIZED) {
           onUnauthorized();
           return;
         }
         const body = res.data as ApiResponse<T> | undefined;
         if (!body || typeof body.code !== 'number') {
+          const friendly = friendlyErrorText({ code: BIZ_CODE.INTERNAL_ERROR });
           if (!options?.silent) {
-            showErrorOnce('服务异常，请稍后重试');
+            showErrorOnce(friendly);
           }
-          reject(buildError(50000, '服务异常，请稍后重试', res.statusCode));
+          reject(createApiError(BIZ_CODE.INTERNAL_ERROR, friendly, res.statusCode));
           return;
         }
-        if (body.code === 40101) {
+        if (body.code === BIZ_CODE.UNAUTHENTICATED) {
           onUnauthorized();
           return;
         }
-        if (body.code !== 0) {
-          if (body.code === 40003) {
-            // 客户端缺陷：来源端缺失/非法，单独提示，不走通用文案
-            showErrorOnce('客户端版本异常，请更新小程序');
-          } else if (!options?.silent && body.message) {
-            showErrorOnce(body.message);
+        if (body.code !== BIZ_CODE.OK) {
+          const friendly = friendlyErrorText(body);
+          if (!options?.silent) {
+            showErrorOnce(friendly);
           }
-          reject(buildError(body.code, body.message, res.statusCode));
+          reject(createApiError(body.code, friendly, res.statusCode));
           return;
         }
         resolve(body.data);
       },
-      fail(err) {
+      fail() {
         if (!options?.silent) {
-          showErrorOnce('网络异常，请稍后重试');
+          showErrorOnce('网络异常，请检查网络后重试');
         }
-        reject(buildError(50000, err.errMsg || '网络异常', 0));
+        reject(createApiError(BIZ_CODE.INTERNAL_ERROR, '网络异常，请检查网络后重试', 0));
       }
     });
   });

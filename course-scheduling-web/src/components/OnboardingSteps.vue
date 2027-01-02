@@ -14,14 +14,14 @@ const props = defineProps<{ status: OnboardingStatusVO | null }>()
 const emit = defineEmits<{ navigate: [to: RouteLocationRaw] }>()
 const router = useRouter()
 
-function isDone(step: OnboardingStep): boolean {
+const isDone = (step: OnboardingStep): boolean => {
   return props.status ? props.status[step.doneKey] === true : false
-}
+};
 
-function go(to: RouteLocationRaw): void {
+const go = (to: RouteLocationRaw): void => {
   void router.push(to)
   emit('navigate', to)
-}
+};
 </script>
 
 <template>
@@ -43,7 +43,7 @@ function go(to: RouteLocationRaw): void {
         <div class="onboarding-desc">{{ step.desc }}</div>
       </div>
       <el-button link type="primary" class="onboarding-action" @click="go(step.to)">
-        {{ step.action }}<el-icon class="el-icon--right"><ArrowRight /></el-icon>
+        {{ step.action }}<el-icon class="onboarding-action-icon"><ArrowRight /></el-icon>
       </el-button>
     </li>
   </ol>
@@ -105,7 +105,7 @@ function go(to: RouteLocationRaw): void {
   height: auto;
   font-size: var(--css-font-sm);
 }
-.onboarding-action :deep(.el-icon) {
+.onboarding-action-icon {
   margin-left: 2px;
 }
 /* 已完成：图标换成功色并弱化文字，按钮保留可点 */

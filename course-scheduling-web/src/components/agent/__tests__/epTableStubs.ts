@@ -9,7 +9,7 @@ type ColumnVNode = VNode & {
   children?: { default?: (scope: { row: unknown }) => VNode[] | string | number } | null
 }
 
-function flattenColumns(nodes: VNode[]): ColumnVNode[] {
+const flattenColumns = (nodes: VNode[]): ColumnVNode[] => {
   const out: ColumnVNode[] = []
   for (const n of nodes) {
     if (typeof n.type === 'symbol' && Array.isArray(n.children)) {
@@ -19,7 +19,7 @@ function flattenColumns(nodes: VNode[]): ColumnVNode[] {
     }
   }
   return out
-}
+};
 
 export const ElTableStub = defineComponent({
   name: 'ElTable',

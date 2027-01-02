@@ -38,14 +38,14 @@ const instance = axios.create({
 })
 
 /** 去掉 undefined / null / '' 的查询条件，避免把空串发给后端 */
-export function cleanParams<T extends object>(params: T): Partial<T> {
+export const cleanParams = <T extends object>(params: T): Partial<T> => {
   const result: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === '') continue
     result[key] = value
   }
   return result as Partial<T>
-}
+};
 
 /* ------------------------------ 401 统一处理 ------------------------------ */
 
@@ -54,20 +54,20 @@ let unauthorizedNotified = false
 let notifyTimer: ReturnType<typeof setTimeout> | null = null
 
 /** 由 main.ts 注入：清 Pinia auth 并跳转登录页（request.ts 不直接依赖 store / router） */
-export function setUnauthorizedHandler(handler: () => void): void {
+export const setUnauthorizedHandler = (handler: () => void): void => {
   unauthorizedHandler = handler
-}
+};
 
 /** 重置「登录已失效」提示节流标记 */
-export function resetUnauthorizedNotified(): void {
+export const resetUnauthorizedNotified = (): void => {
   unauthorizedNotified = false
   if (notifyTimer) {
     clearTimeout(notifyTimer)
     notifyTimer = null
   }
-}
+};
 
-function handleUnauthorized(): void {
+const handleUnauthorized = (): void => {
   clearAuthStorage()
   if (!unauthorizedNotified) {
     unauthorizedNotified = true
@@ -78,15 +78,15 @@ function handleUnauthorized(): void {
     }, 800)
   }
   unauthorizedHandler?.()
-}
+};
 
 /**
  * 供手写 fetch 的事件流（SSE）在 HTTP 401 / 建立前 code=40101 时复用同一套
  * 清会话、节流提示与跳登录逻辑（design-detail §10.2.2）。
  */
-export function handleUnauthorizedResponse(): void {
+export const handleUnauthorizedResponse = (): void => {
   handleUnauthorized()
-}
+};
 
 /* ------------------------------ 令牌失效自动刷新 ------------------------------ */
 
@@ -95,12 +95,12 @@ export type TokenRefresher = (expiredToken: string) => Promise<string | null>
 let tokenRefresher: TokenRefresher | null = null
 let refreshInFlight: Promise<string | null> | null = null
 
-export function setTokenRefresher(refresher: TokenRefresher | null): void {
+export const setTokenRefresher = (refresher: TokenRefresher | null): void => {
   tokenRefresher = refresher
-}
+};
 
 /** 并发 401 共享同一次刷新；无令牌或未注入刷新器返回 null。 */
-async function refreshTokenOnce(): Promise<string | null> {
+const refreshTokenOnce = async (): Promise<string | null> => {
   if (!tokenRefresher) return null
   const expired = getToken()
   if (!expired) return null
@@ -111,15 +111,15 @@ async function refreshTokenOnce(): Promise<string | null> {
       .finally(() => { refreshInFlight = null })
   }
   return refreshInFlight
-}
+};
 
 /** 供手写 fetch（SSE 事件流）复用：尝试换发新令牌，失败返回 null。 */
-export function refreshAccessToken(): Promise<string | null> {
+export const refreshAccessToken = (): Promise<string | null> => {
   return refreshTokenOnce()
-}
+};
 
 /** 并发 401 共享同一次刷新；成功后用新 token 重放原请求（仅重放一次）。 */
-async function tryRefreshAndReplay(config: InternalAxiosRequestConfig): Promise<any | null> {
+const tryRefreshAndReplay = async (config: InternalAxiosRequestConfig): Promise<AxiosResponse | null> => {
   if (config.meta?.skipRefresh || config.meta?.skipUnauthorized) return null
   const newToken = await refreshTokenOnce()
   if (!newToken) return null
@@ -128,7 +128,7 @@ async function tryRefreshAndReplay(config: InternalAxiosRequestConfig): Promise<
   config.headers = headers
   config.meta = { ...config.meta, skipRefresh: true, refreshedToken: newToken }
   return instance(config)
-}
+};
 
 /* ------------------------------ 拦截器 ------------------------------ */
 
@@ -152,26 +152,35 @@ instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
+const GENERIC_ERROR = '服务暂不可用，请稍后重试'
+const TECHNICAL_MESSAGE = /(HTTP\s*\d{3}|\b\d{5}\b|X-Source-Client|Exception|SQLException|NullPointerException|at\s+com\.|traceId|INSERT|UPDATE|SELECT\s+)/i
+
+/** 直接展示后端具体业务 message；仅空值或明显技术串兜底为友好提示 */
+const userFacingMessage = (raw?: string | null): string => {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text || TECHNICAL_MESSAGE.test(text)) return GENERIC_ERROR
+  return text
+};
+
 /** 统一响应体判定：code 为数字且 message 为字符串（data 允许缺失，按 null 处理） */
-function isApiResponse(body: unknown): body is ApiResponse<unknown> {
+const isApiResponse = (body: unknown): body is ApiResponse<unknown> => {
   if (typeof body !== 'object' || body === null) return false
   const candidate = body as { code?: unknown; message?: unknown }
   return typeof candidate.code === 'number' && typeof candidate.message === 'string'
-}
+};
 
 instance.interceptors.response.use(
-  // 成功分支：统一解包 { code, message, data }，运行时返回 data
-  async (response: AxiosResponse): Promise<any> => {
+  // 成功分支：统一解包 { code, message, data }，运行时返回 data（与 Axios 默认响应类型不同）
+  (async (response: AxiosResponse): Promise<unknown> => {
     const silent = response.config.meta?.silentError === true
     const body: unknown = response.data
     if (!isApiResponse(body)) {
-      const message = '请求失败，请稍后重试'
-      if (!silent) ElMessage.error(message)
-      return Promise.reject(new ApiError(-1, message, null, response.status))
+      if (!silent) ElMessage.error(GENERIC_ERROR)
+      return Promise.reject(new ApiError(-1, GENERIC_ERROR, null, response.status))
     }
     if (body.code === 0) return body.data
 
-    const message = typeof body.message === 'string' && body.message ? body.message : '请求失败，请稍后重试'
+    const message = userFacingMessage(body.message)
     if (body.code === 40101) {
       const replayed = await tryRefreshAndReplay(response.config)
       if (replayed !== null) return replayed
@@ -180,9 +189,9 @@ instance.interceptors.response.use(
     }
     if (!silent) ElMessage.error(message)
     return Promise.reject(new ApiError(body.code, message, body.data ?? null, response.status))
-  },
+  }) as unknown as Parameters<typeof instance.interceptors.response.use>[0],
   // 失败分支：HTTP 非 2xx / 超时 / 网络异常
-  async (error: AxiosError): Promise<any> => {
+  async (error: AxiosError): Promise<unknown> => {
     if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
       return Promise.reject(error)
     }
@@ -196,9 +205,8 @@ instance.interceptors.response.use(
         if (!config?.meta?.skipUnauthorized) handleUnauthorized()
         return Promise.reject(new ApiError(40101, '登录已失效，请重新登录', null, 401))
       }
-      const message = `请求失败（HTTP ${status}）`
-      if (!silent) ElMessage.error(message)
-      return Promise.reject(new ApiError(-1, message, null, status))
+      if (!silent) ElMessage.error(GENERIC_ERROR)
+      return Promise.reject(new ApiError(-1, GENERIC_ERROR, null, status))
     }
     if (error.code === 'ECONNABORTED') {
       const message = '请求超时，请稍后重试'

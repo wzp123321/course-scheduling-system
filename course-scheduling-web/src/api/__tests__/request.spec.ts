@@ -44,20 +44,20 @@ type Adapter = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
 
 let lastConfig: InternalAxiosRequestConfig | null = null
 
-function installAdapter(handler: Adapter): void {
+const installAdapter = (handler: Adapter): void => {
   axiosInstance().defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     lastConfig = config
     return handler(config)
   }
-}
+};
 
-function okAdapter(data: unknown, status = 200): Adapter {
+const okAdapter = (data: unknown, status = 200): Adapter => {
   return async (config) => ({ data, status, statusText: 'OK', headers: {}, config })
-}
+};
 
-function header(config: InternalAxiosRequestConfig, name: string): string | undefined {
+const header = (config: InternalAxiosRequestConfig, name: string): string | undefined => {
   return (config.headers.get(name) as string | null | undefined) ?? undefined
-}
+};
 
 const authTeacher = {
   id: 1,
@@ -195,8 +195,20 @@ describe('api/request 响应拦截器', () => {
 
   it('响应体不是 { code, message } 结构时按 -1 处理并提示', async () => {
     installAdapter(okAdapter('<html>bad gateway</html>'))
-    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, message: '请求失败，请稍后重试', httpStatus: 200 })
-    expect(elMessage.error).toHaveBeenCalledWith('请求失败，请稍后重试')
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, message: '服务暂不可用，请稍后重试', httpStatus: 200 })
+    expect(elMessage.error).toHaveBeenCalledWith('服务暂不可用，请稍后重试')
+  })
+
+  it('后端技术性 message 降级为友好文案，不展示给教师', async () => {
+    installAdapter(okAdapter({ code: 40003, message: '写请求缺少或非法的 X-Source-Client', data: null }))
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: 40003, message: '服务暂不可用，请稍后重试' })
+    expect(elMessage.error).toHaveBeenCalledWith('服务暂不可用，请稍后重试')
+  })
+
+  it('后端具体业务 message（含 50000）直接展示给教师', async () => {
+    installAdapter(okAdapter({ code: 50000, message: '文件保存失败，请重试', data: null }))
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: 50000, message: '文件保存失败，请重试' })
+    expect(elMessage.error).toHaveBeenCalledWith('文件保存失败，请重试')
   })
 
   it('code=40101 清空会话、通知 handler 并节流提示', async () => {
@@ -231,7 +243,7 @@ describe('api/request 响应拦截器', () => {
     expect(elMessage.error).toHaveBeenCalledWith('登录已失效，请重新登录')
   })
 
-  it('HTTP 500 映射为 ApiError(-1)，silentError 时不弹提示', async () => {
+  it('HTTP 500 映射为 ApiError(-1) 且不展示 HTTP 状态码，silentError 时不弹提示', async () => {
     installAdapter(async (config) => {
       throw new AxiosError('boom', 'ERR_BAD_RESPONSE', config, null, {
         status: 500,
@@ -241,8 +253,8 @@ describe('api/request 响应拦截器', () => {
         config,
       })
     })
-    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, httpStatus: 500, message: '请求失败（HTTP 500）' })
-    expect(elMessage.error).toHaveBeenCalledWith('请求失败（HTTP 500）')
+    await expect(request.post('/x', undefined)).rejects.toMatchObject({ code: -1, httpStatus: 500, message: '服务暂不可用，请稍后重试' })
+    expect(elMessage.error).toHaveBeenCalledWith('服务暂不可用，请稍后重试')
     elMessage.error.mockClear()
 
     await expect(request.post('/x', undefined, { meta: { silentError: true } })).rejects.toMatchObject({ httpStatus: 500 })

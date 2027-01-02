@@ -18,13 +18,13 @@ const dicts: DictMap = {
   ],
 }
 
-function deferred<T>() {
+const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((res) => {
     resolve = res
   })
   return { promise, resolve }
-}
+};
 
 beforeEach(() => {
   setActivePinia(createPinia())

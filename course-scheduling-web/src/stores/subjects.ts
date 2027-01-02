@@ -18,7 +18,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
   let allPromise: Promise<SubjectVO[]> | null = null
 
   /** 加载启用学科（缓存；force=true 强制刷新） */
-  function loadEnabled(force = false): Promise<SubjectVO[]> {
+  const loadEnabled = (force = false): Promise<SubjectVO[]> => {
     if (enabledLoaded.value && !force) return Promise.resolve(enabled.value)
     if (enabledPromise) return enabledPromise
     enabledPromise = listSubjects({ enabledOnly: true })
@@ -32,10 +32,10 @@ export const useSubjectsStore = defineStore('subjects', () => {
         enabledPromise = null
       })
     return enabledPromise
-  }
+  };
 
   /** 加载全部学科（缓存；force=true 强制刷新） */
-  function loadAll(force = false): Promise<SubjectVO[]> {
+  const loadAll = (force = false): Promise<SubjectVO[]> => {
     if (allLoaded.value && !force) return Promise.resolve(all.value)
     if (allPromise) return allPromise
     allPromise = listSubjects()
@@ -49,7 +49,7 @@ export const useSubjectsStore = defineStore('subjects', () => {
         allPromise = null
       })
     return allPromise
-  }
+  };
 
   return { enabled, all, enabledLoaded, allLoaded, loadEnabled, loadAll }
 })

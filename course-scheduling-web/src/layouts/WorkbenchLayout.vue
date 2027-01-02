@@ -21,7 +21,7 @@ const todayLabel = todayCnLabel()
 /** 工作台首次指引：画像已完善 + 未读 + 当前会话未弹过，三者同时满足才弹 */
 const guideVisible = ref(false)
 
-function maybeShowWorkbenchGuide(): void {
+const maybeShowWorkbenchGuide = (): void => {
   if (guideVisible.value) return
   if (!auth.profileCompleted) return
   if (auth.teacher?.workbenchGuideSeenAt) return
@@ -32,7 +32,7 @@ function maybeShowWorkbenchGuide(): void {
     // 会话存储不可用（如隐私模式）时仍展示本次指引
   }
   guideVisible.value = true
-}
+};
 
 watch(
   () => [auth.profileCompleted, auth.teacher?.workbenchGuideSeenAt] as const,
@@ -79,31 +79,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .wbv-shell {
-  --wbv-bg: #f5f5f1;
-  --wbv-panel: #ffffff;
-  --wbv-line: #e7e5df;
-  --wbv-line-soft: #efede8;
-  --wbv-text: #252a31;
-  --wbv-text-2: #656c75;
-  --wbv-text-3: #9a9b96;
-  --wbv-side-bg: #fbfbf9;
-  --wbv-hover: #f1f1ed;
-  --wbv-surface: #fbfbf8;
-  --wbv-track: #ecebe6;
-  --wbv-accent: #255fbf;
-  --wbv-accent-hover: #1d4b9b;
-  --wbv-accent-soft: #f8fafe;
-  --wbv-side-active: #eaf0fb;
-  --wbv-side-active-text: #255fbf;
-  --wbv-font-xs: 12px;
-  --wbv-font-sm: 13px;
-  --wbv-font-base: 14px;
-  --wbv-font-lg: 15px;
-  --wbv-font-xl: 18px;
-  --wbv-font-2xl: 20px;
-  --wbv-font-xxl: 22px;
-  --wbv-font-3xl: 26px;
-  --wbv-font-4xl: 28px;
   display: grid;
   grid-template-columns: var(--css-sidebar-width) minmax(0, 1fr);
   width: 100%;
@@ -111,30 +86,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--wbv-bg);
   color: var(--wbv-text);
-}
-
-html.dark .wbv-shell {
-  --wbv-bg: #0b0f1a;
-  --wbv-panel: #0e1526;
-  --wbv-line: #243050;
-  --wbv-line-soft: #1c2740;
-  --wbv-text: #e8eefc;
-  --wbv-text-2: #b6c2da;
-  --wbv-text-3: #8ea0c0;
-  --wbv-side-bg: #0a0e18;
-  --wbv-hover: #16203a;
-  --wbv-surface: #111a2e;
-  --wbv-track: #1c2740;
-  --wbv-accent: #6b8df8;
-  --wbv-accent-hover: #93acfa;
-  --wbv-accent-soft: #121a3a;
-  --wbv-side-active: #1f316e;
-  --wbv-side-active-text: #cdd9ff;
-  --wbv-nav-dot: #22d3ee;
-  --wbv-font-xs: 12px;
-  --wbv-font-sm: 13px;
-  --wbv-font-base: 14px;
-  --wbv-font-lg: 15px;
 }
 
 

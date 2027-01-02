@@ -82,9 +82,9 @@ const groups = computed(() => {
 
 const total = computed(() => groups.value.reduce((acc, g) => acc + g.items.length, 0))
 
-function go(to?: string): void {
+const go = (to?: string): void => {
   if (to) void router.push(to)
-}
+};
 </script>
 
 <template>
@@ -139,7 +139,7 @@ function go(to?: string): void {
   height: 8px;
   border-radius: 50%;
   background: var(--el-color-success);
-  box-shadow: 0 0 8px rgba(0, 224, 143, 0.5);
+  box-shadow: var(--wbv-glow-green);
 }
 .todo-groups {
   display: flex;
@@ -167,11 +167,11 @@ function go(to?: string): void {
 }
 .tone-danger .todo-badge {
   color: var(--el-color-danger);
-  box-shadow: 0 0 6px rgba(255, 93, 110, 0.55);
+  box-shadow: var(--wbv-glow-red);
 }
 .tone-warning .todo-badge {
   color: var(--el-color-warning);
-  box-shadow: 0 0 6px rgba(255, 176, 32, 0.45);
+  box-shadow: var(--wbv-glow-amber);
 }
 .tone-primary .todo-badge {
   color: var(--el-color-primary);

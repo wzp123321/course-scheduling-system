@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 「收费」页交互单测（页面级）：覆盖首次加载（汇总流 + 列表流）、汇总分页拉齐、
  * 列表行投影、已收/未收筛选重查、加载更多、失败清态、月份切换、
@@ -23,17 +24,17 @@ interface PageInstance {
 let pageConfig: Record<string, any>;
 (globalThis as unknown as { wx: unknown }).wx = {};
 
-function flushAsync(): Promise<void> {
+const flushAsync = (): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
+};
 
-async function flushAll(): Promise<void> {
+const flushAll = async (): Promise<void> => {
   await flushAsync();
   await flushAsync();
   await flushAsync();
-}
+};
 
-function billOf(overrides: Partial<Bill> = {}): Bill {
+const billOf = (overrides: Partial<Bill> = {}): Bill => {
   return {
     id: 1,
     month: '2026-12',
@@ -63,16 +64,16 @@ function billOf(overrides: Partial<Bill> = {}): Bill {
     updatedAt: '2026-12-10 08:00:00',
     ...overrides
   };
-}
+};
 
-function detailOf(overrides: Partial<Bill> = {}): BillDetail {
+const detailOf = (overrides: Partial<Bill> = {}): BillDetail => {
   return {
     ...billOf(overrides),
     operationLogs: []
   };
-}
+};
 
-function createPage(): PageInstance {
+const createPage = (): PageInstance => {
   const inst = {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data))
@@ -83,31 +84,30 @@ function createPage(): PageInstance {
     Object.assign(inst.data, patch);
   };
   return inst;
-}
+};
 
 /** onLoad → 固定月份 2026-12（屏蔽真实当前月） */
-function pageAtDecember(): PageInstance {
+const pageAtDecember = (): PageInstance => {
   const page = createPage();
   page.onLoad();
   page.setData({ month: '2026-12', monthLabel: '2026年12月' });
   return page;
-}
+};
 
 /** 按 size 分流：100=汇总流，20=列表流 */
-function routeBills(
+const routeBills = (
   summary: { list: Bill[]; total: number },
   list: { list: Bill[]; total: number }
-): void {
+): void => {
   billsMock.mockImplementation((_month: string, _status: string | undefined, _page: number, size: number) =>
     Promise.resolve(size === 100 ? summary : list)
   );
-}
+};
 
 beforeAll(() => {
   (globalThis as unknown as { Page: (cfg: Record<string, unknown>) => void }).Page = (cfg) => {
     pageConfig = cfg;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../pages/bills/index');
 });
 

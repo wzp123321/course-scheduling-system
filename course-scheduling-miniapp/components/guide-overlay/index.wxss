@@ -5,7 +5,7 @@
   right: 0;
   top: 0;
   bottom: 0;
-  background: rgba(24, 34, 52, 0.5);
+  background: var(--overlay-backdrop);
   z-index: 50;
   display: flex;
   align-items: center;
@@ -16,7 +16,7 @@
 
 .guide-card {
   width: 100%;
-  background: #ffffff;
+  background: var(--card-bg);
   border-radius: 24rpx;
   padding: 36rpx 32rpx 32rpx;
   box-sizing: border-box;
@@ -31,19 +31,19 @@
 .guide-title {
   font-size: 34rpx;
   font-weight: 650;
-  color: #182234;
+  color: var(--text-strong);
 }
 
 .guide-close {
   font-size: 40rpx;
-  color: #6f7d92;
+  color: var(--text-muted);
   line-height: 1;
   padding: 4rpx 8rpx;
 }
 
 .guide-sub {
   font-size: 24rpx;
-  color: #6f7d92;
+  color: var(--text-muted);
   margin-top: 8rpx;
   margin-bottom: 24rpx;
 }
@@ -60,16 +60,16 @@
   margin-bottom: 20rpx;
   padding: 22rpx 20rpx;
   border-radius: 16rpx;
-  background: #f4f7fe;
-  border: 1rpx solid #d5e2fb;
+  background: var(--primary-wash);
+  border: 1rpx solid var(--primary-border);
 }
 
 .guide-index {
   width: 40rpx;
   height: 40rpx;
   border-radius: 50%;
-  background: #2b62e6;
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--text-on-primary);
   font-size: 24rpx;
   font-weight: 600;
   display: flex;
@@ -81,13 +81,13 @@
 .guide-cell-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #182234;
+  color: var(--text-strong);
   margin-bottom: 6rpx;
 }
 
 .guide-cell-desc {
   font-size: 22rpx;
-  color: #40506a;
+  color: var(--text-body);
   line-height: 1.6;
 }
 
@@ -96,8 +96,8 @@
   height: 80rpx;
   line-height: 80rpx;
   border-radius: 12rpx;
-  background: #2b62e6;
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--text-on-primary);
   font-size: 28rpx;
   font-weight: 500;
   border: 0;

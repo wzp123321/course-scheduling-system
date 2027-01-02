@@ -11,28 +11,28 @@ export interface StoredScheduleSelection {
   subjectId?: number
 }
 
-export function scheduleSelectionKey(teacherId: number): string {
+export const scheduleSelectionKey = (teacherId: number): string => {
   return `${SCHEDULE_SELECTION_PREFIX}${teacherId}`
-}
+};
 
 /** 仅接受 'YYYY-MM' 且月份为 01–12 */
-export function isScheduleMonth(value: unknown): value is string {
+export const isScheduleMonth = (value: unknown): value is string => {
   return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
-}
+};
 
-function isSubjectId(value: unknown): value is number {
+const isSubjectId = (value: unknown): value is number => {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
-}
+};
 
-function storage(): Storage | null {
+const storage = (): Storage | null => {
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null
   } catch {
     return null
   }
-}
+};
 
-export function loadScheduleSelection(teacherId: number): StoredScheduleSelection | null {
+export const loadScheduleSelection = (teacherId: number): StoredScheduleSelection | null => {
   const store = storage()
   if (!store) return null
   try {
@@ -48,12 +48,12 @@ export function loadScheduleSelection(teacherId: number): StoredScheduleSelectio
   } catch {
     return null
   }
-}
+};
 
-export function saveScheduleSelection(
+export const saveScheduleSelection = (
   teacherId: number,
   value: { month?: string; subjectId?: number | null },
-): void {
+): void => {
   const store = storage()
   if (!store) return
   const payload: StoredScheduleSelection = {}
@@ -65,4 +65,4 @@ export function saveScheduleSelection(
   } catch {
     // 存储不可用（隐私模式 / 配额满）时忽略，不阻塞排课
   }
-}
+};

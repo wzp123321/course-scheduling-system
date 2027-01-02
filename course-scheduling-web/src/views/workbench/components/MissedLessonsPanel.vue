@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { CSSProperties } from 'vue'
 import type { WorkbenchLessonVO, WorkbenchMissedLessonsVO } from '@/types/workbench'
 import { shortDate } from '@/utils/date'
 import { formatSlotRange } from '@/utils/time'
@@ -20,18 +21,36 @@ const emit = defineEmits<{
 
 const lessons = computed(() => props.data?.lessons ?? [])
 
-function rowClassName({ row }: { row: WorkbenchLessonVO }): string {
+const HEADER_CELL_STYLE: CSSProperties = {
+  height: '38px',
+  padding: '0',
+  color: 'var(--wbv-text-3)',
+  fontSize: 'var(--wbv-font-xs)',
+  fontWeight: 500,
+}
+
+const cellStyle = ({ row }: { row: WorkbenchLessonVO }): CSSProperties => {
+  const style: CSSProperties = { padding: '12px 0' }
+  if (row.operable) style.backgroundColor = 'var(--wbv-accent-soft)'
+  if (props.guidedLessonId === row.lessonId) {
+    style.boxShadow =
+      'inset 0 2px 0 var(--el-color-primary-light-5), inset 0 -2px 0 var(--el-color-primary-light-5)'
+  }
+  return style
+}
+
+const rowClassName = ({ row }: { row: WorkbenchLessonVO }): string => {
   return [
     row.operable ? 'is-actionable' : '',
     props.guidedLessonId === row.lessonId ? 'agent-guided-lesson' : '',
   ]
     .filter(Boolean)
     .join(' ')
-}
+};
 
-function timeRange(lesson: WorkbenchLessonVO): string {
+const timeRange = (lesson: WorkbenchLessonVO): string => {
   return formatSlotRange(lesson.slotStart, lesson.slotEnd).replace(' - ', '–')
-}
+};
 </script>
 
 <template>
@@ -41,6 +60,8 @@ function timeRange(lesson: WorkbenchLessonVO): string {
       :data="lessons"
       row-key="lessonId"
       :row-class-name="rowClassName"
+      :header-cell-style="HEADER_CELL_STYLE"
+      :cell-style="cellStyle"
       class="ml-table"
       empty-text="上月没有漏点课次"
       :border="false"
@@ -94,25 +115,6 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   --el-table-tr-bg-color: transparent;
   color: var(--wbv-text);
   font-size: var(--wbv-font-base);
-}
-.ml-table :deep(th.el-table__cell) {
-  height: 38px;
-  padding: 0;
-  color: var(--wbv-text-3);
-  font-size: var(--wbv-font-xs);
-  font-weight: 500;
-}
-.ml-table :deep(td.el-table__cell) {
-  padding: 12px 0;
-}
-.ml-table :deep(.cell) {
-  padding: 0 12px;
-}
-.ml-table :deep(.el-table__body tr.is-actionable > td.el-table__cell) {
-  background: var(--wbv-accent-soft);
-}
-.ml-table :deep(.el-table__body tr.agent-guided-lesson > td.el-table__cell) {
-  box-shadow: inset 0 2px 0 var(--el-color-primary-light-5), inset 0 -2px 0 var(--el-color-primary-light-5);
 }
 .ml-date {
   display: flex;
@@ -172,7 +174,7 @@ function timeRange(lesson: WorkbenchLessonVO): string {
   white-space: nowrap;
 }
 .ml-action {
-  margin: 0 !important;
+  margin: 0;
   padding: 2px 4px;
   color: var(--wbv-accent);
   font-size: var(--wbv-font-xs);

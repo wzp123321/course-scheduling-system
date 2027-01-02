@@ -94,37 +94,7 @@ public class SchedulePlanner {
             throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份超出可编辑范围");
         }
 
-        // ---- 请求级校验（失败整单拒绝）----
-        Set<String> clientIds = new HashSet<>();
-        for (ScheduleChangeRequest change : changes) {
-            if (change == null || change.clientId() == null || change.clientId().isBlank()) {
-                throw BizException.param("clientId", "clientId 不能为空");
-            }
-            if (!clientIds.add(change.clientId())) {
-                throw BizException.param("clientId", "clientId 在请求内必须唯一: " + change.clientId());
-            }
-            ScheduleChangeType type;
-            try {
-                type = ScheduleChangeType.of(change.type());
-            } catch (BizException ex) {
-                throw BizException.param("type", "非法的变更类型: " + change.type());
-            }
-            validateRequiredFields(change, type);
-            LocalDate targetDate = switch (type) {
-                case ADD, DEFER_MAKEUP -> parseDate(change.date(), "date");
-                case MOVE -> parseDate(change.toDate(), "toDate");
-                case UPDATE -> change.date() == null ? null : parseDate(change.date(), "date");
-                default -> null;
-            };
-            if (targetDate != null) {
-                if (!YearMonth.from(targetDate).equals(month)) {
-                    throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
-                }
-                if (!editablePolicy.isDateEditable(month, targetDate, day)) {
-                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
-                }
-            }
-        }
+        validateChanges(changes, month, day);
 
         // ---- 只读快照 ----
         List<Slot> slotEntities = slotMapper.selectList(new LambdaQueryWrapper<Slot>()
@@ -202,6 +172,7 @@ public class SchedulePlanner {
                         slotById, studentNameById, state, usedLessonIds, syntheticId, month, day);
                 case DEFER_MAKEUP -> planDeferredMakeup(plan, change, teacherId, subject.getId(), deferredById,
                         courseById, poolCourse, slotById, studentNameById, state, usedOriginIds, syntheticId);
+                default -> throw new IllegalStateException("未知变更类型: " + type);
             }
         }
         for (SchedulePlanItem item : plan.getItems()) {
@@ -210,6 +181,40 @@ public class SchedulePlanner {
             }
         }
         return plan;
+    }
+
+    private void validateChanges(List<ScheduleChangeRequest> changes, YearMonth month, LocalDate day) {
+        // ---- 请求级校验（失败整单拒绝）----
+        Set<String> clientIds = new HashSet<>();
+        for (ScheduleChangeRequest change : changes) {
+            if (change == null || change.clientId() == null || change.clientId().isBlank()) {
+                throw BizException.param("clientId", "clientId 不能为空");
+            }
+            if (!clientIds.add(change.clientId())) {
+                throw BizException.param("clientId", "clientId 在请求内必须唯一: " + change.clientId());
+            }
+            ScheduleChangeType type;
+            try {
+                type = ScheduleChangeType.of(change.type());
+            } catch (BizException ex) {
+                throw BizException.param("type", "非法的变更类型: " + change.type());
+            }
+            validateRequiredFields(change, type);
+            LocalDate targetDate = switch (type) {
+                case ADD, DEFER_MAKEUP -> parseDate(change.date(), "date");
+                case MOVE -> parseDate(change.toDate(), "toDate");
+                case UPDATE -> change.date() == null ? null : parseDate(change.date(), "date");
+                default -> null;
+            };
+            if (targetDate != null) {
+                if (!YearMonth.from(targetDate).equals(month)) {
+                    throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
+                }
+                if (!editablePolicy.isDateEditable(month, targetDate, day)) {
+                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ ADD
@@ -445,103 +450,111 @@ public class SchedulePlanner {
         }
 
         if (studentChanged) {
-            if (lesson.getBillId() != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        change.studentId(), lesson.getId(), null,
-                        ScheduleConflictReason.BILLED_CANNOT_CHANGE_STUDENT, null), studentNameById, type.getLabel());
-                return;
-            }
-            if (!poolCourse.containsKey(change.studentId())) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        change.studentId(), lesson.getId(), null,
-                        ScheduleConflictReason.STUDENT_NOT_AVAILABLE, null), studentNameById, type.getLabel());
-                return;
-            }
-            ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
-                    state, targetDate, targetSlotId, lesson.getId()).orElse(null);
-            if (occupied != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        change.studentId(), lesson.getId(), null, ScheduleConflictReason.CELL_OCCUPIED, occupied),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
-                    state, change.studentId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (overlap != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        change.studentId(), lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
-                    state, lesson.getTeacherId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (teacherOverlap != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        change.studentId(), lesson.getId(), null,
-                        ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            Course newCourse = poolCourse.get(change.studentId());
-            state.removeLesson(lesson);
-            state.addLesson(synthetic(lesson.getTeacherId(), syntheticId, change.studentId(), newCourse.getId(),
-                    targetDate, targetSlot, lesson.getBillId(), LessonOriginType.NEW.getCode(), null),
-                    studentNameById.get(change.studentId()));
-
-            SchedulePlanItem item = executableItem(change, type, lesson, studentNameById);
-            item.setStudentChanged(true);
-            item.setStudentId(change.studentId());
-            item.setStudentName(studentNameById.get(change.studentId()));
-            item.setDate(targetDate);
-            item.setSlotId(targetSlot.getId());
-            item.setSlotName(targetSlot.getName());
-            item.setNewCourse(newCourse);
-            item.setTargetSlot(targetSlot);
-            item.setTargetDate(targetDate);
-            item.setDescription("更换学生 " + safeName(studentNameById.get(lesson.getStudentId())) + " → "
-                    + safeName(studentNameById.get(change.studentId())) + "，于 " + targetDate + " " + targetSlot.getName());
-            plan.getItems().add(item);
+            applyStudentChanged(plan, change, lesson, targetDate, targetSlotId, targetSlot, poolCourse, state,
+                    syntheticId, studentNameById);
         } else {
-            ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
-                    state, targetDate, targetSlotId, lesson.getId()).orElse(null);
-            if (occupied != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        lesson.getStudentId(), lesson.getId(), null, ScheduleConflictReason.CELL_OCCUPIED, occupied),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
-                    state, lesson.getStudentId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (overlap != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        lesson.getStudentId(), lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
-                    state, lesson.getTeacherId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (teacherOverlap != null) {
-                addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
-                        lesson.getStudentId(), lesson.getId(), null,
-                        ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
-                        studentNameById, type.getLabel());
-                return;
-            }
-            state.removeLesson(lesson);
-            state.addLesson(synthetic(lesson.getTeacherId(), syntheticId, lesson.getStudentId(), lesson.getCourseId(),
-                    targetDate, targetSlot, lesson.getBillId(), LessonOriginType.RESCHEDULE.getCode(), lesson.getId()),
-                    studentNameById.get(lesson.getStudentId()));
-
-            SchedulePlanItem item = executableItem(change, type, lesson, studentNameById);
-            item.setDate(targetDate);
-            item.setSlotId(targetSlot.getId());
-            item.setSlotName(targetSlot.getName());
-            item.setTargetSlot(targetSlot);
-            item.setTargetDate(targetDate);
-            item.setDescription("修改课次 " + safeName(studentNameById.get(lesson.getStudentId())) + "："
-                    + lesson.getLessonDate() + " " + lesson.getSlotName() + " → " + targetDate + " " + targetSlot.getName());
-            plan.getItems().add(item);
+            applyLessonUpdate(plan, change, lesson, targetDate, targetSlotId, targetSlot, state, syntheticId,
+                    studentNameById);
         }
+    }
+
+    private void applyStudentChanged(SchedulePlan plan, ScheduleChangeRequest change, Lesson lesson,
+                                     LocalDate targetDate, Long targetSlotId, Slot targetSlot,
+                                     Map<Long, Course> poolCourse, ScheduleConflictChecker.ScheduleState state,
+                                     long syntheticId, Map<Long, String> studentNameById) {
+        ScheduleChangeType type = ScheduleChangeType.UPDATE;
+        if (lesson.getBillId() != null) {
+            addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
+                    change.studentId(), lesson.getId(), null,
+                    ScheduleConflictReason.BILLED_CANNOT_CHANGE_STUDENT, null), studentNameById, type.getLabel());
+            return;
+        }
+        if (!poolCourse.containsKey(change.studentId())) {
+            addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId,
+                    change.studentId(), lesson.getId(), null,
+                    ScheduleConflictReason.STUDENT_NOT_AVAILABLE, null), studentNameById, type.getLabel());
+            return;
+        }
+        if (rejectUpdateConflicts(plan, change, type, change.studentId(), lesson.getTeacherId(), lesson.getId(),
+                targetDate, targetSlotId, targetSlot, state, studentNameById)) {
+            return;
+        }
+        Course newCourse = poolCourse.get(change.studentId());
+        state.removeLesson(lesson);
+        state.addLesson(synthetic(lesson.getTeacherId(), syntheticId, change.studentId(), newCourse.getId(),
+                targetDate, targetSlot, lesson.getBillId(), LessonOriginType.NEW.getCode(), null),
+                studentNameById.get(change.studentId()));
+
+        SchedulePlanItem item = executableItem(change, type, lesson, studentNameById);
+        item.setStudentChanged(true);
+        item.setStudentId(change.studentId());
+        item.setStudentName(studentNameById.get(change.studentId()));
+        item.setDate(targetDate);
+        item.setSlotId(targetSlot.getId());
+        item.setSlotName(targetSlot.getName());
+        item.setNewCourse(newCourse);
+        item.setTargetSlot(targetSlot);
+        item.setTargetDate(targetDate);
+        item.setDescription("更换学生 " + safeName(studentNameById.get(lesson.getStudentId())) + " → "
+                + safeName(studentNameById.get(change.studentId())) + "，于 " + targetDate + " " + targetSlot.getName());
+        plan.getItems().add(item);
+    }
+
+    private void applyLessonUpdate(SchedulePlan plan, ScheduleChangeRequest change, Lesson lesson,
+                                   LocalDate targetDate, Long targetSlotId, Slot targetSlot,
+                                   ScheduleConflictChecker.ScheduleState state, long syntheticId,
+                                   Map<Long, String> studentNameById) {
+        ScheduleChangeType type = ScheduleChangeType.UPDATE;
+        if (rejectUpdateConflicts(plan, change, type, lesson.getStudentId(), lesson.getTeacherId(), lesson.getId(),
+                targetDate, targetSlotId, targetSlot, state, studentNameById)) {
+            return;
+        }
+        state.removeLesson(lesson);
+        state.addLesson(synthetic(lesson.getTeacherId(), syntheticId, lesson.getStudentId(), lesson.getCourseId(),
+                targetDate, targetSlot, lesson.getBillId(), LessonOriginType.RESCHEDULE.getCode(), lesson.getId()),
+                studentNameById.get(lesson.getStudentId()));
+
+        SchedulePlanItem item = executableItem(change, type, lesson, studentNameById);
+        item.setDate(targetDate);
+        item.setSlotId(targetSlot.getId());
+        item.setSlotName(targetSlot.getName());
+        item.setTargetSlot(targetSlot);
+        item.setTargetDate(targetDate);
+        item.setDescription("修改课次 " + safeName(studentNameById.get(lesson.getStudentId())) + "："
+                + lesson.getLessonDate() + " " + lesson.getSlotName() + " → " + targetDate + " " + targetSlot.getName());
+        plan.getItems().add(item);
+    }
+
+    private boolean rejectUpdateConflicts(SchedulePlan plan, ScheduleChangeRequest change, ScheduleChangeType type,
+                                          Long studentId, Long teacherId, Long excludeLessonId, LocalDate targetDate,
+                                          Long targetSlotId, Slot targetSlot,
+                                          ScheduleConflictChecker.ScheduleState state,
+                                          Map<Long, String> studentNameById) {
+        ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
+                state, targetDate, targetSlotId, excludeLessonId).orElse(null);
+        if (occupied != null) {
+            addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    excludeLessonId, null, ScheduleConflictReason.CELL_OCCUPIED, occupied),
+                    studentNameById, type.getLabel());
+            return true;
+        }
+        ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
+                state, studentId, targetDate, targetSlot, excludeLessonId).orElse(null);
+        if (overlap != null) {
+            addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    excludeLessonId, null, ScheduleConflictReason.TIME_OVERLAP, overlap),
+                    studentNameById, type.getLabel());
+            return true;
+        }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, targetDate, targetSlot, excludeLessonId).orElse(null);
+        if (teacherOverlap != null) {
+            addConflict(plan, change, conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    excludeLessonId, null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap),
+                    studentNameById, type.getLabel());
+            return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ DEFER_MAKEUP
@@ -735,6 +748,7 @@ public class SchedulePlanner {
                 require(change.studentId() != null || change.date() != null || change.slotId() != null,
                         "studentId/date/slotId", "UPDATE 至少提供 studentId/date/slotId 之一");
             }
+            default -> throw new IllegalStateException("未知变更类型: " + type);
         }
     }
 

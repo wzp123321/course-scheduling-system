@@ -48,7 +48,7 @@ const StudentSelectStub = defineComponent({
   },
 })
 
-function makeDialogStub(name: string) {
+const makeDialogStub = (name: string) => {
   return defineComponent({
     name,
     props: { modelValue: Boolean, lesson: Object, mode: String },
@@ -57,13 +57,13 @@ function makeDialogStub(name: string) {
       return () => h('div', { class: `${name}-stub` })
     },
   })
-}
+};
 
 const CompleteDialogStub = makeDialogStub('CompleteLessonDialog')
 const PartialDialogStub = makeDialogStub('PartialLessonDialog')
 const LeaveDialogStub = makeDialogStub('LeaveLessonDialog')
 
-function makeRow(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
+const makeRow = (overrides: Partial<LessonListItemVO> = {}): LessonListItemVO => {
   return {
     id: 21,
     studentId: 9,
@@ -99,13 +99,13 @@ function makeRow(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
     updatedAt: '2025-12-01T00:00:00',
     ...overrides,
   }
-}
+};
 
-function pageResult(rows: LessonListItemVO[], total = rows.length) {
+const pageResult = (rows: LessonListItemVO[], total = rows.length) => {
   return { list: rows, total, page: 1, size: 20 }
-}
+};
 
-function mountDrawer() {
+const mountDrawer = () => {
   return mount(LegacyPendingDrawer, {
     props: { modelValue: true },
     global: {
@@ -121,7 +121,7 @@ function mountDrawer() {
       },
     },
   })
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

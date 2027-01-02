@@ -114,7 +114,7 @@ const ElIconStub = defineComponent({
   },
 })
 
-async function mountDrawer() {
+const mountDrawer = async () => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/admin', component: { render: () => h('div') } }],
@@ -129,7 +129,7 @@ async function mountDrawer() {
       stubs: { AgentMessageList: true, AgentRunProgress: true, AgentContextBar: true },
     },
   })
-}
+};
 
 beforeEach(() => {
   fakeAgent.area = 'admin'

@@ -102,12 +102,12 @@ const ElButton = defineComponent({
   },
 })
 
-function mountDialog(props: Record<string, unknown> = {}) {
+const mountDialog = (props: Record<string, unknown> = {}) => {
   return mount(OpConfirmDialog, {
     props: { modelValue: true, title: '标记已收', ...props },
     global: { components: { ElDialog, ElForm, ElFormItem, ElInput, ElButton } },
   })
-}
+};
 
 const attachment = (id: number): UploadResultVO => ({
   id,

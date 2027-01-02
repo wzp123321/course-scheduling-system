@@ -2,12 +2,12 @@
  * 防抖（设计拟稿：搜索防抖默认 300ms，见 frontend-design §3.9.3）。
  * 返回函数附带 `cancel()`（取消未触发调用）与 `flush()`（立即执行待触发调用）。
  */
-export type Debounced<F extends (...args: any[]) => any> = F & {
+export type Debounced<F extends (...args: never[]) => unknown> = F & {
   cancel(): void
   flush(): void
 }
 
-export function debounce<F extends (...args: any[]) => any>(fn: F, wait = 300): Debounced<F> {
+export const debounce = <F extends (...args: never[]) => unknown>(fn: F, wait = 300): Debounced<F> => {
   let timer: ReturnType<typeof setTimeout> | null = null
   let pendingArgs: Parameters<F> | null = null
 
@@ -44,4 +44,4 @@ export function debounce<F extends (...args: any[]) => any>(fn: F, wait = 300): 
   }
 
   return Object.assign(debounced, { cancel, flush }) as Debounced<F>
-}
+};

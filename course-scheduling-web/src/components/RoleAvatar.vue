@@ -26,7 +26,7 @@ const ariaLabel = computed(() => {
 
 <template>
   <el-avatar class="role-avatar" :class="roleClass" :size="size" :aria-label="ariaLabel">
-    <el-icon><component :is="icon" /></el-icon>
+    <el-icon class="role-avatar-icon"><component :is="icon" /></el-icon>
   </el-avatar>
 </template>
 
@@ -42,7 +42,7 @@ const ariaLabel = computed(() => {
   --el-avatar-bg-color: var(--el-color-primary);
   --el-avatar-text-color: var(--el-color-white);
 }
-.role-avatar :deep(.el-icon) {
+.role-avatar-icon {
   font-size: calc(var(--el-avatar-size, 24px) * 0.62);
 }
 </style>

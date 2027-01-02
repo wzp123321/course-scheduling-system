@@ -12,15 +12,15 @@ defineProps<{
   bill: BillListItemVO
 }>()
 
-function itemLeftText(item: BillItemVO): string {
+const itemLeftText = (item: BillItemVO): string => {
   const source = item.itemType === 'PRIOR_MONTH' ? `（来源 ${item.sourceMonth}）` : ''
   return `${item.subjectName} · ${item.itemTypeLabel || '正常计费'}${source} · ${item.lessonCount} 节 × ${formatYuan(item.unitPrice)}（单价快照）`
-}
+};
 
-function deductionLeftText(deduction: BillDeductionVO): string {
+const deductionLeftText = (deduction: BillDeductionVO): string => {
   const source = deduction.sourceLessonDate ?? deduction.sourceMonth ?? '—'
   return `少上折价扣减 · ${deduction.subjectName} · 来源 ${source} · 少上 ${formatMinutes(deduction.shortMinutes)} / 计划 ${formatMinutes(deduction.plannedMinutes)}`
-}
+};
 </script>
 
 <template>
@@ -52,9 +52,9 @@ function deductionLeftText(deduction: BillDeductionVO): string {
   min-width: 0;
 }
 .prior-text {
-  color: #a55a00;
+  color: var(--el-color-warning-dark-2);
 }
 .deduction-row {
-  color: #a55a00;
+  color: var(--el-color-warning-dark-2);
 }
 </style>

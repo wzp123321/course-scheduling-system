@@ -3,7 +3,6 @@ package com.css.agent.model;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.util.List;
 
 /**
  * 无供应商 usage 时的保守估算：每 4 个 BMP 字符计 1 token（向上取整），

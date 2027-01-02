@@ -17,7 +17,7 @@ const dict: EnumDict = {
   operationAction: [{ code: 'LESSON_COMPLETE', label: '完成课次', objectType: 'LESSON' }],
 }
 
-function deferred<T>() {
+const deferred = <T>() => {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
   const promise = new Promise<T>((res, rej) => {
@@ -25,7 +25,7 @@ function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
-}
+};
 
 beforeEach(() => {
   setActivePinia(createPinia())

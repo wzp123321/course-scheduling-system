@@ -53,20 +53,20 @@ const { page, size, total, list, loading, search, reload, onSizeChange, onPageCh
     }
   })
 
-function onFilterChange(): void {
+const onFilterChange = (): void => {
   void search()
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   query.studentId = null
   query.subjectId = null
   query.keyword = ''
   void search()
-}
+};
 
-function retry(): void {
+const retry = (): void => {
   void search()
-}
+};
 
 watch(
   visible,
@@ -89,7 +89,7 @@ const backfill = reactive<{
   target: null,
 })
 
-function toActionTarget(row: LessonListItemVO): LessonActionTarget {
+const toActionTarget = (row: LessonListItemVO): LessonActionTarget => {
   return {
     lessonId: row.id,
     studentId: row.studentId,
@@ -102,19 +102,19 @@ function toActionTarget(row: LessonListItemVO): LessonActionTarget {
     slotEnd: row.slotEnd,
     plannedMinutes: row.plannedMinutes,
   }
-}
+};
 
-function openBackfill(row: LessonListItemVO, act: BackfillAct): void {
+const openBackfill = (row: LessonListItemVO, act: BackfillAct): void => {
   backfill.act = act
   backfill.target = toActionTarget(row)
   backfill.visible = true
-}
+};
 
-function onBackfillFinished(): void {
+const onBackfillFinished = (): void => {
   backfill.visible = false
   emit('changed')
   void reload()
-}
+};
 </script>
 
 <template>

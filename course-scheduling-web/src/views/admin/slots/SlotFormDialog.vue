@@ -55,12 +55,12 @@ const previewMinutes = computed(() => {
   return diff > 0 ? diff : null
 })
 
-function resetForm(): void {
+const resetForm = (): void => {
   form.startTime = props.slot?.startTime ?? ''
   form.endTime = props.slot?.endTime ?? ''
   serverErrors.value = {}
   void nextTick(() => formRef.value?.clearValidate())
-}
+};
 
 watch(
   [visible, () => props.slot],
@@ -69,21 +69,21 @@ watch(
   },
 )
 
-function clearErr(field: keyof SlotForm): void {
+const clearErr = (field: keyof SlotForm): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-function onStartChange(): void {
+const onStartChange = (): void => {
   clearErr('startTime')
   // 开始时间变化后重新校验结束时间（结束须晚于开始）
   if (form.endTime) void formRef.value?.validateField('endTime').catch(() => undefined)
-}
+};
 
-function onEndChange(): void {
+const onEndChange = (): void => {
   clearErr('endTime')
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -104,7 +104,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

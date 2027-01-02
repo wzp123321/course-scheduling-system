@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { billSummaryText } from '../billingText'
 import type { BillListItemVO } from '@/types/billing'
 
-function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
+const makeBill = (overrides: Partial<BillListItemVO> = {}): BillListItemVO => {
   return {
     id: 1,
     month: '2027-02',
@@ -20,7 +20,7 @@ function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
     updatedAt: '2027-02-01T00:00:00',
     ...overrides,
   }
-}
+};
 
 describe('utils/billingText billSummaryText', () => {
   it('无明细且无折价为 —', () => {

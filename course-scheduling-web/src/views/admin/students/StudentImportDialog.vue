@@ -27,6 +27,7 @@ watch(visible, (show) => {
   if (show) reset()
 })
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function reset(): void {
   fileName.value = ''
   parsedRows.value = []
@@ -36,15 +37,15 @@ function reset(): void {
   parsing.value = false
 }
 
-async function onTemplate(): Promise<void> {
+const onTemplate = async (): Promise<void> => {
   const [subjects] = await Promise.all([subjectsStore.loadEnabled(), dictsStore.ensureLoaded()])
   await downloadStudentTemplate(
     subjects ?? [],
     dictsStore.options('grade').map((item) => item.label),
   )
-}
+};
 
-async function onFileChange(file: { raw: File }): Promise<void> {
+const onFileChange = async (file: { raw: File }): Promise<void> => {
   fileName.value = file.raw.name
   result.value = null
   parseErrors.value = []
@@ -62,13 +63,14 @@ async function onFileChange(file: { raw: File }): Promise<void> {
     parsedRows.value = parsed.rows
     parseErrors.value = parsed.errors
   } catch (err) {
-    parseErrors.value = [err instanceof Error ? err.message : '文件解析失败']
+    console.error('[StudentImport] 文件解析失败', err)
+    parseErrors.value = ['文件解析失败，请检查文件格式后重试']
   } finally {
     parsing.value = false
   }
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value || parsedRows.value.length === 0) return
   submitting.value = true
   try {
@@ -83,7 +85,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

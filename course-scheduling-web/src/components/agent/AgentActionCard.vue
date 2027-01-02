@@ -55,72 +55,72 @@ watch(
   },
 )
 
-function onConfirm(): void {
+const onConfirm = (): void => {
   if (confirmLock.value || busy.value) return
   if (expired.value) return
   if (!isProposed.value || !preview.value) return
   confirmLock.value = true
   emit('confirm', props.action.id)
-}
+};
 
-function onCancel(): void {
+const onCancel = (): void => {
   if (cancelLock.value || busy.value) return
   if (expired.value) return
   if (!isProposed.value) return
   cancelLock.value = true
   emit('cancel', props.action.id)
-}
+};
 
-function onRetryConfirm(): void {
+const onRetryConfirm = (): void => {
   if (confirmLock.value || busy.value) return
   if (!isProposed.value || !preview.value) return
   confirmLock.value = true
   emit('retry-confirm', props.action.id)
-}
+};
 
-function onRetryCancel(): void {
+const onRetryCancel = (): void => {
   if (cancelLock.value || busy.value) return
   if (!isProposed.value) return
   cancelLock.value = true
   emit('retry-cancel', props.action.id)
-}
+};
 
-function onReloadPage(): void {
+const onReloadPage = (): void => {
   emit('reload-page')
-}
+};
 
-function errorText(): string {
+const errorText = (): string => {
   if (props.action.errorMessage) return props.action.errorMessage
   if (props.action.errorCode) return agentErrorCopy(props.action.errorCode)
   return ''
-}
+};
 
-function beforeText(value: string | null): string {
+const beforeText = (value: string | null): string => {
   return value === null || value === undefined || value === '' ? '—' : value
-}
+};
 
-function statusTagType(status: string): 'success' | 'danger' | 'info' {
+const statusTagType = (status: string): 'success' | 'danger' | 'info' => {
   if (status === 'SUCCEEDED' || status === 'PARTIAL') return 'success'
   if (status === 'FAILED' || status === 'STALE' || status === 'EXPIRED' || status === 'CANCELLED') return 'danger'
   return 'info'
-}
+};
 
-function terminalAlertType(status: string): 'success' | 'warning' | 'error' {
+const terminalAlertType = (status: string): 'success' | 'warning' | 'error' => {
   if (status === 'SUCCEEDED') return 'success'
   if (status === 'PARTIAL') return 'warning'
   return 'error'
-}
+};
 
-function impactDetail(impact: AgentImpactVO): string {
+const impactDetail = (impact: AgentImpactVO): string => {
   const parts = [impact.description]
   if (impact.amountCents !== null) parts.push(formatYuan(impact.amountCents))
   if (impact.count !== null) parts.push(`${impact.count} 项`)
   if (impact.month) parts.push(impact.month)
   if (impact.studentName) parts.push(impact.studentName)
   return parts.join(' · ')
-}
+};
 
-function conflictDetail(conflict: AgentScheduleConflictVO): string {
+const conflictDetail = (conflict: AgentScheduleConflictVO): string => {
   const parts = [conflict.reasonLabel]
   if (conflict.date) parts.push(conflict.date)
   if (conflict.occupant) {
@@ -128,7 +128,7 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
     parts.push(`占用：${o.studentName} ${o.date} ${o.slotName} ${o.startTime ?? ''}-${o.endTime ?? ''}`)
   }
   return parts.join(' · ')
-}
+};
 </script>
 
 <template>
@@ -476,12 +476,8 @@ function conflictDetail(conflict: AgentScheduleConflictVO): string {
   font-size: 12.5px;
   line-height: 1.6;
 }
-.agent-action-card :deep(.el-card__header) {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.agent-action-card :deep(.el-card__body) {
-  padding: 10px 12px;
+.agent-action-card {
+  --el-card-padding: 10px 12px;
 }
 .agent-card-head {
   display: flex;

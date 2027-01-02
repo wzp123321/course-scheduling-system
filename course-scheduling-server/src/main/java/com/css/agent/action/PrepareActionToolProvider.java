@@ -24,7 +24,6 @@ import com.css.agent.tool.ToolType;
 import com.css.agent.vo.AgentActionPreviewVO;
 import com.css.agent.vo.AgentActionVO;
 import com.css.common.util.DateTimeUtil;
-import com.css.common.web.BizException;
 import com.css.common.dict.DictItemVO;
 import com.css.common.dict.DictService;
 import com.css.common.dict.DictType;
@@ -34,7 +33,6 @@ import com.css.student.service.StudentService;
 import com.css.student.vo.StudentDetailVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
@@ -82,6 +80,13 @@ public class PrepareActionToolProvider implements AgentToolProvider {
         String[] reasonCodes = dictService.items(DictType.ATTENDANCE_REASON).stream()
                 .filter(DictItemVO::enabled).map(DictItemVO::code).toArray(String[]::new);
 
+        registerStudentAndSlotTools(tools, admin, gradeCodes);
+        registerLessonTools(tools, admin, workbench, both, reasonCodes);
+        registerFinanceTools(tools, admin);
+        return tools;
+    }
+
+    private void registerStudentAndSlotTools(List<AgentTool> tools, Set<AgentArea> admin, String[] gradeCodes) {
         tools.add(tool("prepare_student_create", "准备新建学生", "仅管理员。规范化学生建档并生成确认卡；不写库。",
                 AgentToolGroup.STUDENT, admin, studentCreateSchema(gradeCodes), (ctx, a) -> {
                     StudentCreatePayload p = studentCreatePayload(a);
@@ -132,7 +137,10 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                 AgentToolGroup.TEACHING, admin, schema(props().set("slotIds", AgentToolSchemas.array(
                         AgentToolSchemas.id(), 1, 50)), "slotIds"), (ctx, a) -> create(ctx, ActionKind.SLOT_SORT,
                         new SlotSortPayload(longList(a, "slotIds")))));
+    }
 
+    private void registerLessonTools(List<AgentTool> tools, Set<AgentArea> admin, Set<AgentArea> workbench,
+                                     Set<AgentArea> both, String[] reasonCodes) {
         tools.add(tool("prepare_schedule_save", "准备保存排课变更", "仅管理员。按当前排课共享计划器生成预览；确认前不写课次/账单。",
                 AgentToolGroup.TEACHING, admin, scheduleSaveSchema(), (ctx, a) -> create(ctx, ActionKind.SCHEDULE_SAVE,
                         schedulePayload(a))));
@@ -175,7 +183,9 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                             strOr(a, "homework", ""), strOr(a, "feedback", ""));
                     return create(ctx, ActionKind.LESSON_NOTE_UPDATE, p);
                 }));
+    }
 
+    private void registerFinanceTools(List<AgentTool> tools, Set<AgentArea> admin) {
         tools.add(tool("prepare_bill_mark_paid", "准备标记收费单已收", "仅管理员。金额由服务端计算；未给 paidDate 时默认服务端当天并明示。",
                 AgentToolGroup.FINANCE, admin, schema(props().set("billId", AgentToolSchemas.id())
                         .set("paidDate", AgentToolSchemas.date()), "billId"), (ctx, a) -> {
@@ -184,7 +194,6 @@ public class PrepareActionToolProvider implements AgentToolProvider {
                     return create(ctx, ActionKind.BILL_MARK_PAID,
                             new BillMarkPaidPayload(requiredLong(a, "billId"), paidDate, defaulted));
                 }));
-        return tools;
     }
 
     // ------------------------------------------------------------------ creation helpers

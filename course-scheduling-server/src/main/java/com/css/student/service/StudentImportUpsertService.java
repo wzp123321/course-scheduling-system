@@ -90,8 +90,11 @@ public class StudentImportUpsertService {
                         didUpdate[0] = true;
                     }
                 });
-                if (didUpdate[0]) updated++;
-                else created++;
+                if (didUpdate[0]) {
+                    updated++;
+                } else {
+                    created++;
+                }
             } catch (BizException ex) {
                 errors.add(new StudentImportErrorVO(excelRow, name, ex.getMessage()));
             } catch (RuntimeException ex) {
@@ -109,9 +112,13 @@ public class StudentImportUpsertService {
         StudentDetailVO detail = studentService.detail(teacherId, existing.id());
         Map<Long, StudentPriceVO> currentPrices = new HashMap<>();
         if (detail.prices() != null) {
-            for (StudentPriceVO price : detail.prices()) currentPrices.put(price.subjectId(), price);
+            for (StudentPriceVO price : detail.prices()) {
+                currentPrices.put(price.subjectId(), price);
+            }
         }
-        if (row.prices() == null) return;
+        if (row.prices() == null) {
+            return;
+        }
         for (PriceItemRequest item : row.prices()) {
             if (item == null || item.subjectId() == null || item.unitPrice() == null) {
                 throw BizException.param("prices", "收费标准项不能为空");
@@ -133,13 +140,17 @@ public class StudentImportUpsertService {
         for (int page = 1; page <= 100; page++) {
             PageResult<StudentListItemVO> result = studentService.page(teacherId,
                     StudentQuery.of(wantedName, null, null, page, 100));
-            if (result.list() == null || result.list().isEmpty()) break;
+            if (result.list() == null || result.list().isEmpty()) {
+                break;
+            }
             for (StudentListItemVO item : result.list()) {
                 if (wantedName.equals(item.name()) && wantedPhone.equals(normalizePhone(item.parentPhone()))) {
                     matches.add(item);
                 }
             }
-            if ((long) page * 100 >= result.total()) break;
+            if ((long) page * 100 >= result.total()) {
+                break;
+            }
         }
         return matches;
     }

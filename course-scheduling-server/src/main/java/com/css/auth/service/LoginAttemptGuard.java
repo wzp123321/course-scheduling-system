@@ -8,8 +8,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 登录失败退避（进程内，无定时线程）：基于手机号与来源地址两个维度统计失败次数，
+ * 登录失败退避（进程内，无定时线程）：按「来源地址」与「来源地址 + 手机号」两个维度统计失败次数，
  * 60 秒窗口内失败达到 5 次后进入 60 秒退避期；退避期内一律按登录失败返回（40102，同码同文案）。
+ * 手机号维度绑定来源地址，避免攻击者故意输错密码定向锁定他人账号；
  * 状态仅在单实例内存中，重启清零；惰性清理过期条目，避免无限增长。
  */
 @Component
@@ -38,7 +39,7 @@ public class LoginAttemptGuard {
     /** 登录入口校验：任一维度处于退避期即抛出 40102（与密码错误同码同文案）。 */
     public void assertNotBlocked(String phone, String remoteAddr) {
         long now = System.currentTimeMillis();
-        checkBlocked(phoneKey(phone), now);
+        checkBlocked(phoneKey(phone, remoteAddr), now);
         checkBlocked(ipKey(remoteAddr), now);
         cleanupIfNeeded(now);
     }
@@ -46,14 +47,14 @@ public class LoginAttemptGuard {
     /** 记录一次登录失败：窗口内失败达到阈值后进入退避期。 */
     public void recordFailure(String phone, String remoteAddr) {
         long now = System.currentTimeMillis();
-        recordFor(phoneKey(phone), now);
+        recordFor(phoneKey(phone, remoteAddr), now);
         recordFor(ipKey(remoteAddr), now);
         cleanupIfNeeded(now);
     }
 
-    /** 登录成功后清除该手机号与来源地址的失败记录。 */
+    /** 登录成功后清除该来源地址的失败记录（含其手机号维度）。 */
     public void clear(String phone, String remoteAddr) {
-        removeKey(phoneKey(phone));
+        removeKey(phoneKey(phone, remoteAddr));
         removeKey(ipKey(remoteAddr));
     }
 
@@ -124,11 +125,12 @@ public class LoginAttemptGuard {
         });
     }
 
-    private static String phoneKey(String phone) {
+    private static String phoneKey(String phone, String remoteAddr) {
         if (phone == null || phone.isBlank()) {
             return null;
         }
-        return "p:" + phone.trim();
+        String ip = remoteAddr == null || remoteAddr.isBlank() ? "-" : remoteAddr.trim();
+        return "p:" + phone.trim() + "|" + ip;
     }
 
     private static String ipKey(String remoteAddr) {

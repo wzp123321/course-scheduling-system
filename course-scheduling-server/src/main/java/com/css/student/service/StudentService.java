@@ -500,137 +500,12 @@ public class StudentService {
         List<RecalculatedBillVO> recalculatedBills = new ArrayList<>();
 
         // 步骤 2：逐张结算收费单（按 month ASC, id ASC）
-        List<Bill> bills = billMapper.selectList(new LambdaQueryWrapper<Bill>()
-                .eq(Bill::getTeacherId, teacherId)
-                .eq(Bill::getStudentId, studentId)
-                .in(Bill::getStatus, BillStatus.UNPAID.getCode(), BillStatus.PAID.getCode())
-                .orderByAsc(Bill::getMonth)
-                .orderByAsc(Bill::getId));
-        for (Bill bill : bills) {
-            List<BillItem> items = billItemMapper.selectList(new LambdaQueryWrapper<BillItem>()
-                    .eq(BillItem::getBillId, bill.getId())
-                    .orderByAsc(BillItem::getId));
-            Map<String, Integer> taughtByLine = taughtCountByLine(teacherId, studentId, bill.getId(), courseById);
-
-            if (BillStatus.PAID.getCode().equals(bill.getStatus())) {
-                List<RefundItem> refundItems = new ArrayList<>();
-                int totalLessonCount = 0;
-                for (BillItem item : items) {
-                    int billed = intValue(item.getLessonCount());
-                    int taught = taughtByLine.getOrDefault(
-                            billLineKey(item.getSubjectId(), item.getSourceMonth()), 0);
-                    int unbilled = Math.max(0, billed - taught);
-                    if (unbilled <= 0) {
-                        continue;
-                    }
-                    int unitPrice = intValue(item.getUnitPrice());
-                    RefundItem refundItem = new RefundItem();
-                    refundItem.setSubjectId(item.getSubjectId());
-                    refundItem.setLessonCount(unbilled);
-                    refundItem.setUnitPrice(unitPrice);
-                    refundItem.setSubtotal(unbilled * unitPrice);
-                    refundItems.add(refundItem);
-                    totalLessonCount += unbilled;
-                }
-                int totalAmount = refundItems.stream()
-                        .mapToInt(item -> item.getSubtotal() == null ? 0 : item.getSubtotal())
-                        .sum();
-                if (totalAmount > 0) {
-                    // Q42：退费单备注只写结算节数；REFUND_GENERATE 日志备注另带原收费单月份与金额
-                    String refundRemark = "学生退课，结算未上 " + totalLessonCount + " 节";
-                    String refundLogRemark = refundRemark
-                            + "（原收费单 " + bill.getMonth() + "，金额 " + intValue(bill.getTotalAmount()) + " 分）";
-                    Refund refund = refundService.createRefund(
-                            teacherId, studentId, bill, refundItems, refundRemark, refundLogRemark, source);
-                    refunds.add(new RefundBriefVO(refund.getId(), bill.getId(), bill.getMonth(), refund.getTotalAmount()));
-                }
-            } else {
-                int taughtTotal = taughtByLine.values().stream().mapToInt(Integer::intValue).sum();
-                int oldTotalAmount = intValue(bill.getTotalAmount());
-                if (taughtTotal == 0) {
-                    int cancelRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
-                            .eq(Bill::getId, bill.getId())
-                            .eq(Bill::getTeacherId, teacherId)
-                            .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
-                            .set(Bill::getStatus, BillStatus.CANCELLED.getCode()));
-                    if (cancelRows != 1) {
-                        throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
-                    }
-                    operationLogger.write(new OperationWriteCommand(
-                            teacherId, studentId, OperationObjectType.BILL, bill.getId(),
-                            OperationAction.BILL_CANCEL, BillStatus.UNPAID.getCode(), BillStatus.CANCELLED.getCode(),
-                            "退课取消：已上 0 节", null, List.of(), source));
-                    cancelledBillIds.add(bill.getId());
-                } else {
-                    int subtotalSum = 0;
-                    List<BillItemVO> itemVOs = new ArrayList<>();
-                    for (BillItem item : items) {
-                        int taught = taughtByLine.getOrDefault(
-                                billLineKey(item.getSubjectId(), item.getSourceMonth()), 0);
-                        int unitPrice = intValue(item.getUnitPrice());
-                        int subtotal = taught * unitPrice;
-                        int itemRows = billItemMapper.update(null, new LambdaUpdateWrapper<BillItem>()
-                                .eq(BillItem::getId, item.getId())
-                                .set(BillItem::getLessonCount, taught)
-                                .set(BillItem::getSubtotal, subtotal));
-                        if (itemRows != 1) {
-                            throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单明细已变化，请刷新后重试");
-                        }
-                        subtotalSum += subtotal;
-                        itemVOs.add(new BillItemVO(item.getId(), item.getSubjectId(), subjectName(item.getSubjectId()),
-                                item.getItemType(), BillItemType.labelOf(item.getItemType()), item.getSourceMonth(),
-                                taught, unitPrice, subtotal));
-                    }
-                    int deductionTotal = billDeductionTotal(bill.getId());
-                    int newTotalAmount = Math.max(0, subtotalSum - deductionTotal);
-                    int recalcRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
-                            .eq(Bill::getId, bill.getId())
-                            .eq(Bill::getTeacherId, teacherId)
-                            .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
-                            .set(Bill::getTotalAmount, newTotalAmount)
-                            .set(Bill::getStatus, BillStatus.UNPAID.getCode())
-                            .set(Bill::getPaidDate, null));
-                    if (recalcRows != 1) {
-                        throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
-                    }
-                    Map<String, Object> extra = new LinkedHashMap<>();
-                    extra.put("oldTotalAmount", oldTotalAmount);
-                    extra.put("newTotalAmount", newTotalAmount);
-                    extra.put("taughtCount", taughtTotal);
-                    operationLogger.write(new OperationWriteCommand(
-                            teacherId, studentId, OperationObjectType.BILL, bill.getId(),
-                            OperationAction.BILL_WITHDRAW_RECALC, BillStatus.UNPAID.getCode(), BillStatus.UNPAID.getCode(),
-                            "退课重算：收费单 " + bill.getMonth() + " 已上 " + taughtTotal
-                                    + " 节，原金额 " + oldTotalAmount + " → 新金额 " + newTotalAmount,
-                            toJson(extra), List.of(), source));
-                    recalculatedBills.add(new RecalculatedBillVO(
-                            bill.getId(), bill.getMonth(), oldTotalAmount, newTotalAmount, itemVOs));
-                }
-            }
-        }
+        settleBillsForWithdraw(teacherId, studentId, source, courseById, refunds, cancelledBillIds,
+                recalculatedBills);
 
         // 步骤 3：未计费（bill_id 为空）的已上课次 → 线下收取提示（未上不提示收费）
-        List<OfflineCollectLessonVO> offlineCollectLessons = new ArrayList<>();
-        List<Lesson> unbilledDatedLessons = lessonMapper.selectList(LessonQuery.datedActive(
-                new LambdaQueryWrapper<Lesson>()
-                        .eq(Lesson::getTeacherId, teacherId)
-                        .eq(Lesson::getStudentId, studentId)
-                        .isNull(Lesson::getBillId)
-                        .orderByAsc(Lesson::getId)));
-        for (Lesson lesson : unbilledDatedLessons) {
-            if (!LessonQuery.isTaught(lesson.getStatus())) {
-                continue;
-            }
-            Course course = courseById.get(lesson.getCourseId());
-            Long subjectId = course == null ? null : course.getSubjectId();
-            Integer unitPrice = subjectId == null ? null : currentPriceBySubject.get(subjectId);
-            if (unitPrice == null) {
-                throw BizException.of(ErrorCode.PRICE_MISSING,
-                        "学生缺少学科收费标准，无法计算未计费课次线下收取金额");
-            }
-            offlineCollectLessons.add(new OfflineCollectLessonVO(
-                    lesson.getId(), lesson.getLessonDate(), subjectId, subjectName(subjectId), unitPrice));
-        }
+        List<OfflineCollectLessonVO> offlineCollectLessons =
+                collectOfflineCollectLessons(teacherId, studentId, courseById, currentPriceBySubject);
 
         // 步骤 4：未入账折价转未挂账退款（条件更新防重复）
         List<Long> refundPendingIds = new ArrayList<>();
@@ -704,6 +579,158 @@ public class StudentService {
                 studentId, fromStatus, StudentStatus.labelOf(fromStatus),
                 StudentStatus.WITHDRAWN.getCode(), StudentStatus.labelOf(StudentStatus.WITHDRAWN.getCode()),
                 courseIds, voidedLessonCount, settlement);
+    }
+
+    private void settleBillsForWithdraw(Long teacherId, Long studentId, SourceClient source,
+                                        Map<Long, Course> courseById, List<RefundBriefVO> refunds,
+                                        List<Long> cancelledBillIds, List<RecalculatedBillVO> recalculatedBills) {
+        List<Bill> bills = billMapper.selectList(new LambdaQueryWrapper<Bill>()
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStudentId, studentId)
+                .in(Bill::getStatus, BillStatus.UNPAID.getCode(), BillStatus.PAID.getCode())
+                .orderByAsc(Bill::getMonth)
+                .orderByAsc(Bill::getId));
+        for (Bill bill : bills) {
+            List<BillItem> items = billItemMapper.selectList(new LambdaQueryWrapper<BillItem>()
+                    .eq(BillItem::getBillId, bill.getId())
+                    .orderByAsc(BillItem::getId));
+            Map<String, Integer> taughtByLine = taughtCountByLine(teacherId, studentId, bill.getId(), courseById);
+            if (BillStatus.PAID.getCode().equals(bill.getStatus())) {
+                settlePaidBill(teacherId, studentId, source, bill, items, taughtByLine, refunds);
+            } else {
+                settleUnpaidBill(teacherId, studentId, source, bill, items, taughtByLine, cancelledBillIds,
+                        recalculatedBills);
+            }
+        }
+    }
+
+    private void settlePaidBill(Long teacherId, Long studentId, SourceClient source, Bill bill,
+                                List<BillItem> items, Map<String, Integer> taughtByLine,
+                                List<RefundBriefVO> refunds) {
+        List<RefundItem> refundItems = new ArrayList<>();
+        int totalLessonCount = 0;
+        for (BillItem item : items) {
+            int billed = intValue(item.getLessonCount());
+            int taught = taughtByLine.getOrDefault(
+                    billLineKey(item.getSubjectId(), item.getSourceMonth()), 0);
+            int unbilled = Math.max(0, billed - taught);
+            if (unbilled <= 0) {
+                continue;
+            }
+            int unitPrice = intValue(item.getUnitPrice());
+            RefundItem refundItem = new RefundItem();
+            refundItem.setSubjectId(item.getSubjectId());
+            refundItem.setLessonCount(unbilled);
+            refundItem.setUnitPrice(unitPrice);
+            refundItem.setSubtotal(unbilled * unitPrice);
+            refundItems.add(refundItem);
+            totalLessonCount += unbilled;
+        }
+        int totalAmount = refundItems.stream()
+                .mapToInt(item -> item.getSubtotal() == null ? 0 : item.getSubtotal())
+                .sum();
+        if (totalAmount > 0) {
+            // Q42：退费单备注只写结算节数；REFUND_GENERATE 日志备注另带原收费单月份与金额
+            String refundRemark = "学生退课，结算未上 " + totalLessonCount + " 节";
+            String refundLogRemark = refundRemark
+                    + "（原收费单 " + bill.getMonth() + "，金额 " + intValue(bill.getTotalAmount()) + " 分）";
+            Refund refund = refundService.createRefund(
+                    teacherId, studentId, bill, refundItems, refundRemark, refundLogRemark, source);
+            refunds.add(new RefundBriefVO(refund.getId(), bill.getId(), bill.getMonth(), refund.getTotalAmount()));
+        }
+    }
+
+    private void settleUnpaidBill(Long teacherId, Long studentId, SourceClient source, Bill bill,
+                                  List<BillItem> items, Map<String, Integer> taughtByLine,
+                                  List<Long> cancelledBillIds, List<RecalculatedBillVO> recalculatedBills) {
+        int taughtTotal = taughtByLine.values().stream().mapToInt(Integer::intValue).sum();
+        int oldTotalAmount = intValue(bill.getTotalAmount());
+        if (taughtTotal == 0) {
+            int cancelRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+                    .eq(Bill::getId, bill.getId())
+                    .eq(Bill::getTeacherId, teacherId)
+                    .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
+                    .set(Bill::getStatus, BillStatus.CANCELLED.getCode()));
+            if (cancelRows != 1) {
+                throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
+            }
+            operationLogger.write(new OperationWriteCommand(
+                    teacherId, studentId, OperationObjectType.BILL, bill.getId(),
+                    OperationAction.BILL_CANCEL, BillStatus.UNPAID.getCode(), BillStatus.CANCELLED.getCode(),
+                    "退课取消：已上 0 节", null, List.of(), source));
+            cancelledBillIds.add(bill.getId());
+            return;
+        }
+        int subtotalSum = 0;
+        List<BillItemVO> itemVOs = new ArrayList<>();
+        for (BillItem item : items) {
+            int taught = taughtByLine.getOrDefault(
+                    billLineKey(item.getSubjectId(), item.getSourceMonth()), 0);
+            int unitPrice = intValue(item.getUnitPrice());
+            int subtotal = taught * unitPrice;
+            int itemRows = billItemMapper.update(null, new LambdaUpdateWrapper<BillItem>()
+                    .eq(BillItem::getId, item.getId())
+                    .set(BillItem::getLessonCount, taught)
+                    .set(BillItem::getSubtotal, subtotal));
+            if (itemRows != 1) {
+                throw BizException.of(ErrorCode.STATE_NOT_ALLOWED, "收费单明细已变化，请刷新后重试");
+            }
+            subtotalSum += subtotal;
+            itemVOs.add(new BillItemVO(item.getId(), item.getSubjectId(), subjectName(item.getSubjectId()),
+                    item.getItemType(), BillItemType.labelOf(item.getItemType()), item.getSourceMonth(),
+                    taught, unitPrice, subtotal));
+        }
+        int deductionTotal = billDeductionTotal(bill.getId());
+        int newTotalAmount = Math.max(0, subtotalSum - deductionTotal);
+        int recalcRows = billMapper.update(null, new LambdaUpdateWrapper<Bill>()
+                .eq(Bill::getId, bill.getId())
+                .eq(Bill::getTeacherId, teacherId)
+                .eq(Bill::getStatus, BillStatus.UNPAID.getCode())
+                .set(Bill::getTotalAmount, newTotalAmount)
+                .set(Bill::getStatus, BillStatus.UNPAID.getCode())
+                .set(Bill::getPaidDate, null));
+        if (recalcRows != 1) {
+            throw BizException.of(ErrorCode.DOC_STATUS_NOT_ALLOWED, "收费单状态已变化，请刷新后重试");
+        }
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("oldTotalAmount", oldTotalAmount);
+        extra.put("newTotalAmount", newTotalAmount);
+        extra.put("taughtCount", taughtTotal);
+        operationLogger.write(new OperationWriteCommand(
+                teacherId, studentId, OperationObjectType.BILL, bill.getId(),
+                OperationAction.BILL_WITHDRAW_RECALC, BillStatus.UNPAID.getCode(), BillStatus.UNPAID.getCode(),
+                "退课重算：收费单 " + bill.getMonth() + " 已上 " + taughtTotal
+                        + " 节，原金额 " + oldTotalAmount + " → 新金额 " + newTotalAmount,
+                toJson(extra), List.of(), source));
+        recalculatedBills.add(new RecalculatedBillVO(
+                bill.getId(), bill.getMonth(), oldTotalAmount, newTotalAmount, itemVOs));
+    }
+
+    private List<OfflineCollectLessonVO> collectOfflineCollectLessons(Long teacherId, Long studentId,
+                                                                     Map<Long, Course> courseById,
+                                                                     Map<Long, Integer> currentPriceBySubject) {
+        List<OfflineCollectLessonVO> offlineCollectLessons = new ArrayList<>();
+        List<Lesson> unbilledDatedLessons = lessonMapper.selectList(LessonQuery.datedActive(
+                new LambdaQueryWrapper<Lesson>()
+                        .eq(Lesson::getTeacherId, teacherId)
+                        .eq(Lesson::getStudentId, studentId)
+                        .isNull(Lesson::getBillId)
+                        .orderByAsc(Lesson::getId)));
+        for (Lesson lesson : unbilledDatedLessons) {
+            if (!LessonQuery.isTaught(lesson.getStatus())) {
+                continue;
+            }
+            Course course = courseById.get(lesson.getCourseId());
+            Long subjectId = course == null ? null : course.getSubjectId();
+            Integer unitPrice = subjectId == null ? null : currentPriceBySubject.get(subjectId);
+            if (unitPrice == null) {
+                throw BizException.of(ErrorCode.PRICE_MISSING,
+                        "学生缺少学科收费标准，无法计算未计费课次线下收取金额");
+            }
+            offlineCollectLessons.add(new OfflineCollectLessonVO(
+                    lesson.getId(), lesson.getLessonDate(), subjectId, subjectName(subjectId), unitPrice));
+        }
+        return offlineCollectLessons;
     }
 
     /** 按 (subject_id|source_month) 统计某收费单已上课次（数据隔离限定 teacher + student）。 */

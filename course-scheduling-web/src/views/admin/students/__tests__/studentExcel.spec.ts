@@ -18,7 +18,7 @@ const genderOptions: Option[] = [
   { value: 'FEMALE', label: '女' },
 ]
 
-async function readWorkbook(blob: Blob): Promise<ExcelJS.Workbook> {
+const readWorkbook = async (blob: Blob): Promise<ExcelJS.Workbook> => {
   const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as ArrayBuffer)
@@ -28,15 +28,15 @@ async function readWorkbook(blob: Blob): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buffer)
   return wb
-}
+};
 
-function gradeValidation(wb: ExcelJS.Workbook): Record<string, { type?: string }> {
+const gradeValidation = (wb: ExcelJS.Workbook): Record<string, { type?: string }> => {
   // exceljs 类型声明未暴露 dataValidations，运行时存在
   const sheet = wb.getWorksheet('学生档案') as unknown as
     | { dataValidations?: { model?: Record<string, { type?: string }> } }
     | undefined
   return sheet?.dataValidations?.model ?? {}
-}
+};
 
 describe('studentExcel', () => {
   it('parses csv with label mapping and skips invalid rows', async () => {

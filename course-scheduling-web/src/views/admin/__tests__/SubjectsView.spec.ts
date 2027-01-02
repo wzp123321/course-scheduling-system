@@ -12,14 +12,14 @@ vi.mock('@/stores/agentContext', () => ({ useAgentContextStore: () => mocks.agen
 import { ElTableColumnStub, ElTableStub } from '@/components/agent/__tests__/epTableStubs'
 import SubjectsView from '../SubjectsView.vue'
 
-function mountView() {
+const mountView = () => {
   return mount(SubjectsView, {
     global: {
       plugins: [ElementPlus],
       stubs: { ElTable: ElTableStub, ElTableColumn: ElTableColumnStub },
     },
   })
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

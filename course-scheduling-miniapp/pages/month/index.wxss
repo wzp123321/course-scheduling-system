@@ -47,7 +47,7 @@
 
 .seg-btn.active {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--text-on-primary);
   font-weight: 600;
 }
 
@@ -135,17 +135,17 @@
 
 /* 状态标签（样式类由 lessonTagClass 产出，文案来自服务端 statusLabel） */
 .tag-success {
-  background: rgba(46, 158, 91, 0.1);
+  background: var(--success-bg);
   color: var(--success);
 }
 
 .tag-warning {
-  background: rgba(217, 119, 6, 0.1);
+  background: var(--warning-bg);
   color: var(--warning);
 }
 
 .tag-plain {
-  background: #f0f1f4;
+  background: var(--surface-muted);
   color: var(--text-sub);
 }
 
@@ -171,6 +171,44 @@
   font-size: 24rpx;
   color: var(--text-sub);
   margin-bottom: 16rpx;
+}
+
+.status-bar {
+  display: flex;
+  height: 12rpx;
+  border-radius: 6rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  background: var(--divider);
+}
+
+.status-seg {
+  height: 100%;
+}
+
+.tone-success {
+  background: var(--success);
+}
+
+.tone-warning {
+  background: var(--warning);
+}
+
+.tone-danger {
+  background: var(--danger);
+}
+
+.tone-plain {
+  background: var(--text-disabled);
+}
+
+.dot {
+  display: inline-block;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  margin-right: 8rpx;
+  vertical-align: -1rpx;
 }
 
 .summary-grid {

@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue'
 import { useCountUp } from '../useCountUp'
 
 /** 把 rAF 压成同步队列，逐帧推进固定步长，便于断言缓动终点 */
-function stubRaf(stepMs = 100): void {
+const stubRaf = (stepMs = 100): void => {
   let now = 0
   vi.stubGlobal('performance', { now: () => now })
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => {
@@ -12,7 +12,7 @@ function stubRaf(stepMs = 100): void {
     return now
   })
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
-}
+};
 
 describe('composables/useCountUp KPI 数字滚动', () => {
   it('目标值出现后滚动至终点并按 format 渲染', async () => {

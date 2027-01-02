@@ -75,7 +75,7 @@ const billingText = computed(() => {
   return `${d.billMonth ?? '—'} 收费单${d.isMakeup ? '（顺延继承，不重复计费）' : ''}`
 })
 
-async function reload(): Promise<void> {
+const reload = async (): Promise<void> => {
   const id = props.lessonId
   if (id === undefined || id === null) {
     detail.value = null
@@ -96,7 +96,7 @@ async function reload(): Promise<void> {
   } finally {
     if (my === seq) loading.value = false
   }
-}
+};
 
 watch(
   [visible, () => props.lessonId],
@@ -180,13 +180,13 @@ defineExpose({ reload })
 }
 .note-line {
   line-height: 1.8;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-size: 13px;
 }
 .note-time {
   margin-top: 2px;
 }
 .warn-text {
-  color: #d46b08;
+  color: var(--el-color-warning-dark-2);
 }
 </style>

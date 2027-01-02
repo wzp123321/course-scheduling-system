@@ -78,7 +78,7 @@
 }
 
 .bill-card-hover {
-  background: #fafbff;
+  background: var(--surface-tint);
 }
 
 .bill-left {
@@ -122,7 +122,7 @@
 
 /* 状态标签（样式类由 billTagClass 产出，文案来自服务端 statusLabel） */
 .tag-success {
-  background: rgba(46, 158, 91, 0.1);
+  background: var(--success-bg);
   color: var(--success);
 }
 
@@ -132,7 +132,7 @@
 }
 
 .tag-plain {
-  background: #f0f1f4;
+  background: var(--surface-muted);
   color: var(--text-sub);
 }
 
@@ -140,7 +140,7 @@
 .mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--overlay-mask);
   z-index: 90;
 }
 

@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PageResult } from '@/types/common'
 import { usePagination } from '../usePagination'
 
-function page<T>(list: T[], total: number, p = 1, size = 20): PageResult<T> {
+const page = <T>(list: T[], total: number, p = 1, size = 20): PageResult<T> => {
   return { list, total, page: p, size }
-}
+};
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -12,7 +12,7 @@ interface Deferred<T> {
   reject: (reason?: unknown) => void
 }
 
-function deferred<T>(): Deferred<T> {
+const deferred = <T>(): Deferred<T> => {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
   const promise = new Promise<T>((res, rej) => {
@@ -20,12 +20,12 @@ function deferred<T>(): Deferred<T> {
     reject = rej
   })
   return { promise, resolve, reject }
-}
+};
 
 /** 等待微任务队列清空 */
-async function flush(): Promise<void> {
+const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0))
-}
+};
 
 describe('composables/usePagination', () => {
   it('默认 page=1 / size=20 / loaded=false，load 后填充 list / total / loaded', async () => {

@@ -23,25 +23,25 @@ import type {
 
 /* ------------------------------ 普通接口 ------------------------------ */
 
-export function getAgentStatus(area: 'admin' | 'workbench'): Promise<AgentStatusVO> {
+export const getAgentStatus = (area: 'admin' | 'workbench'): Promise<AgentStatusVO> => {
   return request.post<AgentStatusVO>('/agent/status', undefined, { params: { area }, meta: { silentError: true } })
-}
+};
 
-export function listAgentConversations(query: {
+export const listAgentConversations = (query: {
   area: 'admin' | 'workbench'
   page?: number
   size?: number
-}): Promise<PageResult<AgentConversationSummaryVO>> {
+}): Promise<PageResult<AgentConversationSummaryVO>> => {
   return request.post<PageResult<AgentConversationSummaryVO>>('/agent/conversations', undefined, {
     params: query,
     meta: { silentError: true },
   })
-}
+};
 
-export function getAgentConversation(
+export const getAgentConversation = (
   id: number,
   query?: { messagePage?: number; messageSize?: number; actionPage?: number; actionSize?: number },
-): Promise<AgentConversationDetailVO> {
+): Promise<AgentConversationDetailVO> => {
   return request.post<AgentConversationDetailVO>(`/agent/conversations/${id}`, undefined, {
     params: {
       messagePage: query?.messagePage ?? 1,
@@ -51,9 +51,9 @@ export function getAgentConversation(
     },
     meta: { silentError: true },
   })
-}
+};
 
-export function createAgentRun(req: AgentRunCreateRequest): Promise<AgentRunCreatedVO> {
+export const createAgentRun = (req: AgentRunCreateRequest): Promise<AgentRunCreatedVO> => {
   // 只构造契约字段；不展开任何 Vue 对象/页面筛选对象
   const body: AgentRunCreateRequest = {
     conversationId: req.conversationId ?? null,
@@ -63,34 +63,34 @@ export function createAgentRun(req: AgentRunCreateRequest): Promise<AgentRunCrea
     clientRequestId: req.clientRequestId,
   }
   return request.post<AgentRunCreatedVO>('/agent/runs', body, { meta: { silentError: true } })
-}
+};
 
-export function cancelAgentRun(runId: number): Promise<AgentRunVO> {
+export const cancelAgentRun = (runId: number): Promise<AgentRunVO> => {
   return request.post<AgentRunVO>(`/agent/runs/${runId}/cancel`, undefined, { meta: { silentError: true } })
-}
+};
 
-export function getAgentRun(runId: number): Promise<AgentRunDetailVO> {
+export const getAgentRun = (runId: number): Promise<AgentRunDetailVO> => {
   return request.post<AgentRunDetailVO>(`/agent/runs/${runId}`, undefined, { meta: { silentError: true } })
-}
+};
 
-export function getAgentAction(actionId: number): Promise<AgentActionVO> {
+export const getAgentAction = (actionId: number): Promise<AgentActionVO> => {
   return request.post<AgentActionVO>(`/agent/actions/${actionId}`, undefined, { meta: { silentError: true } })
-}
+};
 
 /** 确认请求体必须只含 expectedRevision（字面量，不展开 action/preview/金额/日期） */
-export function confirmAgentAction(actionId: number, expectedRevision: string): Promise<AgentActionVO> {
+export const confirmAgentAction = (actionId: number, expectedRevision: string): Promise<AgentActionVO> => {
   return request.post<AgentActionVO>(
     `/agent/actions/${actionId}/confirm`,
     { expectedRevision } satisfies { expectedRevision: string },
     { meta: { silentError: true } },
   )
-}
+};
 
-export function cancelAgentAction(actionId: number): Promise<AgentActionVO> {
+export const cancelAgentAction = (actionId: number): Promise<AgentActionVO> => {
   return request.post<AgentActionVO>(`/agent/actions/${actionId}/cancel`, undefined, {
     meta: { silentError: true },
   })
-}
+};
 
 /* ------------------------------ SSE 错误类型 ------------------------------ */
 
@@ -119,21 +119,21 @@ export class AgentStreamProtocolError extends Error {
 
 /* ------------------------------ SSE 载荷校验 ------------------------------ */
 
-function isObj(v: unknown): v is Record<string, unknown> {
+const isObj = (v: unknown): v is Record<string, unknown> => {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-function isStr(v: unknown): v is string {
+};
+const isStr = (v: unknown): v is string => {
   return typeof v === 'string'
-}
-function isNum(v: unknown): v is number {
+};
+const isNum = (v: unknown): v is number => {
   return typeof v === 'number' && Number.isFinite(v)
-}
-function isNumOrNull(v: unknown): boolean {
+};
+const isNumOrNull = (v: unknown): boolean => {
   return v === null || isNum(v)
-}
-function isStrOrNull(v: unknown): boolean {
+};
+const isStrOrNull = (v: unknown): boolean => {
   return v === null || typeof v === 'string'
-}
+};
 
 const KNOWN_EVENTS = new Set([
   'run.started',
@@ -149,7 +149,7 @@ const KNOWN_EVENTS = new Set([
   'run.waiting_confirmation',
 ])
 
-function validUsage(v: unknown): boolean {
+const validUsage = (v: unknown): boolean => {
   return (
     isObj(v) &&
     isNum(v.promptTokens) &&
@@ -157,10 +157,10 @@ function validUsage(v: unknown): boolean {
     isNum(v.totalTokens) &&
     isNum(v.modelCalls)
   )
-}
+};
 
 /** 已知事件的 payload 必需字段校验（未知事件只校验信封） */
-export function isValidEventPayload(type: string, payload: unknown): boolean {
+export const isValidEventPayload = (type: string, payload: unknown): boolean => {
   if (!isObj(payload)) return false
   switch (type) {
     case 'run.started':
@@ -244,14 +244,14 @@ export function isValidEventPayload(type: string, payload: unknown): boolean {
     default:
       return true
   }
-}
+};
 
-function isAbortError(err: unknown): boolean {
+const isAbortError = (err: unknown): boolean => {
   return (
     (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') ||
     (err instanceof Error && err.name === 'AbortError')
   )
-}
+};
 
 /* ------------------------------ SSE 客户端 ------------------------------ */
 
@@ -266,132 +266,112 @@ export interface AgentStreamOptions {
   onOpen?: () => void
 }
 
-function sseUrl(runId: number): string {
+const sseUrl = (runId: number): string => {
   const base = String(import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '')
   return `${base}/agent/runs/${runId}/events`
-}
+};
 
-/**
- * 使用 fetch + ReadableStream 读取 run 事件流（不使用 EventSource，令牌不进 URL）。
- * 正常 EOF 时 resolve；AbortError 原样抛出；不可用/协议错误分别抛对应错误类型。
- */
-export async function streamAgentRunEvents(runId: number, options: AgentStreamOptions): Promise<void> {
-  const token = getToken()
-  if (!token) {
-    handleUnauthorizedResponse()
-    throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
+const openAgentStream = async (
+  runId: number,
+  accessToken: string,
+  options: AgentStreamOptions,
+): Promise<Response> => {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'X-Source-Client': getSourceClient(),
   }
-  async function openStream(accessToken: string): Promise<Response> {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'X-Source-Client': getSourceClient(),
-    }
-    if (typeof options.lastEventId === 'number' && options.lastEventId > 0) {
-      headers['Last-Event-ID'] = String(Math.floor(options.lastEventId))
-    }
-    try {
-      return await fetch(sseUrl(runId), {
-        method: 'POST',
-        headers,
-        signal: options.signal,
-        cache: 'no-store',
-        credentials: 'same-origin',
-      })
-    } catch (err) {
-      if (isAbortError(err)) throw err
-      throw new AgentSseUnavailableError('事件流连接失败', { network: true })
-    }
+  if (typeof options.lastEventId === 'number' && options.lastEventId > 0) {
+    headers['Last-Event-ID'] = String(Math.floor(options.lastEventId))
   }
-
-  let response = await openStream(token)
-  if (response.status === 401) {
-    // 令牌过期先静默换发一次再重连事件流；刷新失败才清会话跳登录
-    const refreshed = await refreshAccessToken()
-    if (refreshed) response = await openStream(refreshed)
-    if (response.status === 401) {
-      handleUnauthorizedResponse()
-      throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
-    }
-  }
-
-  const contentType = (response.headers.get('content-type') || '').toLowerCase()
-  if (!response.ok || !contentType.startsWith('text/event-stream')) {
-    // 建立前返回的普通 JSON 错误（HTTP 200 或非 2xx）按统一响应解析；不能当事件流读取
-    let code: number | undefined
-    try {
-      const parsed: unknown = JSON.parse(await response.text())
-      if (isObj(parsed) && typeof parsed.code === 'number') code = parsed.code
-    } catch {
-      // 非 JSON（HTML/空响应等）
-    }
-    if (code === 40101) {
-      handleUnauthorizedResponse()
-      throw new ApiError(40101, '登录已失效，请重新登录', null, response.status)
-    }
-    throw new AgentSseUnavailableError(`事件流不可用（HTTP ${response.status}）`, {
-      status: response.status,
-      code,
+  try {
+    return await fetch(sseUrl(runId), {
+      method: 'POST',
+      headers,
+      signal: options.signal,
+      cache: 'no-store',
+      credentials: 'same-origin',
     })
+  } catch (err) {
+    if (isAbortError(err)) throw err
+    throw new AgentSseUnavailableError('事件流连接失败', { network: true })
   }
+};
 
-  const body = response.body
-  if (!body || typeof body.getReader !== 'function') {
-    throw new AgentSseUnavailableError('事件流响应体为空')
+const assertAgentStreamResponse = async (response: Response): Promise<void> => {
+  const contentType = (response.headers.get('content-type') || '').toLowerCase()
+  if (response.ok && contentType.startsWith('text/event-stream')) return
+  // 建立前返回的普通 JSON 错误（HTTP 200 或非 2xx）按统一响应解析；不能当事件流读取
+  let code: number | undefined
+  try {
+    const parsed: unknown = JSON.parse(await response.text())
+    if (isObj(parsed) && typeof parsed.code === 'number') code = parsed.code
+  } catch {
+    // 非 JSON（HTML/空响应等）
   }
+  if (code === 40101) {
+    handleUnauthorizedResponse()
+    throw new ApiError(40101, '登录已失效，请重新登录', null, response.status)
+  }
+  throw new AgentSseUnavailableError(`事件流不可用（HTTP ${response.status}）`, {
+    status: response.status,
+    code,
+  })
+};
 
-  options.onOpen?.()
-  const reader = body.getReader()
+/** 解析并校验一个完整 SSE 帧；纯注释帧返回 null（可能抛 AgentStreamProtocolError） */
+const parseSseFrame = (frame: string): AgentSseEnvelope | null => {
+  const lines = frame.split('\n')
+  let eventName: string | null = null
+  let frameId: string | null = null
+  const dataLines: string[] = []
+  for (const rawLine of lines) {
+    if (rawLine === '') continue
+    if (rawLine.startsWith(':')) continue // 注释/心跳
+    const colon = rawLine.indexOf(':')
+    const field = colon < 0 ? rawLine : rawLine.slice(0, colon)
+    let value = colon < 0 ? '' : rawLine.slice(colon + 1)
+    if (value.startsWith(' ')) value = value.slice(1)
+    if (field === 'data') dataLines.push(value)
+    else if (field === 'event') eventName = value
+    else if (field === 'id') frameId = value
+    // retry / 未知字段忽略
+  }
+  if (dataLines.length === 0) return null // 纯注释帧
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(dataLines.join('\n'))
+  } catch {
+    throw new AgentStreamProtocolError('事件 data 不是合法 JSON')
+  }
+  if (!isObj(parsed)) throw new AgentStreamProtocolError('事件信封不是对象')
+  const { runId, seq, type, createdAt, payload } = parsed
+  if (!isNum(runId) || !isNum(seq) || !Number.isInteger(seq) || seq < 1 || !isStr(type) || !isStr(createdAt)) {
+    throw new AgentStreamProtocolError('事件信封缺少必需字段')
+  }
+  if (payload === undefined || payload === null) throw new AgentStreamProtocolError('事件缺少 payload')
+  if (frameId !== null) {
+    if (!/^\d+$/.test(frameId) || Number(frameId) !== seq) {
+      throw new AgentStreamProtocolError('事件 id 与 seq 不一致')
+    }
+  }
+  if (eventName !== null && eventName !== type) {
+    throw new AgentStreamProtocolError('事件 event 与 type 不一致')
+  }
+  if (KNOWN_EVENTS.has(type) && !isValidEventPayload(type, payload)) {
+    throw new AgentStreamProtocolError(`事件 ${type} 的 payload 不完整`)
+  }
+  if (!isObj(payload)) throw new AgentStreamProtocolError('事件 payload 不是对象')
+  return { runId, seq, type, createdAt, payload } as AgentSseEnvelope
+};
+
+const consumeAgentStream = async (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  options: AgentStreamOptions,
+): Promise<void> => {
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
-
-  /** 解析并派发一个完整帧（可能抛 AgentStreamProtocolError） */
-  async function dispatchFrame(frame: string): Promise<void> {
-    const lines = frame.split('\n')
-    let eventName: string | null = null
-    let frameId: string | null = null
-    const dataLines: string[] = []
-    for (const rawLine of lines) {
-      if (rawLine === '') continue
-      if (rawLine.startsWith(':')) continue // 注释/心跳
-      const colon = rawLine.indexOf(':')
-      const field = colon < 0 ? rawLine : rawLine.slice(0, colon)
-      let value = colon < 0 ? '' : rawLine.slice(colon + 1)
-      if (value.startsWith(' ')) value = value.slice(1)
-      if (field === 'data') dataLines.push(value)
-      else if (field === 'event') eventName = value
-      else if (field === 'id') frameId = value
-      // retry / 未知字段忽略
-    }
-    if (dataLines.length === 0) return // 纯注释帧
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(dataLines.join('\n'))
-    } catch {
-      throw new AgentStreamProtocolError('事件 data 不是合法 JSON')
-    }
-    if (!isObj(parsed)) throw new AgentStreamProtocolError('事件信封不是对象')
-    const { runId: evRunId, seq, type, createdAt, payload } = parsed
-    if (!isNum(evRunId) || !isNum(seq) || !Number.isInteger(seq) || seq < 1 || !isStr(type) || !isStr(createdAt)) {
-      throw new AgentStreamProtocolError('事件信封缺少必需字段')
-    }
-    if (payload === undefined || payload === null) throw new AgentStreamProtocolError('事件缺少 payload')
-    if (frameId !== null) {
-      if (!/^\d+$/.test(frameId) || Number(frameId) !== seq) {
-        throw new AgentStreamProtocolError('事件 id 与 seq 不一致')
-      }
-    }
-    if (eventName !== null && eventName !== type) {
-      throw new AgentStreamProtocolError('事件 event 与 type 不一致')
-    }
-    if (KNOWN_EVENTS.has(type) && !isValidEventPayload(type, payload)) {
-      throw new AgentStreamProtocolError(`事件 ${type} 的 payload 不完整`)
-    }
-    if (!isObj(payload)) throw new AgentStreamProtocolError('事件 payload 不是对象')
-    await options.onEvent({ runId: evRunId, seq, type, createdAt, payload })
-  }
-
   try {
     for (;;) {
       const { value, done } = await reader.read()
@@ -408,7 +388,8 @@ export async function streamAgentRunEvents(runId: number, options: AgentStreamOp
       while (idx >= 0) {
         const frame = normalized.slice(0, idx)
         normalized = normalized.slice(idx + 2)
-        await dispatchFrame(frame)
+        const env = parseSseFrame(frame)
+        if (env !== null) await options.onEvent(env)
         if (options.signal?.aborted) return
         idx = normalized.indexOf('\n\n')
       }
@@ -430,4 +411,34 @@ export async function streamAgentRunEvents(runId: number, options: AgentStreamOp
       // ignore
     }
   }
-}
+};
+
+/**
+ * 使用 fetch + ReadableStream 读取 run 事件流（不使用 EventSource，令牌不进 URL）。
+ * 正常 EOF 时 resolve；AbortError 原样抛出；不可用/协议错误分别抛对应错误类型。
+ */
+export const streamAgentRunEvents = async (runId: number, options: AgentStreamOptions): Promise<void> => {
+  const token = getToken()
+  if (!token) {
+    handleUnauthorizedResponse()
+    throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
+  }
+  let response = await openAgentStream(runId, token, options)
+  if (response.status === 401) {
+    // 令牌过期先静默换发一次再重连事件流；刷新失败才清会话跳登录
+    const refreshed = await refreshAccessToken()
+    if (refreshed) response = await openAgentStream(runId, refreshed, options)
+    if (response.status === 401) {
+      handleUnauthorizedResponse()
+      throw new ApiError(40101, '登录已失效，请重新登录', null, 401)
+    }
+  }
+  await assertAgentStreamResponse(response)
+
+  const body = response.body
+  if (!body || typeof body.getReader !== 'function') {
+    throw new AgentSseUnavailableError('事件流响应体为空')
+  }
+  options.onOpen?.()
+  await consumeAgentStream(body.getReader(), options)
+};

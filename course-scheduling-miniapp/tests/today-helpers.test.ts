@@ -21,7 +21,7 @@ import {
 } from '../pages/today/helpers';
 import { Lesson, LessonDetail, WorkbenchLesson } from '../types/index';
 
-function wbLesson(overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson {
+const wbLesson = (overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson => {
   return {
     lessonId: 1,
     studentId: 11,
@@ -43,9 +43,9 @@ function wbLesson(overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson {
     operable: true,
     ...overrides
   };
-}
+};
 
-function lessonBase(overrides: Partial<Lesson> = {}): Lesson {
+const lessonBase = (overrides: Partial<Lesson> = {}): Lesson => {
   return {
     id: 1,
     studentId: 11,
@@ -81,16 +81,16 @@ function lessonBase(overrides: Partial<Lesson> = {}): Lesson {
     updatedAt: '2026-12-01 10:00:00',
     ...overrides
   };
-}
+};
 
-function lessonDetail(overrides: Partial<LessonDetail> = {}): LessonDetail {
+const lessonDetail = (overrides: Partial<LessonDetail> = {}): LessonDetail => {
   return {
     ...lessonBase(),
     note: null,
     operationLogs: [],
     ...overrides
   };
-}
+};
 
 describe('formatDateCn / formatYuan', () => {
   test('日期转中文与星期（2026-12-31 为周四）', () => {
@@ -181,7 +181,7 @@ describe('课后记录校验（§7.5.1）', () => {
 });
 
 describe('待点统计与状态标签', () => {
-  function vm(status: string, pausedPending = false): TodayLessonVm {
+  const vm = (status: string, pausedPending = false): TodayLessonVm => {
     return {
       lessonId: 1,
       studentName: '张三',
@@ -204,7 +204,7 @@ describe('待点统计与状态标签', () => {
       hasNote: null,
       note: null
     };
-  }
+  };
 
   test('待点 = PENDING 且非暂停待排', () => {
     const list = [vm('PENDING'), vm('PENDING', true), vm('COMPLETED'), vm('PARTIAL')];

@@ -14,7 +14,7 @@ export interface ScheduleInfoSummary {
   editableDays: number
 }
 
-export function summarizeScheduleBoard(days: BoardDayView[], currentSubjectId: number | null): ScheduleInfoSummary {
+export const summarizeScheduleBoard = (days: BoardDayView[], currentSubjectId: number | null): ScheduleInfoSummary => {
   let total = 0
   let draft = 0
   let makeup = 0
@@ -32,4 +32,4 @@ export function summarizeScheduleBoard(days: BoardDayView[], currentSubjectId: n
     }
   }
   return { total, draft, makeup, otherSubject, editableDays }
-}
+};

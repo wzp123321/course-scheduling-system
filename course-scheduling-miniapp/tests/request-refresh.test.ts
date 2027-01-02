@@ -5,6 +5,8 @@
  * - 刷新失败 / 重放仍 401 → 清会话并回授权页；
  * - 业务体 code=40101（HTTP 200）同样走刷新。
  */
+// 标记为模块作用域：避免测试文件顶层 mock 变量互相污染全局声明
+export {};
 interface WxRequestOptions {
   url: string;
   method: string;
@@ -35,15 +37,17 @@ const wxMock = {
 (globalThis as unknown as { wx: unknown }).wx = wxMock;
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { request } = require('../utils/request') as typeof import('../utils/request');
+const { request, BASE_URL } = require('../utils/request') as typeof import('../utils/request');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { getToken } = require('../utils/auth') as typeof import('../utils/auth');
 
-function ok(data: unknown) {
+const ok = (data: unknown) => {
   return { statusCode: 200, data: { code: 0, message: 'ok', data } };
-}
+};
 
-function unauthorized() {
+const unauthorized = () => {
   return { statusCode: 401, data: { code: 40101, message: '登录已过期', data: null } };
-}
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -73,11 +77,14 @@ test('401 时单飞刷新换新令牌并用新令牌重放原请求', async () =
   const data = await request('/api/lessons/notes/batch', 'POST', { lessonIds: [11] });
 
   expect(data).toEqual([{ lessonId: 11 }]);
-  expect(storage.cs_token).toBe('new-token');
+  // 本地缓存已加密：不再以明文保存，读取经 getToken 解密
+  expect(storage.cs_token).not.toBe('new-token');
+  expect(storage.cs_token).toMatch(/^enc:v1:/);
+  expect(getToken()).toBe('new-token');
   expect(calls.map((c) => `${c.url} ${c.auth}`)).toEqual([
-    'https://youkebu.xyz/api/lessons/notes/batch Bearer old-token',
-    'https://youkebu.xyz/api/auth/refresh ',
-    'https://youkebu.xyz/api/lessons/notes/batch Bearer new-token'
+    `${BASE_URL}/api/lessons/notes/batch Bearer old-token`,
+    `${BASE_URL}/api/auth/refresh `,
+    `${BASE_URL}/api/lessons/notes/batch Bearer new-token`
   ]);
   expect(wxMock.reLaunch).not.toHaveBeenCalled();
 });
@@ -112,7 +119,10 @@ test('并发 401 共享同一次刷新，多个请求都用新令牌重放成功
   expect(first).toEqual('one');
   expect(second).toEqual('two');
   expect(refreshCount).toBe(1);
-  expect(storage.cs_token).toBe('new-token');
+  // 本地缓存已加密：不再以明文保存，读取经 getToken 解密
+  expect(storage.cs_token).not.toBe('new-token');
+  expect(storage.cs_token).toMatch(/^enc:v1:/);
+  expect(getToken()).toBe('new-token');
   expect(releaseRefresh).not.toBeNull();
 });
 

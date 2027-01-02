@@ -7,7 +7,7 @@ import type { UploadResultVO } from '@/types/common'
  * 成功返回 UploadResultVO（id 用于业务提交时的 attachmentIds，url 用于展示）。
  * 失败提示由请求层统一弹出（如 40005 类型/大小不合规）。
  */
-export function uploadImage(file: File, onProgress?: (percent: number) => void): Promise<UploadResultVO> {
+export const uploadImage = (file: File, onProgress?: (percent: number) => void): Promise<UploadResultVO> => {
   const form = new FormData()
   form.append('file', file)
   return request.upload<UploadResultVO>('/files/upload', form, {
@@ -15,4 +15,4 @@ export function uploadImage(file: File, onProgress?: (percent: number) => void):
       if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100))
     },
   })
-}
+};

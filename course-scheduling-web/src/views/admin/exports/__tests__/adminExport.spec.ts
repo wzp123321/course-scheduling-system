@@ -27,9 +27,9 @@ import type { BillListItemVO } from '@/types/billing'
 import type { LessonListItemVO } from '@/types/lesson'
 import type { OperationLogVO } from '@/types/common'
 
-function pageOf<T>(list: T[], total: number) {
+const pageOf = <T>(list: T[], total: number) => {
   return { list, total, page: 1, size: EXPORT_PAGE_SIZE }
-}
+};
 
 describe('views/admin/exports/adminExport', () => {
   beforeEach(() => {
@@ -150,6 +150,7 @@ describe('views/admin/exports/adminExport', () => {
   })
 })
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function makeBill(): BillListItemVO {
   return {
     id: 1,
@@ -181,6 +182,7 @@ function makeBill(): BillListItemVO {
   }
 }
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function makeLesson(): LessonListItemVO {
   return {
     id: 10,
@@ -218,6 +220,7 @@ function makeLesson(): LessonListItemVO {
   }
 }
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function makeLog(): OperationLogVO {
   return {
     id: 100,

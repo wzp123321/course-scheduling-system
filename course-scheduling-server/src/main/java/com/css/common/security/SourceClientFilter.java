@@ -43,7 +43,7 @@ public class SourceClientFilter extends OncePerRequestFilter {
         try {
             sourceClient = SourceClient.ofHeader(request.getHeader(HEADER_SOURCE_CLIENT));
         } catch (BizException ex) {
-            writeSourceClientError(response, ex.getErrorCode());
+            writeSourceClientError(request, response, ex.getErrorCode());
             return;
         }
         SourceClientContext.set(sourceClient);
@@ -55,7 +55,9 @@ public class SourceClientFilter extends OncePerRequestFilter {
         }
     }
 
-    private void writeSourceClientError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+    private void writeSourceClientError(HttpServletRequest request, HttpServletResponse response, ErrorCode errorCode)
+            throws IOException {
+        SecurityAuditLogger.audit("SOURCE_CLIENT_REJECTED", request, "code=" + errorCode.getCode());
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType("application/json;charset=UTF-8");
         response.setCharacterEncoding("UTF-8");

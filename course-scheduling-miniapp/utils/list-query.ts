@@ -31,7 +31,7 @@ export interface ListQueryState<T> {
   hasMore: boolean;
 }
 
-export function createListQuery<T>(condition: string, size = 20): ListQueryState<T> {
+export const createListQuery = <T>(condition: string, size = 20): ListQueryState<T> => {
   return {
     seq: 0,
     condition,
@@ -41,7 +41,7 @@ export function createListQuery<T>(condition: string, size = 20): ListQueryState
     total: 0,
     hasMore: false
   };
-}
+};
 
 export interface StartQueryOptions {
   /** 新条件；不传表示沿用当前条件（加载下一页） */
@@ -54,10 +54,10 @@ export interface StartQueryOptions {
  * 发起一次查询：序号递增；条件变化时重置回第 1 页。
  * 返回新状态与本次请求序号，调用方须在回调里带回该序号。
  */
-export function startQuery<T>(
+export const startQuery = <T>(
   state: ListQueryState<T>,
   options?: StartQueryOptions
-): { state: ListQueryState<T>; seq: number; page: number } {
+): { state: ListQueryState<T>; seq: number; page: number } => {
   const conditionChanged =
     options?.condition !== undefined && options.condition !== state.condition;
   const page = options?.append && !conditionChanged ? state.page + 1 : 1;
@@ -73,17 +73,17 @@ export function startQuery<T>(
     seq: state.seq + 1,
     page
   };
-}
+};
 
 /**
  * 成功响应：仅当响应序号 == 当前状态序号时生效（防竞态：过期响应直接丢弃原样返回）。
  * page 1 替换列表，page > 1 追加。
  */
-export function resolveQuery<T>(
+export const resolveQuery = <T>(
   state: ListQueryState<T>,
   seq: number,
   result: PagedList<T>
-): ListQueryState<T> {
+): ListQueryState<T> => {
   if (seq !== state.seq) {
     return state;
   }
@@ -96,15 +96,15 @@ export function resolveQuery<T>(
     total,
     hasMore: items.length < total
   };
-}
+};
 
 /**
  * 失败响应：仅当序号匹配时清空列表与总数（过期失败不影响已生效数据）。
  */
-export function rejectQuery<T>(
+export const rejectQuery = <T>(
   state: ListQueryState<T>,
   seq: number
-): ListQueryState<T> {
+): ListQueryState<T> => {
   if (seq !== state.seq) {
     return state;
   }
@@ -114,9 +114,9 @@ export function rejectQuery<T>(
     total: 0,
     hasMore: false
   };
-}
+};
 
 /** 响应数据兜底：分页接口 data 意外为 null 时返回空页，避免 resolveQuery 收到 null。 */
-export function emptyPage<T>(): PagedList<T> {
+export const emptyPage = <T>(): PagedList<T> => {
   return { list: [], total: 0 };
-}
+};

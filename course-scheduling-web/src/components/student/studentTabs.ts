@@ -11,41 +11,41 @@ import type { StudentBillRow, StudentLessonRow, StudentRefundRow } from './stude
  */
 
 /** 学生的课次历史（含留痕 / 作废记录，lessonDate DESC 后接无日期的顺延待排） */
-export function listStudentLessons(params: {
+export const listStudentLessons = (params: {
   studentId: number
   page: number
   size: number
-}): Promise<PageResult<StudentLessonRow>> {
+}): Promise<PageResult<StudentLessonRow>> => {
   return listLessons({
     studentId: params.studentId,
     includeDead: true,
     page: params.page,
     size: params.size,
   })
-}
+};
 
 /** 学生的收费单列表（month DESC, id DESC） */
-export function listStudentBills(params: {
+export const listStudentBills = (params: {
   studentId: number
   page: number
   size: number
-}): Promise<PageResult<StudentBillRow>> {
+}): Promise<PageResult<StudentBillRow>> => {
   return listBills({
     studentId: params.studentId,
     page: params.page,
     size: params.size,
   })
-}
+};
 
 /** 学生的退费单列表（id DESC） */
-export function listStudentRefunds(params: {
+export const listStudentRefunds = (params: {
   studentId: number
   page: number
   size: number
-}): Promise<PageResult<StudentRefundRow>> {
+}): Promise<PageResult<StudentRefundRow>> => {
   return listRefunds({
     studentId: params.studentId,
     page: params.page,
     size: params.size,
   })
-}
+};

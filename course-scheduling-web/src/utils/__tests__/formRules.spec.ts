@@ -14,7 +14,7 @@ import {
 import { ApiError } from '@/api/error'
 
 /** 同步执行单条规则，返回错误信息（通过则 undefined） */
-function runRule(rule: FormItemRule, value: unknown): string | undefined {
+const runRule = (rule: FormItemRule, value: unknown): string | undefined => {
   let message: string | undefined
   const callback = (error?: string | Error): void => {
     if (error) message = typeof error === 'string' ? error : error.message
@@ -26,7 +26,7 @@ function runRule(rule: FormItemRule, value: unknown): string | undefined {
   ) => void
   validator(rule, value, callback)
   return message
-}
+};
 
 describe('utils/form required 规则', () => {
   it('必填：空值 / 纯空白 / null / undefined 报错，0 与 false 视为已填', () => {

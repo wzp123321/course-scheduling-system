@@ -8,8 +8,10 @@ import com.css.auth.entity.Teacher;
 import com.css.auth.mapper.TeacherMapper;
 import com.css.auth.vo.LoginResultVO;
 import com.css.auth.vo.TeacherVO;
+import com.css.common.config.AuthProperties;
 import com.css.common.enums.SourceClient;
 import com.css.common.security.JwtTokenProvider;
+import com.css.common.security.SecurityAuditLogger;
 import com.css.common.security.LoginTeacher;
 import com.css.common.util.DateTimeUtil;
 import com.css.common.web.BizException;
@@ -36,19 +38,26 @@ public class AuthService {
     private final SlotMapper slotMapper;
     private final DefaultSlotMapper defaultSlotMapper;
     private final LoginAttemptGuard loginAttemptGuard;
+    private final AuthProperties authProperties;
+
+    /** 不存在的手机号也执行一次 BCrypt 比对，消除响应时间差带来的账号枚举面。 */
+    private static final String DUMMY_BCRYPT_HASH =
+            "$2a$10$Df5ThKNXLRG.f5kxNWBaOu022zDjWehd.8aT5QHENUjzmtQQC8fWy";
 
     public AuthService(TeacherMapper teacherMapper,
                        PasswordEncoder passwordEncoder,
                        JwtTokenProvider jwtTokenProvider,
                        SlotMapper slotMapper,
                        DefaultSlotMapper defaultSlotMapper,
-                       LoginAttemptGuard loginAttemptGuard) {
+                       LoginAttemptGuard loginAttemptGuard,
+                       AuthProperties authProperties) {
         this.teacherMapper = teacherMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.slotMapper = slotMapper;
         this.defaultSlotMapper = defaultSlotMapper;
         this.loginAttemptGuard = loginAttemptGuard;
+        this.authProperties = authProperties;
     }
 
     /**
@@ -57,6 +66,10 @@ public class AuthService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LoginResultVO register(RegisterRequest req, SourceClient source) {
+        if (!authProperties.isRegistrationEnabled()) {
+            SecurityAuditLogger.audit("REGISTRATION_REJECTED", "registration disabled");
+            throw BizException.of(ErrorCode.REGISTRATION_DISABLED);
+        }
         String phone = req.phone();
         Long existing = teacherMapper.selectCount(
                 new LambdaQueryWrapper<Teacher>().eq(Teacher::getPhone, phone));
@@ -104,17 +117,28 @@ public class AuthService {
      */
     @Transactional(rollbackFor = Exception.class)
     public LoginResultVO login(LoginRequest req, SourceClient source, String remoteAddr) {
+        String maskedPhone = SecurityAuditLogger.maskPhone(req.phone());
         loginAttemptGuard.assertNotBlocked(req.phone(), remoteAddr);
         Teacher teacher = teacherMapper.selectOne(
                 new LambdaQueryWrapper<Teacher>()
                         .eq(Teacher::getPhone, req.phone())
                         .isNull(Teacher::getDeletedAt));
-        if (teacher == null || !passwordEncoder.matches(req.password(), teacher.getPasswordHash())) {
+        boolean passwordMatches;
+        if (teacher == null) {
+            passwordEncoder.matches(req.password(), DUMMY_BCRYPT_HASH);
+            passwordMatches = false;
+        } else {
+            passwordMatches = passwordEncoder.matches(req.password(), teacher.getPasswordHash());
+        }
+        if (!passwordMatches) {
             loginAttemptGuard.recordFailure(req.phone(), remoteAddr);
+            SecurityAuditLogger.audit("LOGIN_FAILED", "phone=" + maskedPhone);
             throw BizException.of(ErrorCode.LOGIN_FAILED);
         }
         loginAttemptGuard.clear(req.phone(), remoteAddr);
-        return issueSession(teacher);
+        LoginResultVO result = issueSession(teacher);
+        SecurityAuditLogger.audit("LOGIN_SUCCESS", "phone=" + maskedPhone);
+        return result;
     }
 
     /**
@@ -135,6 +159,21 @@ public class AuthService {
         int tokenVersion = teacher.getTokenVersion() == null ? 0 : teacher.getTokenVersion();
         String token = jwtTokenProvider.generate(teacher.getId(), teacher.getPhone(), tokenVersion);
         return new LoginResultVO(token, TeacherVO.from(teacher));
+    }
+
+    /**
+     * 登出：自增当前账号的令牌版本，使该账号已签发的所有 JWT 立即失效（含 Web 与小程序设备）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void logout(Long teacherId) {
+        if (teacherId == null) {
+            throw new IllegalArgumentException("teacherId 不能为空");
+        }
+        teacherMapper.update(null, new LambdaUpdateWrapper<Teacher>()
+                .eq(Teacher::getId, teacherId)
+                .setSql("token_version = token_version + 1")
+                .set(Teacher::getUpdatedAt, DateTimeUtil.now()));
+        SecurityAuditLogger.audit("LOGOUT", "teacherId=" + teacherId);
     }
 
     /**

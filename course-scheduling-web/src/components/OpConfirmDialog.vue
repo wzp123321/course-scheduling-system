@@ -52,10 +52,10 @@ const attachments = ref<UploadResultVO[]>([])
 const remarkLabel = computed(() => (props.requireRemark ? '备注（必填）' : '备注（选填）'))
 
 /** 清空备注与图片 */
-function reset(): void {
+const reset = (): void => {
   remark.value = ''
   attachments.value = []
-}
+};
 
 watch(
   () => props.modelValue,
@@ -64,17 +64,17 @@ watch(
   },
 )
 
-function onVisibleChange(visible: boolean): void {
+const onVisibleChange = (visible: boolean): void => {
   if (!visible && props.loading) return
   emit('update:modelValue', visible)
-}
+};
 
-function onCancel(): void {
+const onCancel = (): void => {
   if (props.loading) return
   emit('update:modelValue', false)
-}
+};
 
-function onConfirm(): void {
+const onConfirm = (): void => {
   if (props.loading) return
   const text = remark.value.trim()
   if (props.requireRemark && text === '') {
@@ -87,7 +87,7 @@ function onConfirm(): void {
     attachments: list,
     attachmentIds: list.map((item) => item.id),
   })
-}
+};
 
 defineExpose({ reset })
 </script>

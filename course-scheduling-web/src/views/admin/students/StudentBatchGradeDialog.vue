@@ -25,7 +25,7 @@ watch(visible, (show) => {
   }
 })
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value) return
   const ids = props.students.map((student) => student.id)
   if (ids.length === 0) return
@@ -44,7 +44,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

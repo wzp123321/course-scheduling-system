@@ -27,7 +27,7 @@ import StudentFormDialog from './students/StudentFormDialog.vue'
 import StudentPriceDialog from './students/StudentPriceDialog.vue'
 import StudentSubjectDialog from './students/StudentSubjectDialog.vue'
 import StudentActionDialog from './students/StudentActionDialog.vue'
-import StudentDetailDrawer from './students/StudentDetailDrawer.vue'
+import StudentDetailDrawer from '@/components/student/StudentDetailDrawer.vue'
 import StudentImportDialog from './students/StudentImportDialog.vue'
 import StudentDeleteDialog from './students/StudentDeleteDialog.vue'
 import StudentBatchGradeDialog from './students/StudentBatchGradeDialog.vue'
@@ -76,29 +76,29 @@ const debouncedSearch = debounce(() => {
   void search()
 }, 300)
 
-function onFilterInput(): void {
+const onFilterInput = (): void => {
   debouncedSearch()
-}
+};
 
 /** 清空输入框：取消防抖并立即查询 */
-function onFilterClear(): void {
+const onFilterClear = (): void => {
   debouncedSearch.cancel()
   void search()
-}
+};
 
-function onStatusChange(): void {
+const onStatusChange = (): void => {
   debouncedSearch.cancel()
   void search()
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   debouncedSearch.cancel()
   query.keyword = ''
   query.gradeCode = ''
   query.status = ''
   query.subjectId = ''
   void search()
-}
+};
 
 onMounted(() => {
   void enums.ensureLoaded()
@@ -175,53 +175,53 @@ const canAnyBatchStatus = computed(
   () => canBatchPause.value || canBatchResume.value || canBatchClose.value,
 )
 
-function onSelectionChange(rows: StudentListItemVO[]): void {
+const onSelectionChange = (rows: StudentListItemVO[]): void => {
   selectedStudents.value = rows
-}
+};
 
-function clearSelection(): void {
+const clearSelection = (): void => {
   tableRef.value?.clearSelection()
   selectedStudents.value = []
-}
+};
 
-function onBatchDone(): void {
+const onBatchDone = (): void => {
   clearSelection()
   void reload()
-}
+};
 
-function openBatchStatus(command: unknown): void {
+const openBatchStatus = (command: unknown): void => {
   if (command !== 'pause' && command !== 'resume' && command !== 'close') return
   batchStatusAction.value = command
   batchStatusVisible.value = true
-}
+};
 
 const drawerRef = ref<InstanceType<typeof StudentDetailDrawer> | null>(null)
 
 /* ------------------------------ 列表展示与操作 ------------------------------ */
 
 /** 收费标准文案：语文 ¥200/节，数学 ¥180/节 */
-function priceText(row: StudentListItemVO): string {
+const priceText = (row: StudentListItemVO): string => {
   const parts = (row.prices ?? []).map((price) => `${price.subjectName} ${formatYuan(price.unitPrice)}/节`)
   return parts.join('，') || '—'
-}
+};
 
-function openAdd(): void {
+const openAdd = (): void => {
   formState.studentId = null
   formState.visible = true
-}
+};
 
-function openEdit(row: StudentListItemVO): void {
+const openEdit = (row: StudentListItemVO): void => {
   formState.studentId = row.id
   formState.visible = true
-}
+};
 
-function openDetail(row: StudentListItemVO): void {
+const openDetail = (row: StudentListItemVO): void => {
   drawerState.studentId = row.id
   drawerState.visible = true
-}
+};
 
 /** 「更多」下拉：修改单价 / 状态操作（按当前状态合法流转） */
-function onRowCommand(row: StudentListItemVO, command: unknown): void {
+const onRowCommand = (row: StudentListItemVO, command: unknown): void => {
   if (command === 'price') {
     priceState.student = row
     priceState.visible = true
@@ -237,10 +237,10 @@ function onRowCommand(row: StudentListItemVO, command: unknown): void {
     actionState.action = command
     actionState.visible = true
   }
-}
+};
 
 /** 按当前筛选条件分页取全量并导出 Excel（后端分页上限 100/页） */
-async function onExport(): Promise<void> {
+const onExport = async (): Promise<void> => {
   try {
     const subjects = (await subjectsStore.loadEnabled()) ?? []
     const params = cleanParams({
@@ -263,23 +263,23 @@ async function onExport(): Promise<void> {
   } catch {
     ElMessage.error('导出失败，请重试')
   }
-}
+};
 
-function onDeleteDone(studentId: number): void {
+const onDeleteDone = (studentId: number): void => {
   void reload()
   if (drawerState.visible && drawerState.studentId === studentId) {
     drawerState.visible = false
   }
-}
+};
 
 /** 抽屉打开且为该生时刷新（详情 + 已激活 tab） */
-function syncDrawer(studentId: number): void {
+const syncDrawer = (studentId: number): void => {
   if (drawerState.visible && drawerState.studentId === studentId) {
     void drawerRef.value?.reload()
   }
-}
+};
 
-function onFormSaved(detail: StudentDetailVO): void {
+const onFormSaved = (detail: StudentDetailVO): void => {
   if (formState.studentId !== null) {
     void reload()
   } else {
@@ -287,25 +287,25 @@ function onFormSaved(detail: StudentDetailVO): void {
     void search()
   }
   syncDrawer(detail.id)
-}
+};
 
-function onPriceSaved(): void {
+const onPriceSaved = (): void => {
   const studentId = priceState.student?.id
   void reload()
   if (studentId !== undefined) syncDrawer(studentId)
-}
+};
 
-function onDrawerAddSubject(detail: StudentDetailVO): void {
+const onDrawerAddSubject = (detail: StudentDetailVO): void => {
   subjectState.student = detail
   subjectState.visible = true
-}
+};
 
-function onSubjectSaved(detail: StudentDetailVO): void {
+const onSubjectSaved = (detail: StudentDetailVO): void => {
   void reload()
   syncDrawer(detail.id)
-}
+};
 
-function onActionSuccess(result: StudentStateResultVO): void {
+const onActionSuccess = (result: StudentStateResultVO): void => {
   const action = actionState.action
   const student = actionState.student
   actionState.visible = false
@@ -316,18 +316,18 @@ function onActionSuccess(result: StudentStateResultVO): void {
     withdrawResult.result = result
     withdrawResult.visible = true
   }
-}
+};
 
-function onDrawerEdit(detail: StudentDetailVO): void {
+const onDrawerEdit = (detail: StudentDetailVO): void => {
   drawerState.visible = false
   formState.studentId = detail.id
   formState.visible = true
-}
+};
 
-function onDrawerEditPrice(detail: StudentDetailVO): void {
+const onDrawerEditPrice = (detail: StudentDetailVO): void => {
   priceState.student = detail
   priceState.visible = true
-}
+};
 
 // ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
 const contextStudentId = computed<number | null>(() => {
@@ -362,13 +362,13 @@ const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
 let guideFullPath = ''
 let guideRunning = false
 
-async function clearGuideQuery(): Promise<void> {
+const clearGuideQuery = async (): Promise<void> => {
   if (route.query.intent === undefined) return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, ['intent', 'studentId'])
   await router.replace({ path: route.path, query: rest })
-}
+};
 
-async function handleGuideIntent(): Promise<void> {
+const handleGuideIntent = async (): Promise<void> => {
   const intent = singleQueryValue(route.query.intent)
   if (!intent) {
     guideFullPath = ''
@@ -424,7 +424,7 @@ async function handleGuideIntent(): Promise<void> {
     guideRunning = false
     await clearGuideQuery()
   }
-}
+};
 
 watch(
   () => route.query,
@@ -522,6 +522,7 @@ watch(
         @selection-change="onSelectionChange"
       >
       <el-table-column type="selection" width="42" />
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="姓名" min-width="130">
         <template #default="{ row }">
           <div class="name-cell">

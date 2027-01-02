@@ -8,18 +8,18 @@ export interface ScheduleAddition {
   slotId: number
 }
 
-function cellOccupiedBySameStudent(grid: ScheduleGridVO, item: ScheduleAddition): boolean {
+const cellOccupiedBySameStudent = (grid: ScheduleGridVO, item: ScheduleAddition): boolean => {
   const day = grid.days.find((d) => d.date === item.date)
   const cell = day?.cells.find((c) => c.slotId === item.slotId)
   return cell?.lesson?.studentId === item.studentId
-}
+};
 
 /** 过滤服务端已有同学生同格课次与草稿中已有的 ADD，避免重复添加。 */
-export function filterNewAdditions(
+export const filterNewAdditions = (
   grid: ScheduleGridVO,
   changes: DraftChange[],
   additions: ScheduleAddition[],
-): ScheduleAddition[] {
+): ScheduleAddition[] => {
   const seen = new Set<string>()
   const inDraft = new Set(
     changes
@@ -32,17 +32,17 @@ export function filterNewAdditions(
     seen.add(key)
     return true
   })
-}
+};
 
 /**
  * 复制来源月课表：按“该月第几个星期几”映射到目标月，保留周内相对位置。
  * 仅复制目标学科、非顺延、非暂停待排的课次；目标月没有对应周次或日期不可编辑时跳过。
  */
-export function copyPreviousMonthAdditions(
+export const copyPreviousMonthAdditions = (
   sourceGrid: ScheduleGridVO,
   targetGrid: ScheduleGridVO,
   subjectId: number,
-): ScheduleAddition[] {
+): ScheduleAddition[] => {
   if (!targetGrid.editable) return []
   const result: ScheduleAddition[] = []
   const targetDays = new Map<number, typeof targetGrid.days>()
@@ -64,14 +64,14 @@ export function copyPreviousMonthAdditions(
     }
   }
   return filterNewAdditions(targetGrid, [], result)
-}
+};
 
 /** 从起始日期起每周同一天重复，最多 weeks 周；仅保留目标月内可编辑日期。 */
-export function repeatWeeklyAdditions(
+export const repeatWeeklyAdditions = (
   grid: ScheduleGridVO,
   options: { studentId: number | null; slotId: number | null; startDate: string; weeks: number },
   changes: DraftChange[],
-): ScheduleAddition[] {
+): ScheduleAddition[] => {
   const { studentId, slotId, startDate } = options
   const weeks = Math.max(1, Math.min(12, Math.floor(options.weeks)))
   if (!grid.editable || studentId === null || slotId === null) return []
@@ -86,4 +86,4 @@ export function repeatWeeklyAdditions(
     result.push({ studentId, date, slotId })
   }
   return filterNewAdditions(grid, changes, result)
-}
+};

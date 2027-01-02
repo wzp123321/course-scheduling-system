@@ -8,7 +8,8 @@ import type { StudentDetailVO } from '@/types/student'
 import { shortDate } from '@/utils/date'
 import { formatYuan } from '@/utils/money'
 import RoleAvatar from '@/components/RoleAvatar.vue'
-import StudentDetailDrawer from '@/views/admin/students/StudentDetailDrawer.vue'
+import { usePagination } from '@/composables/usePagination'
+import StudentDetailDrawer from '@/components/student/StudentDetailDrawer.vue'
 
 /** 学生与课程快捷目录：只读查询，档案/排课/状态办理回到管理端既有入口。 */
 const router = useRouter()
@@ -16,135 +17,117 @@ const DEFAULT_PAGE_SIZE = 10
 
 const keyword = ref('')
 const status = ref('')
-const pageNo = ref(1)
-const size = ref(DEFAULT_PAGE_SIZE)
-const total = ref(0)
-const rows = ref<WorkbenchStudentVO[]>([])
-const loading = ref(false)
 const error = ref(false)
 const drawerVisible = ref(false)
 const drawerStudentId = ref<number | null>(null)
-let seq = 0
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const hasFilter = computed(() => keyword.value.trim() !== '' || status.value !== '')
 
-async function load(page = pageNo.value): Promise<void> {
-  const nextPage = Math.max(1, page)
-  const current = ++seq
-  loading.value = true
+const fetchStudents = async (params: { page: number; size: number }) => {
+  const query = {
+    keyword: keyword.value.trim() || undefined,
+    status: status.value || undefined,
+  }
   error.value = false
   try {
-    const res = await listWorkbenchStudents({
-      keyword: keyword.value.trim() || undefined,
-      status: status.value || undefined,
-      page: nextPage,
-      size: size.value,
-    })
-    if (current !== seq) return
+    let res = await listWorkbenchStudents({ ...query, ...params })
     // 筛选后页码超出范围时回到有效页，避免停在空页误以为没有数据。
-    if (res.list.length === 0 && res.total > 0 && nextPage > 1) {
-      const lastPage = Math.max(1, Math.ceil(res.total / size.value))
-      if (lastPage !== nextPage) {
-        await load(lastPage)
-        return
+    if (res.list.length === 0 && res.total > 0 && params.page > 1) {
+      const lastPage = Math.max(1, Math.ceil(res.total / params.size))
+      if (lastPage !== params.page) {
+        res = await listWorkbenchStudents({ ...query, page: lastPage, size: params.size })
+        pageNo.value = res.page
       }
     }
-    rows.value = res.list
-    total.value = res.total
-    pageNo.value = res.page
+    return { list: res.list, total: res.total, page: res.page, size: params.size }
   } catch {
-    if (current === seq) error.value = true
-  } finally {
-    if (current === seq) loading.value = false
+    error.value = true
+    return { list: [], total: 0, page: params.page, size: params.size }
   }
-}
+};
 
-function clearSearchTimer(): void {
+const { page: pageNo, size, total, list: rows, loading, load, search: searchPage, onSizeChange, onPageChange } =
+  usePagination<WorkbenchStudentVO>(fetchStudents, { defaultSize: DEFAULT_PAGE_SIZE })
+
+const clearSearchTimer = (): void => {
   if (searchTimer !== null) {
     clearTimeout(searchTimer)
     searchTimer = null
   }
-}
+};
 
-function searchNow(): void {
+const searchNow = (): void => {
   clearSearchTimer()
-  pageNo.value = 1
-  void load(1)
-}
+  void searchPage()
+};
 
-function onSizeChange(): void {
-  pageNo.value = 1
-  void load(1)
-}
-
-function onSearchInput(): void {
+const onSearchInput = (): void => {
   clearSearchTimer()
   searchTimer = setTimeout(() => {
     searchTimer = null
     searchNow()
   }, 260)
-}
+};
 
-function onSearchClear(): void {
+const onSearchClear = (): void => {
   clearSearchTimer()
   keyword.value = ''
   searchNow()
-}
+};
 
-function onStatusChange(): void {
+const onStatusChange = (): void => {
   clearSearchTimer()
-  pageNo.value = 1
-  void load(1)
-}
+  void searchPage()
+};
 
-function retry(): void {
-  void load(pageNo.value)
-}
+const retry = (): void => {
+  void load()
+};
 
-function openProfile(student: WorkbenchStudentVO): void {
+const openProfile = (student: WorkbenchStudentVO): void => {
   drawerStudentId.value = student.id
   drawerVisible.value = true
-}
+};
 
-function toAdminStudent(studentId: number, intent: string): void {
+const toAdminStudent = (studentId: number, intent: string): void => {
   void router.push({
     path: '/admin/students',
     query: { intent, studentId: String(studentId) },
   })
-}
+};
 
-function onEdit(student: StudentDetailVO): void {
+const onEdit = (student: StudentDetailVO): void => {
   drawerVisible.value = false
   toAdminStudent(student.id, 'edit')
-}
+};
 
-function onEditPrice(student: StudentDetailVO): void {
+const onEditPrice = (student: StudentDetailVO): void => {
   drawerVisible.value = false
   toAdminStudent(student.id, 'price')
-}
+};
 
-function goSchedule(): void {
+const goSchedule = (): void => {
   void router.push('/admin/schedule')
-}
+};
 
-function goCreate(): void {
+const goCreate = (): void => {
   void router.push({ path: '/admin/students', query: { intent: 'create' } })
-}
+};
 
-function statusTone(value: string): string {
+const statusTone = (value: string): string => {
   if (value === 'ACTIVE') return 'active'
   if (value === 'PAUSED') return 'paused'
   return 'muted'
-}
+};
 
 /** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
-function studentNameText(name: string | null | undefined): string {
+const studentNameText = (name: string | null | undefined): string => {
   return name?.trim() || '未命名学生'
-}
+};
 
 onBeforeUnmount(clearSearchTimer)
-void load(1)
+void load()
 </script>
 
 <template>
@@ -282,7 +265,7 @@ void load(1)
           :disabled="loading"
           background
           layout="total, sizes, prev, pager, next"
-          @current-change="load"
+          @current-change="onPageChange"
           @size-change="onSizeChange"
         />
       </div>
@@ -300,12 +283,15 @@ void load(1)
 <style scoped>
 .sd-page {
   display: flex;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   flex-direction: column;
   gap: 12px;
 }
 .sd-head {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
@@ -344,7 +330,11 @@ void load(1)
   border-color: var(--wbv-accent-hover);
 }
 .sd-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   border: 1px solid var(--wbv-line);
   border-radius: 8px;
   background: var(--wbv-panel);
@@ -366,15 +356,11 @@ void load(1)
 }
 .sd-search {
   width: 210px;
-}
-.sd-search :deep(.el-input__wrapper),
-.sd-status-select :deep(.el-select__wrapper) {
-  min-height: 28px;
-  box-shadow: 0 0 0 1px var(--wbv-line) inset;
-  background: var(--wbv-panel);
+  --el-component-size: 28px;
 }
 .sd-status-select {
   width: 124px;
+  --el-component-size: 28px;
 }
 .sd-toolbar-note {
   flex: 0 0 auto;
@@ -395,8 +381,9 @@ void load(1)
   font-size: var(--wbv-font-sm);
 }
 .sd-table-wrap {
-  min-height: 220px;
-  overflow-x: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 .sd-table {
   width: 100%;
@@ -551,6 +538,7 @@ void load(1)
 }
 .sd-pager {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 16px;

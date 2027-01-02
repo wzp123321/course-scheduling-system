@@ -25,7 +25,7 @@ const emit = defineEmits<{
   (e: 'cell-click', date: string, slotId: number): void
 }>()
 
-function chipClass(chip: BoardChip): string[] {
+const chipClass = (chip: BoardChip): string[] => {
   const classes: string[] = []
   if (chip.kind === 'server' && chip.status === 'COMPLETED') classes.push('done')
   if (chip.status === 'PARTIAL') classes.push('part')
@@ -34,9 +34,9 @@ function chipClass(chip: BoardChip): string[] {
   if (chip.conflict) classes.push('conflict')
   if (chip.movable) classes.push('draggable')
   return classes
-}
+};
 
-function tip(chip: BoardChip): string {
+const tip = (chip: BoardChip): string => {
   const lines: string[] = []
   if (chip.conflict) lines.push(conflictTooltip(chip.conflict))
   const meta = [chip.subjectName, chip.statusLabel]
@@ -47,7 +47,7 @@ function tip(chip: BoardChip): string {
   lines.push(meta.join(' · '))
   if (chip.reason) lines.push(chip.reason)
   return lines.join('\n')
-}
+};
 </script>
 
 <template>
@@ -121,18 +121,18 @@ function tip(chip: BoardChip): string {
 <style scoped>
 .chip.draft {
   border-style: dashed;
-  border-color: #2b62e6;
-  background: #f5f8ff;
-  color: #2251c7;
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary-dark-2);
 }
 .chip.conflict {
-  border-color: #d03050;
-  background: #fff1f0;
-  color: #d03050;
+  border-color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
 }
 .chip .sub {
   font-size: var(--el-font-size-extra-small);
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   flex-shrink: 0;
 }
 .chip .stat {

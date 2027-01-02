@@ -9,7 +9,6 @@ import com.css.schedule.service.ScheduleService;
 import com.css.schedule.vo.ScheduleGridVO;
 import com.css.schedule.vo.ScheduleSaveResultVO;
 import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;

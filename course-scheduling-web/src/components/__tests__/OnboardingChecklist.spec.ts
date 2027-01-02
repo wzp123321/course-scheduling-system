@@ -82,10 +82,10 @@ afterEach(() => {
   localStorage.clear()
 })
 
-async function mountChecklist(
+const mountChecklist = async (
   status: OnboardingStatusVO | null,
   teacherOverrides: Partial<TeacherVO> = {},
-) {
+) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -111,7 +111,7 @@ async function mountChecklist(
     },
   })
   return { view: wrapper, router, auth }
-}
+};
 
 describe('components/OnboardingChecklist 管理端首页上手清单', () => {
   it('四项全未完成：展示 4 项清单、序号与直达按钮，默认不隐藏', async () => {

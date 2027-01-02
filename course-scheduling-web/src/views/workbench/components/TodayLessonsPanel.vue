@@ -43,62 +43,62 @@ watch(
   },
 )
 
-function toggleSelected(id: number, checked: boolean): void {
+const toggleSelected = (id: number, checked: boolean): void => {
   const next = new Set(selectedIds.value)
   if (checked) next.add(id)
   else next.delete(id)
   selectedIds.value = next
-}
+};
 
-function onCheckChange(id: number, checked: string | number | boolean): void {
+const onCheckChange = (id: number, checked: string | number | boolean): void => {
   toggleSelected(id, checked === true)
-}
+};
 
-function toggleAll(checked: boolean): void {
+const toggleAll = (checked: boolean): void => {
   selectedIds.value = checked ? new Set(operableRows.value.map((lesson) => lesson.lessonId)) : new Set()
-}
+};
 
-function emitBatch(action: 'complete' | 'leave'): void {
+const emitBatch = (action: 'complete' | 'leave'): void => {
   if (selectedLessonIds.value.length === 0) return
   if (action === 'complete') emit('batch-complete', selectedLessonIds.value)
   else emit('batch-leave', selectedLessonIds.value)
-}
+};
 const recorded = computed(
   () => rows.value.filter((lesson) => lesson.status === 'COMPLETED' || lesson.status === 'PARTIAL').length,
 )
 const total = computed(() => rows.value.length)
 const percent = computed(() => (total.value > 0 ? Math.round((recorded.value / total.value) * 100) : 0))
 
-function timeText(value: string | null | undefined): string {
+const timeText = (value: string | null | undefined): string => {
   return value ? value.slice(0, 5) : '—'
-}
+};
 
 /** 学生姓名为空时列表文本用占位符，头像仍照常渲染。 */
-function studentNameText(name: string | null | undefined): string {
+const studentNameText = (name: string | null | undefined): string => {
   return name?.trim() || '未命名学生'
-}
+};
 
-function statusTone(status: string): string {
+const statusTone = (status: string): string => {
   if (status === 'COMPLETED') return 'success'
   if (status === 'PARTIAL') return 'warning'
   if (status === 'PENDING') return 'neutral'
   return 'muted'
-}
+};
 
-function lessonMeta(lesson: WorkbenchLessonVO): string {
+const lessonMeta = (lesson: WorkbenchLessonVO): string => {
   if (lesson.status === 'PARTIAL' && lesson.actualMinutes !== null) {
     return `实上 ${lesson.actualMinutes} 分钟${lesson.shortMinutes > 0 ? ` · 少上 ${lesson.shortMinutes} 分钟` : ''}`
   }
   if (lesson.actualMinutes !== null) return `实上 ${lesson.actualMinutes} 分钟`
   return `${lesson.plannedMinutes} 分钟`
-}
+};
 
-function rowClass(lesson: WorkbenchLessonVO): Record<string, boolean> {
+const rowClass = (lesson: WorkbenchLessonVO): Record<string, boolean> => {
   return {
     'agent-guided-lesson': props.guidedLessonId === lesson.lessonId,
     'is-actionable': lesson.operable,
   }
-}
+};
 </script>
 
 <template>

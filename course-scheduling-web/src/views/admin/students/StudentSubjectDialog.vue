@@ -76,12 +76,12 @@ const rules: FormRules = {
   ],
 }
 
-function resetForm(): void {
+const resetForm = (): void => {
   subjectId.value = null
   unitPriceYuan.value = null
   serverErrors.value = {}
   void nextTick(() => formRef.value?.clearValidate())
-}
+};
 
 watch(visible, (show) => {
   if (show) {
@@ -96,16 +96,16 @@ watch(subjectOptions, (options) => {
   }
 })
 
-function onPriceInput(value: number | undefined): void {
+const onPriceInput = (value: number | undefined): void => {
   unitPriceYuan.value = value ?? null
   clearServerError(serverErrors, 'unitPrice')
-}
+};
 
-function clearField(field: string): void {
+const clearField = (field: string): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value || subjectOptions.value.length === 0) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid || subjectId.value === null) return
@@ -126,7 +126,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

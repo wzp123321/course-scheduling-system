@@ -47,7 +47,7 @@ watch(visible, (show) => {
   if (isLeave.value) void dicts.ensureLoaded()
 })
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   if (submitting.value || props.lessonIds.length === 0) return
   if (isLeave.value) {
     if (!reasonType.value) {
@@ -85,7 +85,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

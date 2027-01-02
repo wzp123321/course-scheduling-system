@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import * as echarts from 'echarts/core'
+import { init as initChart, use as useCharts } from 'echarts/core'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { monthQuery } from '@/utils/agent'
 
-echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
+useCharts([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
 /**
  * 首页（管理后台默认落地页）：月份切换 + 四项指标卡 + 四张 ECharts 图表（近 6 个月排课与完成趋势、
@@ -29,7 +29,7 @@ echarts.use([LineChart, BarChart, PieChart, GridComponent, TooltipComponent, Leg
  * 指标取自 dashboard/stats，趋势取自 dashboard/trend（以所选月份为末月，一次请求 6 个月），
  * 分布与排行由同月课次列表前端聚合，均为真实数据。
  */
-type ChartInstance = ReturnType<typeof echarts.init>
+type ChartInstance = ReturnType<typeof initChart>
 
 interface ChartPalette {
   primary: string
@@ -59,13 +59,13 @@ interface StudentRow {
 }
 
 /** 读取当前主题的 CSS 变量（浅色 / 深色由 html.dark 切换，变量值随主题变化） */
-function readCssVar(name: string): string {
+const readCssVar = (name: string): string => {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   return value || `var(${name})`
-}
+};
 
 /** 图表配色全部从 CSS 变量派生（design-detail §4.4），不写死裸色值 */
-function readPalette(): ChartPalette {
+const readPalette = (): ChartPalette => {
   return {
     primary: readCssVar('--el-color-primary'),
     success: readCssVar('--el-color-success'),
@@ -79,17 +79,17 @@ function readPalette(): ChartPalette {
     splitLine: readCssVar('--el-border-color-lighter'),
     tooltipBg: readCssVar('--el-bg-color-overlay'),
   }
-}
+};
 
-function tooltipBase(palette: ChartPalette) {
+const tooltipBase = (palette: ChartPalette) => {
   return {
     backgroundColor: palette.tooltipBg,
     borderColor: palette.borderLight,
     textStyle: { color: palette.textPrimary, fontSize: 12 },
   }
-}
+};
 
-function categoryAxis(months: DashboardTrendMonthVO[], palette: ChartPalette) {
+const categoryAxis = (months: DashboardTrendMonthVO[], palette: ChartPalette) => {
   return {
     type: 'category',
     data: months.map((item) => item.month),
@@ -97,9 +97,9 @@ function categoryAxis(months: DashboardTrendMonthVO[], palette: ChartPalette) {
     axisLine: { lineStyle: { color: palette.borderLight } },
     axisLabel: { color: palette.textSecondary, fontSize: 12 },
   }
-}
+};
 
-function buildLessonsTrendOption(months: DashboardTrendMonthVO[], palette: ChartPalette) {
+const buildLessonsTrendOption = (months: DashboardTrendMonthVO[], palette: ChartPalette) => {
   return {
     color: [palette.primary, palette.success],
     tooltip: { trigger: 'axis', ...tooltipBase(palette) },
@@ -137,9 +137,9 @@ function buildLessonsTrendOption(months: DashboardTrendMonthVO[], palette: Chart
       },
     ],
   }
-}
+};
 
-function buildIncomeTrendOption(months: DashboardTrendMonthVO[], palette: ChartPalette) {
+const buildIncomeTrendOption = (months: DashboardTrendMonthVO[], palette: ChartPalette) => {
   return {
     color: [palette.success],
     tooltip: {
@@ -169,10 +169,10 @@ function buildIncomeTrendOption(months: DashboardTrendMonthVO[], palette: ChartP
       },
     ],
   }
-}
+};
 
 /** 课次状态 → 语义色（与 StatusTag 的标签语义保持一致） */
-function statusColor(row: StatusRow, palette: ChartPalette): string {
+const statusColor = (row: StatusRow, palette: ChartPalette): string => {
   if (row.paused) return palette.warning
   switch (row.code) {
     case 'PENDING':
@@ -191,9 +191,9 @@ function statusColor(row: StatusRow, palette: ChartPalette): string {
     default:
       return palette.textSecondary
   }
-}
+};
 
-function buildStatusPieOption(rows: StatusRow[], palette: ChartPalette) {
+const buildStatusPieOption = (rows: StatusRow[], palette: ChartPalette) => {
   return {
     tooltip: { trigger: 'item', formatter: '{b}：{c} 节（{d}%）', ...tooltipBase(palette) },
     series: [
@@ -214,9 +214,9 @@ function buildStatusPieOption(rows: StatusRow[], palette: ChartPalette) {
       },
     ],
   }
-}
+};
 
-function buildStudentRankOption(rows: StudentRow[], palette: ChartPalette) {
+const buildStudentRankOption = (rows: StudentRow[], palette: ChartPalette) => {
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...tooltipBase(palette) },
     grid: { left: 8, right: 32, top: 12, bottom: 8, containLabel: true },
@@ -245,7 +245,7 @@ function buildStudentRankOption(rows: StudentRow[], palette: ChartPalette) {
       },
     ],
   }
-}
+};
 
 const month = ref(currentMonth())
 const agentContext = useAgentContextStore()
@@ -335,15 +335,15 @@ const hasIncomeTrend = computed(() => trendMonths.value.some((item) => item.actu
 const hasStatusData = computed(() => statusRows.value.length > 0)
 const hasStudentRank = computed(() => studentRows.value.length > 0)
 
-function initCharts(): void {
-  if (!lessonsChart && lessonsTrendRef.value) lessonsChart = echarts.init(lessonsTrendRef.value)
-  if (!incomeChart && incomeTrendRef.value) incomeChart = echarts.init(incomeTrendRef.value)
-  if (!statusChart && statusPieRef.value) statusChart = echarts.init(statusPieRef.value)
-  if (!rankChart && studentRankRef.value) rankChart = echarts.init(studentRankRef.value)
-}
+const initCharts = (): void => {
+  if (!lessonsChart && lessonsTrendRef.value) lessonsChart = initChart(lessonsTrendRef.value)
+  if (!incomeChart && incomeTrendRef.value) incomeChart = initChart(incomeTrendRef.value)
+  if (!statusChart && statusPieRef.value) statusChart = initChart(statusPieRef.value)
+  if (!rankChart && studentRankRef.value) rankChart = initChart(studentRankRef.value)
+};
 
 /** 按当前数据与主题重绘四张图；无数据的图清空而不是画 0 值图（空态由模板文案说明） */
-function updateCharts(): void {
+const updateCharts = (): void => {
   if (loadError.value) return
   initCharts()
   const palette = readPalette()
@@ -363,21 +363,21 @@ function updateCharts(): void {
     if (hasStudentRank.value) rankChart.setOption(buildStudentRankOption(studentRows.value, palette), true)
     else rankChart.clear()
   }
-}
+};
 
-function disposeCharts(): void {
+const disposeCharts = (): void => {
   for (const chart of [lessonsChart, incomeChart, statusChart, rankChart]) chart?.dispose()
   lessonsChart = null
   incomeChart = null
   statusChart = null
   rankChart = null
-}
+};
 
 /** 后端每页上限 100，按页拉全量再做前端聚合（仅当月课次，不用于趋势） */
 const LESSON_PAGE_SIZE = 100
 const MAX_LESSON_PAGES = 20
 
-async function fetchMonthLessons(targetMonth: string): Promise<LessonListItemVO[]> {
+const fetchMonthLessons = async (targetMonth: string): Promise<LessonListItemVO[]> => {
   const first = await listLessons({ month: targetMonth, page: 1, size: LESSON_PAGE_SIZE })
   const all = [...first.list]
   const pages = Math.min(Math.ceil(first.total / LESSON_PAGE_SIZE), MAX_LESSON_PAGES)
@@ -389,9 +389,9 @@ async function fetchMonthLessons(targetMonth: string): Promise<LessonListItemVO[
   )
   for (const res of rest) all.push(...res.list)
   return all
-}
+};
 
-async function fetchData(): Promise<void> {
+const fetchData = async (): Promise<void> => {
   const mine = ++seq
   loading.value = true
   loadError.value = false
@@ -419,12 +419,12 @@ async function fetchData(): Promise<void> {
   } finally {
     if (mine === seq) loading.value = false
   }
-}
+};
 
 watch(month, () => { void fetchData() }, { immediate: true })
 
 /** 上手清单完成态：仅画像完善且未关闭清单时请求；失败或未返回时不渲染清单，首页其余照常 */
-async function fetchOnboarding(): Promise<void> {
+const fetchOnboarding = async (): Promise<void> => {
   if (!auth.profileCompleted || auth.teacher?.adminChecklistDismissedAt) {
     onboarding.value = null
     return
@@ -434,7 +434,7 @@ async function fetchOnboarding(): Promise<void> {
   } catch {
     onboarding.value = null
   }
-}
+};
 
 watch(
   () => [auth.profileCompleted, auth.teacher?.adminChecklistDismissedAt] as const,
@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="stats">
-      <StatCard label="本月排课节数" :value="scheduledCount" unit="节" />
+      <StatCard label="本月排课节数" :value="scheduledCount" unit="节" foot="含顺延与补课" />
       <StatCard label="本月已完成节数" :value="completedCount" unit="节" foot="部分上课计 1 节" />
       <StatCard label="本月实际收入" :value="income" foot="按收款日期统计" accent="success" />
       <StatCard label="在读学生数" :value="activeCount" unit="人" foot="与月份无关" />

@@ -5,13 +5,14 @@ import { cleanParams } from '@/api/request'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import StudentSelect from '@/components/StudentSelect.vue'
+import { usePagination } from '@/composables/usePagination'
 import { useEnumsStore } from '@/stores/enums'
 import type { OperationLogVO } from '@/types/common'
 import { formatOperationExtra } from '@/utils/oplog'
 import { exportOperationLogs } from './exports/adminExport'
-import StudentDetailDrawer from './students/StudentDetailDrawer.vue'
+import StudentDetailDrawer from '@/components/student/StudentDetailDrawer.vue'
 import LessonDetailDrawer from './lessons/LessonDetailDrawer.vue'
-import BillDetailDialog from './billing/BillDetailDialog.vue'
+import BillDetailDialog from '@/components/billing/BillDetailDialog.vue'
 import RefundDetailDialog from './billing/RefundDetailDialog.vue'
 
 /**
@@ -40,82 +41,60 @@ const actionOptions = computed(() =>
     .map((item) => ({ label: item.label, value: item.code })),
 )
 
-const page = ref(1)
-const size = ref(20)
-const total = ref(0)
-const list = ref<OperationLogVO[]>([])
-const loading = ref(false)
+const buildQuery = (): Record<string, unknown> =>
+  cleanParams({
+    studentId: query.studentId ?? undefined,
+    objectType: query.objectType || undefined,
+    action: query.action || undefined,
+    sourceClient: query.sourceClient || undefined,
+    actorId: query.actorId ?? undefined,
+    fromDate: query.dateRange[0] || undefined,
+    toDate: query.dateRange[1] || undefined,
+    keyword: query.keyword.trim() || undefined,
+  })
 
-let seq = 0
+const { page, size, total, list, loading, load, search: searchPage, onSizeChange, onPageChange } =
+  usePagination<OperationLogVO>(async ({ page: nextPage, size: nextSize }) => {
+    try {
+      const res = await listGlobalOperationLogs({ ...buildQuery(), page: nextPage, size: nextSize })
+      const rows = Array.isArray(res?.list) ? res.list : []
+      return {
+        list: rows,
+        total: typeof res?.total === 'number' ? res.total : rows.length,
+        page: nextPage,
+        size: nextSize,
+      }
+    } catch {
+      // 查询失败清空列表与总数，不保留上一个条件的数据
+      return { list: [], total: 0, page: nextPage, size: nextSize }
+    }
+  })
 
-async function load(): Promise<void> {
-  const my = ++seq
-  loading.value = true
-  try {
-    const res = await listGlobalOperationLogs({
-      ...cleanParams({
-        studentId: query.studentId ?? undefined,
-        objectType: query.objectType || undefined,
-        action: query.action || undefined,
-        sourceClient: query.sourceClient || undefined,
-        actorId: query.actorId ?? undefined,
-        fromDate: query.dateRange[0] || undefined,
-        toDate: query.dateRange[1] || undefined,
-        keyword: query.keyword.trim() || undefined,
-      }),
-      page: page.value,
-      size: size.value,
-    })
-    if (my !== seq) return
-    list.value = Array.isArray(res?.list) ? res.list : []
-    total.value = typeof res?.total === 'number' ? res.total : list.value.length
-  } catch {
-    if (my !== seq) return
-    // 查询失败清空列表与总数，不保留上一个条件的数据
-    list.value = []
-    total.value = 0
-  } finally {
-    if (my === seq) loading.value = false
-  }
-}
-
-function search(): void {
-  page.value = 1
-  void load()
-}
+const search = (): void => {
+  void searchPage()
+};
 
 const exporting = ref(false)
-async function onExport(): Promise<void> {
+const onExport = async (): Promise<void> => {
   exporting.value = true
   try {
-    const count = await exportOperationLogs({
-      ...cleanParams({
-        studentId: query.studentId ?? undefined,
-        objectType: query.objectType || undefined,
-        action: query.action || undefined,
-        sourceClient: query.sourceClient || undefined,
-        actorId: query.actorId ?? undefined,
-        fromDate: query.dateRange[0] || undefined,
-        toDate: query.dateRange[1] || undefined,
-        keyword: query.keyword.trim() || undefined,
-      }),
-    })
+    const count = await exportOperationLogs(buildQuery())
     ElMessage.success(`已导出 ${count} 条操作记录`)
   } catch {
     // 错误提示由请求层统一弹出
   } finally {
     exporting.value = false
   }
-}
+};
 
-function onObjectTypeChange(): void {
+const onObjectTypeChange = (): void => {
   if (query.action && !actionOptions.value.some((item) => item.value === query.action)) {
     query.action = ''
   }
   search()
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   query.dateRange = []
   query.studentId = null
   query.objectType = ''
@@ -124,47 +103,36 @@ function resetFilters(): void {
   query.actorId = null
   query.keyword = ''
   search()
-}
+};
 
-function onPageChange(next: number): void {
-  page.value = next
-  void load()
-}
-
-function onSizeChange(next: number): void {
-  size.value = next
-  page.value = 1
-  void load()
-}
-
-function statusLine(row: OperationLogVO): string {
+const statusLine = (row: OperationLogVO): string => {
   if (!row.fromStatusLabel && !row.toStatusLabel) return ''
   return `${row.fromStatusLabel ?? '—'} → ${row.toStatusLabel ?? '—'}`
-}
+};
 
-function objectLabel(row: OperationLogVO): string {
+const objectLabel = (row: OperationLogVO): string => {
   return `${row.objectTypeLabel || row.objectType} #${row.objectId}`
-}
+};
 
-function previewUrls(row: OperationLogVO): string[] {
+const previewUrls = (row: OperationLogVO): string[] => {
   return (row.attachments ?? []).map((item) => item.url)
-}
+};
 
 const studentState = reactive({ visible: false, studentId: null as number | null })
 const lessonState = reactive({ visible: false, lessonId: null as number | null })
 const billState = reactive({ visible: false, billId: null as number | null })
 const refundState = reactive({ visible: false, refundId: null as number | null })
 
-function openStudent(row: OperationLogVO): void {
+const openStudent = (row: OperationLogVO): void => {
   studentState.studentId = row.studentId
   studentState.visible = true
-}
+};
 
-function hasObjectDetail(row: OperationLogVO): boolean {
+const hasObjectDetail = (row: OperationLogVO): boolean => {
   return row.objectType === 'LESSON' || row.objectType === 'BILL' || row.objectType === 'REFUND'
-}
+};
 
-function openObject(row: OperationLogVO): void {
+const openObject = (row: OperationLogVO): void => {
   if (!hasObjectDetail(row)) return
   if (row.objectType === 'LESSON') {
     lessonState.lessonId = row.objectId
@@ -176,7 +144,7 @@ function openObject(row: OperationLogVO): void {
     refundState.refundId = row.objectId
     refundState.visible = true
   }
-}
+};
 
 onMounted(() => {
   void enums.ensureLoaded()
@@ -239,7 +207,7 @@ onMounted(() => {
         placeholder="备注关键字"
         clearable
         show-word-limit
-        maxlength="100"
+        maxlength="20"
         class="filter-keyword"
         @keyup.enter="search"
         @clear="search"
@@ -257,6 +225,7 @@ onMounted(() => {
         empty-text="暂无操作记录"
         height="100%"
       >
+        <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column label="操作时间" width="165">
           <template #default="{ row }"><span class="num muted">{{ row.createdAt }}</span></template>
         </el-table-column>

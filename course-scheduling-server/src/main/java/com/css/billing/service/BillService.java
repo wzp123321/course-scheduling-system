@@ -36,8 +36,8 @@ import com.css.common.web.ErrorCode;
 import com.css.common.web.PageResult;
 import com.css.lesson.entity.Lesson;
 import com.css.lesson.mapper.LessonMapper;
-import com.css.student.entity.Student;
 import com.css.student.mapper.StudentMapper;
+import com.css.student.mapper.StudentQueryMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,8 +45,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 收费单查询与收款状态流转（tasks 6.5 / api-contract.md §9 / backend-design §3.7）。
@@ -59,6 +57,7 @@ public class BillService {
     private final BillDeductionMapper billDeductionMapper;
     private final LessonMapper lessonMapper;
     private final StudentMapper studentMapper;
+    private final StudentQueryMapper studentQueryMapper;
     private final OperationLogger operationLogger;
     private final OperationLogService operationLogService;
     private final BillingSupport support;
@@ -66,7 +65,8 @@ public class BillService {
 
     public BillService(BillMapper billMapper, BillItemMapper billItemMapper,
                        BillDeductionMapper billDeductionMapper, LessonMapper lessonMapper,
-                       StudentMapper studentMapper, OperationLogger operationLogger,
+                       StudentMapper studentMapper, StudentQueryMapper studentQueryMapper,
+                       OperationLogger operationLogger,
                        OperationLogService operationLogService, BillingSupport support,
                        TeacherWriteLock teacherWriteLock) {
         this.billMapper = billMapper;
@@ -74,10 +74,16 @@ public class BillService {
         this.billDeductionMapper = billDeductionMapper;
         this.lessonMapper = lessonMapper;
         this.studentMapper = studentMapper;
+        this.studentQueryMapper = studentQueryMapper;
         this.operationLogger = operationLogger;
         this.operationLogService = operationLogService;
         this.support = support;
         this.teacherWriteLock = teacherWriteLock;
+    }
+
+    /** 转义 LIKE 通配符，避免 % / _ 放大扫描范围。 */
+    private static String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /** 列表（§9.1）：月份/学生/状态/姓名模糊筛选，month DESC, id DESC，分页。 */
@@ -94,9 +100,11 @@ public class BillService {
         }
         List<Long> studentIds = null;
         if (query.keyword() != null && !query.keyword().isBlank()) {
-            List<Student> students = studentMapper.selectList(new LambdaQueryWrapper<Student>()
-                    .like(Student::getName, query.keyword().trim()));
-            studentIds = students.stream().map(Student::getId).toList();
+            String keyword = query.keyword().trim();
+            if (keyword.length() > 20) {
+                throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+            }
+            studentIds = studentQueryMapper.selectIdsByTeacherAndName(teacherId, escapeLike(keyword));
             if (studentIds.isEmpty()) {
                 return PageResult.empty(query.page(), query.size());
             }

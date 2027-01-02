@@ -1,9 +1,13 @@
 package com.css.common.web;
 
+import com.css.common.security.SecurityAuditLogger;
+import com.css.common.trace.TraceContext;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -14,6 +18,7 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -33,10 +38,17 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /** 业务异常：HTTP 状态取 ErrorCode.httpStatus（仅 40101 为 401，其余 200）。 */
+    /** 业务异常：服务端完整记录异常信息，并把具体业务 message 返回给前端展示。 */
     @ExceptionHandler(BizException.class)
-    public ResponseEntity<ApiResponse<Object>> handleBizException(BizException ex) {
+    public ResponseEntity<ApiResponse<Object>> handleBizException(BizException ex, HttpServletRequest request) {
         ErrorCode errorCode = ex.getErrorCode();
+        String context = requestContext(request);
+        if (errorCode == ErrorCode.INTERNAL_ERROR) {
+            log.error("业务异常(内部错误): {} code={} message={}", context, errorCode.getCode(), ex.getMessage(), ex);
+            SecurityAuditLogger.audit("INTERNAL_ERROR", request, "code=" + errorCode.getCode());
+        } else {
+            log.info("业务异常: {} code={} message={}", context, errorCode.getCode(), ex.getMessage());
+        }
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.fail(errorCode, ex.getMessage(), ex.getData()));
@@ -69,6 +81,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ApiResponse<Object> handleMissingParam(MissingServletRequestParameterException ex) {
         return paramInvalid(List.of(new FieldErrorVO(ex.getParameterName(), "缺少必填参数")));
+    }
+
+    /** 缺少路径变量 → 40001。 */
+    @ExceptionHandler(MissingPathVariableException.class)
+    public ApiResponse<Object> handleMissingPathVariable(MissingPathVariableException ex) {
+        return paramInvalid(List.of(new FieldErrorVO(ex.getVariableName(), "缺少路径参数")));
     }
 
     /** 参数类型不匹配 → 40001。 */
@@ -116,14 +134,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(405).build();
     }
 
-    /** 兜底：记录 error 日志，HTTP 200 + 50000，不泄漏堆栈。 */
-    @ExceptionHandler(Exception.class)
-    public ApiResponse<Object> handleUnexpected(Exception ex) {
-        log.error("未捕获异常", ex);
+    /** 数据完整性冲突（唯一键/外键/非空约束）：记 warn 与请求上下文，返回 50000，不泄漏 SQL 细节。 */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ApiResponse<Object> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn("数据完整性冲突: {}", requestContext(request), ex);
         return ApiResponse.fail(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage(), null);
     }
 
+    /** 兜底：记录 error 日志与审计，HTTP 200 + 50000，不泄漏堆栈。 */
+    @ExceptionHandler(Exception.class)
+    public ApiResponse<Object> handleUnexpected(Exception ex, HttpServletRequest request) {
+        String context = requestContext(request);
+        log.error("未捕获异常: {}", context, ex);
+        SecurityAuditLogger.audit("INTERNAL_ERROR", request, context);
+        return ApiResponse.fail(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage(), null);
+    }
+
+    private static String requestContext(HttpServletRequest request) {
+        if (request == null) {
+            return "traceId=" + TraceContext.get() + " method=- uri=-";
+        }
+        return "traceId=" + TraceContext.get() + " method=" + request.getMethod()
+                + " uri=" + SecurityAuditLogger.safeDetail(request.getRequestURI());
+    }
+
     private static ApiResponse<Object> paramInvalid(List<FieldErrorVO> errors) {
+        log.debug("参数校验失败: code={} fieldErrors={}", ErrorCode.PARAM_INVALID.getCode(), errors);
         Map<String, Object> data = Map.of("fieldErrors", errors == null ? List.of() : errors);
         return ApiResponse.fail(ErrorCode.PARAM_INVALID, ErrorCode.PARAM_INVALID.getDefaultMessage(), data);
     }

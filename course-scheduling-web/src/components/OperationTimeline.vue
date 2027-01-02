@@ -20,18 +20,18 @@ withDefaults(
 )
 
 /** 状态变化行：原状态 → 新状态（两者均空返回空串，不渲染） */
-function statusLine(log: OperationLogVO): string {
+const statusLine = (log: OperationLogVO): string => {
   if (!log.fromStatusLabel && !log.toStatusLabel) return ''
   return `${log.fromStatusLabel ?? '—'} → ${log.toStatusLabel ?? '—'}`
-}
+};
 
-function attachmentsOf(log: OperationLogVO): OperationLogVO['attachments'] {
+const attachmentsOf = (log: OperationLogVO): OperationLogVO['attachments'] => {
   return log.attachments ?? []
-}
+};
 
-function previewList(log: OperationLogVO): string[] {
+const previewList = (log: OperationLogVO): string[] => {
   return attachmentsOf(log).map((item) => item.url)
-}
+};
 </script>
 
 <template>

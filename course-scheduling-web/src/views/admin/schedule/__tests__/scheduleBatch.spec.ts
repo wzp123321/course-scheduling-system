@@ -10,7 +10,7 @@ import {
 const SUBJECT = 1
 const SLOT = 1
 
-function lesson(overrides: Partial<GridLessonVO>): GridLessonVO {
+const lesson = (overrides: Partial<GridLessonVO>): GridLessonVO => {
   return {
     id: 1,
     studentId: 1,
@@ -27,9 +27,9 @@ function lesson(overrides: Partial<GridLessonVO>): GridLessonVO {
     slotEnd: '11:00',
     ...overrides,
   }
-}
+};
 
-function day(date: string, weekday: number, editable: boolean, cells: { slotId: number; lesson: GridLessonVO | null }[]): ScheduleDayVO {
+const day = (date: string, weekday: number, editable: boolean, cells: { slotId: number; lesson: GridLessonVO | null }[]): ScheduleDayVO => {
   return {
     date,
     day: Number(date.slice(-2)),
@@ -38,9 +38,9 @@ function day(date: string, weekday: number, editable: boolean, cells: { slotId: 
     editable,
     cells,
   }
-}
+};
 
-function grid(month: string, days: ScheduleDayVO[], editable = true): ScheduleGridVO {
+const grid = (month: string, days: ScheduleDayVO[], editable = true): ScheduleGridVO => {
   return {
     month,
     today: `${month}-01`,
@@ -54,7 +54,7 @@ function grid(month: string, days: ScheduleDayVO[], editable = true): ScheduleGr
     deferred: [],
     deferredTotal: 0,
   } as unknown as ScheduleGridVO
-}
+};
 
 describe('views/admin/schedule/scheduleBatch', () => {
   it('复制上月课表按第几个星期几映射，并跳过其他学科、顺延、暂停与不可编辑日期', () => {

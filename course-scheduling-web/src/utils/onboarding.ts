@@ -47,9 +47,9 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 ]
 
 /** 四项全部完成：清单自然退场（不写 dismiss 标记） */
-export function isOnboardingAllDone(status: OnboardingStatusVO): boolean {
+export const isOnboardingAllDone = (status: OnboardingStatusVO): boolean => {
   return ONBOARDING_STEPS.every((step) => status[step.doneKey])
-}
+};
 
 /** 工作台首次指引在当前浏览器会话是否已弹过的标记（sessionStorage） */
 export const WORKBENCH_GUIDE_SESSION_KEY = 'css.workbench-guide-shown'

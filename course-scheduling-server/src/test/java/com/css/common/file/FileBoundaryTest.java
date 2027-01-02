@@ -1,5 +1,6 @@
 package com.css.common.file;
 
+import com.css.common.config.JwtProperties;
 import com.css.common.config.UploadProperties;
 import com.css.common.file.vo.UploadResultVO;
 import com.css.common.log.AttachmentMapper;
@@ -33,7 +34,10 @@ class FileBoundaryTest {
         UploadProperties properties = new UploadProperties();
         properties.setDir(uploadDir.toString());
         AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
-        FileService fileService = new FileService(properties, attachmentMapper);
+        JwtProperties jwt = new JwtProperties();
+        jwt.setSecret("test-secret-test-secret-test-secret-0123456789");
+        UploadUrlSigner signer = new UploadUrlSigner(jwt, properties);
+        FileService fileService = new FileService(properties, attachmentMapper, signer);
 
         byte[] maxBytes = new byte[5 * 1024 * 1024];
         // 合法 PNG 文件头魔数（89 50 4E 47），其余字节为 0，保持总大小不变
@@ -46,7 +50,9 @@ class FileBoundaryTest {
 
         UploadResultVO result = fileService.upload(file, 7L);
 
-        assertTrue(result.url().matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.png$"), "url=" + result.url());
+        assertTrue(result.url().matches("^/uploads/\\d{4}/\\d{2}/[0-9a-f\\-]{36}\\.png\\?exp=\\d+&sig=[0-9a-f]{64}$"),
+                "url=" + result.url());
+        String rawUrl = result.url().substring(0, result.url().indexOf('?'));
         assertEquals(255, result.originalName().length(), "原始文件名展示值应截断到 255 字符");
         assertTrue(result.originalName().chars().allMatch(c -> c == 'a'));
         assertEquals((long) maxBytes.length, result.sizeBytes(), "恰好等于上限的大小应被接受");
@@ -56,12 +62,12 @@ class FileBoundaryTest {
         Attachment saved = captor.getValue();
         assertEquals(7L, saved.getTeacherId());
         assertNull(saved.getLogId(), "上传后附件尚未绑定操作记录");
-        assertEquals(result.url(), saved.getUrl());
+        assertEquals(rawUrl, saved.getUrl(), "库中只保存未签名相对路径");
         assertEquals(255, saved.getOriginalName().length());
         assertEquals("image/png", saved.getContentType());
         assertEquals((long) maxBytes.length, saved.getSizeBytes());
 
-        Path diskFile = uploadDir.resolve(result.url().substring("/uploads/".length()));
+        Path diskFile = uploadDir.resolve(rawUrl.substring("/uploads/".length()));
         assertTrue(Files.exists(diskFile), "文件应落盘: " + diskFile);
         assertEquals((long) maxBytes.length, Files.size(diskFile));
     }

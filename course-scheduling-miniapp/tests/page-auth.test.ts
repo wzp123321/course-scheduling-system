@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 授权绑定页交互单测（页面级）：覆盖已有令牌续期（成功/失败）、微信授权取 code（成功/失败）、
  * 表单校验拦截、绑定提交与成功落地、错误码回填（40102/40104）、无 code 兜底重取、
@@ -38,11 +39,11 @@ const wxMock = {
 };
 (globalThis as unknown as { wx: unknown }).wx = wxMock;
 
-function flushAsync(): Promise<void> {
+const flushAsync = (): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
+};
 
-function createPage(): PageInstance {
+const createPage = (): PageInstance => {
   const inst = {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data))
@@ -51,14 +52,14 @@ function createPage(): PageInstance {
     Object.assign(inst.data, patch);
   };
   return inst;
-}
+};
 
 /** wx.login 成功返回指定 code */
-function loginReturns(code: string): void {
+const loginReturns = (code: string): void => {
   wxMock.login.mockImplementation((opts: { success?: (res: { code: string }) => void }) => {
     opts.success?.({ code });
   });
-}
+};
 
 const teacher = { id: 1, name: '张老师', phone: '13800136204', openid: 'o1' };
 
@@ -66,7 +67,6 @@ beforeAll(() => {
   (globalThis as unknown as { Page: (cfg: Record<string, unknown>) => void }).Page = (cfg) => {
     pageConfig = cfg;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../pages/auth/index');
 });
 

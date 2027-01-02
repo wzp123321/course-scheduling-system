@@ -23,21 +23,21 @@ const emit = defineEmits<{
 
 const unplacedCount = computed(() => props.cards.filter((c) => !props.placements[c.originLessonId]).length)
 
-function placement(card: DeferredCardVO): DeferredPlacement | undefined {
+const placement = (card: DeferredCardVO): DeferredPlacement | undefined => {
   return props.placements[card.originLessonId]
-}
+};
 
-function conflictText(conflict: ScheduleConflictVO | undefined): string {
+const conflictText = (conflict: ScheduleConflictVO | undefined): string => {
   return conflict ? conflictTooltip(conflict) : ''
-}
+};
 
-function onDragStart(e: DragEvent, card: DeferredCardVO): void {
+const onDragStart = (e: DragEvent, card: DeferredCardVO): void => {
   if (card.subjectId !== props.currentSubjectId) {
     e.preventDefault()
     return
   }
   emit('deferred-drag-start', e, card)
-}
+};
 </script>
 
 <template>

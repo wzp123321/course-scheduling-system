@@ -33,7 +33,7 @@ const md = new MarkdownIt({
   typographer: false,
 })
 
-function parseInline(tokens: MdToken[]): InlineNode[] {
+const parseInline = (tokens: MdToken[]): InlineNode[] => {
   const out: InlineNode[] = []
   const marks: Array<'strong' | 'em'> = []
   for (const t of tokens) {
@@ -49,14 +49,14 @@ function parseInline(tokens: MdToken[]): InlineNode[] {
     }
   }
   return out
-}
+};
 
 /**
  * 流式未闭合结构保护：把最后未换行的一行（或未闭合代码块）留作纯文本尾段，
  * 已完成的块用组件渲染，避免增量到达时表格/列表反复重建闪烁。
  * 当流式结束（streaming=false）时全文按组件解析。
  */
-export function splitStreamingTail(text: string, streaming: boolean): { main: string; tail: string } {
+export const splitStreamingTail = (text: string, streaming: boolean): { main: string; tail: string } => {
   if (!streaming || !text) return { main: text, tail: '' }
   const fenceCount = (text.match(/```/g) ?? []).length
   if (fenceCount % 2 === 1) {
@@ -67,9 +67,9 @@ export function splitStreamingTail(text: string, streaming: boolean): { main: st
   const lines = text.split('\n')
   const lastLine = lines.pop() ?? ''
   return { main: lines.join('\n'), tail: lastLine }
-}
+};
 
-export function parseAgentRichText(text: string, streaming = false): AgentRichParsed {
+export const parseAgentRichText = (text: string, streaming = false): AgentRichParsed => {
   const { main, tail } = splitStreamingTail(text, streaming)
   if (!main.trim()) return { blocks: [], tail }
   const tokens = md.parse(main, {})
@@ -158,12 +158,12 @@ export function parseAgentRichText(text: string, streaming = false): AgentRichPa
     }
   }
   return { blocks, tail }
-}
+};
 
-export function inlineText(nodes: InlineNode[]): string {
+export const inlineText = (nodes: InlineNode[]): string => {
   return nodes.map((n) => n.text).join('')
-}
+};
 
-export function plainInline(text: string): InlineNode[] {
+export const plainInline = (text: string): InlineNode[] => {
   return [{ type: 'text', text }]
-}
+};

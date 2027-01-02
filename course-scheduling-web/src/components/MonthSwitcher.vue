@@ -30,13 +30,13 @@ const nextDisabled = computed(() => {
   return addMonths(props.modelValue, 1) > props.max
 })
 
-function shift(delta: number): void {
+const shift = (delta: number): void => {
   const next = addMonths(props.modelValue, delta)
   if (next === props.modelValue) return
   if (props.min && next < props.min) return
   if (props.max && next > props.max) return
   emit('update:modelValue', next)
-}
+};
 </script>
 
 <template>

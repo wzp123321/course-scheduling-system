@@ -440,57 +440,17 @@ public class OpenAiCompatibleAgentModelClient implements AgentModelClient {
                     if (!calls.isArray()) {
                         throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
                     }
-                    int maxCalls = Math.max(1, properties.getMaxToolCallsPerModelResponse());
-                    for (JsonNode piece : calls) {
-                        if (piece == null || !piece.isObject()) {
-                            throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                        }
-                        JsonNode indexNode = piece.get("index");
-                        if (indexNode == null || !indexNode.isIntegralNumber()
-                                || indexNode.asInt() < 0 || indexNode.asInt() >= maxCalls) {
-                            throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                        }
-                        ToolCallAccumulator acc = accumulators.computeIfAbsent(indexNode.asInt(),
-                                ignored -> new ToolCallAccumulator());
-                        JsonNode idNode = piece.get("id");
-                        if (idNode != null && !idNode.isNull()) {
-                            String id = text(idNode);
-                            if (id == null || id.isBlank() || (acc.id != null && !acc.id.equals(id))) {
-                                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                            }
-                            acc.id = id;
-                        }
-                        JsonNode function = piece.get("function");
-                        if (function != null && !function.isNull()) {
-                            if (!function.isObject()) {
-                                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                            }
-                            JsonNode nameNode = function.get("name");
-                            if (nameNode != null && !nameNode.isNull()) {
-                                String name = text(nameNode);
-                                if (name == null) {
-                                    throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                                }
-                                acc.name = acc.name == null ? name : acc.name + name;
-                            }
-                            JsonNode argsNode = function.get("arguments");
-                            if (argsNode != null && !argsNode.isNull()) {
-                                String args = text(argsNode);
-                                if (args == null) {
-                                    throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                                }
-                                acc.arguments.append(args);
-                                if (acc.arguments.length() > MAX_TOOL_ARGUMENTS_CHARS) {
-                                    throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
-                                }
-                            }
-                        }
-                    }
+                    collectToolCallDeltas(calls, accumulators);
                 }
             }
         }
         flush(pending, onDelta);
 
+        return buildSseResponse(content, accumulators, finishReason, usage);
+    }
+
+    private AgentModelResponse buildSseResponse(StringBuilder content, Map<Integer, ToolCallAccumulator> accumulators,
+                                                String finishReason, AgentModelUsage usage) {
         ArrayNode assembledCalls = objectMapper.createArrayNode();
         for (ToolCallAccumulator acc : accumulators.values()) {
             ObjectNode call = assembledCalls.addObject();
@@ -506,6 +466,60 @@ public class OpenAiCompatibleAgentModelClient implements AgentModelClient {
             throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
         }
         return new AgentModelResponse(finalContent, toolCalls, finishReason, usage);
+    }
+
+    private void collectToolCallDeltas(JsonNode calls, Map<Integer, ToolCallAccumulator> accumulators) {
+        int maxCalls = Math.max(1, properties.getMaxToolCallsPerModelResponse());
+        for (JsonNode piece : calls) {
+            if (piece == null || !piece.isObject()) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+            JsonNode indexNode = piece.get("index");
+            if (indexNode == null || !indexNode.isIntegralNumber()
+                    || indexNode.asInt() < 0 || indexNode.asInt() >= maxCalls) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+            ToolCallAccumulator acc = accumulators.computeIfAbsent(indexNode.asInt(),
+                    ignored -> new ToolCallAccumulator());
+            applyToolCallPiece(piece, acc);
+        }
+    }
+
+    private void applyToolCallPiece(JsonNode piece, ToolCallAccumulator acc) {
+        JsonNode idNode = piece.get("id");
+        if (idNode != null && !idNode.isNull()) {
+            String id = text(idNode);
+            if (id == null || id.isBlank() || (acc.id != null && !acc.id.equals(id))) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+            acc.id = id;
+        }
+        JsonNode function = piece.get("function");
+        if (function == null || function.isNull()) {
+            return;
+        }
+        if (!function.isObject()) {
+            throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+        }
+        JsonNode nameNode = function.get("name");
+        if (nameNode != null && !nameNode.isNull()) {
+            String name = text(nameNode);
+            if (name == null) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+            acc.name = acc.name == null ? name : acc.name + name;
+        }
+        JsonNode argsNode = function.get("arguments");
+        if (argsNode != null && !argsNode.isNull()) {
+            String args = text(argsNode);
+            if (args == null) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+            acc.arguments.append(args);
+            if (acc.arguments.length() > MAX_TOOL_ARGUMENTS_CHARS) {
+                throw new AgentModelException(AgentModelErrorKind.INVALID_RESPONSE);
+            }
+        }
     }
 
     private static void flush(StringBuilder pending, Consumer<String> onDelta) {

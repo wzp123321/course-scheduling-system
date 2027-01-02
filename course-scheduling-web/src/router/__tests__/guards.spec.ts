@@ -39,11 +39,11 @@ const teacher: TeacherVO = {
   createdAt: '2027-01-01 10:00:00',
 }
 
-function makeRouter() {
+const makeRouter = () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   setupGuards(router)
   return router
-}
+};
 
 describe('router/routes', () => {
   it('两个布局壳与子路由匹配正确', () => {

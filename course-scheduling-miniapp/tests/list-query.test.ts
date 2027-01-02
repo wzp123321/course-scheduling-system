@@ -18,9 +18,9 @@ interface Item {
   id: number;
 }
 
-function pageOf(ids: number[], total: number): { list: Item[]; total: number } {
+const pageOf = (ids: number[], total: number): { list: Item[]; total: number } => {
   return { list: ids.map((id) => ({ id })), total };
-}
+};
 
 describe('createListQuery', () => {
   test('初始状态：seq=0、page=1、列表为空', () => {

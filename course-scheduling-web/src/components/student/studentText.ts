@@ -81,7 +81,7 @@ export interface StudentRefundRow {
 }
 
 /** 收费单明细摘要：各学科节数 × 单价（往月补计标注来源月）+ 少上折价扣减（无明细返回 '—'） */
-export function billSummaryText(bill: Pick<StudentBillRow, 'items' | 'deductionTotal'>): string {
+export const billSummaryText = (bill: Pick<StudentBillRow, 'items' | 'deductionTotal'>): string => {
   const parts: string[] = []
   for (const item of bill.items ?? []) {
     const prefix = item.itemType === 'PRIOR_MONTH' ? `（往月补计 ${item.sourceMonth}）` : ''
@@ -91,28 +91,28 @@ export function billSummaryText(bill: Pick<StudentBillRow, 'items' | 'deductionT
     parts.push(`少上折价 ${formatYuan(-Math.abs(bill.deductionTotal))}`)
   }
   return parts.join('，') || '—'
-}
+};
 
 /** 退费单明细摘要：各学科退费节数 × 单价（无明细返回 '—'） */
-export function refundDetailText(refund: Pick<StudentRefundRow, 'items'>): string {
+export const refundDetailText = (refund: Pick<StudentRefundRow, 'items'>): string => {
   const parts = (refund.items ?? []).map(
     (item) => `${item.subjectName} ${item.lessonCount} 节 × ${formatYuan(item.unitPrice)}`,
   )
   return parts.join('，') || '—'
-}
+};
 
 /** 课次时长文案：部分上课显示「实上 x / 少 y」，其余显示计划时长 */
-export function lessonDurationText(
+export const lessonDurationText = (
   lesson: Pick<StudentLessonRow, 'status' | 'plannedMinutes' | 'actualMinutes' | 'shortMinutes'>,
-): string {
+): string => {
   if (lesson.status === 'PARTIAL') {
     return `实上 ${formatMinutes(lesson.actualMinutes ?? 0)} / 少 ${formatMinutes(lesson.shortMinutes ?? 0)}`
   }
   return formatMinutes(lesson.plannedMinutes)
-}
+};
 
 /** 课次计费归属文案：已计费显示收费单月份，未计费显示「未计费」 */
-export function lessonBillingText(lesson: Pick<StudentLessonRow, 'billId' | 'billMonth'>): string {
+export const lessonBillingText = (lesson: Pick<StudentLessonRow, 'billId' | 'billMonth'>): string => {
   if (lesson.billId === null || lesson.billId === undefined) return '未计费'
   return lesson.billMonth ? `${lesson.billMonth} 收费单` : '已计费'
-}
+};

@@ -12,7 +12,7 @@ import { conflictTooltip, toApiChange, useScheduleBoard } from '../useScheduleBo
 import type { BoardChip, DragPayload } from '../useScheduleBoard'
 import type { ScheduleGridVO } from '@/types/schedule'
 
-function setup(grid: ScheduleGridVO = makeGrid()) {
+const setup = (grid: ScheduleGridVO = makeGrid()) => {
   const draft = useScheduleDraft()
   draft.init(grid, makeCtx())
   const gridRef = ref<ScheduleGridVO | null>(grid)
@@ -20,16 +20,16 @@ function setup(grid: ScheduleGridVO = makeGrid()) {
   const loading = ref(false)
   const board = useScheduleBoard({ draft, grid: gridRef, subjectId, loading })
   return { draft, grid: gridRef, subjectId, board }
-}
+};
 
-function dragEvent() {
+const dragEvent = () => {
   const setData = vi.fn()
   const event = {
     dataTransfer: { setData, effectAllowed: '' },
     preventDefault: vi.fn(),
   }
   return { event: event as unknown as DragEvent, setData, raw: event }
-}
+};
 
 const emptyCellChip = (chips: BoardChip[]) => chips[0]
 

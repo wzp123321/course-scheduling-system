@@ -97,7 +97,7 @@ public class AgentQuotaService {
      * 每次模型调用（含摘要）前预留：教师行锁 → run 行锁 → 校验今日已用+预留+本次 > 配额则拒绝，
      * 否则把本次预计 token 记入 reserved_tokens。超限时不发请求。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public TokenReservation reserveModelCall(Long teacherId, Long runId, int estimatedPromptTokens, int maxOutputTokens) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null || !snapshot.getTeacherId().equals(teacherId)) {
@@ -125,7 +125,7 @@ public class AgentQuotaService {
     }
 
     /** 结算：教师行锁 → run 行锁，按实际 usage 计入 run 并清零本次预留。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void settleModelCall(Long runId, TokenReservation reservation, AgentModelUsage actualUsage) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {
@@ -140,7 +140,7 @@ public class AgentQuotaService {
     }
 
     /** 释放该 run 当前全部 pending 预留（模型失败/取消/终态/恢复）。不改已结算 usage。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void releaseReservation(Long runId) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {

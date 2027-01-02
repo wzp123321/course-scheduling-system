@@ -7,9 +7,9 @@
 import {
   validateBindForm,
   bindErrorText,
-  maskPhone,
   BindFormErrors
 } from '../pages/auth/index';
+import { maskPhone } from '../utils/format';
 import { wechatBoundText } from '../pages/mine/index';
 
 describe('validateBindForm（契约 §2.2b：phone ^1\\d{10}$，password 非空）', () => {

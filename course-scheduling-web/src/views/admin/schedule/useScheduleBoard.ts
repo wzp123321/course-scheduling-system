@@ -83,56 +83,52 @@ interface BoardInput {
 }
 
 /** 冲突悬浮文案：原因 + 占用者（前端设计 §4.6.10） */
-export function conflictTooltip(conflict: ScheduleConflictVO): string {
+export const conflictTooltip = (conflict: ScheduleConflictVO): string => {
   let text = conflict.reasonLabel || conflict.reason
   if (conflict.occupant) {
     const o = conflict.occupant
     text += `\n占用：${o.studentName} · ${o.slotName} ${o.slotStart}-${o.slotEnd}`
   }
   return text
-}
+};
 
 /** 草稿变更 → 接口变更（四种草稿类型与契约字段完全一致） */
-export function toApiChange(change: DraftChange): ScheduleChange {
+export const toApiChange = (change: DraftChange): ScheduleChange => {
   return change
-}
+};
 
-function serverChipReason(lesson: GridLessonVO, currentSubjectId: number | null, editable: boolean): string | undefined {
+const serverChipReason = (lesson: GridLessonVO, currentSubjectId: number | null, editable: boolean): string | undefined => {
   if (!editable) return '当前日期只读，不可编辑'
   if (lesson.subjectId !== currentSubjectId) return '其他学科课次，请在对应学科排课中调整'
   if (lesson.status === 'COMPLETED') return '已完成课次不可拖拽'
   if (lesson.status === 'PARTIAL') return '部分上课课次不可拖拽'
   if (lesson.pausedPending) return '暂停待排课次不可操作'
   return undefined
+};
+
+interface BaseLesson {
+  lesson: GridLessonVO
+  date: string
+  slotId: number
 }
 
-/** 投影棋盘：base + 草稿叠加（纯计算，便于复用与排错） */
-export function buildBoard(
-  grid: ScheduleGridVO,
-  draft: DraftApi,
-  currentSubjectId: number | null,
-  pendingLabel: string,
-): { days: BoardDayView[]; placements: Record<number, DeferredPlacement> } {
-  const slotMap = new Map<number, SlotVO>(grid.slots.map((s) => [s.id, s]))
-  const studentMap = new Map<number, ScheduleStudentVO>(grid.students.map((s) => [s.id, s]))
-  const deferredMap = new Map<number, DeferredCardVO>(grid.deferred.map((c) => [c.originLessonId, c]))
-  const conflicts = draft.conflicts.value
+type MoveChange = Extract<DraftChange, { type: 'MOVE' }>
+type RemoveChange = Extract<DraftChange, { type: 'REMOVE' }>
 
-  interface BaseLesson {
-    lesson: GridLessonVO
-    date: string
-    slotId: number
-  }
+const collectBaseLessons = (grid: ScheduleGridVO): Map<number, BaseLesson> => {
   const baseLessons = new Map<number, BaseLesson>()
-  const moves = new Map<number, Extract<DraftChange, { type: 'MOVE' }>>()
-  const removes = new Map<number, Extract<DraftChange, { type: 'REMOVE' }>>()
-  const changesByCell = new Map<string, DraftChange[]>()
-
   for (const day of grid.days) {
     for (const cell of day.cells) {
       if (cell.lesson) baseLessons.set(cell.lesson.id, { lesson: cell.lesson, date: day.date, slotId: cell.slotId })
     }
   }
+  return baseLessons
+};
+
+const indexDraftChanges = (draft: DraftApi) => {
+  const moves = new Map<number, MoveChange>()
+  const removes = new Map<number, RemoveChange>()
+  const changesByCell = new Map<string, DraftChange[]>()
   for (const change of draft.changes.value) {
     if (change.type === 'MOVE') {
       moves.set(change.lessonId, change)
@@ -145,111 +141,128 @@ export function buildBoard(
       changesByCell.set(cellKey, [...(changesByCell.get(cellKey) ?? []), change])
     }
   }
+  return { moves, removes, changesByCell }
+};
 
-  const days: BoardDayView[] = grid.days.map((day) => {
-    const dayEditable = grid.editable && day.editable
-    return {
-      date: day.date,
-      day: day.day,
-      weekdayLabel: day.weekdayLabel,
-      weekend: day.weekday === 7 || day.weekday === 6,
-      editable: day.editable,
-      cells: day.cells.map((cell) => {
-        const cellKey = `${day.date}#${cell.slotId}`
-        const chips: BoardChip[] = []
+interface ChipContext {
+  grid: ScheduleGridVO
+  currentSubjectId: number | null
+  pendingLabel: string
+  conflicts: DraftApi['conflicts']['value']
+  studentMap: Map<number, ScheduleStudentVO>
+  deferredMap: Map<number, DeferredCardVO>
+  baseLessons: Map<number, BaseLesson>
+  moves: Map<number, MoveChange>
+  removes: Map<number, RemoveChange>
+  changesByCell: Map<string, DraftChange[]>
+}
 
-        const base = cell.lesson
-        if (base && !removes.has(base.id) && !moves.has(base.id)) {
-          const removeChange = removes.get(base.id)
-          const reason = serverChipReason(base, currentSubjectId, dayEditable)
-          chips.push({
-            key: `s-${base.id}`,
-            kind: 'server',
-            lessonId: base.id,
-            clientId: removeChange?.clientId,
-            studentId: base.studentId,
-            studentName: base.studentName,
-            subjectId: base.subjectId,
-            subjectName: base.subjectName,
-            status: base.status,
-            statusLabel: base.statusLabel,
-            pausedPending: base.pausedPending,
-            isMakeup: base.isMakeup,
-            billId: base.billId,
-            movable: dayEditable && !reason,
-            reason,
-            conflict: removeChange ? conflicts[removeChange.clientId] : undefined,
-          })
-        }
+const buildCellChips = (
+  date: string,
+  cell: ScheduleGridVO['days'][number]['cells'][number],
+  dayEditable: boolean,
+  ctx: ChipContext,
+): BoardChip[] => {
+  const cellKey = `${date}#${cell.slotId}`
+  const chips: BoardChip[] = []
+  const conflicts = ctx.conflicts
 
-        for (const change of changesByCell.get(cellKey) ?? []) {
-          const conflict = conflicts[change.clientId]
-          if (change.type === 'ADD') {
-            const student = studentMap.get(change.studentId)
-            if (!student) continue
-            chips.push({
-              key: `c-${change.clientId}`,
-              kind: 'added',
-              clientId: change.clientId,
-              studentId: student.id,
-              studentName: student.name,
-              subjectId: grid.subject.id,
-              subjectName: grid.subject.name,
-              status: 'PENDING',
-              statusLabel: pendingLabel,
-              pausedPending: false,
-              isMakeup: false,
-              billId: null,
-              movable: dayEditable,
-              conflict,
-            })
-          } else if (change.type === 'DEFER_MAKEUP') {
-            const card = deferredMap.get(change.originLessonId)
-            if (!card) continue
-            chips.push({
-              key: `c-${change.clientId}`,
-              kind: 'makeup',
-              clientId: change.clientId,
-              studentId: card.studentId,
-              studentName: card.studentName,
-              subjectId: currentSubjectId ?? card.subjectId,
-              subjectName: grid.subject.name,
-              status: 'PENDING',
-              statusLabel: pendingLabel,
-              pausedPending: false,
-              isMakeup: true,
-              billId: null,
-              movable: dayEditable,
-              conflict,
-            })
-          } else if (change.type === 'MOVE') {
-            const baseLesson = baseLessons.get(change.lessonId)
-            if (!baseLesson) continue
-            const lesson = baseLesson.lesson
-            chips.push({
-              key: `c-${change.clientId}`,
-              kind: 'moved',
-              lessonId: lesson.id,
-              clientId: change.clientId,
-              studentId: lesson.studentId,
-              studentName: lesson.studentName,
-              subjectId: lesson.subjectId,
-              subjectName: lesson.subjectName,
-              status: lesson.status,
-              statusLabel: lesson.statusLabel,
-              pausedPending: lesson.pausedPending,
-              isMakeup: lesson.isMakeup,
-              billId: lesson.billId,
-              movable: dayEditable,
-              conflict,
-            })
-          }
-        }
-        return { slotId: cell.slotId, key: cellKey, editable: dayEditable, chips }
-      }),
+  const base = cell.lesson
+  if (base && !ctx.removes.has(base.id) && !ctx.moves.has(base.id)) {
+    const removeChange = ctx.removes.get(base.id)
+    const reason = serverChipReason(base, ctx.currentSubjectId, dayEditable)
+    chips.push({
+      key: `s-${base.id}`,
+      kind: 'server',
+      lessonId: base.id,
+      clientId: removeChange?.clientId,
+      studentId: base.studentId,
+      studentName: base.studentName,
+      subjectId: base.subjectId,
+      subjectName: base.subjectName,
+      status: base.status,
+      statusLabel: base.statusLabel,
+      pausedPending: base.pausedPending,
+      isMakeup: base.isMakeup,
+      billId: base.billId,
+      movable: dayEditable && !reason,
+      reason,
+      conflict: removeChange ? conflicts[removeChange.clientId] : undefined,
+    })
+  }
+
+  for (const change of ctx.changesByCell.get(cellKey) ?? []) {
+    const conflict = conflicts[change.clientId]
+    if (change.type === 'ADD') {
+      const student = ctx.studentMap.get(change.studentId)
+      if (!student) continue
+      chips.push({
+        key: `c-${change.clientId}`,
+        kind: 'added',
+        clientId: change.clientId,
+        studentId: student.id,
+        studentName: student.name,
+        subjectId: ctx.grid.subject.id,
+        subjectName: ctx.grid.subject.name,
+        status: 'PENDING',
+        statusLabel: ctx.pendingLabel,
+        pausedPending: false,
+        isMakeup: false,
+        billId: null,
+        movable: dayEditable,
+        conflict,
+      })
+    } else if (change.type === 'DEFER_MAKEUP') {
+      const card = ctx.deferredMap.get(change.originLessonId)
+      if (!card) continue
+      chips.push({
+        key: `c-${change.clientId}`,
+        kind: 'makeup',
+        clientId: change.clientId,
+        studentId: card.studentId,
+        studentName: card.studentName,
+        subjectId: ctx.currentSubjectId ?? card.subjectId,
+        subjectName: ctx.grid.subject.name,
+        status: 'PENDING',
+        statusLabel: ctx.pendingLabel,
+        pausedPending: false,
+        isMakeup: true,
+        billId: null,
+        movable: dayEditable,
+        conflict,
+      })
+    } else if (change.type === 'MOVE') {
+      const baseLesson = ctx.baseLessons.get(change.lessonId)
+      if (!baseLesson) continue
+      const lesson = baseLesson.lesson
+      chips.push({
+        key: `c-${change.clientId}`,
+        kind: 'moved',
+        lessonId: lesson.id,
+        clientId: change.clientId,
+        studentId: lesson.studentId,
+        studentName: lesson.studentName,
+        subjectId: lesson.subjectId,
+        subjectName: lesson.subjectName,
+        status: lesson.status,
+        statusLabel: lesson.statusLabel,
+        pausedPending: lesson.pausedPending,
+        isMakeup: lesson.isMakeup,
+        billId: lesson.billId,
+        movable: dayEditable,
+        conflict,
+      })
     }
-  })
+  }
+  return chips
+};
 
+const buildDeferredPlacements = (
+  draft: DraftApi,
+  deferredMap: Map<number, DeferredCardVO>,
+  slotMap: Map<number, SlotVO>,
+  conflicts: DraftApi['conflicts']['value'],
+): Record<number, DeferredPlacement> => {
   const placements: Record<number, DeferredPlacement> = {}
   for (const change of draft.changes.value) {
     if (change.type !== 'DEFER_MAKEUP') continue
@@ -266,11 +279,56 @@ export function buildBoard(
       conflict: conflicts[change.clientId],
     }
   }
-  return { days, placements }
-}
+  return placements
+};
+
+/** 投影棋盘：base + 草稿叠加（纯计算，便于复用与排错） */
+export const buildBoard = (
+  grid: ScheduleGridVO,
+  draft: DraftApi,
+  currentSubjectId: number | null,
+  pendingLabel: string,
+): { days: BoardDayView[]; placements: Record<number, DeferredPlacement> } => {
+  const slotMap = new Map<number, SlotVO>(grid.slots.map((s) => [s.id, s]))
+  const studentMap = new Map<number, ScheduleStudentVO>(grid.students.map((s) => [s.id, s]))
+  const deferredMap = new Map<number, DeferredCardVO>(grid.deferred.map((c) => [c.originLessonId, c]))
+  const baseLessons = collectBaseLessons(grid)
+  const { moves, removes, changesByCell } = indexDraftChanges(draft)
+  const ctx: ChipContext = {
+    grid,
+    currentSubjectId,
+    pendingLabel,
+    conflicts: draft.conflicts.value,
+    studentMap,
+    deferredMap,
+    baseLessons,
+    moves,
+    removes,
+    changesByCell,
+  }
+
+  const days: BoardDayView[] = grid.days.map((day) => {
+    const dayEditable = grid.editable && day.editable
+    return {
+      date: day.date,
+      day: day.day,
+      weekdayLabel: day.weekdayLabel,
+      weekend: day.weekday === 7 || day.weekday === 6,
+      editable: day.editable,
+      cells: day.cells.map((cell) => ({
+        slotId: cell.slotId,
+        key: `${day.date}#${cell.slotId}`,
+        editable: dayEditable,
+        chips: buildCellChips(day.date, cell, dayEditable, ctx),
+      })),
+    }
+  })
+
+  return { days, placements: buildDeferredPlacements(draft, deferredMap, slotMap, ctx.conflicts) };
+};
 
 /** 拖拽编排与即时校验（frontend-design §4.6.7 事件矩阵） */
-export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: BoardInput) {
+export const useScheduleBoard = ({ draft, grid, subjectId, loading: _loading }: BoardInput) => {
   const enums = useEnumsStore()
   const dragPayload = ref<DragPayload | null>(null)
   const dragOverKey = ref('')
@@ -308,24 +366,24 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     return `已选课次 ${chip?.studentName ?? ''}：点击目标格子调课，再次点击课次取消`
   })
 
-  function slotOf(slotId: number): SlotVO | undefined {
+  const slotOf = (slotId: number): SlotVO | undefined => {
     return grid.value?.slots.find((s) => s.id === slotId)
-  }
+  };
 
-  function findChip(date: string, slotId: number): BoardCellView | undefined {
+  const findChip = (date: string, slotId: number): BoardCellView | undefined => {
     const day = days.value.find((d) => d.date === date)
     return day?.cells.find((c) => c.slotId === slotId)
-  }
+  };
 
-  function excluded(chip: BoardChip, exclude?: { lessonId?: number; clientId?: string }): boolean {
+  const excluded = (chip: BoardChip, exclude?: { lessonId?: number; clientId?: string }): boolean => {
     if (!exclude) return false
     if (exclude.lessonId !== undefined && chip.lessonId === exclude.lessonId) return true
     if (exclude.clientId !== undefined && chip.clientId === exclude.clientId) return true
     return false
-  }
+  };
 
   /** 一格一人：投影棋盘该格仍有 chip 即占用（跨学科同样占用） */
-  function checkCellOccupied(date: string, slotId: number, exclude?: { lessonId?: number; clientId?: string }): Occupant | null {
+  const checkCellOccupied = (date: string, slotId: number, exclude?: { lessonId?: number; clientId?: string }): Occupant | null => {
     const cell = findChip(date, slotId)
     if (!cell) return null
     const slot = slotOf(slotId)
@@ -337,15 +395,15 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       slotStart: slot?.startTime ?? '',
       slotEnd: slot?.endTime ?? '',
     }
-  }
+  };
 
   /** 同学生同日时间重叠：按当前时段模板起止时间、半开区间判定 */
-  function checkStudentOverlap(
+  const checkStudentOverlap = (
     studentId: number,
     date: string,
     slot: SlotVO,
     exclude?: { lessonId?: number; clientId?: string },
-  ): Occupant | null {
+  ): Occupant | null => {
     const day = days.value.find((d) => d.date === date)
     if (!day) return null
     for (const cell of day.cells) {
@@ -364,19 +422,19 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
     }
     return null
-  }
+  };
 
   /** 在网格基线中定位课次原始日期 / 时段（调课回原位时用于抵消 MOVE） */
-  function baseLessonOf(lessonId: number): { lesson: GridLessonVO; date: string; slotId: number } | null {
+  const baseLessonOf = (lessonId: number): { lesson: GridLessonVO; date: string; slotId: number } | null => {
     for (const day of grid.value?.days ?? []) {
       for (const cell of day.cells) {
         if (cell.lesson?.id === lessonId) return { lesson: cell.lesson, date: day.date, slotId: cell.slotId }
       }
     }
     return null
-  }
+  };
 
-  function payloadStudentId(payload: DragPayload): number | null {
+  const payloadStudentId = (payload: DragPayload): number | null => {
     if (payload.kind === 'student') return payload.studentId
     if (payload.kind === 'deferred') return grid.value?.deferred.find((c) => c.originLessonId === payload.originLessonId)?.studentId ?? null
     if (payload.source === 'server') return baseLessonOf(payload.lessonId)?.lesson.studentId ?? null
@@ -385,9 +443,9 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     if (change.type === 'ADD') return change.studentId
     if (change.type === 'DEFER_MAKEUP') return grid.value?.deferred.find((c) => c.originLessonId === change.originLessonId)?.studentId ?? null
     return null
-  }
+  };
 
-  function checkDrop(payload: DragPayload, date: string, slotId: number): DropResult {
+  const checkDrop = (payload: DragPayload, date: string, slotId: number): DropResult => {
     const g = grid.value
     if (!g) return { ok: false, message: '排课数据尚未加载' }
     if (!g.editable) return { ok: false, message: '当前月份只读，不可编辑' }
@@ -438,26 +496,26 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
     }
     return { ok: true, status: 'applied' }
-  }
+  };
 
-  function clearDrag(): void {
+  const clearDrag = (): void => {
     dragPayload.value = null
     dragOverKey.value = ''
-  }
+  };
 
-  function setTransfer(e: DragEvent, label: string, effect: 'copy' | 'move'): void {
+  const setTransfer = (e: DragEvent, label: string, effect: 'copy' | 'move'): void => {
     if (e.dataTransfer) {
       e.dataTransfer.setData('text/plain', label)
       e.dataTransfer.effectAllowed = effect
     }
-  }
+  };
 
-  function onStudentDragStart(e: DragEvent, student: ScheduleStudentVO): void {
+  const onStudentDragStart = (e: DragEvent, student: ScheduleStudentVO): void => {
     dragPayload.value = { kind: 'student', studentId: student.id }
     setTransfer(e, `student:${student.id}`, 'copy')
-  }
+  };
 
-  function togglePick(payload: DragPayload): void {
+  const togglePick = (payload: DragPayload): void => {
     const key = payload.kind === 'student'
       ? `student:${payload.studentId}`
       : payload.kind === 'deferred'
@@ -467,30 +525,30 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
           : `draft:${payload.clientId}`
     dragPayload.value = pickedKey.value === key ? null : payload
     dragOverKey.value = ''
-  }
+  };
 
-  function onStudentPick(student: ScheduleStudentVO): void {
+  const onStudentPick = (student: ScheduleStudentVO): void => {
     togglePick({ kind: 'student', studentId: student.id })
-  }
+  };
 
-  function onDeferredPick(card: DeferredCardVO): void {
+  const onDeferredPick = (card: DeferredCardVO): void => {
     if (card.subjectId !== subjectId.value) {
       ElMessage.warning(`其他学科顺延课，请在「${card.subjectName}」排课中补课`)
       return
     }
     togglePick({ kind: 'deferred', originLessonId: card.originLessonId })
-  }
+  };
 
-  function onDeferredDragStart(e: DragEvent, card: DeferredCardVO): void {
+  const onDeferredDragStart = (e: DragEvent, card: DeferredCardVO): void => {
     if (card.subjectId !== subjectId.value) {
       e.preventDefault()
       return
     }
     dragPayload.value = { kind: 'deferred', originLessonId: card.originLessonId }
     setTransfer(e, `deferred:${card.originLessonId}`, 'copy')
-  }
+  };
 
-  function onChipDragStart(e: DragEvent, chip: BoardChip, day: BoardDayView, cell: BoardCellView): void {
+  const onChipDragStart = (e: DragEvent, chip: BoardChip, day: BoardDayView, cell: BoardCellView): void => {
     if (!chip.movable) {
       e.preventDefault()
       return
@@ -521,9 +579,9 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
       setTransfer(e, `draft:${chip.clientId}`, 'move')
     }
-  }
+  };
 
-  function payloadOfChip(chip: BoardChip, day: BoardDayView, cell: BoardCellView): DragPayload | null {
+  const payloadOfChip = (chip: BoardChip, day: BoardDayView, cell: BoardCellView): DragPayload | null => {
     if (!chip.movable) return null
     if (chip.kind === 'server' || chip.kind === 'moved') {
       if (chip.lessonId === undefined) return null
@@ -545,18 +603,18 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
     }
     return null
-  }
+  };
 
-  function onChipPick(chip: BoardChip, day: BoardDayView, cell: BoardCellView): void {
+  const onChipPick = (chip: BoardChip, day: BoardDayView, cell: BoardCellView): void => {
     const payload = payloadOfChip(chip, day, cell)
     if (!payload) {
       if (chip.reason) ElMessage.warning(chip.reason)
       return
     }
     togglePick(payload)
-  }
+  };
 
-  function onCellDragOver(date: string, slotId: number, e?: DragEvent): void {
+  const onCellDragOver = (date: string, slotId: number, e?: DragEvent): void => {
     const day = grid.value?.days.find((d) => d.date === date)
     if (!dragPayload.value || !day?.editable) {
       if (e?.dataTransfer) e.dataTransfer.dropEffect = 'none'
@@ -568,13 +626,13 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       e.dataTransfer.dropEffect = dragPayload.value.kind === 'lesson' ? 'move' : 'copy'
     }
     dragOverKey.value = `${date}#${slotId}`
-  }
+  };
 
-  function onCellDragLeave(date: string, slotId: number): void {
+  const onCellDragLeave = (date: string, slotId: number): void => {
     if (dragOverKey.value === `${date}#${slotId}`) dragOverKey.value = ''
-  }
+  };
 
-  function cancelLesson(chip: BoardChip, date: string): void {
+  const cancelLesson = (chip: BoardChip, date: string): void => {
     if (chip.kind === 'server' || chip.kind === 'moved') {
       if (chip.lessonId === undefined) return
       if (chip.billId !== null) {
@@ -589,9 +647,9 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     draft.removeVirtual(chip.clientId)
     if (chip.kind === 'makeup') ElMessage.success('已取消排入，顺延课仍挂在待补区')
     else ElMessage.success(`已取消排课：${chip.studentName} · ${shortDate(date)}`)
-  }
+  };
 
-  function onCellDrop(date: string, slotId: number): void {
+  const onCellDrop = (date: string, slotId: number): void => {
     const payload = dragPayload.value
     clearDrag()
     if (!payload) return
@@ -636,21 +694,21 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       }
       ElMessage.success(`已调课：${name} → ${shortDate(date)} ${slotName}（待保存）`)
     }
-  }
+  };
 
-  function onCellClick(date: string, slotId: number): void {
+  const onCellClick = (date: string, slotId: number): void => {
     if (!dragPayload.value) return
     onCellDrop(date, slotId)
-  }
+  };
 
-  function findChipLocation(chip: BoardChip): string {
+  const findChipLocation = (chip: BoardChip): string => {
     for (const day of days.value) {
       if (day.cells.some((c) => c.chips.some((x) => x.key === chip.key))) return day.date
     }
     return ''
-  }
+  };
 
-  function onCancelZoneDrop(): void {
+  const onCancelZoneDrop = (): void => {
     const payload = dragPayload.value
     clearDrag()
     if (!payload || payload.kind !== 'lesson') return
@@ -659,11 +717,11 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
       .find((c) => (payload.source === 'server' ? c.lessonId === payload.lessonId : c.clientId === payload.clientId))
     if (!chip) return
     cancelLesson(chip, findChipLocation(chip))
-  }
+  };
 
-  function onRemoveChip(chip: BoardChip): void {
+  const onRemoveChip = (chip: BoardChip): void => {
     cancelLesson(chip, findChipLocation(chip))
-  }
+  };
 
   return {
     dragPayload,
@@ -690,4 +748,4 @@ export function useScheduleBoard({ draft, grid, subjectId, loading: _loading }: 
     onRemoveChip,
     clearDrag,
   }
-}
+};

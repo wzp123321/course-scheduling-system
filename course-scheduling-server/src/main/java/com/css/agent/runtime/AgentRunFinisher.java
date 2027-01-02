@@ -48,7 +48,7 @@ public class AgentRunFinisher {
      *
      * @return 新消息 ID；run 已非 RUNNING 时返回 null（不写任何东西）
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long completeWithMessage(Long runId, String content, String metaJson) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {
@@ -101,7 +101,7 @@ public class AgentRunFinisher {
     }
 
     /** 引导成功：没有最终文本，run → COMPLETED，run.completed.actionId 为引导动作 ID。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean completeWithoutMessage(Long runId, Long actionId) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {
@@ -138,7 +138,7 @@ public class AgentRunFinisher {
     }
 
     /** 已生成唯一可执行 PROPOSED 动作：run → WAITING_CONFIRMATION（生成阶段静止态）。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean waitForConfirmation(Long runId, Long actionId) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {
@@ -172,7 +172,7 @@ public class AgentRunFinisher {
     }
 
     /** 安全点取消：run → CANCELLED，不写最终文本、不撤销已有动作，追加 run.cancelled。 */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean cancel(Long runId) {
         AgentRun snapshot = runMapper.selectById(runId);
         if (snapshot == null) {

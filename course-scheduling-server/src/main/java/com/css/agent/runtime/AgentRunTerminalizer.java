@@ -41,7 +41,7 @@ public class AgentRunTerminalizer {
     /**
      * 将 RUNNING 的 run 置为 FAILED 并追加 run.failed。终态/其他状态不迁移，返回 false。
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean fail(Long runId, ErrorCode errorCode, String message) {
         if (runId == null) {
             return false;

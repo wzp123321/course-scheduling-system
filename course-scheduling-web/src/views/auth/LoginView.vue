@@ -48,34 +48,34 @@ const registerRules: FormRules = {
   city: [maxLenRule(20)],
 }
 
-function buildQuery(next: Mode): Record<string, string> {
+const buildQuery = (next: Mode): Record<string, string> => {
   const query: Record<string, string> = {}
   if (next === 'register') query.mode = 'register'
   const raw = route.query.redirect
   const redirect = Array.isArray(raw) ? raw[0] : raw
   if (typeof redirect === 'string' && redirect) query.redirect = redirect
   return query
-}
+};
 
-function switchMode(next: Mode): void {
+const switchMode = (next: Mode): void => {
   mode.value = next
   serverErrors.value = {}
   void router.replace({ name: 'login', query: buildQuery(next) })
-}
+};
 
-function clearErr(field: 'phone' | 'password' | 'name' | 'city'): void {
+const clearErr = (field: 'phone' | 'password' | 'name' | 'city'): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-function handleError(err: unknown): void {
+const handleError = (err: unknown): void => {
   if (applyServerErrors(serverErrors, err)) return
   // 40901 手机号已注册：请求层已提示，这里补字段级错误（服务端未给 fieldErrors 时的兜底）
   if (err instanceof ApiError && err.code === 40901) {
     serverErrors.value = { ...serverErrors.value, phone: '该手机号已注册' }
   }
-}
+};
 
-async function submitLogin(): Promise<void> {
+const submitLogin = async (): Promise<void> => {
   if (submitting.value) return
   const valid = await loginFormRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -90,9 +90,9 @@ async function submitLogin(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 
-async function submitRegister(): Promise<void> {
+const submitRegister = async (): Promise<void> => {
   if (submitting.value) return
   const valid = await registerFormRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -114,7 +114,7 @@ async function submitRegister(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

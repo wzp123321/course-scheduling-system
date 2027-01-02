@@ -40,14 +40,22 @@ public class StudentFilterService {
         for (int p = 1; p <= 100; p++) {
             PageResult<StudentListItemVO> result = studentService.page(teacherId,
                     StudentQuery.of(keyword, q.gradeCode(), q.status(), p, 100));
-            if (p == 1) total = result.total();
-            if (result.list().isEmpty()) break;
+            if (p == 1) {
+                total = result.total();
+            }
+            if (result.list().isEmpty()) {
+                break;
+            }
             for (StudentListItemVO item : result.list()) {
                 boolean hasSubject = item.prices() != null && item.prices().stream()
                         .anyMatch(price -> q.subjectId().equals(price.subjectId()));
-                if (hasSubject) matched.add(item);
+                if (hasSubject) {
+                    matched.add(item);
+                }
             }
-            if ((long) p * 100 >= total) break;
+            if ((long) p * 100 >= total) {
+                break;
+            }
         }
         long matchedTotal = matched.size();
         int from = Math.min((page - 1) * size, matched.size());

@@ -24,12 +24,12 @@ const ElButton = defineComponent({
   },
 })
 
-function mountButtons(props: { operable: boolean; emphasized?: boolean }) {
+const mountButtons = (props: { operable: boolean; emphasized?: boolean }) => {
   return mount(LessonActionButtons, {
     props,
     global: { components: { ElButton } },
   })
-}
+};
 
 describe('components/LessonActionButtons', () => {
   it('只有可办理课次显示操作，文案与顺序固定为 完成 / 部分上课 / 请假', () => {

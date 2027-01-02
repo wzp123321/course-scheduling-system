@@ -21,7 +21,7 @@ const props = defineProps<{
 const detail = ref<BillDetailVO | null>(null)
 const loading = ref(false)
 
-async function load(id: number): Promise<void> {
+const load = async (id: number): Promise<void> => {
   loading.value = true
   try {
     detail.value = await getBill(id)
@@ -30,7 +30,7 @@ async function load(id: number): Promise<void> {
   } finally {
     loading.value = false
   }
-}
+};
 
 watch(
   [visible, () => props.billId],

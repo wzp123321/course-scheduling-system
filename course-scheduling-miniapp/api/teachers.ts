@@ -6,6 +6,6 @@ import { request } from '../utils/request';
 import { Teacher } from '../types/index';
 
 /** §2.3 `POST /api/teachers/me` 当前教师信息（TeacherVO） */
-export function fetchMe(): Promise<Teacher> {
+export const fetchMe = (): Promise<Teacher> => {
   return request<Teacher>('/api/teachers/me', 'POST', {});
-}
+};

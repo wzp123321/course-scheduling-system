@@ -29,6 +29,8 @@ public enum ErrorCode {
     WECHAT_NOT_CONFIGURED(40105, "微信登录尚未配置", 200),
     /** 手机号未注册（仅小程序绑定接口返回，用于给出「请先在电脑端注册」的明确提示） */
     WECHAT_PHONE_UNREGISTERED(40106, "该手机号尚未注册，请先在电脑端注册教师账号", 200),
+    /** 公开注册未开放 */
+    REGISTRATION_DISABLED(40301, "注册暂未开放", 200),
 
     /** 对象不存在（统一含跨教师访问） */
     NOT_FOUND(40401, "对象不存在", 200),
@@ -89,6 +91,9 @@ public enum ErrorCode {
     AGENT_CLIENT_REQUEST_CONFLICT(42412, "clientRequestId 已被不同的请求使用", 200),
     /** 会话与当前区域不一致 */
     AGENT_CONVERSATION_AREA_MISMATCH(42413, "会话与当前区域不一致", 200),
+
+    /** 敏感接口请求过于频繁 */
+    RATE_LIMITED(42901, "请求过于频繁，请稍后重试", 200),
 
     /** 系统内部错误 */
     INTERNAL_ERROR(50000, "系统内部错误", 200);

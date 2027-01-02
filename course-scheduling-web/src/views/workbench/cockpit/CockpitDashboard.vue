@@ -39,7 +39,7 @@ const summaryError = ref('')
 
 const month = currentMonth()
 
-async function loadAll(): Promise<void> {
+const loadAll = async (): Promise<void> => {
   overviewLoading.value = true
   statsLoading.value = true
   trendLoading.value = true
@@ -78,11 +78,11 @@ async function loadAll(): Promise<void> {
   statsLoading.value = false
   trendLoading.value = false
   summaryLoading.value = false
-}
+};
 
-function retryFailed(): void {
+const retryFailed = (): void => {
   void loadAll()
-}
+};
 
 /* ---------- 问候条 ---------- */
 const greeting = computed(() => {
@@ -155,9 +155,9 @@ const barData = computed(() =>
   })),
 )
 
-function goToday(): void {
+const goToday = (): void => {
   void router.push({ path: '/workbench', query: { view: 'today' } })
-}
+};
 
 onMounted(() => {
   void loadAll()
@@ -178,7 +178,7 @@ onMounted(() => {
       </div>
       <div class="hero-side">
         <div class="date-chip"><i class="chip-dot"></i>{{ todayLabel }}</div>
-        <button type="button" class="hero-cta m-shine" @click="goToday">进入今日课程</button>
+        <el-button type="primary" class="hero-cta" @click="goToday">进入今日课程</el-button>
       </div>
     </header>
 
@@ -331,21 +331,6 @@ onMounted(() => {
 }
 .hero-cta {
   flex-shrink: 0;
-  border: none;
-  background: linear-gradient(135deg, var(--el-color-primary), #6366f1);
-  color: #fff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 9px 18px;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: 0 2px 12px rgba(59, 130, 246, 0.35);
-  transition: box-shadow 0.2s ease, transform 0.15s ease;
-}
-.hero-cta:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 18px rgba(59, 130, 246, 0.5);
 }
 /* ---------- KPI：四色 accent + 顶部渐变光线 + 发光色块 ---------- */
 .kpis {
@@ -371,10 +356,10 @@ onMounted(() => {
   opacity: 0.9;
   pointer-events: none;
 }
-.k1 { --kc: #3f6df6; }
-.k2 { --kc: #00b578; }
-.k3 { --kc: #fbbf24; }
-.k4 { --kc: #8b5cf6; }
+.k1 { --kc: var(--el-color-primary); }
+.k2 { --kc: var(--el-color-success); }
+.k3 { --kc: var(--el-color-warning); }
+.k4 { --kc: var(--css-neon-purple); }
 .kpi-label {
   display: flex;
   align-items: center;
@@ -442,7 +427,7 @@ onMounted(() => {
   height: 14px;
   border-radius: 2px;
   background: linear-gradient(180deg, var(--el-color-primary), var(--css-neon-cyan));
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.55);
+  box-shadow: var(--wbv-glow-cyan);
 }
 .panel-head {
   min-height: 44px;
@@ -500,12 +485,8 @@ html.dark .cockpit .kpi-card {
   border-radius: 14px;
 }
 html.dark .inner-card {
-  background: rgba(255, 255, 255, 0.02);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-html.dark .hero-cta {
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
-  box-shadow: 0 2px 12px rgba(59, 130, 246, 0.4);
+  background: var(--wbv-surface-glass);
+  border-color: var(--wbv-border-glass);
 }
 /* ---------- 错误态 ---------- */
 .blk-err {

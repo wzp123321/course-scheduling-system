@@ -12,16 +12,16 @@ import { makeConflict, makeCtx, makeGrid, makeSaved } from './fixtures'
 const ctx = makeCtx()
 const key = draftStorageKey(ctx)
 
-function stored(): ScheduleDraft | null {
+const stored = (): ScheduleDraft | null => {
   const raw = localStorage.getItem(key)
   return raw ? (JSON.parse(raw) as ScheduleDraft) : null
-}
+};
 
 /** 会话 1 造一条可恢复草稿 */
-function seed(draft = useScheduleDraft()) {
+const seed = (draft = useScheduleDraft()) => {
   draft.init(makeGrid(), ctx)
   return draft
-}
+};
 
 describe('composables/useScheduleDraft（frontend-design §5.2 T01–T24）', () => {
   beforeEach(() => localStorage.clear())
@@ -377,6 +377,7 @@ describe('composables/useScheduleDraft（frontend-design §5.2 T01–T24）', ()
 })
 
 /** 构造一份合法存储草稿原文（供 T22 变体使用） */
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function storedRaw(): ScheduleDraft {
   return {
     schemaVersion: DRAFT_SCHEMA_VERSION,

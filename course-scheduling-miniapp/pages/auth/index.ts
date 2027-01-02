@@ -4,11 +4,12 @@
  * 成功后持久化 JWT 与教师信息并直达今日课表；已有 JWT 进入页面先续期校验。
  * 错误分支口径（契约 §2.2b / design.md §2）：
  * - 40106 手机号未注册、40102 密码错误/退避、40904 微信已绑定其他账号、40003 客户端缺陷。
- * 纯函数（表单校验 / 错误文案 / 掩码）置于 Page 注册之前，供 tests/bind-form.test.ts 独立单测。
+ * 纯函数（表单校验 / 错误文案）置于 Page 注册之前，供 tests/bind-form.test.ts 独立单测。
  */
 import { wechatBind, refreshToken } from '../../api/auth';
 import { getToken, setToken, setTeacher } from '../../utils/auth';
 import { ApiError } from '../../utils/request';
+import { isTechnicalMessage } from '../../utils/error';
 
 // ---------- 纯函数（可独立单测） ----------
 
@@ -18,7 +19,7 @@ export interface BindFormErrors {
 }
 
 /** 绑定表单校验：手机号非空且 ^1\d{10}$，密码非空（契约 §2.2b） */
-export function validateBindForm(phone: string, password: string): BindFormErrors {
+export const validateBindForm = (phone: string, password: string): BindFormErrors => {
   const phoneTrimmed = (phone || '').trim();
   const passwordTrimmed = (password || '').trim();
   return {
@@ -29,10 +30,10 @@ export function validateBindForm(phone: string, password: string): BindFormError
       : '请输入手机号',
     password: passwordTrimmed ? '' : '请输入电脑端登录密码'
   };
-}
+};
 
 /** 绑定失败错误码 → 用户文案映射（契约 §1.2 / §2.2b；40003 由请求层已单独提示） */
-export function bindErrorText(err: Pick<ApiError, 'code' | 'message'>): string {
+export const bindErrorText = (err: Pick<ApiError, 'code' | 'message'>): string => {
   switch (err.code) {
     case 40106:
       return '该手机号尚未注册，请先在电脑端注册教师账号';
@@ -48,16 +49,17 @@ export function bindErrorText(err: Pick<ApiError, 'code' | 'message'>): string {
       return '客户端版本异常，请更新小程序';
     case 40101:
       return '登录状态已失效，请重新绑定';
-    default:
-      return err.message || '绑定失败，请稍后重试';
+    case 42901:
+      return '操作太频繁，请稍后再试';
+    default: {
+      const message = err.message || '';
+      if (!message || isTechnicalMessage(message)) {
+        return '绑定失败，请稍后重试';
+      }
+      return message;
+    }
   }
-}
-
-/** 手机号掩码：13800136204 → 138****6204 */
-export function maskPhone(phone: string): string {
-  const p = phone || '';
-  return p.length === 11 ? `${p.slice(0, 3)}****${p.slice(7)}` : p;
-}
+};
 
 // ---------- 页面逻辑 ----------
 

@@ -4,7 +4,7 @@ import ElementPlus from 'element-plus'
 import TodayLessonsPanel from '../components/TodayLessonsPanel.vue'
 import type { WorkbenchLessonVO } from '@/types/workbench'
 
-function lesson(id: number, operable = true): WorkbenchLessonVO {
+const lesson = (id: number, operable = true): WorkbenchLessonVO => {
   return {
     lessonId: id, studentId: id, studentName: `学生${id}`, subjectId: 1, subjectName: '语文',
     lessonDate: '2026-12-29', slotName: '上午', slotStart: '09:00', slotEnd: '11:00',
@@ -12,7 +12,7 @@ function lesson(id: number, operable = true): WorkbenchLessonVO {
     status: operable ? 'PENDING' : 'COMPLETED', statusLabel: operable ? '待上课' : '已完成',
     pausedPending: false, isMakeup: false, billId: 1, operable,
   }
-}
+};
 
 describe('views/workbench/TodayLessonsPanel 批量办理', () => {
   it('仅可办理课次可勾选，选择后发出批量完成与批量请假事件', async () => {

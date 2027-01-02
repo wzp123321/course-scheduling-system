@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { Close, Loading, Plus } from '@element-plus/icons-vue'
 import type { UploadFile, UploadInstance, UploadRawFile } from 'element-plus'
 import { uploadImage } from '@/api/file'
+import { compressImageFile } from '@/utils/compressImage'
 import type { UploadResultVO } from '@/types/common'
 
 /**
@@ -53,19 +54,19 @@ watch(isUploading, (value) => {
   emit('uploading-change', value)
 })
 
-function clearInput(): void {
+const clearInput = (): void => {
   uploadRef.value?.clearFiles()
-}
+};
 
-function removeAt(index: number): void {
+const removeAt = (index: number): void => {
   if (props.disabled) return
   emit(
     'update:modelValue',
     attachments.value.filter((_, i) => i !== index),
   )
-}
+};
 
-async function onFileChange(uploadFile: UploadFile): Promise<void> {
+const onFileChange = async (uploadFile: UploadFile): Promise<void> => {
   const raw = uploadFile.raw as UploadRawFile | undefined
   if (!raw) {
     clearInput()
@@ -90,7 +91,7 @@ async function onFileChange(uploadFile: UploadFile): Promise<void> {
 
   uploadingCount.value += 1
   try {
-    const res = await uploadImage(raw)
+    const res = await uploadImage(await compressImageFile(raw))
     const uploaded: UploadResultVO = {
       id: res.id,
       url: res.url,
@@ -107,13 +108,13 @@ async function onFileChange(uploadFile: UploadFile): Promise<void> {
     uploadingCount.value = Math.max(0, uploadingCount.value - 1)
     clearInput()
   }
-}
+};
 
 /** 清空已上传列表（供父组件复用同一表单时调用） */
-function clear(): void {
+const clear = (): void => {
   clearInput()
   if (attachments.value.length > 0) emit('update:modelValue', [])
-}
+};
 
 defineExpose({ clear })
 </script>
@@ -198,7 +199,7 @@ defineExpose({ clear })
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(29, 33, 41, 0.6);
+  background: var(--wbv-mask-overlay);
   color: var(--el-color-white);
   font-size: var(--el-font-size-extra-small);
   line-height: 1;

@@ -5,15 +5,15 @@ export type SourceClient = 'web-admin' | 'web-workbench'
 let currentArea: ClientArea = 'admin'
 
 /** 路由守卫在导航开始前标记当前路由区 */
-export function setClientArea(area: ClientArea): void {
+export const setClientArea = (area: ClientArea): void => {
   currentArea = area
-}
+};
 
-export function getClientArea(): ClientArea {
+export const getClientArea = (): ClientArea => {
   return currentArea
-}
+};
 
 /** 当前路由区 → 契约 §1.5 的 X-Source-Client 取值（登录页等非工作台区域归为 web-admin） */
-export function getSourceClient(): SourceClient {
+export const getSourceClient = (): SourceClient => {
   return currentArea === 'workbench' ? 'web-workbench' : 'web-admin'
-}
+};

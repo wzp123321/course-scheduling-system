@@ -97,7 +97,7 @@ const refundPendingText = computed(() => {
 }
 .result-row {
   font-size: 13px;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   line-height: 1.8;
 }
 .result-block + .result-block {
@@ -105,17 +105,17 @@ const refundPendingText = computed(() => {
 }
 .result-sub {
   font-size: 12px;
-  color: #86909c;
+  color: var(--el-text-color-secondary);
   line-height: 1.7;
   padding-left: 12px;
 }
 .warn-box {
-  background: #fff7e8;
-  border: 1px solid #ffdfa8;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-5);
   border-radius: 4px;
   padding: 8px 10px;
   font-size: 12.5px;
-  color: #a55a00;
+  color: var(--el-color-warning-dark-2);
   line-height: 1.7;
 }
 .warn-title {

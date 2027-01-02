@@ -68,7 +68,7 @@ const dialogComponents = {
   ElTableColumn: ElTableColumnStub,
 }
 
-function makeStudent(overrides: Partial<StudentListItemVO> = {}): StudentListItemVO {
+const makeStudent = (overrides: Partial<StudentListItemVO> = {}): StudentListItemVO => {
   return {
     id: 9,
     name: '小明',
@@ -88,7 +88,7 @@ function makeStudent(overrides: Partial<StudentListItemVO> = {}): StudentListIte
     updatedAt: '',
     ...overrides,
   }
-}
+};
 
 const successSpy = vi.spyOn(ElMessage, 'success')
 const warningSpy = vi.spyOn(ElMessage, 'warning')
@@ -148,7 +148,7 @@ describe('views/admin/students/StudentDeleteDialog', () => {
 })
 
 describe('views/admin/students/WithdrawResultDialog', () => {
-  function makeResult(): StudentStateResultVO {
+  const makeResult = (): StudentStateResultVO => {
     return {
       studentId: 9,
       fromStatus: 'ACTIVE',
@@ -188,7 +188,7 @@ describe('views/admin/students/WithdrawResultDialog', () => {
         refundPendingIds: [41, 42],
       },
     }
-  }
+  };
 
   it('按结算区块渲染摘要、退费单、取消单、重算单、未挂账退款与线下收取提示', () => {
     const wrapper = mount(WithdrawResultDialog, {
@@ -229,7 +229,7 @@ describe('views/admin/students/WithdrawResultDialog', () => {
 })
 
 describe('views/admin/students/StudentPriceDialog', () => {
-  async function mountOpened(prices = [{ subjectId: 1, subjectName: '语文', unitPrice: 8000 }]) {
+  const mountOpened = async (prices = [{ subjectId: 1, subjectName: '语文', unitPrice: 8000 }]) => {
     const wrapper = mount(StudentPriceDialog, {
       props: { modelValue: false, studentId: 9, studentName: '小明', prices },
       global: { plugins: [createPinia()], components: dialogComponents },
@@ -237,7 +237,7 @@ describe('views/admin/students/StudentPriceDialog', () => {
     await wrapper.setProps({ modelValue: true })
     await flushPromises()
     return wrapper
-  }
+  };
 
   it('打开时默认选中首个学科并回填当前单价', async () => {
     const wrapper = await mountOpened()
@@ -274,6 +274,7 @@ describe('views/admin/students/StudentPriceDialog', () => {
 })
 
 describe('views/admin/students/StudentSubjectDialog', () => {
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function mountOpened(existingSubjectIds: number[]) {
     const wrapper = mount(StudentSubjectDialog, {
       props: { modelValue: false, studentId: 9, studentName: '小明', existingSubjectIds },
@@ -314,6 +315,7 @@ describe('views/admin/students/StudentSubjectDialog', () => {
 })
 
 describe('views/admin/students/StudentImportDialog', () => {
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   async function mountOpened() {
     const wrapper = mount(StudentImportDialog, {
       props: { modelValue: false },

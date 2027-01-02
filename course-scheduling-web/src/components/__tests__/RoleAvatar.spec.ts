@@ -26,12 +26,12 @@ const ElIcon = defineComponent({
   },
 })
 
-function mountAvatar(props: { role: 'TEACHER' | 'STUDENT'; size?: number; name?: string }) {
+const mountAvatar = (props: { role: 'TEACHER' | 'STUDENT'; size?: number; name?: string }) => {
   return mount(RoleAvatar, {
     props,
     global: { components: { ElAvatar, ElIcon } },
   })
-}
+};
 
 describe('components/RoleAvatar', () => {
   it('教师默认头像使用 UserFilled 图标，尺寸默认 24', () => {

@@ -6,6 +6,7 @@ import com.css.common.security.LoginTeacher;
 import com.css.common.security.SourceClientContext;
 import com.css.common.web.ApiResponse;
 import com.css.common.web.BizException;
+import com.css.common.web.ErrorCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -67,6 +68,11 @@ public class ProbeConfig {
         @PostMapping("/biz")
         public ApiResponse<Object> biz() {
             throw BizException.notFound("学生");
+        }
+
+        @PostMapping("/internal-error")
+        public ApiResponse<Object> internalError() {
+            throw BizException.of(ErrorCode.INTERNAL_ERROR, "文件保存失败，请重试");
         }
     }
 }

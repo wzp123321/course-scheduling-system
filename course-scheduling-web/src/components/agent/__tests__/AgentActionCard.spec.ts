@@ -21,7 +21,7 @@ const ElButton = defineComponent({
   },
 })
 
-function makeAction(overrides: Partial<AgentActionVO> = {}): AgentActionVO {
+const makeAction = (overrides: Partial<AgentActionVO> = {}): AgentActionVO => {
   return {
     id: 11,
     runId: 77,
@@ -87,9 +87,9 @@ function makeAction(overrides: Partial<AgentActionVO> = {}): AgentActionVO {
     createdAt: '2027-02-06 08:00:00',
     ...overrides,
   }
-}
+};
 
-function mountCard(action: AgentActionVO, props: Record<string, unknown> = {}, extra = {}) {
+const mountCard = (action: AgentActionVO, props: Record<string, unknown> = {}, extra = {}) => {
   return mount(AgentActionCard, {
     props: { action, confirmPhase: 'idle', cancelPhase: 'idle', ...props },
     global: {
@@ -102,7 +102,7 @@ function mountCard(action: AgentActionVO, props: Record<string, unknown> = {}, e
       ...extra,
     },
   })
-}
+};
 
 describe('AgentActionCard 可执行动作卡', () => {
   it('挂载不会自动 emit confirm；展示预览的变更/影响/提醒与服务端金额', () => {
@@ -327,7 +327,7 @@ describe('AgentActionCard 可执行动作卡', () => {
   })
 })
 
-function guideLink(overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO {
+const guideLink = (overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO => {
   return {
     targetArea: 'admin',
     intent: 'STUDENT_PAUSE',
@@ -338,9 +338,9 @@ function guideLink(overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO 
     label: '去学生管理办理',
     ...overrides,
   }
-}
+};
 
-function makeGuided(link: AgentGuideLinkVO): AgentActionVO {
+const makeGuided = (link: AgentGuideLinkVO): AgentActionVO => {
   return makeAction({
     id: 21,
     mode: 'GUIDED',
@@ -351,7 +351,7 @@ function makeGuided(link: AgentGuideLinkVO): AgentActionVO {
       guide: { summary: '请在学生管理页打开该学生的“更多 → 暂停”', links: [link] },
     },
   })
-}
+};
 
 describe('AgentGuideCard 引导卡', () => {
   it('只展示引导链接，没有任何确认/取消按钮；点击合法链接只 emit open-guide', async () => {

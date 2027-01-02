@@ -52,7 +52,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -384,37 +383,7 @@ public class ScheduleService {
             throw BizException.of(ErrorCode.SCHEDULE_READONLY, "排课月份超出可编辑范围");
         }
 
-        Set<String> clientIds = new HashSet<>();
-        for (ScheduleChangeRequest change : req.changes()) {
-            if (change == null || change.clientId() == null || change.clientId().isBlank()) {
-                throw BizException.param("clientId", "clientId 不能为空");
-            }
-            if (!clientIds.add(change.clientId())) {
-                throw BizException.param("clientId", "clientId 在请求内必须唯一: " + change.clientId());
-            }
-            ScheduleChangeType type;
-            try {
-                type = ScheduleChangeType.of(change.type());
-            } catch (BizException ex) {
-                throw BizException.param("type", "非法的变更类型: " + change.type());
-            }
-            validateRequiredFields(change, type);
-            // 目标日期必须在 month 内；当月已过日期整单拒绝
-            LocalDate targetDate = switch (type) {
-                case ADD, DEFER_MAKEUP -> parseDate(change.date(), "date");
-                case MOVE -> parseDate(change.toDate(), "toDate");
-                case UPDATE -> change.date() == null ? null : parseDate(change.date(), "date");
-                default -> null;
-            };
-            if (targetDate != null) {
-                if (!YearMonth.from(targetDate).equals(month)) {
-                    throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
-                }
-                if (!editablePolicy.isDateEditable(month, targetDate, today)) {
-                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
-                }
-            }
-        }
+        validateLegacyChanges(req.changes(), month, today);
 
         // ---- 步骤 2：预加载内存态
         List<Slot> slotEntities = slotMapper.selectList(new LambdaQueryWrapper<Slot>()
@@ -487,6 +456,7 @@ public class ScheduleService {
                         deferredById, courseById, poolCourse, slotById, studentNameById, state, usedOriginIds,
                         placedOriginIds, conflictOriginReason, placedByOrigin, placedDate, placedSlot,
                         saved, conflicts);
+                default -> throw new IllegalStateException("未知变更类型: " + type);
             }
         }
 
@@ -498,6 +468,53 @@ public class ScheduleService {
                 .eq(Lesson::getTeacherId, teacherId)
                 .eq(Lesson::getStatus, com.css.common.enums.LessonStatus.DEFERRED_PENDING.getCode()));
         int leftCount = leftRaw == null ? 0 : leftRaw.intValue();
+        DeferredSummaryVO summary = buildDeferredSummary(deferredBefore, leftCount, placedOriginIds.size(),
+                placedByOrigin, placedDate, placedSlot, conflictOriginReason, courseById, studentById,
+                subjectNameById);
+
+        return new ScheduleSaveResultVO(saved, conflicts, bills, summary);
+    }
+
+    private void validateLegacyChanges(List<ScheduleChangeRequest> changes, YearMonth month, LocalDate today) {
+        Set<String> clientIds = new HashSet<>();
+        for (ScheduleChangeRequest change : changes) {
+            if (change == null || change.clientId() == null || change.clientId().isBlank()) {
+                throw BizException.param("clientId", "clientId 不能为空");
+            }
+            if (!clientIds.add(change.clientId())) {
+                throw BizException.param("clientId", "clientId 在请求内必须唯一: " + change.clientId());
+            }
+            ScheduleChangeType type;
+            try {
+                type = ScheduleChangeType.of(change.type());
+            } catch (BizException ex) {
+                throw BizException.param("type", "非法的变更类型: " + change.type());
+            }
+            validateRequiredFields(change, type);
+            // 目标日期必须在 month 内；当月已过日期整单拒绝
+            LocalDate targetDate = switch (type) {
+                case ADD, DEFER_MAKEUP -> parseDate(change.date(), "date");
+                case MOVE -> parseDate(change.toDate(), "toDate");
+                case UPDATE -> change.date() == null ? null : parseDate(change.date(), "date");
+                default -> null;
+            };
+            if (targetDate != null) {
+                if (!YearMonth.from(targetDate).equals(month)) {
+                    throw BizException.param("date", "变更目标日期必须落在请求月份 " + MonthUtil.format(month) + " 内");
+                }
+                if (!editablePolicy.isDateEditable(month, targetDate, today)) {
+                    throw BizException.of(ErrorCode.SCHEDULE_READONLY, "该日期不在可编辑范围内");
+                }
+            }
+        }
+    }
+
+    private DeferredSummaryVO buildDeferredSummary(List<Lesson> deferredBefore, int leftCount, int placedCount,
+                                                   Map<Long, SavedChangeVO> placedByOrigin,
+                                                   Map<Long, LocalDate> placedDate, Map<Long, Long> placedSlot,
+                                                   Map<Long, ScheduleConflictReason> conflictOriginReason,
+                                                   Map<Long, Course> courseById, Map<Long, Student> studentById,
+                                                   Map<Long, String> subjectNameById) {
         List<DeferredSummaryItemVO> items = new ArrayList<>();
         for (Lesson origin : deferredBefore) {
             Long originId = origin.getId();
@@ -530,10 +547,7 @@ public class ScheduleService {
                     subjectIdOfLesson, subjectName, origin.getBelongMonth(), outcome, reason, reasonLabel,
                     newLessonId, date, slotId));
         }
-        DeferredSummaryVO summary = new DeferredSummaryVO(deferredBefore.size(), placedOriginIds.size(),
-                leftCount, items);
-
-        return new ScheduleSaveResultVO(saved, conflicts, bills, summary);
+        return new DeferredSummaryVO(deferredBefore.size(), placedCount, leftCount, items);
     }
 
     // ------------------------------------------------------------------ ADD
@@ -745,25 +759,8 @@ public class ScheduleService {
                         lesson.getId(), null, ScheduleConflictReason.STUDENT_NOT_AVAILABLE, null));
                 return;
             }
-            ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
-                    state, targetDate, targetSlotId, lesson.getId()).orElse(null);
-            if (occupied != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, change.studentId(),
-                        lesson.getId(), null, ScheduleConflictReason.CELL_OCCUPIED, occupied));
-                return;
-            }
-            ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
-                    state, change.studentId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (overlap != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, change.studentId(),
-                        lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
-                return;
-            }
-            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
-                    state, teacherId, targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (teacherOverlap != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, change.studentId(),
-                        lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+            if (hasUpdateConflict(change, change.studentId(), teacherId, lesson, targetDate, targetSlotId,
+                    targetSlot, state, conflicts)) {
                 return;
             }
             lessonStateService.cancelUnbilled(lesson, source, new OpMeta("取消排课（更换学生）", null));
@@ -776,25 +773,8 @@ public class ScheduleService {
                     lesson.getId(), created.getId(), null));
         } else {
             // 仅改日期/时段：按 MOVE 语义（同月）
-            ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
-                    state, targetDate, targetSlotId, lesson.getId()).orElse(null);
-            if (occupied != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, lesson.getStudentId(),
-                        lesson.getId(), null, ScheduleConflictReason.CELL_OCCUPIED, occupied));
-                return;
-            }
-            ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
-                    state, lesson.getStudentId(), targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (overlap != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, lesson.getStudentId(),
-                        lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
-                return;
-            }
-            ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
-                    state, teacherId, targetDate, targetSlot, lesson.getId()).orElse(null);
-            if (teacherOverlap != null) {
-                conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, lesson.getStudentId(),
-                        lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+            if (hasUpdateConflict(change, lesson.getStudentId(), teacherId, lesson, targetDate, targetSlotId,
+                    targetSlot, state, conflicts)) {
                 return;
             }
             LessonStateService.RescheduleResult result = lessonStateService.reschedule(
@@ -804,6 +784,34 @@ public class ScheduleService {
             saved.add(new SavedChangeVO(change.clientId(), ScheduleChangeType.UPDATE.getCode(),
                     lesson.getId(), result.newLesson().getId(), null));
         }
+    }
+
+    private boolean hasUpdateConflict(ScheduleChangeRequest change, Long studentId, Long teacherId, Lesson lesson,
+                                      LocalDate targetDate, Long targetSlotId, Slot targetSlot,
+                                      ScheduleConflictChecker.ScheduleState state,
+                                      List<ScheduleConflictVO> conflicts) {
+        ConflictOccupantVO occupied = conflictChecker.checkCellOccupied(
+                state, targetDate, targetSlotId, lesson.getId()).orElse(null);
+        if (occupied != null) {
+            conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    lesson.getId(), null, ScheduleConflictReason.CELL_OCCUPIED, occupied));
+            return true;
+        }
+        ConflictOccupantVO overlap = conflictChecker.checkStudentOverlap(
+                state, studentId, targetDate, targetSlot, lesson.getId()).orElse(null);
+        if (overlap != null) {
+            conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    lesson.getId(), null, ScheduleConflictReason.TIME_OVERLAP, overlap));
+            return true;
+        }
+        ConflictOccupantVO teacherOverlap = conflictChecker.checkTeacherOverlap(
+                state, teacherId, targetDate, targetSlot, lesson.getId()).orElse(null);
+        if (teacherOverlap != null) {
+            conflicts.add(conflict(change, change.lessonId(), targetDate, targetSlotId, studentId,
+                    lesson.getId(), null, ScheduleConflictReason.TEACHER_TIME_OVERLAP, teacherOverlap));
+            return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ DEFER_MAKEUP
@@ -939,6 +947,7 @@ public class ScheduleService {
                 require(change.slotId() != null, "slotId", "DEFER_MAKEUP 需提供 slotId");
             }
             case UPDATE -> require(change.lessonId() != null, "lessonId", "UPDATE 需提供 lessonId");
+            default -> throw new IllegalStateException("未知变更类型: " + type);
         }
     }
 

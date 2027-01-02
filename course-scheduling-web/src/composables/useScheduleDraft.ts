@@ -21,17 +21,17 @@ export const DRAFT_SCHEMA_VERSION = 1
 /** clientId 自增序号：与时间戳组合，保证请求内唯一且 1–64 字符 */
 let seq = 0
 
-function nextClientId(): string {
+const nextClientId = (): string => {
   return `c-${Date.now().toString(36)}-${(++seq).toString(36)}`
-}
+};
 
 /** localStorage key：draft:{teacherId}:{month}:{subjectId} */
-export function draftStorageKey(ctx: DraftContext): string {
+export const draftStorageKey = (ctx: DraftContext): string => {
   return `draft:${ctx.teacherId}:${ctx.month}:${ctx.subjectId}`
-}
+};
 
 /** 从网格提取基线指纹：课次五元组按 id 升序、顺延 id 升序；与 days/cells 顺序无关 */
-export function computeGridSnapshot(grid: ScheduleGridVO): DraftBaseSnapshot {
+export const computeGridSnapshot = (grid: ScheduleGridVO): DraftBaseSnapshot => {
   const lessons: DraftLessonSnapshot[] = []
   for (const day of grid.days ?? []) {
     for (const cell of day.cells ?? []) {
@@ -45,14 +45,14 @@ export function computeGridSnapshot(grid: ScheduleGridVO): DraftBaseSnapshot {
 
   const deferredIds = (grid.deferred ?? []).map((card) => card.originLessonId).sort((a, b) => a - b)
   return { lessons, deferredIds }
-}
+};
 
 /** 结构深比较（JSON 序列化即可，元组顺序固定） */
-export function isSameSnapshot(a: DraftBaseSnapshot, b: DraftBaseSnapshot): boolean {
+export const isSameSnapshot = (a: DraftBaseSnapshot, b: DraftBaseSnapshot): boolean => {
   return JSON.stringify(a) === JSON.stringify(b)
-}
+};
 
-function isDraftChange(value: unknown): value is DraftChange {
+const isDraftChange = (value: unknown): value is DraftChange => {
   if (!value || typeof value !== 'object') return false
   const c = value as Record<string, unknown>
   if (typeof c.clientId !== 'string' || !c.clientId) return false
@@ -68,10 +68,10 @@ function isDraftChange(value: unknown): value is DraftChange {
     default:
       return false
   }
-}
+};
 
 /** 解析并校验存储草稿；任何不兼容 / 损坏数据返回 null（调用方清除该 key） */
-export function parseStoredDraft(raw: string | null, ctx: DraftContext): ScheduleDraft | null {
+export const parseStoredDraft = (raw: string | null, ctx: DraftContext): ScheduleDraft | null => {
   if (!raw) return null
   let parsed: unknown
   try {
@@ -97,17 +97,17 @@ export function parseStoredDraft(raw: string | null, ctx: DraftContext): Schedul
     baseSnapshot: base as DraftBaseSnapshot,
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
   }
-}
+};
 
 /**
  * 逐条校验草稿可重放性，丢弃失效项。
  * 同一 lessonId 的 MOVE/REMOVE 异常并存时保留队列中最后一条；其余保持原顺序。
  */
-export function reconcileDraft(
+export const reconcileDraft = (
   draft: ScheduleDraft,
   grid: ScheduleGridVO,
   _ctx: DraftContext,
-): { changes: DraftChange[]; dropped: DraftChange[] } {
+): { changes: DraftChange[]; dropped: DraftChange[] } => {
   const changes: DraftChange[] = []
   const dropped: DraftChange[] = []
   if (grid.editable === false) return { changes: [], dropped: [...draft.changes] }
@@ -187,10 +187,10 @@ export function reconcileDraft(
     if (!kept.includes(change)) dropped.push(change)
   }
   return { changes: kept, dropped }
-}
+};
 
 /** 无变更时移除草稿；否则写入完整结构（含最新基线与时间戳） */
-export function useScheduleDraft() {
+export const useScheduleDraft = () => {
   const ctx = ref<DraftContext | null>(null)
   const changes = ref<DraftChange[]>([])
   const conflicts = ref<Record<string, ScheduleConflictVO>>({})
@@ -204,11 +204,11 @@ export function useScheduleDraft() {
 
   type ConflictMap = Record<string, ScheduleConflictVO>
 
-  function removeStore(): void {
+  const removeStore = (): void => {
     if (key.value) localStorage.removeItem(key.value)
-  }
+  };
 
-  function persist(): void {
+  const persist = (): void => {
     if (!key.value) return
     if (changes.value.length === 0) {
       removeStore()
@@ -222,16 +222,16 @@ export function useScheduleDraft() {
       updatedAt: new Date().toISOString(),
     }
     localStorage.setItem(key.value, JSON.stringify(value))
-  }
+  };
 
-  function resetState(): void {
+  const resetState = (): void => {
     changes.value = []
     conflicts.value = {}
     restored.value = false
     staleWarning.value = null
-  }
+  };
 
-  function init(grid: ScheduleGridVO, nextCtx: DraftContext): DraftRestoreResult {
+  const init = (grid: ScheduleGridVO, nextCtx: DraftContext): DraftRestoreResult => {
     ctx.value = nextCtx
     const empty: DraftRestoreResult = { restored: false, restoredCount: 0, dropped: [], stale: false, warning: null }
     baseSnapshot = computeGridSnapshot(grid)
@@ -266,26 +266,26 @@ export function useScheduleDraft() {
     if (kept.length > 0) persist()
     else removeStore()
     return { restored: restored.value, restoredCount: kept.length, dropped, stale, warning }
-  }
+  };
 
   /** 保存后刷新网格：更新基线但保留变更与冲突，不产生 stale 提示 */
-  function rebase(grid: ScheduleGridVO): void {
+  const rebase = (grid: ScheduleGridVO): void => {
     baseSnapshot = computeGridSnapshot(grid)
     persist()
-  }
+  };
 
-  function addFromPool(studentId: number, date: string, slotId: number): ScheduleAddChange {
+  const addFromPool = (studentId: number, date: string, slotId: number): ScheduleAddChange => {
     const change: ScheduleAddChange = { clientId: nextClientId(), type: 'ADD', studentId, date, slotId }
     changes.value = [...changes.value, change]
     persist()
     return change
-  }
+  };
 
-  function moveLesson(
+  const moveLesson = (
     lesson: { id: number; lessonDate: string; slotId: number | null },
     toDate: string,
     toSlotId: number,
-  ): 'moved' | 'reset' {
+  ): 'moved' | 'reset' => {
     const related = changes.value.filter(
       (c) => (c.type === 'MOVE' || c.type === 'REMOVE') && c.lessonId === lesson.id,
     )
@@ -316,9 +316,9 @@ export function useScheduleDraft() {
     changes.value = [...changes.value.filter((c) => !removedIds.includes(c.clientId)), move]
     persist()
     return 'moved'
-  }
+  };
 
-  function moveVirtual(clientId: string, toDate: string, toSlotId: number): void {
+  const moveVirtual = (clientId: string, toDate: string, toSlotId: number): void => {
     const hit = changes.value.find((c) => c.clientId === clientId)
     if (!hit) return
     let updated: DraftChange
@@ -328,9 +328,9 @@ export function useScheduleDraft() {
     changes.value = changes.value.map((c) => (c.clientId === clientId ? updated : c))
     delete conflicts.value[clientId]
     persist()
-  }
+  };
 
-  function removeLesson(lessonId: number): void {
+  const removeLesson = (lessonId: number): void => {
     const related = changes.value.filter(
       (c) => (c.type === 'MOVE' || c.type === 'REMOVE') && c.lessonId === lessonId,
     )
@@ -344,15 +344,15 @@ export function useScheduleDraft() {
     const remove: ScheduleRemoveChange = { clientId: nextClientId(), type: 'REMOVE', lessonId }
     changes.value = [...changes.value.filter((c) => !removedIds.includes(c.clientId)), remove]
     persist()
-  }
+  };
 
-  function removeVirtual(clientId: string): void {
+  const removeVirtual = (clientId: string): void => {
     changes.value = changes.value.filter((c) => c.clientId !== clientId)
     delete conflicts.value[clientId]
     persist()
-  }
+  };
 
-  function makeupDeferred(originLessonId: number, date: string, slotId: number): ScheduleDeferMakeupChange {
+  const makeupDeferred = (originLessonId: number, date: string, slotId: number): ScheduleDeferMakeupChange => {
     const existing = changes.value.find(
       (c): c is ScheduleDeferMakeupChange => c.type === 'DEFER_MAKEUP' && c.originLessonId === originLessonId,
     )
@@ -373,9 +373,9 @@ export function useScheduleDraft() {
     changes.value = [...changes.value, change]
     persist()
     return change
-  }
+  };
 
-  function applySaveResult(result: Pick<ScheduleSaveResultVO, 'saved' | 'conflicts'>): void {
+  const applySaveResult = (result: Pick<ScheduleSaveResultVO, 'saved' | 'conflicts'>): void => {
     const savedIds = new Set((result.saved ?? []).map((s) => s.clientId))
     changes.value = changes.value.filter((c) => !savedIds.has(c.clientId))
     const keptIds = new Set(changes.value.map((c) => c.clientId))
@@ -386,8 +386,9 @@ export function useScheduleDraft() {
     conflicts.value = nextConflicts
     if (changes.value.length === 0) clear()
     else persist()
-  }
+  };
 
+  // eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
   function clear(): void {
     resetState()
     removeStore()
@@ -413,4 +414,4 @@ export function useScheduleDraft() {
     applySaveResult,
     clear,
   }
-}
+};

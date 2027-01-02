@@ -11,6 +11,7 @@ import com.css.common.enums.StudentStatus;
 import com.css.common.dict.DictItemVO;
 import com.css.common.dict.DictService;
 import com.css.common.dict.DictType;
+import com.css.common.file.UploadUrlSigner;
 import com.css.common.log.entity.Attachment;
 import com.css.common.log.vo.AttachmentVO;
 import com.css.common.log.vo.OperationLogRow;
@@ -51,15 +52,18 @@ public class OperationLogService {
     private final AttachmentMapper attachmentMapper;
     private final ObjectMapper objectMapper;
     private final DictService dictService;
+    private final UploadUrlSigner uploadUrlSigner;
 
     public OperationLogService(OperationLogMapper operationLogMapper,
                                AttachmentMapper attachmentMapper,
                                ObjectMapper objectMapper,
-                               DictService dictService) {
+                               DictService dictService,
+                               UploadUrlSigner uploadUrlSigner) {
         this.operationLogMapper = operationLogMapper;
         this.attachmentMapper = attachmentMapper;
         this.objectMapper = objectMapper;
         this.dictService = dictService;
+        this.uploadUrlSigner = uploadUrlSigner;
     }
 
     /**
@@ -130,7 +134,11 @@ public class OperationLogService {
         String sourceClient = q.sourceClient() == null ? null : q.sourceClient().getCode();
         LocalDateTime from = q.fromDate() == null ? null : q.fromDate().atStartOfDay();
         LocalDateTime to = q.toDate() == null ? null : q.toDate().atTime(LocalTime.MAX);
-        String keyword = q.keyword() == null || q.keyword().isBlank() ? null : escapeLike(q.keyword().trim());
+        String rawKeyword = q.keyword() == null ? null : q.keyword().trim();
+        if (rawKeyword != null && rawKeyword.length() > 20) {
+            throw BizException.param("keyword", "搜索关键字不能超过 20 个字符");
+        }
+        String keyword = rawKeyword == null || rawKeyword.isEmpty() ? null : escapeLike(rawKeyword);
 
         long total = operationLogMapper.countRowsFiltered(q.teacherId(), q.studentId(),
                 objectType, null, action, sourceClient, q.actorId(), from, to, keyword);
@@ -163,7 +171,7 @@ public class OperationLogService {
         if (attachments != null) {
             for (Attachment attachment : attachments) {
                 attachmentMap.computeIfAbsent(attachment.getLogId(), key -> new ArrayList<>())
-                        .add(new AttachmentVO(attachment.getId(), attachment.getUrl()));
+                        .add(new AttachmentVO(attachment.getId(), uploadUrlSigner.sign(attachment.getUrl())));
             }
         }
         Map<String, String> reasonLabels = new HashMap<>();

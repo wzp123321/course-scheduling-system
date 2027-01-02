@@ -47,15 +47,15 @@ const selectedIds = computed<number[]>(() => {
 const locked = computed(() => props.expired || props.submitting === true)
 const canSubmit = computed(() => !locked.value && selectedIds.value.length > 0)
 
-function candidateKey(candidate: { type: string; id: number }): string {
+const candidateKey = (candidate: { type: string; id: number }): string => {
   return `${candidate.type}-${candidate.id}`
-}
+};
 
-function onSingleChange(value: string | number | boolean | undefined): void {
+const onSingleChange = (value: string | number | boolean | undefined): void => {
   singleId.value = typeof value === 'number' ? value : null
-}
+};
 
-function submit(): void {
+const submit = (): void => {
   if (!canSubmit.value) return
   const picked = candidates.value.filter((item) => selectedIds.value.includes(item.id))
   if (picked.length === 0) return
@@ -63,7 +63,7 @@ function submit(): void {
     ids: picked.map((item) => item.id),
     labels: picked.map((item) => item.label),
   })
-}
+};
 </script>
 
 <template>
@@ -164,12 +164,8 @@ function submit(): void {
   font-size: 12.5px;
   line-height: 1.7;
 }
-.agent-clarify-card :deep(.el-card__header) {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.agent-clarify-card :deep(.el-card__body) {
-  padding: 10px 12px;
+.agent-clarify-card {
+  --el-card-padding: 10px 12px;
 }
 .agent-clarify-head {
   display: flex;

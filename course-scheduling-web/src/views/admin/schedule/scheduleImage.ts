@@ -57,7 +57,7 @@ export interface ScheduleImageLayout {
  * 月历版式：日期是行、时间段是列，单元格留给自己需要显示的学生姓名。
  * 时段列过少时保持最大列宽并居中，时段过多时横向扩展，避免挤压姓名。
  */
-export function planScheduleImageLayout(matrix: ScheduleExportMatrix): ScheduleImageLayout {
+export const planScheduleImageLayout = (matrix: ScheduleExportMatrix): ScheduleImageLayout => {
   const slotCount = matrix.slots.length
   const availableForSlots = SCHEDULE_IMAGE_WIDTH - PAGE_PADDING * 2 - DATE_COLUMN_WIDTH
   const slotWidth =
@@ -87,16 +87,16 @@ export function planScheduleImageLayout(matrix: ScheduleExportMatrix): ScheduleI
     bodyHeight,
     footerTop,
   }
-}
+};
 
-function roundedRect(
+const roundedRect = (
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   width: number,
   height: number,
   radius: number,
-): void {
+): void => {
   const r = Math.min(radius, width / 2, height / 2)
   ctx.beginPath()
   ctx.moveTo(x + r, y)
@@ -105,34 +105,29 @@ function roundedRect(
   ctx.arcTo(x, y + height, x, y, r)
   ctx.arcTo(x, y, x + width, y, r)
   ctx.closePath()
-}
+};
 
-function ellipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+const ellipsis = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string => {
   if (maxWidth <= 0) return ''
   if (ctx.measureText(text).width <= maxWidth) return text
   const chars = Array.from(text)
   while (chars.length > 0 && ctx.measureText(`${chars.join('')}…`).width > maxWidth) chars.pop()
   return chars.length > 0 ? `${chars.join('')}…` : ''
-}
+};
 
-function slotCaption(slot: ScheduleExportMatrix['slots'][number]): string {
+const slotCaption = (slot: ScheduleExportMatrix['slots'][number]): string => {
   if (!slot.startTime || !slot.endTime) return ''
   return `${slot.startTime}-${slot.endTime}`
-}
+};
 
-function drawPage(
+const drawPageHeader = (
   ctx: CanvasRenderingContext2D,
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
   layout: ScheduleImageLayout,
-): void {
-  const { width, tableX, tableY, tableWidth, dateColumnWidth, slotWidth, headerHeight, rowHeights } = layout
-  const slotCount = matrix.slots.length
-  const totalLessons = students.reduce((total, student) => total + student.lessons.length, 0)
-  const draftCount = countDraftScheduleExportLessons(students)
-  const conflictCount = countConflictScheduleExportLessons(students)
-
+): void => {
+  const { width, tableX, tableWidth } = layout
   ctx.fillStyle = COLOR.white
   ctx.fillRect(0, 0, width, layout.height)
   ctx.fillStyle = COLOR.primary
@@ -147,16 +142,19 @@ function drawPage(
   ctx.fillStyle = COLOR.secondary
   ctx.font = `400 13px ${FONT_FAMILY}`
   ctx.textAlign = 'right'
-  ctx.fillText(`共 ${matrix.days.length} 天 · ${slotCount} 个时段`, tableX + tableWidth, 55)
+  ctx.fillText(`共 ${matrix.days.length} 天 · ${matrix.slots.length} 个时段`, tableX + tableWidth, 55)
 
   ctx.textAlign = 'left'
   const names = students.map((student) => student.name).join('、')
+  const totalLessons = students.reduce((total, student) => total + student.lessons.length, 0)
   const subtitle = `学科：${meta.subjectName}　所选学生（${students.length}人）：${names}　共 ${totalLessons} 节`
   ctx.fillStyle = COLOR.secondary
   ctx.font = `400 14px ${FONT_FAMILY}`
   ctx.fillText(ellipsis(ctx, subtitle, tableWidth), tableX, 83)
+};
 
-  // 表头：蓝色底，左侧日期列 + 各时间段列。
+const drawTableHeader = (ctx: CanvasRenderingContext2D, matrix: ScheduleExportMatrix, layout: ScheduleImageLayout): void => {
+  const { tableX, tableY, tableWidth, dateColumnWidth, slotWidth, headerHeight } = layout
   ctx.fillStyle = COLOR.primary
   roundedRect(ctx, tableX, tableY, tableWidth, headerHeight, 10)
   ctx.fill()
@@ -178,8 +176,10 @@ function drawPage(
       ctx.fillText(ellipsis(ctx, slot.name, slotWidth - 16), centerX, tableY + headerHeight / 2)
     }
   })
+};
 
-  // 表格主体：每个日期一行，每个时间段一列，单元格内只画所选学生的姓名。
+const drawTableBody = (ctx: CanvasRenderingContext2D, matrix: ScheduleExportMatrix, layout: ScheduleImageLayout): void => {
+  const { tableX, tableY, dateColumnWidth, slotWidth, headerHeight, rowHeights } = layout
   let rowTop = tableY + headerHeight
   matrix.days.forEach((day, dayIndex) => {
     const rowHeight = rowHeights[dayIndex]
@@ -221,8 +221,10 @@ function drawPage(
     })
     rowTop += rowHeight
   })
+};
 
-  // 细线网格 + 外边框。
+const drawTableGrid = (ctx: CanvasRenderingContext2D, matrix: ScheduleExportMatrix, layout: ScheduleImageLayout): void => {
+  const { tableX, tableY, tableWidth, dateColumnWidth, slotWidth, headerHeight, rowHeights } = layout
   ctx.strokeStyle = COLOR.rowLine
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -232,7 +234,7 @@ function drawPage(
     ctx.moveTo(tableX + 1, lineY + 0.5)
     ctx.lineTo(tableX + tableWidth - 1, lineY + 0.5)
   }
-  for (let index = 0; index <= slotCount; index += 1) {
+  for (let index = 0; index <= matrix.slots.length; index += 1) {
     const x = tableX + dateColumnWidth + slotWidth * index + 0.5
     ctx.moveTo(x, tableY + headerHeight)
     ctx.lineTo(x, tableY + headerHeight + layout.bodyHeight)
@@ -241,13 +243,22 @@ function drawPage(
   ctx.strokeStyle = COLOR.border
   ctx.lineWidth = 1.4
   ctx.strokeRect(tableX, tableY, tableWidth, headerHeight + layout.bodyHeight)
+};
 
-  // 页脚：保留所选范围与草稿提醒。
+const drawPageFooter = (
+  ctx: CanvasRenderingContext2D,
+  layout: ScheduleImageLayout,
+  meta: ScheduleExportMeta,
+  totalLessons: number,
+  draftCount: number,
+  conflictCount: number,
+): void => {
+  const { tableX, tableWidth, footerTop } = layout
   ctx.strokeStyle = COLOR.rowLine
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(tableX, layout.footerTop - 7)
-  ctx.lineTo(tableX + tableWidth, layout.footerTop - 7)
+  ctx.moveTo(tableX, footerTop - 7)
+  ctx.lineTo(tableX + tableWidth, footerTop - 7)
   ctx.stroke()
 
   ctx.textBaseline = 'middle'
@@ -256,7 +267,7 @@ function drawPage(
   ctx.font = `400 12.5px ${FONT_FAMILY}`
   const exportTime = `导出时间：${meta.generatedAt}`
   ctx.textAlign = 'right'
-  ctx.fillText(exportTime, tableX + tableWidth, layout.footerTop + 12)
+  ctx.fillText(exportTime, tableX + tableWidth, footerTop + 12)
   const timeWidth = ctx.measureText(exportTime).width
   ctx.textAlign = 'left'
   let scopeText = `仅包含所选学生的排课　共 ${totalLessons} 节`
@@ -264,28 +275,41 @@ function drawPage(
   if (draftCount > 0) {
     scopeText += `　含 ${draftCount} 项未保存草稿${conflictCount ? `（${conflictCount} 项冲突）` : ''}`
   }
-  ctx.fillText(
-    ellipsis(ctx, scopeText, tableWidth - timeWidth - 28),
-    tableX,
-    layout.footerTop + 12,
-  )
-}
+  ctx.fillText(ellipsis(ctx, scopeText, tableWidth - timeWidth - 28), tableX, footerTop + 12)
+};
 
-function toPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+const drawPage = (
+  ctx: CanvasRenderingContext2D,
+  students: readonly ScheduleExportStudent[],
+  matrix: ScheduleExportMatrix,
+  meta: ScheduleExportMeta,
+  layout: ScheduleImageLayout,
+): void => {
+  const totalLessons = students.reduce((total, student) => total + student.lessons.length, 0)
+  const draftCount = countDraftScheduleExportLessons(students)
+  const conflictCount = countConflictScheduleExportLessons(students)
+  drawPageHeader(ctx, students, matrix, meta, layout)
+  drawTableHeader(ctx, matrix, layout)
+  drawTableBody(ctx, matrix, layout)
+  drawTableGrid(ctx, matrix, layout)
+  drawPageFooter(ctx, layout, meta, totalLessons, draftCount, conflictCount)
+};
+
+const toPngBlob = (canvas: HTMLCanvasElement): Promise<Blob> => {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
       else reject(new Error('排课图片生成失败，请重试或改用 Excel 导出'))
     }, 'image/png')
   })
-}
+};
 
 /** 为所选学生生成一张完整的月历课表图片：行是日期，列是时段，单元格是学生。 */
-export async function renderScheduleImage(
+export const renderScheduleImage = async (
   students: readonly ScheduleExportStudent[],
   matrix: ScheduleExportMatrix,
   meta: ScheduleExportMeta,
-): Promise<Blob> {
+): Promise<Blob> => {
   const layout = planScheduleImageLayout(matrix)
   if (layout.height > MAX_CANVAS_PIXEL_HEIGHT) {
     throw new Error('排课内容过多，图片过大，请改用 Excel 导出')
@@ -299,4 +323,4 @@ export async function renderScheduleImage(
   ctx.scale(scale, scale)
   drawPage(ctx, students, matrix, meta, layout)
   return toPngBlob(canvas)
-}
+};

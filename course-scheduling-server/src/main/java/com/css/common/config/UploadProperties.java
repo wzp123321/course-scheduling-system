@@ -27,6 +27,9 @@ public class UploadProperties {
     /** 允许的图片扩展名（小写、不含点）。 */
     private List<String> allowedExtensions = new ArrayList<>(List.of("jpg", "jpeg", "png", "webp", "gif"));
 
+    /** 图片访问签名有效期（秒），默认 10 分钟。 */
+    private long signedUrlTtlSeconds = 600L;
+
     /** 允许的扩展名集合（全小写）。 */
     public Set<String> allowedExtensionSet() {
         Set<String> set = new LinkedHashSet<>();

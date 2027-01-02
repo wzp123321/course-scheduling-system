@@ -306,8 +306,8 @@ class SecurityAndMetaApiTest extends AbstractApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(40003));
 
-        // 静态上传资源 GET 放行（无令牌不返回 401；文件不存在走默认 404）
+        // 静态上传资源需短期签名：无签名直接拒绝（不再匿名公开）
         mockMvc.perform(get("/uploads/2026/12/not-exists.png"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
     }
 }

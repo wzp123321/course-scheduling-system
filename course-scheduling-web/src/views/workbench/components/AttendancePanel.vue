@@ -65,9 +65,9 @@ const days = computed(() => {
 })
 const isTrail = (item: AttendanceLessonVO): boolean => item.lesson.status === 'RESCHEDULED' || item.lesson.status === 'CANCELLED'
 const normTime = (value: string | null | undefined): string => (value ?? '').slice(0, 5)
-function slotKey(slot: { slotName: string; slotStart: string; slotEnd: string }): string {
+const slotKey = (slot: { slotName: string; slotStart: string; slotEnd: string }): string => {
   return `${slot.slotName ?? ''}|${normTime(slot.slotStart)}|${normTime(slot.slotEnd)}`
-}
+};
 const cells = computed(() => {
   const map = new Map<string, CellGroup>()
   for (const item of data.value?.lessons ?? []) {
@@ -84,18 +84,18 @@ const cells = computed(() => {
   }
   return map
 })
-function cellItems(date: string, slot: AttendanceSlotVO): AttendanceLessonVO[] {
+const cellItems = (date: string, slot: AttendanceSlotVO): AttendanceLessonVO[] => {
   const group = cells.value.get(`${date}|${slotKey(slot)}`)
   if (!group) return []
   return group.live.length ? group.live : group.trails
-}
+};
 /** 同格被隐藏的留痕课次，进详情展示 */
-function cellTrails(date: string, slot: AttendanceSlotVO, item: AttendanceLessonVO): AttendanceLessonVO[] {
+const cellTrails = (date: string, slot: AttendanceSlotVO, item: AttendanceLessonVO): AttendanceLessonVO[] => {
   const group = cells.value.get(`${date}|${slotKey(slot)}`)
   if (!group || !group.live.includes(item)) return []
   return group.trails
-}
-function statusText(item: AttendanceLessonVO): string {
+};
+const statusText = (item: AttendanceLessonVO): string => {
   const l = item.lesson
   if (l.status === 'PENDING') return l.pausedPending ? '暂停待排' : '待上'
   if (l.status === 'COMPLETED') return '已上'
@@ -104,19 +104,19 @@ function statusText(item: AttendanceLessonVO): string {
   if (l.status === 'RESCHEDULED') return '已调课'
   if (l.status === 'CANCELLED') return '已取消'
   return l.statusLabel || l.status
-}
-function needsReason(item: AttendanceLessonVO): boolean {
+};
+const needsReason = (item: AttendanceLessonVO): boolean => {
   return item.lesson.status === 'LEAVE' || (item.lesson.status === 'PENDING' && item.lesson.pausedPending)
-}
-function reasonShort(item: AttendanceLessonVO): string {
+};
+const reasonShort = (item: AttendanceLessonVO): string => {
   const r = item.reason
   if (r.state === 'STRUCTURED') return `${r.typeLabel || r.type || ''} · ${r.detail || ''}`
   if (r.state === 'LEGACY') return `未分类历史说明 · ${r.detail || ''}`
   return '未填写原因'
-}
-function isDoneMakeup(item: AttendanceLessonVO): boolean {
+};
+const isDoneMakeup = (item: AttendanceLessonVO): boolean => {
   return !!item.makeup && !!item.makeup.lessonDate && ['COMPLETED', 'PARTIAL'].includes(item.makeup.status)
-}
+};
 const completedMakeupCount = computed(
   () => (data.value?.deferrals.items ?? []).filter((item) => isDoneMakeup(item)).length,
 )
@@ -151,7 +151,7 @@ const hasDeferrals = computed(() => {
   )
 })
 
-async function load(): Promise<void> {
+const load = async (): Promise<void> => {
   const my = ++seq
   loading.value = true
   error.value = false
@@ -170,7 +170,7 @@ async function load(): Promise<void> {
       loaded.value = true
     }
   }
-}
+};
 
 onMounted(() => {
   void load()
@@ -187,6 +187,7 @@ watch(
 )
 
 /** 下拉筛选或「返回原月份」时清掉临时定位状态，但保留用户选择的月份。 */
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function resetMonthView(): void {
   data.value = null
   returnMonth.value = null
@@ -197,7 +198,7 @@ function resetMonthView(): void {
 }
 
 /** 面板内的月份跳转先本地生效并通知父级；父级回传同一月份时不会重复请求。 */
-async function switchMonth(target: string): Promise<void> {
+const switchMonth = async (target: string): Promise<void> => {
   if (target === month.value) return
   month.value = target
   data.value = null
@@ -206,62 +207,63 @@ async function switchMonth(target: string): Promise<void> {
   hideHoverNow()
   emit('update:month', target)
   await load()
-}
+};
 
-async function onFilterChange(): Promise<void> {
+const onFilterChange = async (): Promise<void> => {
   returnMonth.value = null
   locatedLessonId.value = null
   historyExpanded.value = false
   deferralsOpen.value = false
   hideHoverNow()
   await load()
-}
+};
 
-async function scrollLocated(): Promise<void> {
+const scrollLocated = async (): Promise<void> => {
   await nextTick()
   if (locatedLessonId.value === null) return
   const el = document.querySelector(`[data-attendance-lesson="${locatedLessonId.value}"]`) as HTMLElement | null
   el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-}
+};
 
-async function goMakeup(item: AttendanceLessonVO): Promise<void> {
+const goMakeup = async (item: AttendanceLessonVO): Promise<void> => {
   const m = item.makeup
   if (!m || !isDoneMakeup(item) || !m.lessonDate) return
   returnMonth.value = monthText.value
   locatedLessonId.value = m.lessonId
   await switchMonth(m.lessonDate.slice(0, 7))
   await scrollLocated()
-}
+};
 
-async function backToOriginal(): Promise<void> {
+const backToOriginal = async (): Promise<void> => {
   const target = returnMonth.value
   if (!target) return
   returnMonth.value = null
   locatedLessonId.value = null
   await switchMonth(target)
-}
+};
 
-async function jumpToPendingMonth(target: string): Promise<void> {
+const jumpToPendingMonth = async (target: string): Promise<void> => {
   returnMonth.value = null
   locatedLessonId.value = null
   await switchMonth(target)
-}
+};
 
 /* 悬停详情：延迟约 250ms 出现，卡片自身可进入并保持；点击 / 键盘 / 触摸固定到抽屉。 */
 const hover = ref<HoverState | null>(null)
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
-function clearTimers(): void {
+const clearTimers = (): void => {
   if (showTimer) clearTimeout(showTimer)
   if (hideTimer) clearTimeout(hideTimer)
   showTimer = null
   hideTimer = null
-}
+};
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function hideHoverNow(): void {
   clearTimers()
   hover.value = null
 }
-function scheduleHover(item: AttendanceLessonVO, event: MouseEvent): void {
+const scheduleHover = (item: AttendanceLessonVO, event: MouseEvent): void => {
   clearTimers()
   const el = event.currentTarget as HTMLElement
   showTimer = setTimeout(() => {
@@ -274,8 +276,8 @@ function scheduleHover(item: AttendanceLessonVO, event: MouseEvent): void {
     const top = r.bottom + 8 + estimatedHeight > window.innerHeight ? Math.max(8, r.top - estimatedHeight - 8) : r.bottom + 8
     hover.value = { item, left, top }
   }, 250)
-}
-function onTriggerLeave(): void {
+};
+const onTriggerLeave = (): void => {
   if (showTimer) {
     clearTimeout(showTimer)
     showTimer = null
@@ -285,33 +287,33 @@ function onTriggerLeave(): void {
     hover.value = null
     hideTimer = null
   }, 180)
-}
-function onCardEnter(): void {
+};
+const onCardEnter = (): void => {
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = null
-}
-function onCardLeave(): void {
+};
+const onCardLeave = (): void => {
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
     hover.value = null
     hideTimer = null
   }, 180)
-}
+};
 
 const pinned = ref<AttendanceLessonVO | null>(null)
 const pinnedTrails = ref<AttendanceLessonVO[]>([])
 const drawerOpen = ref(false)
 let lastTrigger: HTMLElement | null = null
-function openPinned(item: AttendanceLessonVO, event?: Event, trails: AttendanceLessonVO[] = []): void {
+const openPinned = (item: AttendanceLessonVO, event?: Event, trails: AttendanceLessonVO[] = []): void => {
   hideHoverNow()
   pinned.value = item
   pinnedTrails.value = trails
   lastTrigger = ((event?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null)) ?? null
   drawerOpen.value = true
-}
-function onDrawerClosed(): void {
+};
+const onDrawerClosed = (): void => {
   void nextTick(() => lastTrigger?.focus?.())
-}
+};
 onBeforeUnmount(() => {
   clearTimers()
   seq++

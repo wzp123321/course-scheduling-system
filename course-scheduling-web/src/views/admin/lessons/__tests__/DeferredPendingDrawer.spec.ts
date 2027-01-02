@@ -58,7 +58,7 @@ const LessonDetailDrawerStub = defineComponent({
   },
 })
 
-function makeRow(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
+const makeRow = (overrides: Partial<LessonListItemVO> = {}): LessonListItemVO => {
   return {
     id: 21, studentId: 9, studentName: '张三', subjectId: 1, subjectName: '语文', courseId: 8,
     lessonDate: null, slotId: 1, slotName: '上午', slotStart: '09:00', slotEnd: '11:00',
@@ -69,9 +69,9 @@ function makeRow(overrides: Partial<LessonListItemVO> = {}): LessonListItemVO {
     billId: 3, billMonth: '2026-11', remark: '', hasNote: false,
     createdAt: '2026-11-05T00:00:00', updatedAt: '2026-11-05T00:00:00', ...overrides,
   }
-}
+};
 
-function mountDrawer() {
+const mountDrawer = () => {
   return mount(DeferredPendingDrawer, {
     props: { modelValue: true },
     global: {
@@ -85,7 +85,7 @@ function mountDrawer() {
       },
     },
   })
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

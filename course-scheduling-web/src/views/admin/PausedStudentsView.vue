@@ -12,7 +12,7 @@ import type { StudentListItemVO, StudentSummaryVO } from '@/types/student'
 const keyword = ref('')
 const summaries = ref<Record<number, StudentSummaryVO>>({})
 
-async function loadSummaries(rows: StudentListItemVO[]): Promise<void> {
+const loadSummaries = async (rows: StudentListItemVO[]): Promise<void> => {
   const entries = await Promise.all(
     rows.map(async (row) => {
       try {
@@ -28,7 +28,7 @@ async function loadSummaries(rows: StudentListItemVO[]): Promise<void> {
     if (entry) next[entry[0]] = entry[1]
   }
   summaries.value = next
-}
+};
 
 const { page, size, total, list, loading, search, onSizeChange, onPageChange } =
   usePagination<StudentListItemVO>(async (p) => {
@@ -47,19 +47,19 @@ const actionState = reactive<{ visible: boolean; student: StudentListItemVO | nu
   student: null,
 })
 
-function openResume(row: StudentListItemVO): void {
+const openResume = (row: StudentListItemVO): void => {
   actionState.student = row
   actionState.visible = true
-}
+};
 
-function onResumed(): void {
+const onResumed = (): void => {
   actionState.visible = false
   void search()
-}
+};
 
-function onSearch(): void {
+const onSearch = (): void => {
   void search()
-}
+};
 
 onMounted(() => {
   void search()
@@ -86,6 +86,7 @@ onMounted(() => {
 
     <div class="table-scroll">
       <el-table :data="list" v-loading="loading" row-key="id" empty-text="暂无停课学生" height="100%">
+        <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column label="学生" width="120">
           <template #default="{ row }"><span class="cell-strong">{{ row.name }}</span></template>
         </el-table-column>
@@ -103,17 +104,20 @@ onMounted(() => {
             <span v-else class="muted">统计中…</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" min-width="160" fixed="right">
           <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              class="link-btn"
-              @click="$router.push({ name: 'admin-students', query: { studentId: row.id } })"
-            >
-              查看详情
-            </el-button>
-            <el-button link type="primary" class="link-btn" @click="openResume(row)">恢复上课</el-button>
+            <div class="op-links">
+              <el-button
+                link
+                type="primary"
+                class="link-btn"
+                @click="$router.push({ name: 'admin-students', query: { studentId: row.id } })"
+              >
+                查看详情
+              </el-button>
+              <span class="op-divider">|</span>
+              <el-button link type="primary" class="link-btn" @click="openResume(row)">恢复上课</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

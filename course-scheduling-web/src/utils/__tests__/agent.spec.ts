@@ -14,7 +14,7 @@ import {
 } from '@/utils/agent'
 import type { AgentGuideLinkVO } from '@/types/agent'
 
-function guide(overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO {
+const guide = (overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO => {
   return {
     targetArea: 'admin',
     intent: 'STUDENT_PAUSE',
@@ -25,7 +25,7 @@ function guide(overrides: Partial<AgentGuideLinkVO> = {}): AgentGuideLinkVO {
     label: '去处理',
     ...overrides,
   }
-}
+};
 
 describe('页面上下文白名单 normalizePageContext', () => {
   it('只保留九个白名单键并丢弃敏感/未知字段', () => {

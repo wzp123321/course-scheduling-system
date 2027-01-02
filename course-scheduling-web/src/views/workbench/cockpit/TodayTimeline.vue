@@ -19,18 +19,18 @@ const dateLabel = computed(() => {
 })
 
 /** 状态 → pill 语义色（与业务状态色一致：待上课蓝 / 已完成绿 / 部分上课橙 / 顺延红 / 暂停灰） */
-function statusClass(lesson: WorkbenchLessonVO): string {
+const statusClass = (lesson: WorkbenchLessonVO): string => {
   const s = lesson.status
   if (s === 'COMPLETED') return 'success'
   if (s === 'PARTIAL') return 'warning'
   if (s === 'POSTPONED' || s === 'MAKEUP_PENDING') return 'danger'
   if (lesson.pausedPending) return ''
   return 'primary'
-}
+};
 
-function onOpen(): void {
+const onOpen = (): void => {
   emit('open-today')
-}
+};
 </script>
 
 <template>
@@ -153,7 +153,7 @@ function onOpen(): void {
 }
 .tl-node-live {
   background: var(--css-neon-cyan);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+  box-shadow: var(--wbv-ring-cyan);
   animation: m-ripple 2.8s ease-out infinite;
 }
 .tl-main {

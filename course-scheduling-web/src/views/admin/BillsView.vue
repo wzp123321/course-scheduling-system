@@ -19,8 +19,8 @@ import { formatYuan } from '@/utils/money'
 import { monthQuery, positiveIdQuery, singleQueryValue, stripGuideQuery } from '@/utils/agent'
 import { billSummaryText } from '@/utils/billingText'
 import { exportBills } from './exports/adminExport'
-import BillDetailBlock from './billing/BillDetailBlock.vue'
-import BillDetailDialog from './billing/BillDetailDialog.vue'
+import BillDetailBlock from '@/components/billing/BillDetailBlock.vue'
+import BillDetailDialog from '@/components/billing/BillDetailDialog.vue'
 
 /**
  * 收费单（frontend-design §4.8.1 / 任务 7.1）：月份 / 学生 / 状态筛选 + 分页列表 + 展开明细 +
@@ -53,16 +53,16 @@ const { page, size, total, list, loading, search, reload, onSizeChange, onPageCh
     }),
   )
 
-function onMonthChange(): void {
+const onMonthChange = (): void => {
   void search()
-}
+};
 
-function onStudentChange(): void {
+const onStudentChange = (): void => {
   void search()
-}
+};
 
 const exporting = ref(false)
-async function onExport(): Promise<void> {
+const onExport = async (): Promise<void> => {
   exporting.value = true
   try {
     const count = await exportBills(query)
@@ -72,14 +72,14 @@ async function onExport(): Promise<void> {
   } finally {
     exporting.value = false
   }
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   query.month = currentMonth()
   query.studentId = null
   query.status = ''
   void search()
-}
+};
 
 onMounted(() => {
   void enums.ensureLoaded()
@@ -107,38 +107,38 @@ const paidDate = ref(todayStr())
 const paidDateError = ref('')
 
 /** 收款日期不得晚于今天（东八区，契约 §9.3） */
-function disableFutureDate(date: Date): boolean {
+const disableFutureDate = (date: Date): boolean => {
   return formatDate(date) > todayStr()
-}
+};
 
-function openPaid(row: BillListItemVO): void {
+const openPaid = (row: BillListItemVO): void => {
   paidState.bill = row
   paidDate.value = todayStr()
   paidDateError.value = ''
   paidState.visible = true
-}
+};
 
-function openRevoke(row: BillListItemVO): void {
+const openRevoke = (row: BillListItemVO): void => {
   revokeState.bill = row
   revokeState.visible = true
-}
+};
 
-function openDetail(row: BillListItemVO): void {
+const openDetail = (row: BillListItemVO): void => {
   detailState.billId = row.id
   detailState.visible = true
-}
+};
 
-function paidHint(bill: BillListItemVO | null): string {
+const paidHint = (bill: BillListItemVO | null): string => {
   if (!bill) return ''
   return `${bill.studentName} · ${monthLabel(bill.month)} 收费单 · ${formatYuan(bill.totalAmount)}；确认后记录收款日期，收费单置为已收。`
-}
+};
 
-function revokeHint(bill: BillListItemVO | null): string {
+const revokeHint = (bill: BillListItemVO | null): string => {
   if (!bill) return ''
   return `${bill.studentName} · ${monthLabel(bill.month)} 收费单，原收款日期 ${bill.paidDate ?? '—'}；撤销后改回未收并清空收款日期，操作留痕。`
-}
+};
 
-async function onPaidConfirm(payload: OpConfirmPayload): Promise<void> {
+const onPaidConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const bill = paidState.bill
   if (!bill || paidState.loading) return
   if (!paidDate.value) {
@@ -167,9 +167,9 @@ async function onPaidConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     paidState.loading = false
   }
-}
+};
 
-async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
+const onRevokeConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const bill = revokeState.bill
   if (!bill || revokeState.loading) return
   revokeState.loading = true
@@ -186,7 +186,7 @@ async function onRevokeConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     revokeState.loading = false
   }
-}
+};
 
 // ------------------------------ 助手：页面上下文登记（§10.6.1） ------------------------------
 watch(
@@ -221,7 +221,7 @@ const GUIDE_INVALID = '引导已失效，请在原页面重新办理'
 let guideFullPath = ''
 let guideRunning = false
 
-async function clearGuideQuery(): Promise<void> {
+const clearGuideQuery = async (): Promise<void> => {
   if (route.query.intent === undefined) return
   const rest = stripGuideQuery(route.query as Record<string, unknown>, [
     'intent',
@@ -230,24 +230,24 @@ async function clearGuideQuery(): Promise<void> {
     'month',
   ])
   await router.replace({ path: route.path, query: rest })
-}
+};
 
-async function applyBillFilters(studentId: number | null, month: string | null): Promise<void> {
+const applyBillFilters = async (studentId: number | null, month: string | null): Promise<void> => {
   if (studentId !== null) query.studentId = studentId
   if (month !== null) query.month = month
   if (studentId !== null || month !== null) await search()
-}
+};
 
-async function loadBillForGuide(id: number): Promise<BillListItemVO | null> {
+const loadBillForGuide = async (id: number): Promise<BillListItemVO | null> => {
   try {
     return await getBill(id)
   } catch {
     ElMessage.warning(GUIDE_INVALID)
     return null
   }
-}
+};
 
-async function handleGuideIntent(): Promise<void> {
+const handleGuideIntent = async (): Promise<void> => {
   const intent = singleQueryValue(route.query.intent)
   if (!intent) {
     guideFullPath = ''
@@ -306,7 +306,7 @@ async function handleGuideIntent(): Promise<void> {
     guideRunning = false
     await clearGuideQuery()
   }
-}
+};
 
 watch(
   () => route.query,
@@ -349,6 +349,7 @@ watch(
           </div>
         </template>
       </el-table-column>
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="账单号" width="90">
         <template #default="{ row }"><span class="num muted">#{{ row.id }}</span></template>
       </el-table-column>
@@ -446,7 +447,7 @@ watch(
 <style scoped>
 .bill-filters {
   padding: 10px 16px;
-  border-bottom: 1px solid #e5e6eb;
+  border-bottom: 1px solid var(--el-border-color-light);
   flex-shrink: 0;
 }
 .bill-student {
@@ -457,7 +458,7 @@ watch(
   line-height: 1.6;
 }
 .field-error {
-  color: #d03050;
+  color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.6;
 }

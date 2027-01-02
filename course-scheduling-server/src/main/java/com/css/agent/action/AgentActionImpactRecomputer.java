@@ -1,6 +1,5 @@
 package com.css.agent.action;
 
-import com.css.agent.config.AgentProperties;
 import com.css.agent.entity.AgentAction;
 import com.css.agent.policy.AgentArea;
 import com.css.agent.vo.AgentActionPreviewVO;

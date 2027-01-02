@@ -37,23 +37,23 @@ const ElOption = defineComponent({
   },
 })
 
-function page(list: Array<{ id: number; name: string; gradeLabel: string }>) {
+const page = (list: Array<{ id: number; name: string; gradeLabel: string }>) => {
   return { list, total: list.length, page: 1, size: 20 }
-}
+};
 
 const zhang = { id: 3, name: '张伟', gradeLabel: '高一' }
 const li = { id: 4, name: '李娜', gradeLabel: '高二' }
 
-function mountSelect(props: Record<string, unknown> = {}) {
+const mountSelect = (props: Record<string, unknown> = {}) => {
   return mount(StudentSelect, {
     props,
     global: { components: { ElSelect, ElOption } },
   })
-}
+};
 
-function selectStub(wrapper: ReturnType<typeof mountSelect>) {
+const selectStub = (wrapper: ReturnType<typeof mountSelect>) => {
   return wrapper.findComponent(ElSelect)
-}
+};
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -261,6 +261,7 @@ describe('components/StudentSelect 取值与回显', () => {
   })
 })
 
+// eslint-disable-next-line func-style -- 声明前存在调用，依赖函数提升
 function deferredPage() {
   let resolve!: (value: ReturnType<typeof page>) => void
   let reject!: (reason?: unknown) => void

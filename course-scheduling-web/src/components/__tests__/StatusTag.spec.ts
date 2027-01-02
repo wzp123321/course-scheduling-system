@@ -14,7 +14,7 @@ const ElTag = defineComponent({
   },
 })
 
-function mountTag(
+const mountTag = (
   props: {
     code: string
     label?: string
@@ -23,16 +23,16 @@ function mountTag(
     size?: 'large' | 'default' | 'small'
   },
   pinia = createPinia(),
-) {
+) => {
   return mount(StatusTag, {
     props,
     global: { plugins: [pinia], components: { ElTag } },
   })
-}
+};
 
-function typeOf(wrapper: ReturnType<typeof mountTag>): string | undefined {
+const typeOf = (wrapper: ReturnType<typeof mountTag>): string | undefined => {
   return wrapper.findComponent(ElTag).props('type') as string | undefined
-}
+};
 
 beforeEach(() => {
   setActivePinia(createPinia())

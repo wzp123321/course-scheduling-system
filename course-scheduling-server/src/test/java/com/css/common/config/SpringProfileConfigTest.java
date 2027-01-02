@@ -37,15 +37,16 @@ class SpringProfileConfigTest {
     }
 
     @Test
-    void noExplicitProfileFallsBackToDevDatasource() {
+    void noExplicitProfileFallsBackToProdFailFast() {
         new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getEnvironment().getDefaultProfiles()).contains("dev");
-                    assertThat(context.getEnvironment().getProperty("spring.datasource.url"))
-                            .contains("jdbc:mysql://127.0.0.1:3306/course_scheduling");
-                });
+                .run(context -> assertThat(context.getEnvironment().getDefaultProfiles()).containsExactly("prod"));
+        Map<String, Object> root = load("application.yml");
+        assertThat(map(root, "spring").get("profiles")).isEqualTo(Map.of("default", "prod"));
+        // 公网部署必须信任本机反代还原真实 IP
+        Map<String, Object> server = map(root, "server");
+        assertThat(server.get("forward-headers-strategy")).isEqualTo("native");
+        assertThat(server.get("tomcat")).isNotNull();
     }
 
     @Test

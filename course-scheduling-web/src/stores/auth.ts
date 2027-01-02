@@ -4,6 +4,7 @@ import {
   ackGuide as ackGuideApi,
   getMe,
   login as loginApi,
+  logout as logoutApi,
   register as registerApi,
   updateProfile as updateProfileApi,
 } from '@/api/auth'
@@ -31,73 +32,78 @@ export const useAuthStore = defineStore('auth', () => {
   const avatarChar = computed(() => (teacher.value?.name?.trim() || '师').slice(0, 1))
 
   /** 登录 / 注册成功后写入会话并持久化到 localStorage['css.auth'] */
-  function setAuth(result: LoginResultVO): void {
+  const setAuth = (result: LoginResultVO): void => {
     token.value = result.token
     teacher.value = result.teacher
     saveAuth({ token: result.token, teacher: result.teacher })
-  }
+  };
 
   /** 令牌刷新成功后仅替换 token，保留教师画像并同步本地会话 */
-  function setToken(value: string): void {
+  const setToken = (value: string): void => {
     token.value = value
     saveAuth({ token: value, teacher: teacher.value })
-  }
+  };
 
-  function setTeacher(value: TeacherVO): void {
+  const setTeacher = (value: TeacherVO): void => {
     teacher.value = value
     if (token.value) saveAuth({ token: token.value, teacher: value })
-  }
+  };
 
-  function clearAuth(): void {
+  const clearAuth = (): void => {
     token.value = ''
     teacher.value = null
     clearAuthStorage()
-  }
+  };
 
-  async function login(req: LoginReq): Promise<LoginResultVO> {
+  const login = async (req: LoginReq): Promise<LoginResultVO> => {
     const result = await loginApi(req)
     setAuth(result)
     return result
-  }
+  };
 
-  async function register(req: RegisterReq): Promise<LoginResultVO> {
+  const register = async (req: RegisterReq): Promise<LoginResultVO> => {
     const result = await registerApi(req)
     setAuth(result)
     return result
-  }
+  };
 
   /** 确保已拿到教师信息（本地有缓存则直接返回；否则请求 /teachers/me） */
-  async function ensureTeacher(force = false): Promise<TeacherVO | null> {
+  const ensureTeacher = async (force = false): Promise<TeacherVO | null> => {
     if (!force && teacher.value) return teacher.value
     if (!token.value) return null
     const me = await getMe()
     setTeacher(me)
     return me
-  }
+  };
 
   /** 校准本地会话（App.vue 挂载时非阻塞调用；401 由请求层统一处理） */
-  async function fetchMe(): Promise<TeacherVO | null> {
+  const fetchMe = async (): Promise<TeacherVO | null> => {
     return ensureTeacher(true)
-  }
+  };
 
   /** 保存画像：返回的 TeacherVO.profileCompleted = true，画像引导弹窗随之关闭 */
-  async function updateProfile(req: UpdateProfileReq): Promise<TeacherVO> {
+  const updateProfile = async (req: UpdateProfileReq): Promise<TeacherVO> => {
     const me = await updateProfileApi(req)
     setTeacher(me)
     return me
-  }
+  };
 
   /** 标记引导场景已读：成功后用返回的 TeacherVO 写回本地会话，失败抛出由调用方吞掉 */
-  async function ackGuide(scene: GuideScene): Promise<TeacherVO> {
+  const ackGuide = async (scene: GuideScene): Promise<TeacherVO> => {
     const me = await ackGuideApi(scene)
     setTeacher(me)
     return me
-  }
+  };
 
-  /** 契约无登出接口：仅清本地会话 */
-  function logout(): void {
+  /** 登出：先请求服务端吊销令牌（失败不阻塞），再清本地会话 */
+  const logout = async (): Promise<void> => {
+    try {
+      await logoutApi()
+    } catch {
+      // 令牌已失效或网络异常时仍清理本地会话
+    }
     clearAuth()
-  }
+  };
 
   return {
     token,

@@ -43,23 +43,23 @@ export const AGENT_ROUTE_NAMES: Record<AgentArea, string[]> = {
 
 const ID_KEYS: AgentPageContextKey[] = ['subjectId', 'studentId', 'lessonId', 'billId', 'refundId', 'refundPendingId']
 
-export function isAgentArea(value: unknown): value is AgentArea {
+export const isAgentArea = (value: unknown): value is AgentArea => {
   return value === 'admin' || value === 'workbench'
-}
+};
 
-export function isAgentRouteName(value: unknown): value is string {
+export const isAgentRouteName = (value: unknown): value is string => {
   return typeof value === 'string' && [...AGENT_ROUTE_NAMES.admin, ...AGENT_ROUTE_NAMES.workbench].includes(value)
-}
+};
 
 /* ------------------------------ 查询值校验 ------------------------------ */
 
 /** 取 query 的单个字符串值；数组/对象一律视为非法（返回 null） */
-export function singleQueryValue(value: unknown): string | null {
+export const singleQueryValue = (value: unknown): string | null => {
   return typeof value === 'string' ? value : null
-}
+};
 
 /** 正整数 ID：接受数字或纯数字字符串，其他一律 null */
-export function positiveIdQuery(value: unknown): number | null {
+export const positiveIdQuery = (value: unknown): number | null => {
   if (typeof value === 'number') {
     return Number.isSafeInteger(value) && value > 0 ? value : null
   }
@@ -67,17 +67,17 @@ export function positiveIdQuery(value: unknown): number | null {
   if (!/^[1-9]\d{0,15}$/.test(value)) return null
   const n = Number(value)
   return Number.isSafeInteger(n) && n > 0 ? n : null
-}
+};
 
 /** YYYY-MM 合法月份 */
-export function monthQuery(value: unknown): string | null {
+export const monthQuery = (value: unknown): string | null => {
   if (typeof value !== 'string') return null
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return null
   return value
-}
+};
 
 /** YYYY-MM-DD 合法日期（含真实日期校验） */
-export function dateQuery(value: unknown): string | null {
+export const dateQuery = (value: unknown): string | null => {
   if (typeof value !== 'string') return null
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return null
@@ -88,10 +88,10 @@ export function dateQuery(value: unknown): string | null {
   const d = new Date(Date.UTC(year, month - 1, day))
   if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null
   return value
-}
+};
 
 /** 只保留白名单键并逐项校验；未知/非法/敏感键一律丢弃 */
-export function normalizePageContext(raw: unknown): AgentPageContext {
+export const normalizePageContext = (raw: unknown): AgentPageContext => {
   const out: AgentPageContext = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   const source = raw as Record<string, unknown>
@@ -106,10 +106,10 @@ export function normalizePageContext(raw: unknown): AgentPageContext {
     if (id !== null) (out as Record<string, unknown>)[key] = id
   }
   return out
-}
+};
 
 /** 把 ISO / 接口时间（yyyy-MM-dd HH:mm:ss，东八区）解析为毫秒时间戳；非法返回 NaN */
-export function agentTimeMs(value: string | null | undefined): number {
+export const agentTimeMs = (value: string | null | undefined): number => {
   if (typeof value !== 'string') return Number.NaN
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(value.trim())
   if (!m) return Number.NaN
@@ -123,12 +123,12 @@ export function agentTimeMs(value: string | null | undefined): number {
   )
   // 接口时间为 +08:00 的本地时间
   return utc - 8 * 60 * 60 * 1000
-}
+};
 
 /* ------------------------------ clientRequestId ------------------------------ */
 
 /** 生成 1–64 字符的幂等键：优先 randomUUID，不可用时时间戳 + 随机后缀 */
-export function newClientRequestId(): string {
+export const newClientRequestId = (): string => {
   try {
     const c = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined
     if (c && typeof c.randomUUID === 'function') {
@@ -147,7 +147,7 @@ export function newClientRequestId(): string {
   }
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`
   return id.slice(0, 64)
-}
+};
 
 /* ------------------------------ 引导意图路由表（镜像 6.5） ------------------------------ */
 
@@ -203,16 +203,16 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   CANCELLED: '已取消',
 }
 
-export function actionStatusLabel(status: string): string {
+export const actionStatusLabel = (status: string): string => {
   return ACTION_STATUS_LABELS[status] ?? status
-}
+};
 
-export function runStatusLabel(status: string | null | undefined): string {
+export const runStatusLabel = (status: string | null | undefined): string => {
   return RUN_STATUS_LABELS[status ?? ''] ?? status ?? ''
-}
+};
 
 /** 终态动作的固定说明（不含服务端结果时使用） */
-export function terminalActionCopy(status: string): string {
+export const terminalActionCopy = (status: string): string => {
   switch (status) {
     case 'STALE':
       return '预览影响已变化，未写入；请重新发起预览'
@@ -225,11 +225,11 @@ export function terminalActionCopy(status: string): string {
     default:
       return ''
   }
-}
+};
 
-export function isGuideIntent(value: unknown): value is GuideIntent {
+export const isGuideIntent = (value: unknown): value is GuideIntent => {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AGENT_GUIDE_ROUTES, value)
-}
+};
 
 const MONTH_OPTIONAL: GuideIntent[] = ['SCHEDULE_EDIT', 'BILLING']
 const DATE_OPTIONAL: GuideIntent[] = ['LESSON_DAILY']
@@ -239,9 +239,9 @@ const ID_OPTIONAL: GuideIntent[] = ['SCHEDULE_EDIT', 'BILLING', 'REFUND_LIST', '
  * 校验引导链接并返回可安全导航的站内目标。
  * 任何一项不满足（未知 intent、区域/route 不符、query 键或值非法、伪装 URL）均返回 null。
  */
-export function validatedGuideLink(
+export const validatedGuideLink = (
   link: AgentGuideLinkVO | null | undefined,
-): { path: string; query: Record<string, string> } | null {
+): { path: string; query: Record<string, string> } | null => {
   if (!link || typeof link !== 'object') return null
   if (!isGuideIntent(link.intent)) return null
   const rule = AGENT_GUIDE_ROUTES[link.intent]
@@ -284,13 +284,13 @@ export function validatedGuideLink(
     }
   }
   return { path: rule.path, query }
-}
+};
 
 /** 去掉已被页面消费的引导 query 键，保留字符串形式的无关参数 */
-export function stripGuideQuery(
+export const stripGuideQuery = (
   query: Record<string, unknown> | null | undefined,
   keys: string[],
-): Record<string, string> {
+): Record<string, string> => {
   const out: Record<string, string> = {}
   if (!query) return out
   for (const [key, value] of Object.entries(query)) {
@@ -298,12 +298,12 @@ export function stripGuideQuery(
     if (typeof value === 'string') out[key] = value
   }
   return out
-}
+};
 
 export type GuideQuery = Record<string, string>
 
 /** 读取并校验当前路由上的引导 query（数组值视为非法） */
-export function readGuideQuery(query: Record<string, unknown> | null | undefined): GuideQuery | null {
+export const readGuideQuery = (query: Record<string, unknown> | null | undefined): GuideQuery | null => {
   if (!query || typeof query !== 'object') return null
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(query)) {
@@ -311,7 +311,7 @@ export function readGuideQuery(query: Record<string, unknown> | null | undefined
     out[key] = value
   }
   return out
-}
+};
 
 /* ------------------------------ 错误文案 / 处置类别 ------------------------------ */
 
@@ -366,7 +366,7 @@ const ERROR_POLICIES: Record<string, AgentErrorPolicy> = {
 const BUSINESS_REJECTION_MESSAGE = '未写入，请按最新页面状态重新发起预览'
 
 /** 数字码或枚举名 → 用户文案；fallback（通常是服务端 message）优先，但空串忽略 */
-export function agentErrorCopy(codeOrName: number | string | null | undefined, fallback?: string | null): string {
+export const agentErrorCopy = (codeOrName: number | string | null | undefined, fallback?: string | null): string => {
   if (typeof fallback === 'string' && fallback.trim()) return fallback.trim()
   if (codeOrName === null || codeOrName === undefined) return '操作未确认，请稍后重试或刷新页面'
   const key = String(codeOrName)
@@ -378,9 +378,9 @@ export function agentErrorCopy(codeOrName: number | string | null | undefined, f
   if ((numeric >= 42200 && numeric < 42300) || numeric === 40902) return BUSINESS_REJECTION_MESSAGE
   if (numeric >= 42000 && numeric < 43000) return '本次操作未完成，请稍后重试'
   return '操作未确认，请稍后重试或刷新页面'
-}
+};
 
-export function agentErrorPolicy(codeOrName: number | string | null | undefined): AgentErrorPolicy {
+export const agentErrorPolicy = (codeOrName: number | string | null | undefined): AgentErrorPolicy => {
   const key = String(codeOrName ?? '')
   const policy = ERROR_POLICIES[key]
   if (policy) return policy
@@ -392,4 +392,4 @@ export function agentErrorPolicy(codeOrName: number | string | null | undefined)
     return { message: '参数或上下文有误，请修改后重试', action: 'notify' }
   }
   return { message: '操作未确认，请稍后重试或刷新页面', action: 'unknown' }
-}
+};

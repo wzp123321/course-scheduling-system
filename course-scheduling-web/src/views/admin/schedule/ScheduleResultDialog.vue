@@ -15,9 +15,9 @@ const summary = computed(() => ({
   conflicts: props.result?.conflicts.length ?? 0,
 }))
 
-function close(): void {
+const close = (): void => {
   emit('update:modelValue', false)
-}
+};
 </script>
 
 <template>
@@ -100,11 +100,11 @@ function close(): void {
 .res-title {
   font-size: 12.5px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   margin: 12px 0 6px;
 }
 .res-list {
-  border: 1px solid #f0f1f3;
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -114,14 +114,14 @@ function close(): void {
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 12px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   font-size: 12.5px;
 }
 .res-row:last-child {
   border-bottom: none;
 }
 .skipped-tip {
-  color: #b25e09;
+  color: var(--el-color-warning-dark-2);
   font-size: 12px;
   flex-basis: 100%;
 }

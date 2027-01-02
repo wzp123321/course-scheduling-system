@@ -18,7 +18,7 @@ let lastRequest: {
 } | null = null;
 let mode: 'success' | 'fail' = 'success';
 
-function teacher(overrides: Partial<Teacher> = {}): Teacher {
+const teacher = (overrides: Partial<Teacher> = {}): Teacher => {
   return {
     id: 7,
     phone: '13800136204',
@@ -33,9 +33,9 @@ function teacher(overrides: Partial<Teacher> = {}): Teacher {
     miniappGuideSeenAt: null,
     ...overrides
   };
-}
+};
 
-function installWxMock(responseTeacher: Teacher): void {
+const installWxMock = (responseTeacher: Teacher): void => {
   (globalThis as unknown as { wx: unknown }).wx = {
     getStorageSync: (key: string) => storage[key] || '',
     setStorageSync: (key: string, value: string) => {
@@ -72,7 +72,7 @@ function installWxMock(responseTeacher: Teacher): void {
       }
     }
   };
-}
+};
 
 describe('ackGuide（POST /api/teachers/me/guide-ack）', () => {
   beforeEach(() => {
@@ -98,7 +98,9 @@ describe('ackGuide（POST /api/teachers/me/guide-ack）', () => {
     const cached = getTeacher();
     expect(cached).not.toBeNull();
     expect(cached!.miniappGuideSeenAt).toBe('2026-12-31 10:00:00');
-    expect(JSON.parse(storage.cs_teacher).miniappGuideSeenAt).toBe('2026-12-31 10:00:00');
+    // 本地缓存加密存储：不再明文 JSON，经 getTeacher 解密读取
+    expect(storage.cs_teacher).toMatch(/^enc:v1:/);
+    expect(storage.cs_teacher).not.toContain('miniappGuideSeenAt');
   });
 
   test('接口失败：静默（不弹 toast）、不写缓存，Promise reject 交调用方吞掉', async () => {

@@ -150,6 +150,14 @@ public class AgentActionExecutionTxService {
         if (status != ActionStatus.SUCCEEDED && status != ActionStatus.PARTIAL && status != ActionStatus.FAILED) {
             throw new IllegalStateException("非法的动作业务结果状态: " + status);
         }
+        return finishExecution(teacherId, actionId, action, area, status, br, definition, resolved);
+    }
+
+    private AgentActionConfirmOutcome finishExecution(Long teacherId, Long actionId, AgentAction action,
+                                                      AgentArea area, ActionStatus status,
+                                                      ActionBusinessResult br,
+                                                      ExecutableActionDefinition<Object> definition,
+                                                      Object resolved) {
         // 结果/确认时间同样在锁内读取；执行完成后取最新服务端时间，不使用锁前值。
         LocalDateTime resultAt = LocalDateTime.now(clock);
         AgentActionPreviewContext previewCtx = AgentActionPreviewContext.builder()

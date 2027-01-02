@@ -41,11 +41,11 @@ const tipText = computed(() => {
   return `${d.studentName} · ${d.lessonDate ?? '—'} ${d.slotName} ${d.slotStart}-${d.slotEnd}`
 })
 
-function onInput(field: string): void {
+const onInput = (field: string): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-async function loadDetail(): Promise<void> {
+const loadDetail = async (): Promise<void> => {
   const id = props.lessonId
   if (id === undefined || id === null) {
     detail.value = null
@@ -65,7 +65,7 @@ async function loadDetail(): Promise<void> {
   } finally {
     loading.value = false
   }
-}
+};
 
 watch(
   [visible, () => props.lessonId],
@@ -75,7 +75,7 @@ watch(
   { immediate: true },
 )
 
-async function onSubmit(): Promise<void> {
+const onSubmit = async (): Promise<void> => {
   const id = props.lessonId
   if (id === undefined || id === null || submitting.value || !detail.value) return
   const c = content.value.trim()
@@ -104,7 +104,7 @@ async function onSubmit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

@@ -66,6 +66,7 @@ Environment=SPRING_DATASOURCE_USERNAME=css
 Environment=SPRING_DATASOURCE_PASSWORD=换成强密码
 Environment=APP_JWT_SECRET=运行下方 openssl 命令生成
 Environment=APP_UPLOAD_DIR=/opt/css/data/uploads
+Environment=APP_LOG_DIR=/opt/css/logs
 Environment=APP_WECHAT_APPID=wx4453cb21d5f72c89
 Environment=APP_WECHAT_SECRET=你的AppSecret
 ExecStart=/usr/bin/java -jar /opt/css/course-scheduling-server-*.jar
@@ -79,13 +80,17 @@ WantedBy=multi-user.target
 
 生成 JWT 密钥：`openssl rand -base64 48`（结果填进 APP_JWT_SECRET，**不要复用本机的**）。
 
+公开注册默认关闭（`40301`）。首次初始化教师账号时临时加 `Environment=APP_AUTH_REGISTRATION_ENABLED=true`，注册完成后移除该行并重启；日常生产保持关闭。
+
+生产日志落盘到 `APP_LOG_DIR`：`application.log`（30 天 / 2GB）与 `security-audit.log`（90 天 / 2GB），按日与 50MB 滚动压缩；每行含 traceId，可通过响应头 `X-Request-Id` 或请求头透传关联。
+
 ```bash
 sudo systemctl daemon-reload && sudo systemctl enable --now css
 curl -s -X POST http://127.0.0.1:8080/api/auth/login -H 'Content-Type: application/json' -d '{"phone":"13800000000","password":"x"}'
 # 期望返回 errcode 40102（密码错误）= 服务正常
 ```
 
-注意：服务器安全组需放行 8080（备案前过渡期手机访问用）与 80/443（备案后）。阿里云控制台 → ECS → 安全组规则。
+注意：备案前过渡期才临时放行 8080；**HTTPS 上线后必须在安全组删除 8080 公网入站规则**，只保留 80/443，避免绕过 Nginx 明文直连后端。阿里云控制台 → ECS → 安全组规则。
 
 ## 第 4 步：备案通过后上 HTTPS
 
@@ -105,9 +110,12 @@ server {
 
     client_max_body_size 20m;   # 与后端 multipart 上限一致
 
-    # 小程序 + Web 共用的 API 反代
-    location /api/ { proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
-    location /uploads/ { proxy_pass http://127.0.0.1:8080; }
+    # HTTPS 上线后启用 HSTS（仅 HTTPS 响应生效）
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    # 小程序 + Web 共用的 API 反代（保留 X-Forwarded-For/Proto，后端仅信任本机回环代理还原真实 IP）
+    location /api/ { proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+    location /uploads/ { proxy_pass http://127.0.0.1:8080; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
 
     # （可选）Web 管理端：部署 dist 后放开
     # location /web/courseSchedulingWeb/ { alias /usr/share/nginx/html/web/courseSchedulingWeb/; try_files $uri $uri/ /web/courseSchedulingWeb/index.html; }
@@ -129,6 +137,7 @@ curl -s -X POST https://youkebu.xyz/api/auth/login -H 'Content-Type: application
 
 ## 数据安全注意
 
-- seed 是**本地 dev 库全量快照**（教师/学生/课次/收费真实数据），上传服务器后建议 `rm` 掉服务器上的 sql 文件
+- seed 是**本地 dev 库全量快照**（含教师口令哈希 / 手机号 / openid / 学生家长信息）：仓库已忽略 `deploy/seed/` 与 `.workbuddy/backups/`，仅通过本地/服务器临时文件传输，导入后 `rm` 掉 sql 文件，禁止再次提交
+- 若敏感 SQL 曾被推送到远端：执行 `scripts/purge-sensitive-git-history.sh` 清理历史并强推，同时立即重置已暴露教师密码、轮换 `APP_JWT_SECRET`、微信解绑重绑
 - 服务器 MySQL 只监听 localhost，不要开 3306 对公网；如需远程管理走 SSH 隧道
 - AppSecret 只放在服务器环境变量里，不入 Git（当前 .env 未提交，保持这样）

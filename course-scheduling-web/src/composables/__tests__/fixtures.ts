@@ -7,7 +7,7 @@ import type {
 } from '@/types/schedule'
 
 /** 最小可用网格：1 学科、2 时段、2 天、1 名学生、1 条课次、1 条顺延卡片 */
-export function makeGrid(overrides: Partial<ScheduleGridVO> = {}): ScheduleGridVO {
+export const makeGrid = (overrides: Partial<ScheduleGridVO> = {}): ScheduleGridVO => {
   const slots: SlotVO[] = [
     { id: 1, name: '上午', startTime: '09:00', endTime: '10:30', plannedMinutes: 90, sortOrder: 1 },
     { id: 2, name: '下午', startTime: '14:00', endTime: '15:30', plannedMinutes: 90, sortOrder: 2 },
@@ -78,13 +78,13 @@ export function makeGrid(overrides: Partial<ScheduleGridVO> = {}): ScheduleGridV
     deferredTotal: 1,
   }
   return { ...base, ...overrides }
-}
+};
 
-export function makeCtx(overrides: Partial<DraftContext> = {}): DraftContext {
+export const makeCtx = (overrides: Partial<DraftContext> = {}): DraftContext => {
   return { teacherId: 1, month: '2027-02', subjectId: 1, ...overrides }
-}
+};
 
-export function makeConflict(clientId: string, reason = 'CELL_OCCUPIED'): ScheduleConflictVO {
+export const makeConflict = (clientId: string, reason = 'CELL_OCCUPIED'): ScheduleConflictVO => {
   return {
     clientId,
     type: 'ADD',
@@ -97,8 +97,8 @@ export function makeConflict(clientId: string, reason = 'CELL_OCCUPIED'): Schedu
     reasonLabel: '该格已有排课',
     occupant: null,
   }
-}
+};
 
-export function makeSaved(clientId: string): ScheduleSavedItemVO {
+export const makeSaved = (clientId: string): ScheduleSavedItemVO => {
   return { clientId, type: 'ADD', lessonId: 201, newLessonId: null, originLessonId: null }
-}
+};

@@ -7,6 +7,8 @@ spring:
     password: "123456"
 
 app:
+  auth:
+    registration-enabled: true
   jwt:
     secret: "test-secret-test-secret-test-secret-0123456789"
     expire-minutes: 120

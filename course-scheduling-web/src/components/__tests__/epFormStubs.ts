@@ -11,7 +11,7 @@ type Rule = {
   validator?: (rule: unknown, value: unknown, callback: (error?: Error) => void) => void
 }
 
-function checkRules(rules: Record<string, Rule[]> | undefined, model: Record<string, unknown>): string[] {
+const checkRules = (rules: Record<string, Rule[]> | undefined, model: Record<string, unknown>): string[] => {
   const errors: string[] = []
   for (const [field, list] of Object.entries(rules ?? {})) {
     for (const rule of list ?? []) {
@@ -31,7 +31,7 @@ function checkRules(rules: Record<string, Rule[]> | undefined, model: Record<str
     }
   }
   return errors
-}
+};
 
 export const ElFormStub = defineComponent({
   name: 'ElForm',

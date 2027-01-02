@@ -46,24 +46,24 @@ const tipText = computed(() => {
   return isBackfill.value ? `${base} · 历史遗留课次补录，不会修改已生成的历史收费单` : base
 })
 
-function resetForm(): void {
+const resetForm = (): void => {
   content.value = ''
   homework.value = ''
   feedback.value = ''
   submitting.value = false
   serverErrors.value = {}
-}
+};
 
 watch(visible, (show) => {
   if (show) resetForm()
 })
 
-function onInput(field: string): void {
+const onInput = (field: string): void => {
   clearServerError(serverErrors, field)
-}
+};
 
 /** 课后记录：仅保留非空 trim 字段；三项全空返回 null（不传 note） */
-function buildNote(): LessonNoteInput | null {
+const buildNote = (): LessonNoteInput | null => {
   const note: LessonNoteInput = {}
   const c = content.value.trim()
   const h = homework.value.trim()
@@ -72,9 +72,9 @@ function buildNote(): LessonNoteInput | null {
   if (h) note.homework = h
   if (f) note.feedback = f
   return Object.keys(note).length > 0 ? note : null
-}
+};
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const l = props.lesson
   if (!l || submitting.value) return
   const note = buildNote()
@@ -102,7 +102,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

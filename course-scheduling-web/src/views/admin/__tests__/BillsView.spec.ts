@@ -53,7 +53,7 @@ const OpConfirmStub = defineComponent({
   },
 })
 
-function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
+const makeBill = (overrides: Partial<BillListItemVO> = {}): BillListItemVO => {
   return {
     id: 201,
     month: '2026-12',
@@ -83,9 +83,9 @@ function makeBill(overrides: Partial<BillListItemVO> = {}): BillListItemVO {
     updatedAt: '2026-12-01 10:00:00',
     ...overrides,
   }
-}
+};
 
-function mountView() {
+const mountView = () => {
   return mount(BillsView, {
     global: {
       components: {
@@ -109,11 +109,11 @@ function mountView() {
       },
     },
   })
-}
+};
 
-function opDialog(wrapper: ReturnType<typeof mountView>, title: string) {
+const opDialog = (wrapper: ReturnType<typeof mountView>, title: string) => {
   return wrapper.findAllComponents(OpConfirmStub).find((c) => c.props('title') === title)!
-}
+};
 
 const successSpy = vi.spyOn(ElMessage, 'success')
 const warningSpy = vi.spyOn(ElMessage, 'warning')

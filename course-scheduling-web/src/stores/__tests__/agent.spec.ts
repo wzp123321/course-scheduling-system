@@ -32,7 +32,7 @@ import type {
 
 /* ------------------------------ fixtures ------------------------------ */
 
-function makeStatus(overrides: Partial<AgentStatusVO> = {}): AgentStatusVO {
+const makeStatus = (overrides: Partial<AgentStatusVO> = {}): AgentStatusVO => {
   return {
     enabled: true,
     modelConfigured: true,
@@ -43,9 +43,9 @@ function makeStatus(overrides: Partial<AgentStatusVO> = {}): AgentStatusVO {
     limits: { actionTtlSeconds: 600, maxMessageChars: 4000, retentionDays: 30 },
     ...overrides,
   }
-}
+};
 
-function makeRun(overrides: Partial<AgentRunVO> = {}): AgentRunVO {
+const makeRun = (overrides: Partial<AgentRunVO> = {}): AgentRunVO => {
   return {
     id: 77,
     conversationId: 55,
@@ -65,9 +65,9 @@ function makeRun(overrides: Partial<AgentRunVO> = {}): AgentRunVO {
     createdAt: '2027-02-06 08:00:00',
     ...overrides,
   }
-}
+};
 
-function makePreview(overrides: Partial<AgentActionPreviewVO> = {}): AgentActionPreviewVO {
+const makePreview = (overrides: Partial<AgentActionPreviewVO> = {}): AgentActionPreviewVO => {
   return {
     title: '完成课次：张伟 · 语文',
     summary: '将把课次标记为已完成',
@@ -83,9 +83,9 @@ function makePreview(overrides: Partial<AgentActionPreviewVO> = {}): AgentAction
     guide: null,
     ...overrides,
   }
-}
+};
 
-function makeAction(overrides: Partial<AgentActionVO> = {}): AgentActionVO {
+const makeAction = (overrides: Partial<AgentActionVO> = {}): AgentActionVO => {
   return {
     id: 11,
     runId: 77,
@@ -110,9 +110,9 @@ function makeAction(overrides: Partial<AgentActionVO> = {}): AgentActionVO {
     createdAt: '2027-02-06 08:00:00',
     ...overrides,
   }
-}
+};
 
-function makeConversationDetail(overrides: Partial<AgentConversationDetailVO> = {}): AgentConversationDetailVO {
+const makeConversationDetail = (overrides: Partial<AgentConversationDetailVO> = {}): AgentConversationDetailVO => {
   return {
     conversation: {
       id: 55,
@@ -126,33 +126,33 @@ function makeConversationDetail(overrides: Partial<AgentConversationDetailVO> = 
     actions: { list: [], total: 0, page: 1, size: 20 },
     ...overrides,
   }
-}
+};
 
-function makeRunDetail(run: AgentRunVO): AgentRunDetailVO {
+const makeRunDetail = (run: AgentRunVO): AgentRunDetailVO => {
   return { run, assistantMessage: null, actions: [] }
-}
+};
 
-function env(runId: number, seq: number, type: string, payload: Record<string, unknown>): AgentSseEnvelope {
+const env = (runId: number, seq: number, type: string, payload: Record<string, unknown>): AgentSseEnvelope => {
   return { runId, seq, type, createdAt: '2027-02-06 08:00:00', payload }
-}
+};
 
 /** SSE mock：返回一个永不 resolve 的 Promise，只有 abort 时以 AbortError 结束（与真实客户端一致） */
-function hangingStream(): void {
+const hangingStream = (): void => {
   api.streamAgentRunEvents.mockImplementation((_runId: number, options: { signal?: AbortSignal }) => {
     return new Promise((_resolve, reject) => {
       options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
     })
   })
-}
+};
 
-async function enterReady(area: AgentArea = 'admin'): Promise<ReturnType<typeof useAgentStore>> {
+const enterReady = async (area: AgentArea = 'admin'): Promise<ReturnType<typeof useAgentStore>> => {
   api.getAgentStatus.mockResolvedValue(makeStatus({ area }))
   api.listAgentConversations.mockResolvedValue({ list: [], total: 0, page: 1, size: 20 })
   const store = useAgentStore()
   store.enterArea(area)
   await flushPromises()
   return store
-}
+};
 
 let store: ReturnType<typeof useAgentStore>
 
@@ -467,7 +467,7 @@ describe('agent store — SSE 序号缺口与等待确认', () => {
 })
 
 describe('agent store — 确认/核对', () => {
-  async function selectProposed(): Promise<void> {
+  const selectProposed = async (): Promise<void> => {
     store = await enterReady('admin')
     api.getAgentConversation.mockResolvedValue(
       makeConversationDetail({ actions: { list: [makeAction()], total: 1, page: 1, size: 20 } }),
@@ -475,7 +475,7 @@ describe('agent store — 确认/核对', () => {
     await store.selectConversation(55)
     await flushPromises()
     expect(store.actionMap[11]?.status).toBe('PROPOSED')
-  }
+  };
 
   it('确认只提交 expectedRevision；网络 -1 后 GET 核对且不重放 POST；仍 PROPOSED → retryable；只有显式重试才再次 POST', async () => {
     await selectProposed()

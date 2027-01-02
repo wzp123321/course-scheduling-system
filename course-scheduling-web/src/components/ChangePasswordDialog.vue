@@ -53,23 +53,23 @@ const rules: FormRules = {
   ],
 }
 
-function resetForm(): void {
+const resetForm = (): void => {
   form.oldPassword = ''
   form.newPassword = ''
   form.confirmPassword = ''
   serverErrors.value = {}
   void nextTick(() => formRef.value?.clearValidate())
-}
+};
 
 watch(visible, (show) => {
   if (show) resetForm()
 })
 
-function clearErr(field: 'oldPassword' | 'newPassword' | 'confirmPassword'): void {
+const clearErr = (field: 'oldPassword' | 'newPassword' | 'confirmPassword'): void => {
   clearServerError(serverErrors, field)
-}
+};
 
-async function submit(): Promise<void> {
+const submit = async (): Promise<void> => {
   if (submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -89,7 +89,7 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

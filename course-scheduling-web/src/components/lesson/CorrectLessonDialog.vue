@@ -60,16 +60,16 @@ const previewText = computed(() => {
   return `少上 ${formatMinutes(shortMinutes.value)} · 折价按收费单快照计算，顺延待排一并撤销`
 })
 
-function resetForm(): void {
+const resetForm = (): void => {
   detail.value = null
   actualHours.value = null
   content.value = ''
   homework.value = ''
   feedback.value = ''
   serverErrors.value = {}
-}
+};
 
-async function loadDetail(): Promise<void> {
+const loadDetail = async (): Promise<void> => {
   const id = props.lesson?.id
   if (id === undefined || id === null) {
     detail.value = null
@@ -91,7 +91,7 @@ async function loadDetail(): Promise<void> {
   } finally {
     detailLoading.value = false
   }
-}
+};
 
 watch(
   [visible, () => props.lesson?.id],
@@ -104,12 +104,12 @@ watch(
   { immediate: true },
 )
 
-function onInput(field: string): void {
+const onInput = (field: string): void => {
   clearServerError(serverErrors, field)
-}
+};
 
 /** 课后记录：仅保留非空 trim 字段；三项全空返回 null（不传 note） */
-function buildNote(): LessonNoteInput | null {
+const buildNote = (): LessonNoteInput | null => {
   const note: LessonNoteInput = {}
   const c = content.value.trim()
   const h = homework.value.trim()
@@ -118,9 +118,9 @@ function buildNote(): LessonNoteInput | null {
   if (h) note.homework = h
   if (f) note.feedback = f
   return Object.keys(note).length > 0 ? note : null
-}
+};
 
-async function onConfirm(payload: OpConfirmPayload): Promise<void> {
+const onConfirm = async (payload: OpConfirmPayload): Promise<void> => {
   const id = props.lesson?.id
   if (id === undefined || id === null || submitting.value || detailLoading.value || !detail.value) return
   if (!valid.value) {
@@ -152,7 +152,7 @@ async function onConfirm(payload: OpConfirmPayload): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
+};
 </script>
 
 <template>

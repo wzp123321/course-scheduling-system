@@ -14,14 +14,14 @@ const CONTEXT_OWNER = 'admin-subjects'
 const rows = computed(() => subjectsStore.all)
 const loading = ref(false)
 
-async function load(): Promise<void> {
+const load = async (): Promise<void> => {
   loading.value = true
   try {
     await subjectsStore.loadAll(true)
   } finally {
     loading.value = false
   }
-}
+};
 
 onMounted(() => {
   agentContext.setPageContext(CONTEXT_OWNER, { routeName: 'admin-subjects' })
@@ -34,6 +34,7 @@ onBeforeUnmount(() => agentContext.clearPageContext(CONTEXT_OWNER))
   <div class="panel panel-fill">
     <div class="table-scroll">
       <el-table :data="rows" v-loading="loading" row-key="id" empty-text="暂无学科" height="100%">
+      <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column label="学科" width="150">
         <template #default="{ row }">
           <span class="cell-strong">{{ row.name }}</span>

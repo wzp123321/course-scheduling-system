@@ -4,10 +4,10 @@ import {
   lessonBillingText,
   lessonDurationText,
   refundDetailText,
-} from '../studentText'
-import type { StudentBillRow, StudentLessonRow, StudentRefundRow } from '../studentText'
+} from '@/components/student/studentText'
+import type { StudentBillRow, StudentLessonRow, StudentRefundRow } from '@/components/student/studentText'
 
-function makeBill(overrides: Partial<StudentBillRow> = {}): StudentBillRow {
+const makeBill = (overrides: Partial<StudentBillRow> = {}): StudentBillRow => {
   return {
     id: 1,
     month: '2027-01',
@@ -20,9 +20,9 @@ function makeBill(overrides: Partial<StudentBillRow> = {}): StudentBillRow {
     deductionTotal: 0,
     ...overrides,
   }
-}
+};
 
-function makeLesson(overrides: Partial<StudentLessonRow> = {}): StudentLessonRow {
+const makeLesson = (overrides: Partial<StudentLessonRow> = {}): StudentLessonRow => {
   return {
     id: 1,
     studentId: 1,
@@ -45,9 +45,9 @@ function makeLesson(overrides: Partial<StudentLessonRow> = {}): StudentLessonRow
     hasNote: false,
     ...overrides,
   }
-}
+};
 
-function makeRefund(overrides: Partial<StudentRefundRow> = {}): StudentRefundRow {
+const makeRefund = (overrides: Partial<StudentRefundRow> = {}): StudentRefundRow => {
   return {
     id: 1,
     studentId: 1,
@@ -62,7 +62,7 @@ function makeRefund(overrides: Partial<StudentRefundRow> = {}): StudentRefundRow
     items: [],
     ...overrides,
   }
-}
+};
 
 describe('students/studentText 详情抽屉展示文案', () => {
   it('billSummaryText：学科明细 + 往月补计 + 少上折价扣减；无明细为 —', () => {

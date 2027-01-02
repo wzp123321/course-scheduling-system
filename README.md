@@ -1,8 +1,8 @@
 # 独立教师课程管理系统（course-scheduling-system）
 
-面向独立中小学教师的**一对一课程经营工具**：从学生建档、排课、上课确认，到按月收费单、少上折价、退课退费，形成一条可追溯的经营闭环。多教师之间数据隔离，所有写操作留痕（备注、图片）。
+面向独立中小学教师的**一对一课程经营工具**：从学生建档、排课、上课确认，到按月收费单、少上折价、退课退费，形成一条可追溯的经营闭环。多教师账号数据相互隔离，所有写操作留痕（备注、图片）。
 
-三端共用一套后端：**Web 工作台 + 管理后台**（同一 Vue 工程的两个路由区）+ **教师自用微信小程序** + **Spring Boot 单体服务**。架构与运行方式见各子工程 README：
+覆盖 Web 工作台、管理后台与教师自用微信小程序。各端技术说明与运行方式见：
 
 - 后端 → [course-scheduling-server/README.md](course-scheduling-server/README.md)
 - 前端 → [course-scheduling-web/README.md](course-scheduling-web/README.md)
@@ -58,72 +58,31 @@
 
 | 端 / 模块 | 能力 |
 | --- | --- |
-| 工作台（`/workbench`） | 驾驶舱、今日课程（点完成 / 部分上课 / 请假）、月度概况、月度明细、学生与课程 |
-| 教务（`/admin`） | 学生管理、停课与待复课、排课管理、课次管理、时段模板 |
-| 账务（`/admin`） | 收费单（收款 / 撤销收款 / 导出）、退费单（退课退费 + 未挂账退款） |
-| 数据（`/admin`） | 操作记录：按时间、学生、对象与动作追溯全部业务留痕 |
-| 设置（`/admin`） | 学科管理（只读展示，当前仅语文）、开发者收件箱（使用反馈） |
-| 微信小程序 | 今日、月度、收费、我的四个 Tab；手机号登录 + 微信授权绑定 |
-| 教师助手（可选） | 管理后台与工作台的右侧抽屉，只生成预览，写操作须教师确认后才执行；默认关闭，未接入模型时不影响原页面 |
-
-## 快速体验
-
-| 组件 | 版本 |
-| --- | --- |
-| JDK / Maven | 21 / 3.9+ |
-| MySQL | 5.7 或 8.0（统一 `utf8mb4_unicode_ci`） |
-| Node.js / pnpm | 22 / 10 |
-
-```bash
-# 1. 建库、建表、导入演示数据（详见后端 README）
-mysql -uroot -p123456 -e "CREATE DATABASE IF NOT EXISTS course_scheduling DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-for f in course-scheduling-server/src/main/resources/db/v1.0/*.sql; do
-  mysql -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < "$f"
-done
-mysql -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < docs/seed/demo_teacher.sql
-mysql -uroot -p123456 --default-character-set=utf8mb4 course_scheduling < docs/seed/demo_data.sql
-
-# 2. 启动后端（默认 dev profile，监听 8080）
-cd course-scheduling-server && mvn -B package && java -jar target/course-scheduling-server-1.0.0.jar --spring.profiles.active=dev
-
-# 3. 启动前端（http://127.0.0.1:19399；Vite 默认把 /api 反代到远程，本机联调需指定本地后端）
-cd course-scheduling-web && pnpm install --frozen-lockfile
-VITE_PROXY_TARGET=http://127.0.0.1:8080 pnpm dev
-```
-
-- 演示账号：`13800138000` / `password1`（仅本地开发库，数据归属 `css_teacher.id = 1`）。
-- 工作台地址：`http://127.0.0.1:19399/workbench`；根路径跳 `/admin`，未登录进 `/login`。
-
-## 目录结构
-
-```text
-course-scheduling-system/
-├─ course-scheduling-server/    Spring Boot 3.4 后端（Java 21、MyBatis-Plus、MySQL）
-├─ course-scheduling-web/       Vue 3 + Vite + TypeScript 前端（/admin、/workbench）
-├─ course-scheduling-miniapp/   微信小程序（原生 WXML/WXSS + TypeScript）
-├─ deploy/                      Nginx 生产示例、部署说明与种子数据
-├─ scripts/                     部署脚本与助手评估脚本
-├─ docs/                        PRD、流程图、设计文档、截图与演示数据
-├─ openspec/                    变更提案、设计、任务清单（已归档）
-└─ README.md
-```
+| 账号与画像 | 手机号注册 / 登录、修改密码、注销账号、城市画像、多教师数据隔离 |
+| 工作台 | 驾驶舱（指标、待办、课次分布、近 6 个月趋势）、今日课程（完成 / 部分上课 / 请假、批量办理、课后记录）、月度概况、月度明细、学生与课程、上月漏点补点、待办「已转账」 |
+| 学生管理 | 按状态筛选、档案与详情抽屉、按「学生 + 学科」记录收费标准与新增学科、批量导入 / 导出、批量升年级与批量状态、改价与状态变更留痕、误建档案物理删除 |
+| 停课与待复课 | 集中查看暂停学生与待复课课次；暂停不退款、恢复后顺延补上、退课后复课按新单价重收 |
+| 排课管理 | 按学科整月月历拖拽 / 点选排课、复制上月 / 按周重复、冲突校验并同步收费单、暂停待排 / 调课 / 顺延补课、导出模板与课表（Excel / PNG） |
+| 课次管理 | 按时间、学生、学科、状态筛选全部课次；已完成 / 部分上课 / 请假互改纠错、补录课后记录、历史遗留待上课补录、顺延待补提示、导出 |
+| 时段模板 | 时段增删改与排序；修改只影响以后排课，已排课次保留时间快照 |
+| 收费单 | 每生每月一张、分学科明细与少上折价扣减、往月补计、标记已收 / 撤销收款、导出 |
+| 退费单 | 退课整退结算与标记已退、未挂账退款登记与「已转账」、导出 |
+| 操作记录 | 按时间、学生、对象与动作追溯全部业务留痕（备注 + 图片），支持导出 |
+| 设置 | 学科管理（只读展示，当前仅语文）、开发者收件箱（使用反馈处理与回复） |
+| 微信小程序 | 今日 / 月度 / 收费 / 我的四个 Tab：今日点完成 / 部分上课 / 请假与少上折价预览、月度排课与实际上课只读、收费明细只读、手机号登录 + 微信授权绑定、新手指引 |
+| 教师助手（可选） | 管理后台与工作台的右侧抽屉，自然语言查询与操作预览，写操作须教师确认后才执行；默认关闭 |
+| 通用能力 | 新手指引（三端完成态同步）、深浅色主题切换、问题反馈提交与「我的反馈」进度查看、工作台 / 管理后台切换 |
 
 ## 文档
 
 - [产品需求文档](docs/PRD.md) — 产品定位、概念模型、功能范围、状态机、账务规则。
 - [业务流程图](docs/flowchart.md)
-- [接口契约](docs/design/api-contract.md) — 统一响应体、错误码、全部 `/api` 端点。
-- [后端设计](docs/design/backend-design.md)
-- [前端设计](docs/design/frontend-design.md)
-- [数据库结构](docs/design/schema.sql)
-- [变更提案](openspec/changes/archive/2026-12-28-course-core-design/proposal.md) / [设计说明](openspec/changes/archive/2026-12-28-course-core-design/design.md) / [任务清单](openspec/changes/archive/2026-12-28-course-core-design/tasks.md)
-- [Nginx 生产示例](deploy/nginx.conf) / [服务器部署手册](deploy/README-server.md)
 
 ## 明确不做边界
 
 - 家长端、师生撮合 / 师资搜索、班级课与小班插班。
 - 消息通知、课前提醒、订阅消息、短信、站内通知。
-- 支付网关、自动对账、部分收款、欠费统计 / 提醒 / 清单（无「欠费」概念）。
+- 支付网关、自动对账、部分收款、欠费统计 / 提醒 / 清单（无「欠费」概念）、课时余额与预存课时包。
 - 签到定位、课堂录像、到课自动置状态（课次由老师手动点完成 / 部分上课 / 请假）。
 - 周期规则自动生成排课、跨月调课。
 - 学科增删改（学科由系统预置，管理页仅只读展示）。

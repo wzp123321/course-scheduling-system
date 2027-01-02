@@ -32,10 +32,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -403,8 +401,15 @@ public class StudentReadToolProvider extends ReadToolSupport implements AgentToo
         YearMonth month = textArg(args, "month") == null ? YearMonth.from(ctx.getToday())
                 : requireMonth(textArg(args, "month"), "month");
         WorkbenchLessonListVO monthLessons = workbenchService.monthLessons(ctx.getTeacherId(), month, null, true);
-        int total = 0, completed = 0, partial = 0, pending = 0, paused = 0, leave = 0, rescheduled = 0,
-                deferredScheduled = 0, cancelled = 0;
+        int total = 0;
+        int completed = 0;
+        int partial = 0;
+        int pending = 0;
+        int paused = 0;
+        int leave = 0;
+        int rescheduled = 0;
+        int deferredScheduled = 0;
+        int cancelled = 0;
         for (WorkbenchLessonVO lesson : monthLessons.lessons()) {
             if (lesson.studentId() == null || lesson.studentId() != studentId) {
                 continue;

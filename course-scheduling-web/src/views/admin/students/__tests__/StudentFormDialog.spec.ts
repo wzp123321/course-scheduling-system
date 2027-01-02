@@ -63,7 +63,7 @@ const components = {
 
 const successSpy = vi.spyOn(ElMessage, 'success')
 
-function makeDetail(overrides: Partial<StudentDetailVO> = {}): StudentDetailVO {
+const makeDetail = (overrides: Partial<StudentDetailVO> = {}): StudentDetailVO => {
   return {
     id: 9,
     name: '小明',
@@ -93,9 +93,9 @@ function makeDetail(overrides: Partial<StudentDetailVO> = {}): StudentDetailVO {
     updatedAt: '',
     ...overrides,
   }
-}
+};
 
-async function mountOpened(studentId: number | null = null) {
+const mountOpened = async (studentId: number | null = null) => {
   const wrapper = mount(StudentFormDialog, {
     props: { modelValue: false, studentId },
     global: { components },
@@ -103,15 +103,15 @@ async function mountOpened(studentId: number | null = null) {
   await wrapper.setProps({ modelValue: true })
   await flushPromises()
   return wrapper
-}
+};
 
-function selectByPlaceholder(wrapper: Awaited<ReturnType<typeof mountOpened>>, placeholder: string) {
+const selectByPlaceholder = (wrapper: Awaited<ReturnType<typeof mountOpened>>, placeholder: string) => {
   return wrapper.findAllComponents(ElSelectStub).find((c) => c.props('placeholder') === placeholder)!
-}
+};
 
-function saveButton(wrapper: Awaited<ReturnType<typeof mountOpened>>) {
+const saveButton = (wrapper: Awaited<ReturnType<typeof mountOpened>>) => {
   return wrapper.findAll('button').find((b) => b.text() === '保存')!
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

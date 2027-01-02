@@ -4,8 +4,9 @@ import java.util.function.Supplier;
 
 /**
  * 与具体业务（包括智能体）解耦的执行链路上下文（ThreadLocal）。
- * <p>普通请求未设置时 {@link #get()} 返回 null（operation_log.trace_id 落库为 NULL）；
- * 需要固定链路的执行器应在 finally 中恢复旧值或清理，避免线程复用泄漏。</p>
+ * <p>HTTP 请求由 {@link TraceFilter} 在入口统一设置并写入 MDC；非 HTTP 上下文未设置时
+ * {@link #get()} 返回 null（operation_log.trace_id 落库为 NULL）。
+ * 需要固定链路的执行器应使用 {@link #with(String, java.util.function.Supplier)} 恢复旧值，避免线程复用泄漏。</p>
  */
 public final class TraceContext {
 

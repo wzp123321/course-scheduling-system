@@ -7,7 +7,7 @@
 import { fetchAttendance, fetchMonthLessons } from '../../api/workbench';
 import { fetchLessonNotes } from '../../api/lessons';
 import { fetchSubjects } from '../../api/meta';
-import { lessonIdsNeedingNote, mergeNoteIntoRows } from './helpers';
+import { lessonIdsNeedingNote, mergeNoteIntoRows, statusBarSegments, StatusBarSegment } from './helpers';
 import {
   createListQuery,
   ListQueryState,
@@ -114,6 +114,7 @@ Page({
     scheduleLoading: false,
     scheduleError: false,
     summary: null as SummaryView | null,
+    statusBars: [] as StatusBarSegment[],
     students: [] as StudentView[],
     attendanceLoading: false,
     attendanceError: false
@@ -200,6 +201,7 @@ Page({
       scheduleGroups: [],
       scheduleTotal: 0,
       summary: null,
+      statusBars: [],
       students: []
     });
     if (this.data.view === 'schedule') {
@@ -326,6 +328,7 @@ Page({
           attendanceLoading: false,
           attendanceError: true,
           summary: null,
+          statusBars: [],
           students: []
         });
       });
@@ -382,6 +385,7 @@ Page({
 
     this.setData({
       summary: summaryView,
+      statusBars: statusBarSegments(summaryView),
       students,
       attendanceLoading: false
     });

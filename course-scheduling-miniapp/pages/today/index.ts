@@ -21,6 +21,8 @@ import { ackGuide } from '../../api/auth';
 import { fetchOverview } from '../../api/workbench';
 import { buildLessonStatusLabelMap, fetchEnums, fetchLeaveReasons } from '../../api/meta';
 import { getTeacher } from '../../utils/auth';
+import { showErrorOnce } from '../../utils/request';
+import { BIZ_CODE } from '../../utils/constants';
 import {
   CompleteLessonPayload,
   DictItem,
@@ -178,35 +180,48 @@ Page({
     return Number(e.currentTarget.dataset.id);
   },
 
-  onOpenComplete(e: WechatMiniprogram.TouchEvent) {
+  /** 列表里「待上且可操作」的课次；面板打开时的统一守卫（防重入） */
+  operablePendingOf(e: WechatMiniprogram.TouchEvent): TodayLessonVm | undefined {
     const vm = this.findLesson(this.idOf(e));
     if (!vm || vm.status !== 'PENDING' || !vm.operable || this.data.submitting) {
-      return;
+      return undefined;
     }
-    this.currentLessonId = vm.lessonId;
-    this.setData({
-      sheetVisible: true,
-      sheetType: 'complete',
-      sheetTitle: '一键完成',
-      sheetSub: `${vm.studentName} · ${vm.slotStart} - ${vm.slotEnd}`,
-      remark: '',
-      images: []
-    });
+    return vm;
   },
 
-  onOpenPartial(e: WechatMiniprogram.TouchEvent) {
-    const vm = this.findLesson(this.idOf(e));
-    if (!vm || vm.status !== 'PENDING' || !vm.operable || this.data.submitting) {
-      return;
-    }
+  /** 打开半屏面板：统一写公共字段并清理上次的备注与图片 */
+  openSheet(
+    type: string,
+    title: string,
+    vm: TodayLessonVm,
+    extra: Record<string, unknown> = {}
+  ): void {
     this.currentLessonId = vm.lessonId;
     this.setData({
       sheetVisible: true,
-      sheetType: 'partial',
-      sheetTitle: '部分上课',
+      sheetType: type,
+      sheetTitle: title,
       sheetSub: `${vm.studentName} · ${vm.slotStart} - ${vm.slotEnd}`,
       remark: '',
       images: [],
+      ...extra
+    });
+  },
+
+  onOpenComplete(e: WechatMiniprogram.TouchEvent) {
+    const vm = this.operablePendingOf(e);
+    if (!vm) {
+      return;
+    }
+    this.openSheet('complete', '一键完成', vm);
+  },
+
+  onOpenPartial(e: WechatMiniprogram.TouchEvent) {
+    const vm = this.operablePendingOf(e);
+    if (!vm) {
+      return;
+    }
+    this.openSheet('partial', '部分上课', vm, {
       currentPlanned: vm.plannedMinutes,
       minutesInput: '',
       partialNoteOpen: false,
@@ -223,18 +238,11 @@ Page({
   },
 
   async onOpenLeave(e: WechatMiniprogram.TouchEvent) {
-    const vm = this.findLesson(this.idOf(e));
-    if (!vm || vm.status !== 'PENDING' || !vm.operable || this.data.submitting) {
+    const vm = this.operablePendingOf(e);
+    if (!vm) {
       return;
     }
-    this.currentLessonId = vm.lessonId;
-    this.setData({
-      sheetVisible: true,
-      sheetType: 'leave',
-      sheetTitle: '请假',
-      sheetSub: `${vm.studentName} · ${vm.slotStart} - ${vm.slotEnd}`,
-      remark: '',
-      images: [],
+    this.openSheet('leave', '请假', vm, {
       leaveReasonType: '',
       leaveReasonDetail: ''
     });
@@ -254,14 +262,9 @@ Page({
     if (!vm || (vm.status !== 'COMPLETED' && vm.status !== 'PARTIAL') || this.data.submitting) {
       return;
     }
-    this.currentLessonId = vm.lessonId;
     // 概览列表不含课后记录信息（hasNote 未知）：打开面板先拉详情预填历史内容
     const needPrefill = vm.hasNote === null;
-    this.setData({
-      sheetVisible: true,
-      sheetType: 'note',
-      sheetTitle: '课后记录',
-      sheetSub: `${vm.studentName} · ${vm.slotStart} - ${vm.slotEnd}`,
+    this.openSheet('note', '课后记录', vm, {
       noteContent: vm.note?.content ?? '',
       noteHomework: vm.note?.homework ?? '',
       noteFeedback: vm.note?.feedback ?? '',
@@ -393,6 +396,7 @@ Page({
     wx.chooseMedia({
       count: remain,
       mediaType: ['image'],
+      sizeType: ['compressed'],
       success: (res) => {
         const paths = res.tempFiles.map((f) => f.tempFilePath);
         this.setData({ images: [...this.data.images, ...paths].slice(0, MAX_IMAGES) });
@@ -418,8 +422,8 @@ Page({
     try {
       await fn();
     } catch (err) {
-      const message = (err as { message?: string })?.message || '操作失败，请稍后重试';
-      wx.showToast({ title: message, icon: 'none' });
+      // 请求层已提示业务错误；showErrorOnce 去重并由统一文案过滤技术串
+      showErrorOnce((err as { message?: string })?.message || '操作失败，请稍后重试');
     } finally {
       this.setData({ submitting: false });
     }
@@ -475,21 +479,38 @@ Page({
     });
   },
 
-  onSubmitComplete() {
+  /** 当前面板课次（待上且可操作）；不满足时返回 undefined */
+  currentPendingLesson(): TodayLessonVm | undefined {
     const vm = this.findLesson(this.currentLessonId);
     if (!vm || vm.status !== 'PENDING' || !vm.operable) {
+      return undefined;
+    }
+    return vm;
+  },
+
+  /** 写提交公共可选项：非空备注与已上传图片附件 id（完成 / 部分上课 / 请假共用） */
+  attachCommonPayload(
+    payload: { remark?: string; attachmentIds?: number[] },
+    attachmentIds: number[]
+  ): void {
+    const remark = this.data.remark.trim();
+    if (remark) {
+      payload.remark = remark;
+    }
+    if (attachmentIds.length) {
+      payload.attachmentIds = attachmentIds;
+    }
+  },
+
+  onSubmitComplete() {
+    const vm = this.currentPendingLesson();
+    if (!vm) {
       return;
     }
     this.runSubmit(async () => {
       const attachmentIds = await this.uploadSheetImages();
       const payload: CompleteLessonPayload = {};
-      const remark = this.data.remark.trim();
-      if (remark) {
-        payload.remark = remark;
-      }
-      if (attachmentIds.length) {
-        payload.attachmentIds = attachmentIds;
-      }
+      this.attachCommonPayload(payload, attachmentIds);
       const action = await completeLesson(vm.lessonId, payload);
       this.applyAction(action);
       this.closeSheet();
@@ -498,8 +519,8 @@ Page({
   },
 
   onSubmitPartial() {
-    const vm = this.findLesson(this.currentLessonId);
-    if (!vm || vm.status !== 'PENDING' || !vm.operable) {
+    const vm = this.currentPendingLesson();
+    if (!vm) {
       return;
     }
     const minutes = parseActualMinutes(this.data.minutesInput);
@@ -520,13 +541,7 @@ Page({
     this.runSubmit(async () => {
       const attachmentIds = await this.uploadSheetImages();
       const payload: PartialLessonPayload = { actualMinutes: minutes as number };
-      const remark = this.data.remark.trim();
-      if (remark) {
-        payload.remark = remark;
-      }
-      if (attachmentIds.length) {
-        payload.attachmentIds = attachmentIds;
-      }
+      this.attachCommonPayload(payload, attachmentIds);
       const note = this.collectNoteInput();
       if (note) {
         payload.note = note;
@@ -543,8 +558,8 @@ Page({
   },
 
   onSubmitLeave() {
-    const vm = this.findLesson(this.currentLessonId);
-    if (!vm || vm.status !== 'PENDING' || !vm.operable) {
+    const vm = this.currentPendingLesson();
+    if (!vm) {
       return;
     }
     const err = validateLeaveForm(
@@ -562,13 +577,7 @@ Page({
         reasonType: this.data.leaveReasonType,
         reasonDetail: this.data.leaveReasonDetail.trim()
       };
-      const remark = this.data.remark.trim();
-      if (remark) {
-        payload.remark = remark;
-      }
-      if (attachmentIds.length) {
-        payload.attachmentIds = attachmentIds;
-      }
+      this.attachCommonPayload(payload, attachmentIds);
       const action = await leaveLesson(vm.lessonId, payload);
       this.applyAction(action);
       this.closeSheet();
@@ -601,7 +610,7 @@ Page({
           saved = await saveLessonNote(vm.lessonId, input);
         } catch (e) {
           // hasNote 未知（详情预填失败）：首次保存撞 40903（已有记录）时回退为修改
-          if ((e as { code?: number })?.code === 40903) {
+          if ((e as { code?: number })?.code === BIZ_CODE.NOTE_EXISTS) {
             saved = await updateLessonNote(vm.lessonId, input);
           } else {
             throw e;

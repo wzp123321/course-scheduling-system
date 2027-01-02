@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- 测试夹具说明：Page/Component 配置与页面实例为运行时对象，mock 需动态结构 */
 /**
  * 「月度」页交互单测（页面级）：覆盖首次加载与去重、排课分页合并、失败清态与重试、
  * 学科筛选重查、月份切换、双视图切换与实际上课投影、学生展开拉取课后记录（缓存 + 去重）、
@@ -13,6 +14,7 @@ jest.mock('../api/meta', () => ({ fetchSubjects: jest.fn() }));
 import { fetchAttendance, fetchMonthLessons } from '../api/workbench';
 import { fetchLessonNotes } from '../api/lessons';
 import { fetchSubjects } from '../api/meta';
+import { statusBarSegments } from '../pages/month/helpers';
 import {
   AttendanceLesson,
   AttendanceResult,
@@ -35,17 +37,17 @@ interface PageInstance {
 let pageConfig: Record<string, any>;
 (globalThis as unknown as { wx: unknown }).wx = {};
 
-function flushAsync(): Promise<void> {
+const flushAsync = (): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
+};
 
-async function flushAll(): Promise<void> {
+const flushAll = async (): Promise<void> => {
   await flushAsync();
   await flushAsync();
   await flushAsync();
-}
+};
 
-function wbLesson(overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson {
+const wbLesson = (overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson => {
   return {
     lessonId: 1,
     studentId: 1,
@@ -67,9 +69,9 @@ function wbLesson(overrides: Partial<WorkbenchLesson> = {}): WorkbenchLesson {
     operable: false,
     ...overrides
   };
-}
+};
 
-function lessonOf(overrides: Partial<Lesson> = {}): Lesson {
+const lessonOf = (overrides: Partial<Lesson> = {}): Lesson => {
   return {
     id: 11,
     studentId: 1,
@@ -105,9 +107,9 @@ function lessonOf(overrides: Partial<Lesson> = {}): Lesson {
     updatedAt: '',
     ...overrides
   };
-}
+};
 
-function attendanceLesson(overrides: Partial<Lesson> = {}): AttendanceLesson {
+const attendanceLesson = (overrides: Partial<Lesson> = {}): AttendanceLesson => {
   return {
     lesson: lessonOf(overrides),
     reason: { state: 'NONE', type: null, typeLabel: null, detail: null, attachments: [] },
@@ -119,9 +121,9 @@ function attendanceLesson(overrides: Partial<Lesson> = {}): AttendanceLesson {
     action: 'COMPLETE',
     actionLabel: '一键完成'
   };
-}
+};
 
-function attendanceOf(lessons: AttendanceLesson[]): AttendanceResult {
+const attendanceOf = (lessons: AttendanceLesson[]): AttendanceResult => {
   return {
     month: '2026-12',
     today: '2026-12-31',
@@ -147,13 +149,13 @@ function attendanceOf(lessons: AttendanceLesson[]): AttendanceResult {
       historyPendingMonths: []
     }
   };
-}
+};
 
-function subjectOf(id: number, name: string): Subject {
+const subjectOf = (id: number, name: string): Subject => {
   return { id, name, enabled: true, sortOrder: id, studentCount: 1, priceMin: null, priceMax: null };
-}
+};
 
-function createPage(): PageInstance {
+const createPage = (): PageInstance => {
   const inst = {
     ...pageConfig,
     data: JSON.parse(JSON.stringify(pageConfig.data))
@@ -169,21 +171,20 @@ function createPage(): PageInstance {
     Object.assign(inst.data, patch);
   };
   return inst;
-}
+};
 
 /** onLoad → 固定月份为 2026-12（屏蔽真实当前月）→ 返回页面实例（未触发 onShow） */
-function pageAtDecember(): PageInstance {
+const pageAtDecember = (): PageInstance => {
   const page = createPage();
   page.onLoad();
   page.setData({ month: '2026-12', monthLabel: '2026年12月' });
   return page;
-}
+};
 
 beforeAll(() => {
   (globalThis as unknown as { Page: (cfg: Record<string, unknown>) => void }).Page = (cfg) => {
     pageConfig = cfg;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../pages/month/index');
 });
 
@@ -455,5 +456,28 @@ describe('pages/month 实际上课视图', () => {
     expect(page.noteCache[1]).toBe('记录1');
     expect(page.noteCache[150]).toBe('记录150');
     expect(Object.keys(page.noteInflight)).toHaveLength(0);
+  });
+
+  test('实际上课汇总产出状态占比条分段；空汇总与切月失败清空', async () => {
+    expect(
+      statusBarSegments({ completedCount: 2, partialCount: 1, leaveCount: 0, waitingCount: 1 })
+    ).toEqual([
+      { label: '到课', count: 2, tone: 'success' },
+      { label: '部分', count: 1, tone: 'warning' },
+      { label: '待点', count: 1, tone: 'plain' }
+    ]);
+    expect(statusBarSegments({ completedCount: 0, partialCount: 0, leaveCount: 0, waitingCount: 0 })).toEqual([]);
+
+    const page = pageAtDecember();
+    page.onShow();
+    await flushAll();
+    page.onSwitchView({ currentTarget: { dataset: { view: 'attendance' } } });
+    await flushAll();
+    expect(page.data.statusBars).toEqual([{ label: '到课', count: 1, tone: 'success' }]);
+
+    attendanceMock.mockRejectedValueOnce(new Error('网络错误'));
+    page.onNextMonth();
+    await flushAll();
+    expect(page.data.statusBars).toEqual([]);
   });
 });

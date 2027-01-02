@@ -50,16 +50,16 @@ const { page, size, total, list, loading, search, onSizeChange, onPageChange } =
     }
   })
 
-function onFilterChange(): void {
+const onFilterChange = (): void => {
   void search()
-}
+};
 
-function resetFilters(): void {
+const resetFilters = (): void => {
   query.studentId = null
   query.subjectId = null
   query.keyword = ''
   void search()
-}
+};
 
 watch(
   visible,
@@ -74,7 +74,7 @@ watch(
 const sourceId = ref<number | null>(null)
 const sourceLoading = ref(false)
 
-async function openSource(row: LessonListItemVO): Promise<void> {
+const openSource = async (row: LessonListItemVO): Promise<void> => {
   let id = row.originLessonId
   if ((id === null || id === undefined) && row.isMakeup) {
     sourceLoading.value = true
@@ -88,9 +88,9 @@ async function openSource(row: LessonListItemVO): Promise<void> {
     }
   }
   if (id !== null && id !== undefined) sourceId.value = id
-}
+};
 
-function goSchedule(row: LessonListItemVO): void {
+const goSchedule = (row: LessonListItemVO): void => {
   const teacherId = auth.teacher?.id
   if (teacherId) {
     saveScheduleSelection(teacherId, { month: nextMonth(currentMonth()), subjectId: row.subjectId })
@@ -100,7 +100,7 @@ function goSchedule(row: LessonListItemVO): void {
     name: 'admin-schedule',
     query: { subjectId: String(row.subjectId), month: nextMonth(currentMonth()) },
   })
-}
+};
 </script>
 
 <template>

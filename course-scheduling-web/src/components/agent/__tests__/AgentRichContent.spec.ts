@@ -4,7 +4,7 @@ import ElementPlus from 'element-plus'
 import AgentRichContent from '../AgentRichContent.vue'
 import { ElTableColumnStub, ElTableStub } from './epTableStubs'
 
-function render(content: string, streaming = false) {
+const render = (content: string, streaming = false) => {
   return mount(AgentRichContent, {
     props: { content, streaming },
     global: {
@@ -15,7 +15,7 @@ function render(content: string, streaming = false) {
       },
     },
   })
-}
+};
 
 describe('AgentRichContent 组件化渲染', () => {
   it('表格渲染为 el-table 且无裸 Markdown 竖线', () => {

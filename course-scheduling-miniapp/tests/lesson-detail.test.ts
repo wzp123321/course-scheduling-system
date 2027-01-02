@@ -7,7 +7,7 @@ import { mergeNotePrefill, noteSaveChannel } from '../pages/today/helpers';
 import { lessonIdsNeedingNote, mergeNoteIntoRows } from '../pages/month/helpers';
 import { LessonNote } from '../types/index';
 
-function note(overrides: Partial<LessonNote> = {}): LessonNote {
+const note = (overrides: Partial<LessonNote> = {}): LessonNote => {
   return {
     lessonId: 1,
     content: '讲了二次函数',
@@ -17,7 +17,7 @@ function note(overrides: Partial<LessonNote> = {}): LessonNote {
     updatedAt: '2026-12-31 10:00:00',
     ...overrides
   };
-}
+};
 
 describe('课后记录保存通道决策（tasks 4.2：详情预填后直接定通道）', () => {
   test('hasNote=true → update，false → save', () => {
@@ -95,15 +95,15 @@ describe('月度·实际上课课后记录取数决策（tasks 5.3：逐节只�
 });
 
 describe('正文回填（tasks 5.3：按课次 key 更新，其余行不动）', () => {
-  function student(id: number, keys: string[]): {
+  const student = (id: number, keys: string[]): {
     studentId: number;
     lessons: { key: string; noteText: string; noteLoading: boolean }[];
-  } {
+  } => {
     return {
       studentId: id,
       lessons: keys.map((key) => ({ key, noteText: '', noteLoading: true }))
     };
-  }
+  };
 
   test('命中行更新正文并结束 loading，跨学生同名 key 全部更新', () => {
     const students = [student(1, ['101', '102']), student(2, ['101'])];

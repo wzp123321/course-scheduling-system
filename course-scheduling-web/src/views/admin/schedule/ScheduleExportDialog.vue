@@ -64,16 +64,16 @@ watch(
   },
 )
 
-function close(): void {
+const close = (): void => {
   if (!props.loading) emit('update:modelValue', false)
-}
+};
 
-function onVisibleChange(value: boolean): void {
+const onVisibleChange = (value: boolean): void => {
   if (!value && props.loading) return
   emit('update:modelValue', value)
-}
+};
 
-function toggleAllFiltered(): void {
+const toggleAllFiltered = (): void => {
   const filteredIds = filteredStudents.value.map((student) => student.id)
   if (allFilteredSelected.value) {
     const remove = new Set(filteredIds)
@@ -83,16 +83,16 @@ function toggleAllFiltered(): void {
   const next = new Set(selectedIds.value)
   for (const id of filteredIds) next.add(id)
   selectedIds.value = [...next]
-}
+};
 
-function clearSelected(): void {
+const clearSelected = (): void => {
   selectedIds.value = []
-}
+};
 
-function submit(): void {
+const submit = (): void => {
   if (!canExport.value) return
   emit('export', { studentIds: [...selectedIds.value], format: format.value })
-}
+};
 </script>
 
 <template>
@@ -131,9 +131,11 @@ function submit(): void {
             border
             class="student-check"
           >
-            <span class="student-name">{{ student.name }}</span>
-            <span class="student-meta">
-              {{ student.gradeLabel || '年级未填' }} · {{ student.lessons.length ? `${student.lessons.length} 节` : '暂无排课' }}
+            <span class="student-check-label">
+              <span class="student-name">{{ student.name }}</span>
+              <span class="student-meta">
+                {{ student.gradeLabel || '年级未填' }} · {{ student.lessons.length ? `${student.lessons.length} 节` : '暂无排课' }}
+              </span>
             </span>
           </el-checkbox>
         </el-checkbox-group>
@@ -155,12 +157,16 @@ function submit(): void {
 
       <el-radio-group v-model="format" class="format-options">
         <el-radio value="xlsx" border class="format-option">
-          <span class="format-title">Excel 表格</span>
-          <span class="format-desc">日期 × 时间段的月历表格</span>
+          <span class="format-option-label">
+            <span class="format-title">Excel 表格</span>
+            <span class="format-desc">日期 × 时间段的月历表格</span>
+          </span>
         </el-radio>
         <el-radio value="png" border class="format-option">
-          <span class="format-title">图片（PNG）</span>
-          <span class="format-desc">同一月历网格的单张图片</span>
+          <span class="format-option-label">
+            <span class="format-title">图片（PNG）</span>
+            <span class="format-desc">同一月历网格的单张图片</span>
+          </span>
         </el-radio>
       </el-radio-group>
 
@@ -206,7 +212,7 @@ function submit(): void {
   font-weight: 600;
 }
 .step-title {
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -239,23 +245,22 @@ function submit(): void {
   width: 100%;
   height: auto;
   min-height: 34px;
-  margin: 0 !important;
+  margin: 0;
   padding: 7px 9px;
   background: var(--el-bg-color);
 }
-.student-check :deep(.el-checkbox__label) {
+.student-check-label {
   min-width: 0;
   flex: 1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  padding-left: 8px;
   overflow: hidden;
 }
 .student-name {
   overflow: hidden;
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -275,12 +280,12 @@ function submit(): void {
   font-size: 12px;
 }
 .selection-summary b {
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-weight: 600;
 }
 .draft-summary {
   margin-left: auto;
-  color: #b25e09;
+  color: var(--el-color-warning-dark-2);
 }
 .format-options {
   display: grid;
@@ -293,23 +298,19 @@ function submit(): void {
   align-items: flex-start;
   width: 100%;
   height: auto;
-  margin: 0 !important;
+  margin: 0;
   padding: 11px 12px;
   white-space: normal;
 }
-.format-option :deep(.el-radio__input) {
-  margin-top: 2px;
-}
-.format-option :deep(.el-radio__label) {
+.format-option-label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-left: 8px;
   line-height: 1.45;
   white-space: normal;
 }
 .format-title {
-  color: #1d2129;
+  color: var(--el-text-color-primary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -326,7 +327,7 @@ function submit(): void {
   padding: 9px 10px;
   border-radius: 4px;
   background: var(--el-color-primary-light-9);
-  color: #586b8e;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.6;
 }

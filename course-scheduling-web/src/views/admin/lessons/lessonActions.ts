@@ -16,7 +16,7 @@ export interface CorrectionOption {
 }
 
 /** 合法修正：已完成/部分上课可改判请假，二者之间可互改；请假可改判已完成/部分上课；其余无下拉 */
-export function correctionOptions(row: Pick<LessonListItemVO, 'status'>): CorrectionOption[] {
+export const correctionOptions = (row: Pick<LessonListItemVO, 'status'>): CorrectionOption[] => {
   if (row.status === 'COMPLETED') {
     return [
       { act: 'partial', label: '改判为「部分上课」' },
@@ -37,28 +37,28 @@ export function correctionOptions(row: Pick<LessonListItemVO, 'status'>): Correc
     ]
   }
   return []
-}
+};
 
-export function isLessonCorrectionAct(value: unknown): value is LessonCorrectionAct {
+export const isLessonCorrectionAct = (value: unknown): value is LessonCorrectionAct => {
   return value === 'leave' || value === 'completed' || value === 'partial'
-}
+};
 
 /** 下拉 command → 目标状态（partial 走独立弹窗，不需要 targetStatus） */
-export function correctionTargetStatus(act: LessonCorrectionAct): 'LEAVE' | 'COMPLETED' | 'PARTIAL' | null {
+export const correctionTargetStatus = (act: LessonCorrectionAct): 'LEAVE' | 'COMPLETED' | 'PARTIAL' | null => {
   if (act === 'leave') return 'LEAVE'
   if (act === 'completed') return 'COMPLETED'
   return null
-}
+};
 
-function rowBrief(row: Pick<LessonListItemVO, 'studentName' | 'lessonDate' | 'slotName' | 'slotStart' | 'slotEnd'>): string {
+const rowBrief = (row: Pick<LessonListItemVO, 'studentName' | 'lessonDate' | 'slotName' | 'slotStart' | 'slotEnd'>): string => {
   return `${row.studentName} · ${row.lessonDate ?? '—'} ${row.slotName} ${row.slotStart}-${row.slotEnd}`
-}
+};
 
 /** OpConfirmDialog 顶部提示（leave 对 PARTIAL 额外带折价清除提示） */
-export function correctHint(
+export const correctHint = (
   act: 'leave' | 'completed',
   row: LessonListItemVO,
-): string {
+): string => {
   const brief = rowBrief(row)
   if (act === 'leave') {
     const deduction = row.status === 'PARTIAL' ? '；未入账的折价将同时清除' : ''
@@ -68,30 +68,30 @@ export function correctHint(
     return `${brief}：由「部分上课」改回已完成，实上/少上时长与未入账折价将清除，顺延待排不受影响。`
   }
   return `${brief}：由「请假」改回已完成，该课次对应的顺延待排（若尚未补课）一并撤销。`
-}
+};
 
 /** 纠错成功文案 */
-export function correctSuccessText(
+export const correctSuccessText = (
   act: 'leave' | 'completed',
   studentName: string,
   fromStatus?: LessonListItemVO['status'],
-): string {
+): string => {
   if (act === 'leave') return `${studentName} 已改判为请假，已生成顺延待排`
   if (fromStatus === 'PARTIAL') return `${studentName} 已改回已完成，实上时长与折价已清除`
   return `${studentName} 已改回已完成，对应顺延待排已撤销`
-}
+};
 
 /** 列表「时长」列文案：PARTIAL 展示实上 / 少上 / 折价，其余展示计划时长 */
-export function lessonDurationText(row: LessonListItemVO): string {
+export const lessonDurationText = (row: LessonListItemVO): string => {
   if (row.status !== 'PARTIAL') return `计划 ${formatMinutes(row.plannedMinutes)}`
   const base = `实上 ${formatMinutes(row.actualMinutes)} · 少上 ${formatMinutes(row.shortMinutes)}`
   return row.deductionAmount > 0
     ? `${base} · 折价 ${formatYuan(row.deductionAmount)}（${row.deductionStateLabel ?? '—'}）`
     : base
-}
+};
 
 /** 列表「计费归属」列文案 */
-export function lessonBillingText(row: LessonListItemVO): string {
+export const lessonBillingText = (row: LessonListItemVO): string => {
   if (row.billId === null || row.billId === undefined) return '未计费'
   return `${row.billMonth ?? '—'} 收费单${row.isMakeup ? ' · 顺延继承' : ''}`
-}
+};

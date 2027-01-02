@@ -31,16 +31,16 @@ const teacher: TeacherVO = {
   createdAt: '2027-01-01 10:00:00',
 }
 
-function makeRouter() {
+const makeRouter = () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   setupGuards(router)
   return router
-}
+};
 
-function login(): void {
+const login = (): void => {
   saveAuth({ token: 't-1', teacher })
   setActivePinia(createPinia())
-}
+};
 
 beforeEach(() => {
   localStorage.clear()
@@ -63,6 +63,9 @@ describe('router/guards safeRedirect 边界', () => {
     expect(safeRedirect('/login?redirect=%2Fadmin')).toBe(DEFAULT_LANDING)
     expect(safeRedirect('/login#top')).toBe(DEFAULT_LANDING)
     expect(safeRedirect('/admin/students#list')).toBe('/admin/students#list')
+    expect(safeRedirect('/\\evil.com')).toBe(DEFAULT_LANDING)
+    expect(safeRedirect('\\evil.com')).toBe(DEFAULT_LANDING)
+    expect(safeRedirect('/admin\r\nSet-Cookie: x=y')).toBe(DEFAULT_LANDING)
   })
 
   it('相近前缀 /loginXYZ 不属于登录页，允许作为站内路径', () => {

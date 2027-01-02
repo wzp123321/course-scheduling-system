@@ -37,10 +37,13 @@ public class FileService {
 
     private final UploadProperties uploadProperties;
     private final AttachmentMapper attachmentMapper;
+    private final UploadUrlSigner uploadUrlSigner;
 
-    public FileService(UploadProperties uploadProperties, AttachmentMapper attachmentMapper) {
+    public FileService(UploadProperties uploadProperties, AttachmentMapper attachmentMapper,
+                       UploadUrlSigner uploadUrlSigner) {
         this.uploadProperties = uploadProperties;
         this.attachmentMapper = attachmentMapper;
+        this.uploadUrlSigner = uploadUrlSigner;
     }
 
     /**
@@ -121,7 +124,7 @@ public class FileService {
             throw ex;
         }
 
-        return new UploadResultVO(attachment.getId(), url, originalName, file.getSize());
+        return new UploadResultVO(attachment.getId(), uploadUrlSigner.sign(url), originalName, file.getSize());
     }
 
     /** 读取文件头最多 12 字节用于魔数比对；读取失败按类型不符处理。 */

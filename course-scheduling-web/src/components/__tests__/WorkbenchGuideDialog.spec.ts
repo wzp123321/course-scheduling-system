@@ -60,7 +60,7 @@ beforeEach(() => {
   for (const fn of Object.values(authApi)) fn.mockReset()
 })
 
-function mountDialog() {
+const mountDialog = () => {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
@@ -79,7 +79,7 @@ function mountDialog() {
     },
   })
   return { wrapper, auth }
-}
+};
 
 describe('components/WorkbenchGuideDialog 工作台首次指引', () => {
   it('展示工作台三条说明与「知道了」按钮', () => {

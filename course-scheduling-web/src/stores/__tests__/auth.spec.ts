@@ -8,6 +8,7 @@ const authApi = vi.hoisted(() => ({
   updateProfile: vi.fn(),
   changePassword: vi.fn(),
   ackGuide: vi.fn(),
+  logout: vi.fn(),
 }))
 vi.mock('@/api/auth', () => authApi)
 
@@ -15,7 +16,7 @@ import { useAuthStore } from '../auth'
 import { AUTH_STORAGE_KEY, loadAuth, saveAuth } from '@/utils/tokenStorage'
 import type { LoginResultVO, TeacherVO } from '@/types/teacher'
 
-function makeTeacher(overrides: Partial<TeacherVO> = {}): TeacherVO {
+const makeTeacher = (overrides: Partial<TeacherVO> = {}): TeacherVO => {
   return {
     id: 1,
     phone: '13800138000',
@@ -29,11 +30,11 @@ function makeTeacher(overrides: Partial<TeacherVO> = {}): TeacherVO {
     miniappGuideSeenAt: null,
     ...overrides,
   }
-}
+};
 
-function makeLoginResult(overrides: Partial<LoginResultVO> = {}): LoginResultVO {
+const makeLoginResult = (overrides: Partial<LoginResultVO> = {}): LoginResultVO => {
   return { token: 'token-1', teacher: makeTeacher(), ...overrides }
-}
+};
 
 beforeEach(() => {
   localStorage.clear()
@@ -105,11 +106,13 @@ describe('stores/auth 登录 / 注册 / 登出', () => {
     expect(loadAuth()?.token).toBe('new-token')
   })
 
-  it('logout / clearAuth 清空内存与本地存储', async () => {
+  it('logout 调用服务端吊销并清空内存与本地存储', async () => {
     authApi.login.mockResolvedValue(makeLoginResult())
+    authApi.logout.mockResolvedValue(null)
     const auth = useAuthStore()
     await auth.login({ phone: '13800138000', password: 'password1' })
-    auth.logout()
+    await auth.logout()
+    expect(authApi.logout).toHaveBeenCalledTimes(1)
     expect(auth.token).toBe('')
     expect(auth.teacher).toBeNull()
     expect(auth.isLoggedIn).toBe(false)

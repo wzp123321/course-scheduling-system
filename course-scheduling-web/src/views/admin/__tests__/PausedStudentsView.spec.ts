@@ -19,13 +19,13 @@ const ActionDialogStub = defineComponent({
   },
 })
 
-function makeStudent(): StudentListItemVO {
+const makeStudent = (): StudentListItemVO => {
   return {
     id: 9, name: '小明', gender: 'M', genderLabel: '男', gradeCode: 'G1', gradeLabel: '一年级',
     status: 'PAUSED', statusLabel: '暂停', parentName: '', parentPhone: '13800000000', school: '',
     address: '', remark: '', prices: [], createdAt: '', updatedAt: '',
   }
-}
+};
 
 beforeEach(() => {
   vi.clearAllMocks()

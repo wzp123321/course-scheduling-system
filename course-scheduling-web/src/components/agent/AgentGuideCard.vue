@@ -15,7 +15,7 @@ const preview = computed(() => props.action.preview)
 const guide = computed(() => preview.value?.guide ?? null)
 const linkError = ref('')
 
-function onOpen(link: AgentGuideLinkVO): void {
+const onOpen = (link: AgentGuideLinkVO): void => {
   const target = validatedGuideLink(link)
   if (!target) {
     linkError.value = '引导链接无效或与目标区域不一致，未导航；请返回原页面办理。'
@@ -23,20 +23,20 @@ function onOpen(link: AgentGuideLinkVO): void {
   }
   linkError.value = ''
   emit('open-guide', link)
-}
+};
 
-function impactDetail(impact: {
+const impactDetail = (impact: {
   description: string
   amountCents: number | null
   count: number | null
   month: string | null
-}): string {
+}): string => {
   const parts = [impact.description]
   if (impact.amountCents !== null) parts.push(formatYuan(impact.amountCents))
   if (impact.count !== null) parts.push(`${impact.count} 项`)
   if (impact.month) parts.push(impact.month)
   return parts.join(' · ')
-}
+};
 </script>
 
 <template>
@@ -111,12 +111,8 @@ function impactDetail(impact: {
   font-size: 12.5px;
   line-height: 1.7;
 }
-.agent-guide-card :deep(.el-card__header) {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.agent-guide-card :deep(.el-card__body) {
-  padding: 10px 12px;
+.agent-guide-card {
+  --el-card-padding: 10px 12px;
 }
 .agent-card-head {
   display: flex;

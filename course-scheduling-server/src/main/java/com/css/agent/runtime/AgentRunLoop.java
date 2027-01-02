@@ -146,17 +146,7 @@ public class AgentRunLoop {
             }
         }
 
-        List<AgentMessage> recent = messageMapper.selectList(new LambdaQueryWrapper<AgentMessage>()
-                .eq(AgentMessage::getConversationId, ctx.getConversationId())
-                .eq(AgentMessage::getTeacherId, ctx.getTeacherId())
-                .orderByDesc(AgentMessage::getId)
-                .last("LIMIT 200"));
-        List<AgentMessage> orderedRecent = recent == null ? new ArrayList<>() : new ArrayList<>(recent);
-        Collections.reverse(orderedRecent);
-        List<AgentAction> openActions = actionService.openByConversation(ctx.getTeacherId(),
-                ctx.getConversationId(), LocalDateTime.now(clock));
-        List<AgentModelMessage> messages = new ArrayList<>(promptBuilder.build(ctx, conversation,
-                orderedRecent, openActions, ctx.getPageContext()));
+        List<AgentModelMessage> messages = buildPromptMessages(ctx, conversation);
         // 工具路由以当前触发的 USER 消息为准（不是历史消息）；查不到时按空消息处理。
         AgentMessage currentUserMessage = ctx.getUserMessageId() == null ? null
                 : messageMapper.selectById(ctx.getUserMessageId());
@@ -165,20 +155,7 @@ public class AgentRunLoop {
         // 最近一次 clarify 工具调用的入参，跨 while 轮次保留，供 clarify 后的 completeText 推导 selectionMode。
         Map<String, ?> clarifyToolArguments = null;
         while (true) {
-            AgentRun before = runMapper.selectById(runId);
-            if (before == null || !AgentRunStatus.RUNNING.name().equals(before.getStatus())) {
-                return;
-            }
-            if (Boolean.TRUE.equals(before.getCancelRequested())) {
-                runFinisher.cancel(runId);
-                return;
-            }
-            if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
-                terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
-                return;
-            }
-            if (ctx.getStep() >= properties.getMaxSteps()) {
-                terminalizer.fail(runId, ErrorCode.AGENT_RUN_STEP_LIMIT, "助手本次处理步骤已达上限");
+            if (!checkRunGuard(ctx, runId)) {
                 return;
             }
 
@@ -193,64 +170,11 @@ public class AgentRunLoop {
                     tools, toolChoice, properties.getMaxOutputTokens(), properties.getTemperature(),
                     Instant.ofEpochMilli(ctx.getDeadline().atZone(ZONE).toInstant().toEpochMilli()));
             int estimatedPrompt = AgentTokenEstimator.estimatePrompt(request);
-            AgentQuotaService.TokenReservation reservation;
-            try {
-                reservation = quotaService.reserveModelCall(ctx.getTeacherId(), runId,
-                        estimatedPrompt, properties.getMaxOutputTokens());
-            } catch (BizException e) {
-                persistRouteOnEarlyExit(runId, ctx);
-                ErrorCode code = e.getErrorCode() == null ? ErrorCode.AGENT_QUOTA_EXCEEDED : e.getErrorCode();
-                terminalizer.fail(runId, code, e.getMessage());
+            AgentModelResponse response = callModelWithQuota(ctx, runId, request, estimatedPrompt);
+            if (response == null) {
                 return;
             }
 
-            AgentModelResponse response;
-            try {
-                response = modelClient.complete(request, delta -> publishDelta(runId, ctx, delta));
-            } catch (AgentStreamAbortException e) {
-                safeRelease(runId);
-                persistRouteOnEarlyExit(runId, ctx);
-                AgentRun aborted = runMapper.selectById(runId);
-                if (aborted != null && AgentRunStatus.RUNNING.name().equals(aborted.getStatus())) {
-                    if (Boolean.TRUE.equals(aborted.getCancelRequested())) {
-                        runFinisher.cancel(runId);
-                    } else {
-                        terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
-                    }
-                }
-                return;
-            } catch (AgentModelException e) {
-                safeRelease(runId);
-                persistRouteOnEarlyExit(runId, ctx);
-                terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
-                return;
-            } catch (RuntimeException e) {
-                safeRelease(runId);
-                log.warn("模型调用异常 runId={} exception={}", runId, e.getClass().getSimpleName());
-                persistRouteOnEarlyExit(runId, ctx);
-                terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
-                return;
-            }
-            if (response == null) {
-                safeRelease(runId);
-                persistRouteOnEarlyExit(runId, ctx);
-                terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
-                return;
-            }
-            AgentModelUsage usage = response.usage() != null
-                    ? response.usage().normalized() : estimatedUsage(estimatedPrompt, response);
-            try {
-                quotaService.settleModelCall(runId, reservation, usage);
-            } catch (BizException e) {
-                persistRouteOnEarlyExit(runId, ctx);
-                terminalizer.fail(runId, e.getErrorCode() == null ? ErrorCode.INTERNAL_ERROR : e.getErrorCode(),
-                        e.getMessage());
-                return;
-            } catch (RuntimeException e) {
-                persistRouteOnEarlyExit(runId, ctx);
-                terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手运行用量结算失败");
-                return;
-            }
             ctx.setStep(ctx.getStep() + 1);
             runMapper.update(null, new LambdaUpdateWrapper<AgentRun>()
                     .eq(AgentRun::getId, runId)
@@ -258,16 +182,7 @@ public class AgentRunLoop {
                     .set(AgentRun::getToolRouteJson, routeJournal.currentJson(ctx))
                     .set(AgentRun::getUpdatedAt, LocalDateTime.now(clock)));
 
-            AgentRun after = runMapper.selectById(runId);
-            if (after == null || !AgentRunStatus.RUNNING.name().equals(after.getStatus())) {
-                return;
-            }
-            if (Boolean.TRUE.equals(after.getCancelRequested())) {
-                runFinisher.cancel(runId);
-                return;
-            }
-            if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
-                terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
+            if (!checkRunAlive(ctx, runId)) {
                 return;
             }
             boolean hasText = response.content() != null && !response.content().isBlank();
@@ -290,90 +205,21 @@ public class AgentRunLoop {
                 return;
             }
 
-            List<AgentModelToolCall> executedCalls = new ArrayList<>();
-            List<ToolOutcome> outcomes = new ArrayList<>();
-            boolean writeFailed = false;
-            for (AgentModelToolCall call : calls) {
-                AgentRun mid = runMapper.selectById(runId);
-                if (mid == null || !AgentRunStatus.RUNNING.name().equals(mid.getStatus())) {
-                    return;
-                }
-                if (Boolean.TRUE.equals(mid.getCancelRequested())) {
-                    runFinisher.cancel(runId);
-                    return;
-                }
-                if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
-                    terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
-                    return;
-                }
-                if (ctx.getToolCalls() >= properties.getMaxToolCallsPerRun()) {
-                    terminalizer.fail(runId, ErrorCode.AGENT_RUN_STEP_LIMIT, "助手本次工具调用次数已达上限");
-                    return;
-                }
-                JsonNode arguments;
-                try {
-                    arguments = call.argumentsJson() == null ? objectMapper.createObjectNode()
-                            : objectMapper.readTree(call.argumentsJson());
-                } catch (Exception e) {
-                    arguments = null;
-                }
-                if (arguments == null || !arguments.isObject()) {
-                    terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
-                    return;
-                }
-                ToolOutcome outcome;
-                try {
-                    outcome = toolExecutor.execute(buildToolContext(ctx),
-                            new ToolCall(null, call.id(), call.name(), arguments));
-                } catch (RuntimeException e) {
-                    log.warn("工具执行异常 runId={} exception={}", runId, e.getClass().getSimpleName());
-                    terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手工具执行失败，请稍后重试");
-                    return;
-                }
-                ctx.setToolCalls(ctx.getToolCalls() + 1);
-                executedCalls.add(call);
-                outcomes.add(outcome);
-                if (outcome.sensitive()) {
-                    ctx.setSensitiveDataSent(true);
-                }
-                if (outcome.clarify() != null) {
-                    ctx.setPendingClarify(outcome.clarify());
-                    clarifyToolArguments = objectMapper.convertValue(arguments, Map.class);
-                }
-                AgentTool tool = toolRegistry.find(call.name()).orElse(null);
-                if (tool != null && tool.type() != ToolType.READ_ONLY) {
-                    ctx.setWriteLocked(true);
-                    if (outcome.ok()) {
-                        Long actionId = extractActionId(outcome.data());
-                        if (actionId == null) {
-                            terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
-                            return;
-                        }
-                        AgentActionVO action = actionService.getOwnedVO(ctx.getTeacherId(), actionId);
-                        if (action == null) {
-                            terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手动作生成失败，请稍后重试");
-                            return;
-                        }
-                        publishActionEvent(action);
-                        if (tool.type() == ToolType.PREPARE) {
-                            runFinisher.waitForConfirmation(runId, actionId);
-                        } else {
-                            runFinisher.completeWithoutMessage(runId, actionId);
-                        }
-                        return;
-                    }
-                    // 写准备/引导校验失败：本轮最多再做一次无工具的文本解释，不得再次调用写工具
-                    writeFailed = true;
-                    break;
-                }
+            ToolBatch batch = executeToolCalls(ctx, runId, calls);
+            if (batch.terminated()) {
+                return;
             }
-
+            if (batch.clarifyArguments() != null) {
+                clarifyToolArguments = batch.clarifyArguments();
+            }
             // 已执行的调用（只读，或包含失败的写准备）连同结果回送模型
+            List<AgentModelToolCall> executedCalls = batch.executedCalls();
+            List<ToolOutcome> outcomes = batch.outcomes();
             messages.add(AgentModelMessage.assistant(response.content(), executedCalls));
             for (int i = 0; i < executedCalls.size(); i++) {
                 messages.add(toolMessage(executedCalls.get(i), outcomes.get(i)));
             }
-            if (!writeFailed) {
+            if (!batch.writeFailed()) {
                 // 触发 B：本轮只读工具全部成功且结果命中未覆盖业务域 → 补发一次后继续使用新工具集。
                 if (!ctx.isWriteLocked() && isReadOnlySuccess(executedCalls, outcomes)) {
                     maybeExpandAfterReadResults(ctx, userMessageContent, outcomes);
@@ -381,6 +227,203 @@ public class AgentRunLoop {
                 continue;
             }
             // writeLocked 已在上面置 true；下一轮 explainOnly 只做一次无工具文本回答
+        }
+    }
+
+    private List<AgentModelMessage> buildPromptMessages(AgentRunContext ctx, AgentConversation conversation) {
+        List<AgentMessage> recent = messageMapper.selectList(new LambdaQueryWrapper<AgentMessage>()
+                .eq(AgentMessage::getConversationId, ctx.getConversationId())
+                .eq(AgentMessage::getTeacherId, ctx.getTeacherId())
+                .orderByDesc(AgentMessage::getId)
+                .last("LIMIT 200"));
+        List<AgentMessage> orderedRecent = recent == null ? new ArrayList<>() : new ArrayList<>(recent);
+        Collections.reverse(orderedRecent);
+        List<AgentAction> openActions = actionService.openByConversation(ctx.getTeacherId(),
+                ctx.getConversationId(), LocalDateTime.now(clock));
+        return new ArrayList<>(promptBuilder.build(ctx, conversation, orderedRecent, openActions,
+                ctx.getPageContext()));
+    }
+
+    private boolean checkRunGuard(AgentRunContext ctx, Long runId) {
+        if (!checkRunAlive(ctx, runId)) {
+            return false;
+        }
+        if (ctx.getStep() >= properties.getMaxSteps()) {
+            terminalizer.fail(runId, ErrorCode.AGENT_RUN_STEP_LIMIT, "助手本次处理步骤已达上限");
+            return false;
+        }
+        return true;
+    }
+
+    private boolean checkRunAlive(AgentRunContext ctx, Long runId) {
+        AgentRun before = runMapper.selectById(runId);
+        if (before == null || !AgentRunStatus.RUNNING.name().equals(before.getStatus())) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(before.getCancelRequested())) {
+            runFinisher.cancel(runId);
+            return false;
+        }
+        if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
+            terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
+            return false;
+        }
+        return true;
+    }
+
+    private AgentModelResponse callModelWithQuota(AgentRunContext ctx, Long runId, AgentModelRequest request,
+                                                  int estimatedPrompt) {
+        AgentQuotaService.TokenReservation reservation;
+        try {
+            reservation = quotaService.reserveModelCall(ctx.getTeacherId(), runId,
+                    estimatedPrompt, properties.getMaxOutputTokens());
+        } catch (BizException e) {
+            persistRouteOnEarlyExit(runId, ctx);
+            ErrorCode code = e.getErrorCode() == null ? ErrorCode.AGENT_QUOTA_EXCEEDED : e.getErrorCode();
+            terminalizer.fail(runId, code, e.getMessage());
+            return null;
+        }
+
+        AgentModelResponse response;
+        try {
+            response = modelClient.complete(request, delta -> publishDelta(runId, ctx, delta));
+        } catch (AgentStreamAbortException e) {
+            safeRelease(runId);
+            persistRouteOnEarlyExit(runId, ctx);
+            AgentRun aborted = runMapper.selectById(runId);
+            if (aborted != null && AgentRunStatus.RUNNING.name().equals(aborted.getStatus())) {
+                if (Boolean.TRUE.equals(aborted.getCancelRequested())) {
+                    runFinisher.cancel(runId);
+                } else {
+                    terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
+                }
+            }
+            return null;
+        } catch (AgentModelException e) {
+            safeRelease(runId);
+            persistRouteOnEarlyExit(runId, ctx);
+            terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
+            return null;
+        } catch (RuntimeException e) {
+            safeRelease(runId);
+            log.warn("模型调用异常 runId={} exception={}", runId, e.getClass().getSimpleName());
+            persistRouteOnEarlyExit(runId, ctx);
+            terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "助手模型服务暂不可用，请稍后重试");
+            return null;
+        }
+        if (response == null) {
+            safeRelease(runId);
+            persistRouteOnEarlyExit(runId, ctx);
+            terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
+            return null;
+        }
+        AgentModelUsage usage = response.usage() != null
+                ? response.usage().normalized() : estimatedUsage(estimatedPrompt, response);
+        try {
+            quotaService.settleModelCall(runId, reservation, usage);
+        } catch (BizException e) {
+            persistRouteOnEarlyExit(runId, ctx);
+            terminalizer.fail(runId, e.getErrorCode() == null ? ErrorCode.INTERNAL_ERROR : e.getErrorCode(),
+                    e.getMessage());
+            return null;
+        } catch (RuntimeException e) {
+            persistRouteOnEarlyExit(runId, ctx);
+            terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手运行用量结算失败");
+            return null;
+        }
+        return response;
+    }
+
+    private ToolBatch executeToolCalls(AgentRunContext ctx, Long runId, List<AgentModelToolCall> calls) {
+        List<AgentModelToolCall> executedCalls = new ArrayList<>();
+        List<ToolOutcome> outcomes = new ArrayList<>();
+        boolean writeFailed = false;
+        Map<String, ?> clarifyArguments = null;
+        for (AgentModelToolCall call : calls) {
+            AgentRun mid = runMapper.selectById(runId);
+            if (mid == null || !AgentRunStatus.RUNNING.name().equals(mid.getStatus())) {
+                return ToolBatch.terminatedBefore();
+            }
+            if (Boolean.TRUE.equals(mid.getCancelRequested())) {
+                runFinisher.cancel(runId);
+                return ToolBatch.terminatedBefore();
+            }
+            if (!LocalDateTime.now(clock).isBefore(ctx.getDeadline())) {
+                terminalizer.fail(runId, ErrorCode.AGENT_RUN_TIMEOUT, "助手本次处理超时，请重新发送消息");
+                return ToolBatch.terminatedBefore();
+            }
+            if (ctx.getToolCalls() >= properties.getMaxToolCallsPerRun()) {
+                terminalizer.fail(runId, ErrorCode.AGENT_RUN_STEP_LIMIT, "助手本次工具调用次数已达上限");
+                return ToolBatch.terminatedBefore();
+            }
+            JsonNode arguments;
+            try {
+                arguments = call.argumentsJson() == null ? objectMapper.createObjectNode()
+                        : objectMapper.readTree(call.argumentsJson());
+            } catch (Exception e) {
+                arguments = null;
+            }
+            if (arguments == null || !arguments.isObject()) {
+                terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
+                return ToolBatch.terminatedBefore();
+            }
+            ToolOutcome outcome;
+            try {
+                outcome = toolExecutor.execute(buildToolContext(ctx),
+                        new ToolCall(null, call.id(), call.name(), arguments));
+            } catch (RuntimeException e) {
+                log.warn("工具执行异常 runId={} exception={}", runId, e.getClass().getSimpleName());
+                terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手工具执行失败，请稍后重试");
+                return ToolBatch.terminatedBefore();
+            }
+            ctx.setToolCalls(ctx.getToolCalls() + 1);
+            executedCalls.add(call);
+            outcomes.add(outcome);
+            if (outcome.sensitive()) {
+                ctx.setSensitiveDataSent(true);
+            }
+            if (outcome.clarify() != null) {
+                ctx.setPendingClarify(outcome.clarify());
+                clarifyArguments = objectMapper.convertValue(arguments, Map.class);
+            }
+            AgentTool tool = toolRegistry.find(call.name()).orElse(null);
+            if (tool != null && tool.type() != ToolType.READ_ONLY) {
+                ctx.setWriteLocked(true);
+                if (outcome.ok()) {
+                    publishPreparedAction(ctx, runId, tool, outcome);
+                    return ToolBatch.terminatedBefore();
+                }
+                // 写准备/引导校验失败：本轮最多再做一次无工具的文本解释，不得再次调用写工具
+                writeFailed = true;
+                break;
+            }
+        }
+        return new ToolBatch(false, writeFailed, executedCalls, outcomes, clarifyArguments);
+    }
+
+    private void publishPreparedAction(AgentRunContext ctx, Long runId, AgentTool tool, ToolOutcome outcome) {
+        Long actionId = extractActionId(outcome.data());
+        if (actionId == null) {
+            terminalizer.fail(runId, ErrorCode.AGENT_MODEL_UNAVAILABLE, "模型返回内容无法处理");
+            return;
+        }
+        AgentActionVO action = actionService.getOwnedVO(ctx.getTeacherId(), actionId);
+        if (action == null) {
+            terminalizer.fail(runId, ErrorCode.INTERNAL_ERROR, "助手动作生成失败，请稍后重试");
+            return;
+        }
+        publishActionEvent(action);
+        if (tool.type() == ToolType.PREPARE) {
+            runFinisher.waitForConfirmation(runId, actionId);
+        } else {
+            runFinisher.completeWithoutMessage(runId, actionId);
+        }
+    }
+
+    private record ToolBatch(boolean terminated, boolean writeFailed, List<AgentModelToolCall> executedCalls,
+                             List<ToolOutcome> outcomes, Map<String, ?> clarifyArguments) {
+        static ToolBatch terminatedBefore() {
+            return new ToolBatch(true, false, List.of(), List.of(), null);
         }
     }
 
